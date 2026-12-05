@@ -660,6 +660,15 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(baseline.events.some((event) => event.slot !== openingShot.slot &&
       event.activeBuffs.some(({ id }) => id === openingBuff.id))).toBe(true)
     expect(baseline.buffSpans.some(({ id, summary }) => id.startsWith('red_shoes_') && summary.includes('14%'))).toBe(true)
+    expect(baseline.buffSpans.map(({ sourceName }) => sourceName)).toEqual(expect.arrayContaining([
+      '血洗礼之谜', '石中流火之谜', '求知欲之谜', '镜中你我之谜', '城市的螺丝', '火与烬', '红舞鞋',
+    ]))
+    const openSkill = baseline.events.find(({ actionId }) => actionId === '1504_15042002_ChargeAttack')!
+    expect(openSkill.activeBuffs.some(({ sourceName }) => sourceName === '血洗礼之谜')).toBe(false)
+    expect(baseline.events.some(({ slot, activeBuffs }) =>
+      slot !== 3 && activeBuffs.some(({ sourceName }) => sourceName === '血洗礼之谜'))).toBe(true)
+    const ashleyUlt = baseline.events.find(({ actionId }) => actionId === '1501_15013001_Ultimate')!
+    expect(ashleyUlt.activeBuffs.filter(({ sourceName }) => sourceName === '石中流火之谜')).toHaveLength(10)
     const computed = computeTeamStats(team, enemy)
     expect(computed.members.get(3)?.suitThresholdMet).toBe(true)
     expect(baseline.events.some((ev) => ev.actionId === '1501_15013002_Ultimate' && ev.damage > 0)).toBe(true)
@@ -799,6 +808,11 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const enemy = ENEMY_MAP.get('standard_boss_80')!
     const steps = [399, 420].map((startTick) => ({ id: String(startTick), slot: 1, actionId: action.id, startTick }))
     const withCoin = simulateTimeline(team, steps, enemy, config)
+    expect(withCoin.buffSpans).toContainEqual(expect.objectContaining({
+      sourceName: '硬币之谜', sourceSlot: 0, startTick: 0, endTick: 400, targetSlot: 'team',
+    }))
+    expect(withCoin.events[0].activeBuffs.some(({ sourceName }) => sourceName === '硬币之谜')).toBe(true)
+    expect(withCoin.events[1].activeBuffs.some(({ sourceName }) => sourceName === '硬币之谜')).toBe(false)
     team[0].motiveId = null
     const withoutCoin = simulateTimeline(team, steps, enemy, config)
     const firstWith = withCoin.events[0].ultAfter - withCoin.events[0].ultBefore

@@ -6,7 +6,7 @@ import {
   ELEMENT_ICON_MAP,
   getAllowedForegroundActionsAtTick,
 } from '@sp-lab/engine'
-import type { ElementType, TimelineBuffSpan } from '@sp-lab/engine'
+import type { ActiveBuffInfo, ElementType, TimelineBuffSpan } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
@@ -166,10 +166,25 @@ const dragState = ref<DragState | null>(null)
 interface MergedBuffSegment {
   startTick: number
   endTick: number
-  buffs: TimelineBuffSpan[]
+  buffs: Array<TimelineBuffSpan & { stacks: number }>
   color: string
 }
 const hoveredBuffSeg = ref<{ seg: MergedBuffSegment; x: number; y: number } | null>(null)
+
+function groupBuffLayers<T extends ActiveBuffInfo>(buffs: readonly T[]) {
+  const groups = new Map<string, T & { stacks: number }>()
+  for (const buff of buffs) {
+    const key = JSON.stringify([buff.sourceSlot, buff.sourceName, buff.name, buff.summary])
+    const group = groups.get(key)
+    if (group) {
+      group.stacks++
+      group.endTick = Math.min(group.endTick, buff.endTick)
+    } else {
+      groups.set(key, { ...buff, stacks: 1 })
+    }
+  }
+  return [...groups.values()]
+}
 
 const menuInsertableItems = computed(() =>
   insertMenu.value.open
@@ -194,6 +209,7 @@ const visibleMenuActions = computed(() => {
 const selectedEvent = computed(() =>
   store.timelineResult.value.events.find((e) => e.stepId === store.selectedStepId.value) ?? null,
 )
+const selectedBuffs = computed(() => groupBuffLayers(selectedEvent.value?.activeBuffs ?? []))
 const selectedStep = computed(() =>
   store.steps.value.find((s) => s.id === store.selectedStepId.value) ?? null,
 )
@@ -261,11 +277,12 @@ function getMergedBuffSegmentsForSlot(slot: number): MergedBuffSegment[] {
     if (b <= a) continue
     const active = spans.filter((sp) => sp.startTick <= a && sp.endTick >= b)
     if (!active.length) continue
+    const buffs = groupBuffLayers(active)
     segments.push({
       startTick: a,
       endTick: b,
-      buffs: active,
-      color: active.length > 1 ? '#0ea5e9' : active[0].color,
+      buffs,
+      color: buffs.length > 1 ? '#0ea5e9' : buffs[0].color,
     })
   }
   return segments
@@ -1078,17 +1095,17 @@ function openStrategyModal() {
 
           <div class="ins-buff-box">
             <div class="muted" style="font-weight: 600; margin-bottom: 6px">
-              该动作吃到的生效增益（{{ selectedEvent.activeBuffs.length }} 项）
+              该动作吃到的生效增益（{{ selectedBuffs.length }} 项）
             </div>
-            <div v-if="selectedEvent.activeBuffs.length" class="ins-buff-list">
+            <div v-if="selectedBuffs.length" class="ins-buff-list">
               <div
-                v-for="b in selectedEvent.activeBuffs"
+                v-for="b in selectedBuffs"
                 :key="`${b.id}_${b.sourceSlot}`"
                 class="ins-buff-item"
               >
                 <div class="ins-buff-head">
-                  <strong>{{ b.name }}</strong>
-                  <span class="muted">剩 {{ Math.max(0, (b.endTick - selectedEvent.startTick) / 10).toFixed(1) }}s</span>
+                  <strong>{{ b.name }}<template v-if="b.stacks > 1"> ×{{ b.stacks }}</template></strong>
+                  <span class="muted">{{ b.stacks > 1 ? '下一层剩' : '剩' }} {{ Math.max(0, (b.endTick - selectedEvent.startTick) / 10).toFixed(1) }}s</span>
                 </div>
                 <div class="muted" style="font-size: 11px">{{ b.summary }} · 来源 {{ b.sourceName }}</div>
               </div>
@@ -1188,7 +1205,7 @@ function openStrategyModal() {
       >
         <div class="buff-tt-head">
           <span class="buff-tt-dot" :style="{ background: sp.color }" />
-          <strong>{{ sp.name }}</strong>
+          <strong>{{ sp.name }}<template v-if="sp.stacks > 1"> ×{{ sp.stacks }}</template></strong>
           <span class="muted" style="margin-left: auto; font-size: 10px">{{ sp.targetSlot === 'team' ? '全队' : '自身' }}</span>
         </div>
         <div class="buff-tt-row">{{ sp.summary }}（来源 {{ sp.sourceName }}）</div>

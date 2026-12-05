@@ -4,7 +4,8 @@ import {
   CATALYST_MAP,
   CHARACTER_MAP,
   ELEMENTS,
-  MOTIVE_MAP,
+  REVELATION_MAP,
+  SUIT_MAP,
   REACTOR_MAX,
   REACTOR_PIP_COST,
   TEAM_STAMINA_MAX,
@@ -13,6 +14,7 @@ import {
 } from './catalog'
 import { calculateHitDamage, calculateResonanceBurst, getStunVulnerabilityBonus } from './damage'
 import { clamp, trunc4 } from './fixed'
+import { createMotiveBuffTracker } from './motiveBuffs'
 import { computeTeamStats, createZeroElemMap } from './stats'
 import type { ComputedMemberStats } from './stats'
 import { getStunRecoveryEndTick } from './stun'
@@ -41,7 +43,7 @@ function pickBuffColor(id: string): string {
   return BUFF_LINE_COLORS[h % BUFF_LINE_COLORS.length]
 }
 
-interface RuntimeBuff {
+export interface RuntimeBuff {
   id: string
   name: string
   sourceSlot: number
@@ -54,9 +56,11 @@ interface RuntimeBuff {
     critRate?: number
     critDmg?: number
     basicDmg?: number
+    skillDmg?: number
     stunDmgBonus?: number
     allDmg?: number
     ultDmg?: number
+    ultChargeEff?: number
     defIgnore?: number
     allResPen?: number
     ampRate?: number
@@ -90,9 +94,27 @@ function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): 
   return action.scalesLv1To20[idx] ?? action.scalesLv1To20[0] ?? 1.0
 }
 
+function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], b: RuntimeBuff, tick: number) {
+  const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot && x.endTick >= b.startTick)
+  if (idx >= 0 && b.startTick > tick) b.startTick = buffs[idx].startTick
+  if (idx >= 0) buffs[idx] = b
+  else buffs.push(b)
+  const existingSpan = [...buffSpans].reverse().find((sp) =>
+    sp.id === b.id && sp.sourceSlot === b.sourceSlot && sp.endTick >= b.startTick)
+  if (existingSpan) {
+    existingSpan.endTick = Math.max(existingSpan.endTick, b.endTick)
+    existingSpan.summary = b.summary
+  } else {
+    buffSpans.push({
+      id: b.id, name: b.name, sourceSlot: b.sourceSlot, sourceName: b.sourceName, targetSlot: b.targetSlot,
+      startTick: b.startTick, endTick: b.endTick, summary: b.summary, color: pickBuffColor(`${b.id}_${b.sourceSlot}`),
+    })
+  }
+}
+
 function triggerBuiltinBuffs(
   buffs: RuntimeBuff[],
-  buffSpans: TimelineBuffSpan[],
+  upsert: (buff: RuntimeBuff) => void,
   tick: number,
   actionEndTick: number,
   slot: number,
@@ -105,36 +127,11 @@ function triggerBuiltinBuffs(
   if (!ch) return { reactorRefund: 0 }
   let reactorRefund = 0
 
-  const upsert = (b: RuntimeBuff) => {
-    const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot && x.endTick >= b.startTick)
-    if (idx >= 0 && b.startTick > tick) b.startTick = buffs[idx].startTick
-    if (idx >= 0) buffs[idx] = b
-    else buffs.push(b)
-    // Merge overlapping/adjacent buff spans cleanly for NTE-style timeline buff lines
-    const existingSpan = [...buffSpans]
-      .reverse()
-      .find((sp) => sp.id === b.id && sp.sourceSlot === b.sourceSlot && sp.endTick >= b.startTick)
-    if (existingSpan) {
-      existingSpan.endTick = Math.max(existingSpan.endTick, b.endTick)
-      existingSpan.summary = b.summary
-    } else {
-      buffSpans.push({
-        id: b.id,
-        name: b.name,
-        sourceSlot: b.sourceSlot,
-        sourceName: b.sourceName,
-        targetSlot: b.targetSlot,
-        startTick: b.startTick,
-        endTick: b.endTick,
-        summary: b.summary,
-        color: pickBuffColor(`${b.id}_${b.sourceSlot}`),
-      })
-    }
-  }
+  const suitName = computed.activeSuitId ? SUIT_MAP.get(computed.activeSuitId)?.name : undefined
 
   if (computed.suitThresholdMet && computed.activeSuitId === '13' && action.ultCost > 0) {
     upsert({
-      id: 'fire_and_embers', name: '火与烬', sourceSlot: slot, sourceName: ch.name,
+      id: 'fire_and_embers', name: '火与烬', sourceSlot: slot, sourceName: suitName ?? '火与烬',
       targetSlot: slot, startTick: tick, endTick: tick + 160, effects: { basicDmg: 0.15 },
       summary: '普攻伤害+15% · 16秒',
     })
@@ -142,7 +139,7 @@ function triggerBuiltinBuffs(
   if (computed.suitThresholdMet && computed.activeSuitId === '6' &&
       action.skillType === 'ChargeAttack' && action.inputKey === '长按 LMB') {
     upsert({
-      id: 'city_screws', name: '城市的螺丝', sourceSlot: slot, sourceName: ch.name,
+      id: 'city_screws', name: '城市的螺丝', sourceSlot: slot, sourceName: suitName ?? '城市的螺丝',
       targetSlot: slot, startTick: tick, endTick: tick + 140, effects: { stunDmgBonus: 0.25 },
       summary: '晕眩效率伤害加深+25% · 14秒',
     })
@@ -268,21 +265,6 @@ function triggerBuiltinBuffs(
         summary: '全队攻+20%',
       })
     }
-    // 5-star Hero motive 镜中你我之谜 (12051001): 奇袭技后自身攻+20%~36%/16s
-    if (build.motiveId === '12051001') {
-      const bonus = 0.16 + 0.04 * build.motiveRefinement
-      upsert({
-        id: 'motive_mirror_chain_atk',
-        name: '镜中你我·奇袭增攻',
-        sourceSlot: slot,
-        sourceName: ch.name,
-        targetSlot: slot,
-        startTick: tick,
-        endTick: tick + 160,
-        effects: { atkPct: bonus },
-        summary: `自身攻+${Math.round(bonus * 100)}%`,
-      })
-    }
     // 反应釜催化剂 (Reactor Catalysts equipped on this character, unlocked by team elements)
     for (const catId of build.catalystIds ?? []) {
       const cat = CATALYST_MAP.get(catId)
@@ -309,7 +291,7 @@ function triggerBuiltinBuffs(
             id: `catalyst_${cat.id}`,
             name: `催化剂·${cat.name}`,
             sourceSlot: slot,
-            sourceName: ch.name,
+            sourceName: cat.name,
             targetSlot: cat.effects.defIgnore ? 'team' : slot,
             startTick: tick,
             endTick: tick + Math.round(cat.durationSec * 10),
@@ -356,7 +338,7 @@ function triggerBuiltinBuffs(
       b.id === id && b.sourceSlot === slot && b.endTick > actionEndTick)?.endTick ?? 0
     const next = stackIds.reduce((earliest, id) => stackExpiry(id) < stackExpiry(earliest) ? id : earliest)
     upsert({
-      id: next, name: '红舞鞋·猩红舞步', sourceSlot: slot, sourceName: ch.name,
+      id: next, name: '猩红舞步', sourceSlot: slot, sourceName: REVELATION_MAP.get(build.revelationId)?.name ?? '红舞鞋',
       targetSlot: 'team', startTick: actionEndTick, endTick: actionEndTick + 400,
       effects: { critDmg: 0.14 }, summary: '每层全队暴击伤害+14% · 40秒',
     })
@@ -374,20 +356,6 @@ function triggerBuiltinBuffs(
         endTick: tick + 60,
         effects: { ultDmg: 0.2, atkPct: build.constellation >= 2 ? 0.26 : 0 },
         summary: build.constellation >= 2 ? '绝技+20%, 攻+26%' : '绝技伤+20%',
-      })
-    }
-    if (build.motiveId === '12051001') {
-      const cr = 0.2 + 0.05 * build.motiveRefinement
-      upsert({
-        id: 'motive_mirror_skill_cr',
-        name: '镜中你我·技能暴击',
-        sourceSlot: slot,
-        sourceName: ch.name,
-        targetSlot: slot,
-        startTick: tick,
-        endTick: tick + 40,
-        effects: { critRate: cr },
-        summary: `自身暴击+${Math.round(cr * 100)}%`,
       })
     }
   }
@@ -408,24 +376,6 @@ function triggerBuiltinBuffs(
     }
   }
 
-  // Generic motive Ult team buff check
-  const motive = build.motiveId ? MOTIVE_MAP.get(build.motiveId) : null
-  if (motive && action.skillType === 'Ultimate') {
-    const desc = motive.refinements[0]?.desc ?? ''
-    if (desc.includes('释放绝技') && desc.includes('全队') && desc.includes('攻击力')) {
-      upsert({
-        id: `motive_${motive.id}_ult`,
-        name: `${motive.name}·绝技全队攻`,
-        sourceSlot: slot,
-        sourceName: ch.name,
-        targetSlot: 'team',
-        startTick: tick,
-        endTick: tick + 150,
-        effects: { atkPct: 0.12 + 0.02 * build.motiveRefinement },
-        summary: `全队攻+${Math.round((0.12 + 0.02 * build.motiveRefinement) * 100)}%`,
-      })
-    }
-  }
   return { reactorRefund }
 }
 
@@ -468,9 +418,11 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
     if (b.effects.critRate) s.critRate += b.effects.critRate
     if (b.effects.critDmg) s.critDmg += b.effects.critDmg
     if (b.effects.basicDmg) s.basicDmg += b.effects.basicDmg
+    if (b.effects.skillDmg) s.skillDmg += b.effects.skillDmg
     if (b.effects.stunDmgBonus) s.stunDmgBonus += b.effects.stunDmgBonus
     if (b.effects.allDmg) s.allDmg += b.effects.allDmg
     if (b.effects.ultDmg) s.ultDmg += b.effects.ultDmg
+    if (b.effects.ultChargeEff) s.ultChargeEff += b.effects.ultChargeEff
     if (b.effects.defIgnore) s.defIgnore += b.effects.defIgnore
     if (b.effects.allResPen) {
       for (const el of ELEMENTS) s.resPen[el] = (s.resPen[el] ?? 0) + b.effects.allResPen
@@ -505,7 +457,6 @@ export function simulateTimeline(
   previewWeaponResources = false,
 ): TimelineResult {
   const { members, distinctElements, phaseTransitionActive } = computeTeamStats(team, enemy)
-  const motiveCharge = prepareMotiveChargeBonuses(team)
   const sortedSteps = [...steps].sort((a, b) => a.startTick - b.startTick)
 
   const slotUlt = [0, 0, 0, 0]
@@ -546,6 +497,13 @@ export function simulateTimeline(
   const enemyResonance = createZeroElemMap()
   const buffs: RuntimeBuff[] = []
   const buffSpans: TimelineBuffSpan[] = []
+  const pendingCheckpoints = new Set<number>()
+  const registerBuff = (buff: RuntimeBuff, tick: number) => {
+    upsertRuntimeBuff(buffs, buffSpans, buff, tick)
+    if (buff.effects.stunDmgBonus) pendingCheckpoints.add(buff.endTick)
+  }
+  const motiveBuffs = createMotiveBuffTracker(team, registerBuff)
+  motiveBuffs.onBattleStart(prepareMotiveChargeBonuses(team).opening)
   let activeSlot = team.find((m) => m.characterId)?.slot ?? 0
 
   const events: TimelineEventResult[] = []
@@ -561,7 +519,6 @@ export function simulateTimeline(
   let prevTick = 0
 
   const snapshots: CursorHudState[] = []
-  const pendingActionEnds = new Set<number>()
 
   const advanceTime = (toTick: number) => {
     if (toTick <= prevTick) return
@@ -645,12 +602,12 @@ export function simulateTimeline(
     advanceTime(tick)
   }
 
-  const recordActionEndsThrough = (tick: number) => {
-    const endTicks = [...pendingActionEnds].filter((endTick) => endTick <= tick).sort((a, b) => a - b)
-    for (const endTick of endTicks) {
-      advanceWithResources(endTick)
-      recordSnapshot(endTick)
-      pendingActionEnds.delete(endTick)
+  const recordCheckpointsThrough = (tick: number) => {
+    const checkpointTicks = [...pendingCheckpoints].filter((checkpoint) => checkpoint <= tick).sort((a, b) => a - b)
+    for (const checkpoint of checkpointTicks) {
+      advanceWithResources(checkpoint)
+      recordSnapshot(checkpoint)
+      pendingCheckpoints.delete(checkpoint)
     }
   }
 
@@ -664,7 +621,7 @@ export function simulateTimeline(
     if (!build || !computed || !ch || !action) continue
 
     const startTick = Math.max(0, Math.round(step.startTick))
-    recordActionEndsThrough(startTick)
+    recordCheckpointsThrough(startTick)
     advanceWithResources(startTick)
 
     const durationTicks = getEffectiveDurationTicks(action, formulaConfig, step.durationTicksOverride)
@@ -698,7 +655,7 @@ export function simulateTimeline(
         stunBefore: Math.round(stunBefore), stunAfter: Math.round(stunBefore),
         warnings: [resourceWarning], weaponResourceBlocked: true, activeBuffs: [],
       })
-      pendingActionEnds.add(endTick)
+      pendingCheckpoints.add(endTick)
       continue
     }
     activeSlot = step.slot
@@ -750,7 +707,8 @@ export function simulateTimeline(
     }
 
     // Trigger action start buffs & equipped reactor catalysts
-    const { reactorRefund } = triggerBuiltinBuffs(buffs, buffSpans, startTick, endTick, step.slot, build, action, teamElementSet, computed)
+    const { reactorRefund } = triggerBuiltinBuffs(buffs, (buff) => registerBuff(buff, startTick), startTick, endTick, step.slot, build, action, teamElementSet, computed)
+    if (!stepWarnings.length) motiveBuffs.onCast(step.slot, action, startTick)
     if (reactorRefund > 0) {
       reactorEnergy = clamp(reactorEnergy + reactorRefund, 0, REACTOR_MAX)
     }
@@ -797,9 +755,8 @@ export function simulateTimeline(
       catalystMods.reactorGainOnHit > 0 && action.element === '燃烧' ? catalystMods.reactorGainOnHit : 0
     reactorEnergy = clamp(reactorEnergy + action.reactorGain + extraCatalystReactor, 0, REACTOR_MAX)
 
-    if (action.skillType === 'SelfSkill' && action.isComboStarter) motiveCharge.onSkill(step.slot, startTick)
     if (action.ultGain > 0) {
-      const selfGain = action.ultGain * (liveStats.ultChargeEff + motiveCharge.at(step.slot, startTick))
+      const selfGain = action.ultGain * liveStats.ultChargeEff
       slotUlt[step.slot] = clamp(slotUlt[step.slot] + selfGain, 0, slotUltMax[step.slot])
       if (formulaConfig.offFieldUltShareRatio > 0) {
         // 《白银之城数据机制导论》(2026/12/06) §4.2.3：
@@ -864,6 +821,12 @@ export function simulateTimeline(
       }
     }
 
+    if (!stepWarnings.length) {
+      motiveBuffs.afterCast(step.slot, action, startTick)
+      if (hitDamage > 0) motiveBuffs.onHit(step.slot, action, startTick)
+      if (triggeredResonance) motiveBuffs.onResonance(step.slot, startTick)
+    }
+
     for (const msg of stepWarnings) {
       warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${msg}` })
     }
@@ -898,11 +861,12 @@ export function simulateTimeline(
     })
 
     recordSnapshot(startTick)
-    pendingActionEnds.add(endTick)
+    pendingCheckpoints.add(endTick)
   }
-  recordActionEndsThrough(lastEndTick)
+  recordCheckpointsThrough(lastEndTick)
   if (minimumEndTick > lastEndTick) {
     lastEndTick = minimumEndTick
+    recordCheckpointsThrough(lastEndTick)
     advanceWithResources(lastEndTick)
     recordSnapshot(lastEndTick)
   }

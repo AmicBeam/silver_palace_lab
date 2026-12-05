@@ -7,6 +7,7 @@ import {
   REACTOR_PIP_COST,
 } from './catalog'
 import { clamp } from './fixed'
+import { isMotiveSkillCast } from './motiveBuffs'
 import { computeTeamStats } from './stats'
 import { getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
@@ -631,7 +632,7 @@ export function simulateStrategy(
 
       reactorEnergy = clamp(reactorEnergy + act.reactorGain, 0, REACTOR_MAX)
       const computed = members.get(pickedRule.slot)
-      if (act.skillType === 'SelfSkill' && act.isComboStarter) motiveCharge.onSkill(pickedRule.slot, curTick)
+      if (isMotiveSkillCast(act)) motiveCharge.onSkill(pickedRule.slot, curTick)
       if (act.ultGain > 0 && computed) {
         slotUlt[pickedRule.slot] = clamp(
           slotUlt[pickedRule.slot] + act.ultGain * (computed.stats.ultChargeEff + motiveCharge.at(pickedRule.slot, curTick)),
