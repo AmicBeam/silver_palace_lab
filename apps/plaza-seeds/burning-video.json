@@ -1,7 +1,7 @@
 {
   "id": "seed_cbt2_burning_video",
   "title": "二测燃烧队 v2.75 · 视频参考轴",
-  "description": "按片头字幕首推配装。雾宁用莫戈街惨案与火与烬，厄什栗用灰姑娘与火与烬，阿芙用怒海白影与城市的螺丝，红蔷薇用红舞鞋与比银河更早的光。动机按字幕，行装按 Lv.80 五星，启示按研读 3/3/3。红蔷薇用暴伤附记补足字幕的 150% 套装门槛。以强化射击开全队暴伤，按视频手法延伸至首轮回韧结束。",
+  "description": "按片头字幕首推配装。雾宁用莫戈街惨案与火与烬，厄什栗用灰姑娘与火与烬，阿芙用怒海白影与城市的螺丝，红蔷薇用红舞鞋与比银河更早的光。动机按字幕，角色与装备均按 Lv.60，行装为五星，启示按研读 3/3/3。红蔷薇用暴伤附记补足字幕的 150% 套装门槛。以强化射击开全队暴伤，按视频手法延伸至首轮回韧结束。",
   "authorName": "视频手法整理",
   "tags": [
     "燃烧队",
@@ -14,7 +14,7 @@
     {
       "slot": 0,
       "characterId": "1001",
-      "level": 80,
+      "level": 60,
       "constellation": 0,
       "skillLevels": {
         "basic": 10,
@@ -35,16 +35,16 @@
       "catalystIds": [],
       "enableTalents": true,
       "gearIds": [
-        "71805131",
-        "71805132",
-        "71805133",
-        "71805134"
+        "71605131",
+        "71605132",
+        "71605133",
+        "71605134"
       ]
     },
     {
       "slot": 1,
       "characterId": "1501",
-      "level": 80,
+      "level": 60,
       "constellation": 0,
       "skillLevels": {
         "basic": 10,
@@ -65,16 +65,16 @@
       "catalystIds": [],
       "enableTalents": true,
       "gearIds": [
-        "71805131",
-        "71805132",
-        "71805133",
-        "71805134"
+        "71605131",
+        "71605132",
+        "71605133",
+        "71605134"
       ]
     },
     {
       "slot": 2,
       "characterId": "1004",
-      "level": 80,
+      "level": 60,
       "constellation": 0,
       "skillLevels": {
         "basic": 10,
@@ -95,16 +95,16 @@
       "catalystIds": [],
       "enableTalents": true,
       "gearIds": [
-        "71805061",
-        "71805062",
-        "71805063",
-        "71805064"
+        "71605061",
+        "71605062",
+        "71605063",
+        "71605064"
       ]
     },
     {
       "slot": 3,
       "characterId": "1504",
-      "level": 80,
+      "level": 60,
       "constellation": 0,
       "skillLevels": {
         "basic": 10,
@@ -125,10 +125,10 @@
       "catalystIds": [],
       "enableTalents": true,
       "gearIds": [
-        "71805041",
-        "71805042",
-        "71805043",
-        "71805044"
+        "71605041",
+        "71605042",
+        "71605043",
+        "71605044"
       ],
       "revelationAffixId": "4"
     }
@@ -676,18 +676,18 @@
   "phaseTransition": false,
   "goldCost": 6,
   "maxConstellation": 0,
-  "dps": 9238,
-  "totalDamage": 1092838,
-  "directDamage": 956553,
-  "resonanceDamage": 136285,
-  "stunWindowDamage": 151322,
-  "totalSeconds": 118.3,
+  "dps": 5913,
+  "totalDamage": 705966,
+  "directDamage": 604771,
+  "resonanceDamage": 101195,
+  "stunWindowDamage": 97655,
+  "totalSeconds": 119.4,
   "stunCount": 1,
   "resonanceCount": 10,
   "slotShare": {
-    "0": 43.6,
-    "1": 48.9,
-    "2": 6.1,
+    "0": 44,
+    "1": 48,
+    "2": 6.6,
     "3": 1.4
   },
   "likeCount": 0,

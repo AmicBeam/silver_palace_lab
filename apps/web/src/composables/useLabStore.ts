@@ -609,6 +609,10 @@ export function useLabStore() {
     }
     await storage.savePlan(plan)
     savedPlans.value = await storage.loadPlans()
+    if (planTitle.value === title && planNote.value.trim() === note) {
+      planTitle.value = plan.title
+      planNote.value = plan.note
+    }
   }
 
   function loadSavedPlan(plan: SavedRotationPlan) {

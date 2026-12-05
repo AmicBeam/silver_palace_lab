@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
-  ACTION_MAP, CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REVELATION_MAP, SUIT_MAP,
-  computeTeamInvestmentCost, getDefaultEnemy, getEquippedGear, getRevelationAffix, simulateTimeline,
+  CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, SUIT_MAP,
+  computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, simulateTimeline,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import RotationPresentation from './RotationPresentation.vue'
+import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 import {
   fetchPlazaRotations, filterAndSortPlazaItems, getLikedPlazaIds, getLocalPlazaRotations, likePlazaRotation,
@@ -41,8 +43,6 @@ const filterElement = ref('')
 const filterMaxGold = ref(TOTAL_GOLD_LIMIT)
 const filterLimitedGold = ref(BANNER_GOLD_LIMIT)
 const filterStandardGold = ref(BANNER_GOLD_LIMIT)
-const filterMaxConst = ref(6)
-const filterMinDps = ref(0)
 const filterPhaseOnly = ref(false)
 const filterQuery = ref('')
 const sortBy = ref<'dps' | 'likes' | 'imports' | 'newest'>('dps')
@@ -80,30 +80,26 @@ const sourceCards = computed(() => {
   if (activeSource.value === 'plaza') return publicCards.value
   return [...publicCards.value, ...localCards.value]
 })
-const dpsSliderMax = computed(() => Math.max(100, Math.ceil(Math.max(0, ...sourceCards.value.map((item) => item.dps)) / 100) * 100))
 const items = computed(() => filterAndSortPlazaItems(sourceCards.value, {
   charIds: selectedCharIds.value,
   enemyId: filterEnemyId.value,
   element: filterElement.value,
-  maxConst: filterMaxConst.value < 6 ? filterMaxConst.value : undefined,
   phaseOnly: filterPhaseOnly.value,
   q: filterQuery.value,
   sort: sortBy.value,
 }).filter((item) =>
   (filterMaxGold.value === TOTAL_GOLD_LIMIT || item.goldCost <= filterMaxGold.value) &&
   (filterLimitedGold.value === BANNER_GOLD_LIMIT || item.limitedGold <= filterLimitedGold.value) &&
-  (filterStandardGold.value === BANNER_GOLD_LIMIT || item.standardGold <= filterStandardGold.value) &&
-  item.dps >= filterMinDps.value,
+  (filterStandardGold.value === BANNER_GOLD_LIMIT || item.standardGold <= filterStandardGold.value),
 ))
 const maxDps = computed(() => Math.max(1, ...items.value.map((item) => item.dps)))
-const detailActions = computed(() => {
-  if (!selected.value) return []
-  const { steps, team } = selected.value
-  return [...steps].sort((a, b) => a.startTick - b.startTick).map((step) => ({
-    ...step,
-    character: resolveDisplayChar(team.find((member) => member.slot === step.slot)?.characterId ?? null)?.name ?? '—',
-    name: ACTION_MAP.get(step.actionId)?.name ?? '未知解包动作',
-  }))
+const detailPresentation = computed(() => {
+  const item = selected.value
+  if (!item) return null
+  const enemy = ENEMY_MAP.get(item.enemyId) ?? getDefaultEnemy()
+  const sim = simulateTimeline(item.team, item.steps, enemy, store.formulaConfig.value, Math.round(item.totalSeconds * 10))
+  const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
+  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps) }
 })
 
 async function loadPlaza() {
@@ -131,8 +127,6 @@ function resetFilters() {
   filterMaxGold.value = TOTAL_GOLD_LIMIT
   filterLimitedGold.value = BANNER_GOLD_LIMIT
   filterStandardGold.value = BANNER_GOLD_LIMIT
-  filterMaxConst.value = 6
-  filterMinDps.value = 0
   filterPhaseOnly.value = false
   filterQuery.value = ''
   sortBy.value = 'dps'
@@ -159,7 +153,6 @@ async function handleLike(item: RotationCard) {
 }
 
 watch(() => store.plazaRefreshVersion.value, loadPlaza)
-watch(dpsSliderMax, (limit) => { filterMinDps.value = Math.min(filterMinDps.value, limit) })
 onMounted(loadPlaza)
 </script>
 
@@ -257,14 +250,6 @@ onMounted(loadPlaza)
         <label class="plaza-range" title="按常驻五星角色及本性计算">
           <span>常驻金上限 <strong>{{ filterStandardGold === BANNER_GOLD_LIMIT ? '不限' : filterStandardGold }}</strong></span>
           <input v-model.number="filterStandardGold" type="range" min="0" :max="BANNER_GOLD_LIMIT" aria-label="常驻金上限" />
-        </label>
-        <label class="plaza-range">
-          <span>最高本性 <strong>{{ filterMaxConst === 6 ? '不限' : filterMaxConst + ' 阶' }}</strong></span>
-          <input v-model.number="filterMaxConst" type="range" min="0" max="6" aria-label="最高本性" />
-        </label>
-        <label class="plaza-range">
-          <span>最低 DPS <strong>{{ filterMinDps === 0 ? '不限' : filterMinDps.toLocaleString() }}</strong></span>
-          <input v-model.number="filterMinDps" type="range" min="0" :max="dpsSliderMax" step="100" aria-label="最低 DPS" />
         </label>
       </div>
       <div class="plaza-filter-footer">
@@ -417,35 +402,13 @@ onMounted(loadPlaza)
           <div><dt>晕眩期伤害</dt><dd>{{ selected.stunWindowDamage.toLocaleString() }}</dd></div>
           <div><dt>限定金 / 常驻金</dt><dd>{{ selected.limitedGold }} / {{ selected.standardGold }}</dd></div>
         </dl>
-        <section>
-          <h3>阵容与配装</h3>
-          <div class="pz-team-grid">
-            <article v-for="member in selected.team.filter((entry) => entry.characterId)" :key="member.slot" class="detail-member">
-              <img :src="resolveDisplayChar(member.characterId)?.avatarUrl" alt="" />
-              <div>
-                <strong>{{ resolveDisplayChar(member.characterId)?.name }}</strong>
-                <span class="muted">本性 {{ member.constellation }} · 伤害占比 {{ selected.slotShare[member.slot] ?? 0 }}%</span>
-                <span>{{ member.motiveId ? MOTIVE_MAP.get(member.motiveId)?.name : '无动机' }}<template v-if="member.motiveId"> · {{ member.motiveRefinement }} 阶</template></span>
-                <span v-for="item in getEquippedGear(member)" :key="item.id">{{ item.name }} · Lv.{{ item.level }} · {{ item.rarity }}★</span>
-                <span v-if="member.revelationId">{{ REVELATION_MAP.get(member.revelationId)?.name }}</span>
-                <span v-if="getRevelationAffix(member)">{{ getRevelationAffix(member)?.description }}</span>
-              </div>
-            </article>
-          </div>
-        </section>
-        <section>
-          <h3>动作顺序 <small class="muted">{{ detailActions.length }} 个</small></h3>
-          <div class="detail-action-table">
-            <table class="data-table">
-              <thead><tr><th>时间</th><th>角色</th><th>动作</th></tr></thead>
-              <tbody>
-                <tr v-for="action in detailActions" :key="action.id">
-                  <td>{{ (action.startTick / 10).toFixed(1) }}s</td><td>{{ action.character }}</td><td>{{ action.name }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <RotationPresentation
+          v-if="detailPresentation"
+          :squad-cards="detailPresentation.cards"
+          :groups="detailPresentation.groups"
+          :total-seconds="selected.totalSeconds"
+          :action-count="selected.steps.length"
+        />
         <footer class="detail-footer">
           <button type="button" class="btn btn-primary" @click="openOnTimeline(selected)">
             {{ selected.source === 'local' ? '打开时间轴' : '导入排轴' }}
@@ -804,7 +767,7 @@ onMounted(loadPlaza)
   z-index: 2;
 }
 .plaza-detail {
-  width: min(920px, calc(100vw - 24px));
+  width: min(1100px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   padding: 0;
   overflow: auto;
@@ -848,36 +811,6 @@ onMounted(loadPlaza)
   margin: 2px 0 0;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-}
-.detail-member {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-}
-.detail-member img {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.detail-member span {
-  display: block;
-  font-size: 11px;
-}
-.detail-action-table {
-  max-height: 270px;
-  overflow: auto;
-}
-.detail-action-table .data-table {
-  width: 100%;
-}
-.detail-action-table th {
-  position: sticky;
-  top: 0;
-  background: var(--bg-subtle);
 }
 .detail-footer {
   display: flex;

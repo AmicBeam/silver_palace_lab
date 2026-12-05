@@ -1,18 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import {
-  CATALYST_MAP,
-  CHARACTER_MAP,
-  MOTIVE_MAP,
-  REVELATION_MAP,
-  formatGearAttribute,
-  getEquippedGear,
-  SUIT_MAP,
-  computeTeamCatalystPower,
-  computeTeamInvestmentCost,
-} from '@sp-lab/engine'
-import type { TeamMemberBuild } from '@sp-lab/engine'
+import { computeTeamCatalystPower, computeTeamInvestmentCost } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import RotationPresentation from './RotationPresentation.vue'
+import { buildCompactRotationGroups, buildSquadCards, SKILL_COLORS } from './rotationPresentation'
+import type { CompactGroup } from './rotationPresentation'
 
 defineProps<{
   open: boolean
@@ -27,91 +19,14 @@ const store = useLabStore()
 const exporting = ref(false)
 const copiedText = ref(false)
 
-const SLOT_PALETTE = [
-  { bg: '#2563eb', soft: 'rgba(37,99,235,0.14)', text: '#1d4ed8' },
-  { bg: '#dc2626', soft: 'rgba(220,38,38,0.14)', text: '#b91c1c' },
-  { bg: '#059669', soft: 'rgba(5,150,105,0.14)', text: '#047857' },
-  { bg: '#9333ea', soft: 'rgba(147,51,234,0.14)', text: '#7e22ce' },
-]
-
-const SKILL_COLORS: Record<string, string> = {
-  Ultimate: '#dc2626',
-  Execution: '#b45309',
-  ChainSkill: '#ea580c',
-  SelfSkill: '#0d9488',
-  ChargeAttack: '#6366f1',
-  BasicAttack: '#3b82f6',
-  AssistantAttack: '#64748b',
-}
-
-function getGearSummary(member: TeamMemberBuild) {
-  return getEquippedGear(member).map((piece) => ({
-    ...piece,
-    attributes: piece.sub.map(formatGearAttribute),
-  }))
-}
-
 const invCost = computed(() => computeTeamInvestmentCost(store.team.value))
 const teamCatalystPower = computed(() => computeTeamCatalystPower(store.team.value))
-
 const squadCards = computed(() =>
-  store.team.value.map((m) => {
-    const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) ?? null : null
-    const stats = store.teamStats.value.members.get(m.slot) ?? null
-    const motive = m.motiveId ? MOTIVE_MAP.get(m.motiveId) ?? null : null
-    const suit = m.suitId ? SUIT_MAP.get(m.suitId) ?? null : null
-    const rev = m.revelationId ? REVELATION_MAP.get(m.revelationId) ?? null : null
-    const catalysts = (m.catalystIds ?? []).map((id) => CATALYST_MAP.get(id)).filter((x): x is NonNullable<typeof x> => Boolean(x))
-    const pieces = getGearSummary(m)
-    const share = store.timelineResult.value.slotShare[m.slot] ?? 0
-    const pal = SLOT_PALETTE[m.slot % SLOT_PALETTE.length]
-    return { member: m, ch, stats, motive, suit, rev, catalysts, pieces, share, pal }
-  }),
+  buildSquadCards(store.team.value, store.teamStats.value.members, store.timelineResult.value.slotShare),
 )
-
-// Compact color-coded rotation shorthand groups (minimized area, maximum clarity!)
-interface CompactGroup {
-  slot: number
-  charShort: string
-  charName: string
-  color: string
-  softBg: string
-  actions: Array<{
-    short: string
-    skillType: string
-    stunned: boolean
-    hasRes: boolean
-  }>
-}
-
-const compactRotationGroups = computed<CompactGroup[]>(() => {
-  const groups: CompactGroup[] = []
-  for (const ev of store.timelineResult.value.events) {
-    const ch = CHARACTER_MAP.get(ev.characterId)
-    const charShort = (ch?.name ?? `位${ev.slot + 1}`).slice(0, 1)
-    const pal = SLOT_PALETTE[ev.slot % SLOT_PALETTE.length]
-    const last = groups[groups.length - 1]
-    const actItem = {
-      short: ev.shortName,
-      skillType: ev.skillType,
-      stunned: ev.isStunnedHit,
-      hasRes: Boolean(ev.triggeredResonance),
-    }
-    if (last && last.slot === ev.slot && last.actions.length < 6) {
-      last.actions.push(actItem)
-    } else {
-      groups.push({
-        slot: ev.slot,
-        charShort,
-        charName: ch?.name ?? `位${ev.slot + 1}`,
-        color: pal.bg,
-        softBg: pal.soft,
-        actions: [actItem],
-      })
-    }
-  }
-  return groups
-})
+const compactRotationGroups = computed(() =>
+  buildCompactRotationGroups(store.timelineResult.value.events, squadCards.value, store.steps.value),
+)
 
 const shorthandRotationText = computed(() => {
   const segs = compactRotationGroups.value.map(
@@ -221,6 +136,9 @@ async function downloadPng() {
       if (c.motive?.iconUrl) urls.add(c.motive.iconUrl)
       if (c.suit?.iconUrl) urls.add(c.suit.iconUrl)
       if (c.rev?.iconUrl) urls.add(c.rev.iconUrl)
+      for (const catalyst of c.catalysts) {
+        if (catalyst.iconUrl) urls.add(catalyst.iconUrl)
+      }
     }
     await Promise.all(
       Array.from(urls).map(async (u) => {
@@ -374,7 +292,7 @@ async function downloadPng() {
         {
           kind: '动机',
           name: c.motive?.name ?? '无动机',
-          sub: c.motive ? `${c.motive.rarity}★ · 共感${c.member.motiveRefinement}` : '—',
+          sub: c.motive ? `Lv.${c.member.level} · 共感${c.member.motiveRefinement}` : '—',
           url: c.motive?.iconUrl,
           fb: '#1e293b',
         },
@@ -388,7 +306,7 @@ async function downloadPng() {
         {
           kind: '启示',
           name: c.rev?.name ?? '无启示',
-          sub: c.rev ? `研读 ${c.member.revelationStudyLevels.join('/')}` : '—',
+          sub: c.rev ? `Lv.${c.rev.level} · 研读 ${c.member.revelationStudyLevels.join('/')}` : '—',
           url: c.rev?.iconUrl,
           fb: '#4338ca',
         },
@@ -412,17 +330,26 @@ async function downloadPng() {
         ctx.fillText(shortName, ex + 59, eqY + 38)
         ctx.fillStyle = textMuted
         ctx.font = `600 10.5px ${fontFamily}`
-        ctx.fillText(eq.sub, ex + 59, eqY + 54)
+        ctx.fillText(eq.sub, ex + 59, eqY + 54, eqW - 66)
       })
 
       // Reactor Catalysts Strip
       const catY = eqY + 72
       ctx.fillStyle = textMuted
       ctx.font = `600 11px ${fontFamily}`
-      const catNames = c.catalysts.length
-        ? c.catalysts.map((k) => `${k.name}(${k.element})`).join(' · ')
-        : '未装配催化剂'
-      ctx.fillText(`⚗️ 反应釜催化剂：${catNames}`, cx0 + 16, catY + 13)
+      const catalystLabel = c.catalysts.length ? '反应釜催化剂' : '反应釜催化剂 · 未装配'
+      ctx.fillText(catalystLabel, cx0 + 16, catY + 15)
+      let catalystX = cx0 + 24 + ctx.measureText(catalystLabel).width
+      for (const catalyst of c.catalysts) {
+        const icon = catalyst.iconUrl ? imgCache.get(catalyst.iconUrl) : null
+        if (icon) {
+          ctx.drawImage(icon, catalystX, catY + 1, 18, 18)
+          catalystX += 22
+        }
+        const name = `${catalyst.name}(${catalyst.element})`
+        ctx.fillText(name, catalystX, catY + 15)
+        catalystX += ctx.measureText(name).width + 14
+      }
 
       c.pieces.forEach((piece, index) => {
         const x = cx0 + 16
@@ -435,6 +362,11 @@ async function downloadPng() {
         ctx.font = `600 10px ${fontFamily}`
         ctx.fillText(piece.attributes.map((stat) => `${stat.label} ${stat.valueText}`).join(' · '), cx0 + cardW * 0.46, y, cardW * 0.54 - 16)
       })
+      if (c.affix) {
+        ctx.fillStyle = textMuted
+        ctx.font = `600 11px ${fontFamily}`
+        ctx.fillText(`附记 ${c.affix.description}`, cx0 + 16, catY + 34 + c.pieces.length * 19, cardW - 32)
+      }
     })
 
     // 3. Compact Color-Coded Shorthand Rotation Box
@@ -566,121 +498,12 @@ async function downloadPng() {
           </div>
         </div>
 
-        <!-- 4 Characters 2x2 Grid with Equipment Textures -->
-        <div class="pv-squad-grid">
-          <div
-            v-for="c in squadCards"
-            :key="c.member.slot"
-            class="pv-member-card"
-            :style="{ borderColor: c.ch ? c.pal.bg : undefined }"
-          >
-            <template v-if="c.ch && c.stats">
-              <div class="pvm-head">
-                <img :src="c.ch.avatarUrl" class="pvm-avatar" alt="" />
-                <div style="flex: 1; min-width: 0">
-                  <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap">
-                    <strong>{{ c.ch.name }}</strong>
-                    <img v-if="c.ch.elementIconUrl" :src="c.ch.elementIconUrl" class="pvm-mini-ic" alt="" />
-                    <img v-if="c.ch.professionIconUrl" :src="c.ch.professionIconUrl" class="pvm-mini-ic" alt="" />
-                    <span class="pill" style="font-size: 10px">本性 {{ c.member.constellation }}</span>
-                    <span class="muted" style="font-size: 11px">占比 {{ c.share }}%</span>
-                  </div>
-                  <div class="muted" style="font-size: 11px; margin-top: 2px">
-                    攻 {{ c.stats.displayPanel.atk.toLocaleString() }} · 暴
-                    {{ (c.stats.stats.critRate * 100).toFixed(1) }}% /
-                    {{ (c.stats.stats.critDmg * 100).toFixed(0) }}% · 振幅
-                    {{ (c.stats.stats.ampRate * 100).toFixed(0) }}%
-                  </div>
-                </div>
-
-              </div>
-
-              <!-- 3 Equipment Textures (动机 / 演绎 / 启示) -->
-              <div class="pvm-eq-row">
-                <div class="pvm-eq-tile">
-                  <img v-if="c.motive?.iconUrl" :src="c.motive.iconUrl" class="pvm-eq-icon" alt="" />
-                  <div v-else class="pvm-eq-icon pvm-eq-empty">动</div>
-                  <div class="pvm-eq-info">
-                    <span class="muted">动机</span>
-                    <strong>{{ c.motive?.name ?? '无' }}</strong>
-                    <span class="muted" v-if="c.motive">{{ c.motive.rarity }}★ 共感{{ c.member.motiveRefinement }}</span>
-                  </div>
-                </div>
-                <div class="pvm-eq-tile">
-                  <img v-if="c.suit?.iconUrl" :src="c.suit.iconUrl" class="pvm-eq-icon" alt="" />
-                  <div v-else class="pvm-eq-icon pvm-eq-empty">演</div>
-                  <div class="pvm-eq-info">
-                    <span class="muted">演绎</span>
-                    <strong>{{ c.suit?.name ?? '无' }}</strong>
-                    <span class="muted" v-if="c.pieces.length">{{ c.pieces.length }} 件</span>
-                  </div>
-                </div>
-                <div class="pvm-eq-tile">
-                  <img v-if="c.rev?.iconUrl" :src="c.rev.iconUrl" class="pvm-eq-icon" alt="" />
-                  <div v-else class="pvm-eq-icon pvm-eq-empty">启</div>
-                  <div class="pvm-eq-info">
-                    <span class="muted">启示</span>
-                    <strong>{{ c.rev?.name ?? '无' }}</strong>
-                    <span class="muted" v-if="c.rev">研读 {{ c.member.revelationStudyLevels.join('/') }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Catalysts -->
-              <div class="pvm-cat-row">
-                <span class="muted">⚗️ 反应釜：</span>
-                <span v-if="c.catalysts.length === 0" class="muted">未装配</span>
-                <span v-for="cat in c.catalysts" :key="cat.id" class="pill" style="font-size: 10px">
-                  {{ cat.name }}({{ cat.element }})
-                </span>
-              </div>
-
-              <div v-if="c.pieces.length" class="pvm-sub-grid">
-                <div v-for="piece in c.pieces" :key="piece.id" class="pvm-sub-chip">
-                  <div>
-                    <div class="pvm-sub-name">{{ piece.name }} · Lv.{{ piece.level }} · {{ piece.rarity }}★</div>
-                    <div class="muted" style="font-size: 10px">
-                      {{ piece.attributes.map((stat) => stat.label + ' ' + stat.valueText).join(' · ') }}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </template>
-            <div v-else class="muted" style="padding: 20px; text-align: center">
-              位置 {{ c.member.slot + 1 }}（未编入角色）
-            </div>
-          </div>
-        </div>
-
-        <!-- Compact Color-Coded Shorthand Rotation -->
-        <div class="pv-block">
-          <div class="pv-block-head">
-            <strong>紧凑彩色简写手法（轴长 {{ store.timelineResult.value.totalSeconds }}s · 共 {{ store.timelineResult.value.events.length }} 步）</strong>
-            <span class="muted" style="font-size: 11px">
-              色块=角色 · 红=绝技 · 橙=奇袭 · 金边=晕眩易伤 · ⚡=触发谐振
-            </span>
-          </div>
-          <div class="compact-rot-flow">
-            <div
-              v-for="(g, idx) in compactRotationGroups"
-              :key="idx"
-              class="rot-group-chip"
-              :class="{ 'is-stun': g.actions.some((a) => a.stunned) }"
-              :style="{ background: g.softBg, borderColor: g.actions.some((a) => a.stunned) ? '#d97706' : g.color }"
-              :title="`${g.charName}: ${g.actions.map((a) => a.short).join(' → ')}`"
-            >
-              <span class="rot-char-tag" :style="{ background: g.color }">{{ g.charShort }}</span>
-              <span class="rot-act-seq">
-                <template v-for="(a, ai) in g.actions" :key="ai">
-                  <span :style="{ color: SKILL_COLORS[a.skillType] ?? 'inherit', fontWeight: 700 }">
-                    {{ a.short }}<template v-if="a.hasRes">⚡</template>
-                  </span>
-                  <span v-if="ai < g.actions.length - 1" class="muted">·</span>
-                </template>
-              </span>
-            </div>
-          </div>
-        </div>
+        <RotationPresentation
+          :squad-cards="squadCards"
+          :groups="compactRotationGroups"
+          :total-seconds="store.timelineResult.value.totalSeconds"
+          :action-count="store.timelineResult.value.events.length"
+        />
       </div>
     </div>
   </div>
@@ -736,164 +559,5 @@ async function downloadPng() {
 }
 .pv-kpi strong {
   font-size: 14px;
-}
-.pv-squad-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-@media (max-width: 860px) {
-  .pv-squad-grid {
-    grid-template-columns: 1fr;
-  }
-}
-.pv-member-card {
-  padding: 11px 12px;
-  border-radius: 11px;
-  background: var(--bg-surface);
-  border: 1.5px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.pvm-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.pvm-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 999px;
-  object-fit: cover;
-  border: 2px solid var(--border-subtle);
-  flex-shrink: 0;
-}
-.pvm-mini-ic {
-  width: 16px;
-  height: 16px;
-  border-radius: 3px;
-  background: rgba(15, 23, 42, 0.8);
-  padding: 1.5px;
-  object-fit: contain;
-}
-.pvm-eq-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.pvm-eq-tile {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 6px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  min-width: 0;
-}
-.pvm-eq-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 7px;
-  object-fit: cover;
-  background: #141a26;
-  border: 1px solid var(--border-subtle);
-  flex-shrink: 0;
-}
-.pvm-eq-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-.pvm-eq-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 10.5px;
-  line-height: 1.25;
-}
-.pvm-eq-info strong {
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pvm-cat-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  font-size: 11px;
-}
-.pvm-sub-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-}
-.pvm-sub-chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 4px 7px;
-  border-radius: 6px;
-  background: var(--bg-subtle);
-}
-.pvm-sub-name {
-  font-size: 11px;
-  font-weight: 700;
-}
-.pv-block {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-}
-.pv-block-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-  font-size: 13px;
-}
-.compact-rot-flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.rot-group-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 7px 2px 3px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  font-size: 12px;
-}
-.rot-group-chip.is-stun {
-  border-width: 1.5px;
-  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.25);
-}
-.rot-char-tag {
-  color: #fff;
-  font-weight: 800;
-  font-size: 11px;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.rot-act-seq {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
 }
 </style>

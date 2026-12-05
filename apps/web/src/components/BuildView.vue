@@ -20,6 +20,7 @@ import {
   equipGear,
   formatGearAttribute,
   getEquippedGear,
+  getMotiveBaseStats,
   getStandardSuitGear,
   SUITS,
   computeMemberCatalystPower,
@@ -101,16 +102,20 @@ const characterPickerOptions = computed<AssetPickerOption[]>(() => [
 
 const motivePickerOptions = computed<AssetPickerOption[]>(() => [
   { value: null, label: '无动机', sublabel: '不装配角色动机' },
-  ...matchingMotives.value.map((m) => ({
-    value: m.id,
-    label: m.name,
-    iconUrl: m.iconUrl,
-    rarity: m.rarity,
-    badgeIcons: [m.professionIconUrl].filter(Boolean),
-    tag: m.profession,
-    sublabel: `Lv.80 攻 ${Math.floor(m.statsLv80.atk)} · 生 ${Math.floor(m.statsLv80.hp)}`,
-    meta: m.refinements[0]?.desc ?? '',
-  })),
+  ...matchingMotives.value.map((m) => {
+    const level = currentMember.value?.level ?? 80
+    const { atk, hp } = getMotiveBaseStats(m, level)
+    return {
+      value: m.id,
+      label: m.name,
+      iconUrl: m.iconUrl,
+      rarity: m.rarity,
+      badgeIcons: [m.professionIconUrl].filter(Boolean),
+      tag: m.profession,
+      sublabel: `Lv.${level} 攻 ${Math.floor(atk)} · 生 ${Math.floor(hp)}`,
+      meta: m.refinements[0]?.desc ?? '',
+    }
+  }),
 ])
 
 const suitPickerOptions = computed<AssetPickerOption[]>(() => [

@@ -5,9 +5,9 @@ import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
 
-const title = store.planTitle
+const title = ref('')
 const authorName = ref('匿名侦探')
-const description = store.planNote
+const description = ref('')
 const selectedTags = ref<string[]>([])
 const submitting = ref(false)
 const errorMsg = ref('')
@@ -23,6 +23,8 @@ watch(
     if (!isOpen) return
     errorMsg.value = ''
     successMsg.value = ''
+    title.value = store.planTitle.value
+    description.value = store.planNote.value
     if (!title.value.trim()) {
       const names = store.team.value
         .map((m) => (m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : null))
@@ -57,13 +59,16 @@ async function handlePublish() {
     return
   }
   submitting.value = true
+  const metadata = {
+    title: title.value.trim(),
+    description: description.value.trim(),
+    authorName: authorName.value.trim() || '匿名侦探',
+    tags: [...selectedTags.value],
+  }
   try {
-    const { backendMode } = await store.publishCurrentToPlaza({
-      title: title.value.trim(),
-      description: description.value.trim(),
-      authorName: authorName.value.trim() || '匿名侦探',
-      tags: selectedTags.value,
-    })
+    const { backendMode } = await store.publishCurrentToPlaza(metadata)
+    store.planTitle.value = metadata.title
+    store.planNote.value = metadata.description
     successMsg.value =
       backendMode === 'sqlite'
         ? '已上传到轴广场'
@@ -126,7 +131,7 @@ async function handlePublish() {
         </label>
 
         <label>
-          <span class="field-label">打法与要点说明</span>
+          <span class="field-label">简介</span>
           <textarea
             v-model="description"
             class="field-input"

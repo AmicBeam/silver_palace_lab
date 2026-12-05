@@ -10,7 +10,7 @@ import {
 } from './catalog'
 import { trunc4 } from './fixed'
 import { getEquippedGear } from './gear'
-import type { ElementType, EnemyDef, StatMap, TeamMemberBuild } from './types'
+import type { ElementType, EnemyDef, MotiveDef, StatMap, TeamMemberBuild } from './types'
 
 /**
  * Exact Lv.1~80 growth ratio lookup matching 《白银之城数据机制导论》§1.3.
@@ -47,6 +47,12 @@ function interpAnchors(level: number, anchors: number[][]): number[] {
     }
   }
   return anchors[anchors.length - 1].slice(1)
+}
+
+export function getMotiveBaseStats(motive: MotiveDef, level: number): { hp: number; atk: number } {
+  if (level === 80) return motive.statsLv80
+  const [hpGrowth, atkGrowth] = interpAnchors(level, MOTIVE_GROWTH_ANCHORS)
+  return { hp: trunc4(motive.rawBase.hp * hpGrowth), atk: trunc4(motive.rawBase.atk * atkGrowth) }
 }
 
 export function createZeroElemMap(): Record<ElementType, number> {
@@ -189,12 +195,10 @@ export function computeTeamStats(
     const charBaseDef = member.level === 80 ? ch.statsLv80.def : trunc4(ch.rawBase.def * defG)
 
     const motive = member.motiveId ? MOTIVE_MAP.get(member.motiveId) : null
-    const [mHpG, mAtkG] = interpAnchors(member.level, MOTIVE_GROWTH_ANCHORS)
-    const motiveBaseHp = motive ? (member.level === 80 ? motive.statsLv80.hp : trunc4(motive.rawBase.hp * mHpG)) : 0
-    const motiveBaseAtk = motive ? (member.level === 80 ? motive.statsLv80.atk : trunc4(motive.rawBase.atk * mAtkG)) : 0
+    const motiveBase = motive ? getMotiveBaseStats(motive, member.level) : null
 
-    const baseHp = trunc4(charBaseHp + motiveBaseHp)
-    const baseAtk = trunc4(charBaseAtk + motiveBaseAtk)
+    const baseHp = trunc4(charBaseHp + (motiveBase?.hp ?? 0))
+    const baseAtk = trunc4(charBaseAtk + (motiveBase?.atk ?? 0))
     const baseDef = trunc4(charBaseDef)
 
     const stats: StatMap = {

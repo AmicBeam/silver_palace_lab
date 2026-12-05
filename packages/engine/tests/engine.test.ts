@@ -11,6 +11,7 @@ import {
   MOTIVES,
   MOTIVE_MAP,
   REVELATIONS,
+  REVELATION_MAP,
   SUITS,
   calculateHitDamage,
   calculateResonanceBurst,
@@ -644,6 +645,11 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('finds a legal rotation that meets the video benchmark with the same team, equipment, enemy and time', () => {
     const team = videoReference.team as TeamMemberBuild[]
+    for (const member of team) {
+      expect(member.level).toBe(60)
+      expect(getEquippedGear(member).map(({ level }) => level)).toEqual([60, 60, 60, 60])
+      expect(REVELATION_MAP.get(member.revelationId!)?.level).toBe(60)
+    }
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
     const config = createDefaultFormulaConfig()
     const horizon = Math.round(videoReference.totalSeconds * 10)

@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onUnmounted, ref } from 'vue'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
 const saving = ref(false)
 const status = ref('')
+let dismissTimer: ReturnType<typeof setTimeout> | undefined
+
+onUnmounted(() => clearTimeout(dismissTimer))
 
 async function savePlan() {
   saving.value = true
+  clearTimeout(dismissTimer)
   status.value = ''
   try {
     await store.saveCurrentPlan(store.planTitle.value, store.planNote.value.trim())
@@ -16,6 +20,7 @@ async function savePlan() {
     status.value = error instanceof Error ? error.message : '保存失败'
   } finally {
     saving.value = false
+    dismissTimer = setTimeout(() => { status.value = '' }, 3000)
   }
 }
 </script>
@@ -25,15 +30,16 @@ async function savePlan() {
     <input v-model="store.planTitle.value" type="text" class="field-input" maxlength="60" aria-label="方案标题" placeholder="方案标题" />
     <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
     <button type="button" class="btn btn-sm" :disabled="saving" @click="savePlan">保存到本地</button>
-    <button type="button" class="btn btn-sm btn-primary" :disabled="!store.steps.value.length" @click="store.publishModalOpen.value = true">
+    <button type="button" class="btn btn-sm btn-primary" :disabled="saving || !store.steps.value.length" @click="store.publishModalOpen.value = true">
       上传到广场
     </button>
-    <span v-if="status" class="muted" role="status">{{ status }}</span>
+    <span class="save-status" :class="{ visible: status }" role="status">{{ status }}</span>
   </section>
 </template>
 
 <style scoped>
 .workspace-plan-bar {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(130px, 1fr) minmax(150px, 2fr) auto auto;
   align-items: center;
@@ -43,9 +49,23 @@ async function savePlan() {
 .workspace-plan-bar input {
   min-width: 0;
 }
-.workspace-plan-bar [role="status"] {
-  grid-column: 1 / -1;
+.save-status {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  max-width: 100%;
+  opacity: 0;
+  pointer-events: none;
   font-size: 12px;
+}
+.save-status.visible {
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+  opacity: 1;
 }
 @media (max-width: 620px) {
   .workspace-plan-bar {
