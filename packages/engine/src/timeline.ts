@@ -21,9 +21,18 @@ import type {
   RotationStep,
   StatMap,
   TeamMemberBuild,
+  TimelineBuffSpan,
   TimelineEventResult,
   TimelineResult,
 } from './types'
+
+const BUFF_LINE_COLORS = ['#2b6cb0', '#d97706', '#059669', '#9333ea', '#e11d48', '#0891b2']
+
+function pickBuffColor(id: string): string {
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
+  return BUFF_LINE_COLORS[h % BUFF_LINE_COLORS.length]
+}
 
 interface RuntimeBuff {
   id: string
@@ -66,6 +75,7 @@ function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): 
 
 function triggerBuiltinBuffs(
   buffs: RuntimeBuff[],
+  buffSpans: TimelineBuffSpan[],
   tick: number,
   slot: number,
   build: TeamMemberBuild,
@@ -78,6 +88,26 @@ function triggerBuiltinBuffs(
     const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot)
     if (idx >= 0) buffs[idx] = b
     else buffs.push(b)
+    // Merge overlapping/adjacent buff spans cleanly for NTE-style timeline buff lines
+    const existingSpan = [...buffSpans]
+      .reverse()
+      .find((sp) => sp.id === b.id && sp.sourceSlot === b.sourceSlot && sp.endTick >= b.startTick)
+    if (existingSpan) {
+      existingSpan.endTick = Math.max(existingSpan.endTick, b.endTick)
+      existingSpan.summary = b.summary
+    } else {
+      buffSpans.push({
+        id: b.id,
+        name: b.name,
+        sourceSlot: b.sourceSlot,
+        sourceName: b.sourceName,
+        targetSlot: b.targetSlot,
+        startTick: b.startTick,
+        endTick: b.endTick,
+        summary: b.summary,
+        color: pickBuffColor(`${b.id}_${b.sourceSlot}`),
+      })
+    }
   }
 
   // Character Ult / Chain / Execution built-in buffs verified from zh.json & wiki
@@ -350,12 +380,13 @@ export function simulateTimeline(
         : 1.0
   }
 
-  let reactorEnergy = REACTOR_PIP_COST // Start battle with 1 pip ready (66.67/200) for clean opener testing
+  let reactorEnergy = clamp(formulaConfig.initialReactorEnergy ?? 0, 0, REACTOR_MAX)
   let teamStamina = TEAM_STAMINA_MAX
   let enemyStun = 0
   let enemyStunnedUntilTick = -1
   const enemyResonance = createZeroElemMap()
   const buffs: RuntimeBuff[] = []
+  const buffSpans: TimelineBuffSpan[] = []
   let activeSlot = team.find((m) => m.characterId)?.slot ?? 0
 
   const events: TimelineEventResult[] = []
@@ -487,7 +518,7 @@ export function simulateTimeline(
     }
 
     // Trigger action start buffs
-    triggerBuiltinBuffs(buffs, startTick, step.slot, build, action)
+    triggerBuiltinBuffs(buffs, buffSpans, startTick, step.slot, build, action)
 
     // Compute live runtime stats
     const { stats: liveStats, activeInfos } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
@@ -637,6 +668,7 @@ export function simulateTimeline(
     slotDamage,
     slotShare,
     events,
+    buffSpans,
     snapshots,
     warnings,
   }
@@ -657,13 +689,14 @@ export interface InsertableActionItem {
   action: ActionDef
   durationTicks: number
   allowed: boolean
+  isComboFollowUp: boolean
   reason?: string
 }
 
 /**
  * Evaluate which foreground actions for `slot` are currently allowed to be inserted at `cursorTick`,
- * based on exact battle state at `cursorTick` (reactor pips, active foreground slot, ult gauge,
- * enemy stunned state, and skill cooldowns).
+ * based on exact battle state at `cursorTick` (unpacked DT_Command combo prerequisites, reactor pips,
+ * active foreground slot, ult gauge, enemy stunned state, and skill cooldowns).
  */
 export function getAllowedForegroundActionsAtTick(
   team: TeamMemberBuild[],
@@ -692,15 +725,45 @@ export function getAllowedForegroundActionsAtTick(
     }
   }
 
+  // Last foreground action before cursorTick for combo-chain gating (from DT_Command PreSkill/PreSkills)
+  const lastEvent = sim.events.length > 0 ? sim.events[sim.events.length - 1] : null
+  const prevAction = lastEvent ? ACTION_MAP.get(lastEvent.actionId) ?? null : null
+  // Combo link window: same character remained on-field and gap after previous action end <= 1.5s (15 ticks)
+  const sameSlotComboActive = Boolean(
+    lastEvent &&
+      lastEvent.slot === slot &&
+      prevAction &&
+      cursorTick - lastEvent.endTick <= 15,
+  )
+
   const validTeamCount = team.filter((m) => m.characterId).length
   const actions = Array.from(ACTION_MAP.values()).filter((a) => a.characterId === charId)
+  const skillIdToName = new Map<string, string>()
+  for (const a of actions) {
+    if (!skillIdToName.has(a.skillId)) skillIdToName.set(a.skillId, a.name)
+  }
 
   return actions.map((action) => {
     const durationTicks = getEffectiveDurationTicks(action, formulaConfig)
     let allowed = true
+    let isComboFollowUp = false
     let reason: string | undefined
 
-    if (action.skillType === 'ChainSkill') {
+    // 1. Unpacked DT_Command combo-chain prerequisite check
+    if (!action.isComboStarter && action.requiredPrevSkillIds.length > 0) {
+      if (sameSlotComboActive && prevAction && action.requiredPrevSkillIds.includes(prevAction.skillId)) {
+        isComboFollowUp = true
+      } else {
+        allowed = false
+        const reqNames = action.requiredPrevSkillIds
+          .map((sid) => skillIdToName.get(sid) ?? sid)
+          .slice(0, 3)
+        reason = `需先施放前置连段：${reqNames.join(' / ')}`
+      }
+    }
+
+    // 2. Resource / Cooldown / State gating
+    if (allowed && action.skillType === 'ChainSkill') {
       const reactor = hud?.reactorEnergy ?? 0
       if (reactor + 0.2 < REACTOR_PIP_COST) {
         allowed = false
@@ -709,7 +772,7 @@ export function getAllowedForegroundActionsAtTick(
         allowed = false
         reason = '该角色当前已在前台，需切人触发奇袭技'
       }
-    } else if (action.skillType === 'Ultimate') {
+    } else if (allowed && action.skillType === 'Ultimate') {
       const curUlt = hud?.slotUlt[slot] ?? 0
       const maxUlt = hud?.slotUltMax[slot] ?? action.ultCost
       const cdEnd = cdEndByType.Ultimate ?? 0
@@ -720,12 +783,12 @@ export function getAllowedForegroundActionsAtTick(
         allowed = false
         reason = `绝技冷却中（剩 ${((cdEnd - cursorTick) / 10).toFixed(1)}s）`
       }
-    } else if (action.requiresStunned || action.skillType === 'Execution') {
+    } else if (allowed && (action.requiresStunned || action.skillType === 'Execution')) {
       if (!hud?.enemyStunned) {
         allowed = false
         reason = `敌人未晕眩（当前破韧 ${hud?.enemyStun ?? 0}/${enemy.maxStun}）`
       }
-    } else if (action.cooldownTicks > 0) {
+    } else if (allowed && action.cooldownTicks > 0 && !isComboFollowUp) {
       const cdEnd = cdEndByType[action.skillType] ?? 0
       if (cursorTick < cdEnd) {
         allowed = false
@@ -733,7 +796,7 @@ export function getAllowedForegroundActionsAtTick(
       }
     }
 
-    return { action, durationTicks, allowed, reason }
+    return { action, durationTicks, allowed, isComboFollowUp, reason }
   })
 }
 

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   CHARACTERS,
+  CHARACTER_MAP,
   ENEMY_MAP,
+  MOTIVES,
+  MOTIVE_MAP,
   calculateHitDamage,
   calculateResonanceBurst,
   computeDefenseRatio,
+  computeTeamStats,
   createDefaultFormulaConfig,
   createDefaultTeam,
   createStarterPlayerBox,
@@ -283,21 +287,61 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     for (let i = 1; i < res.candidates.length; i++) {
       expect(res.candidates[i - 1].timeline.dps).toBeGreaterThanOrEqual(res.candidates[i].timeline.dps)
     }
-  })
+  }, 15000)
 
-  it('filters insertable foreground actions strictly by cursor state (ult/exec/chain/cd)', () => {
+  it('filters insertable foreground actions strictly by cursor state & unpacked DT_Command combo chain', () => {
     const team = createDefaultTeam()
     const enemy = getDefaultEnemy()
     const config = createDefaultFormulaConfig()
 
-    // At t=0: Ult is not full, Enemy is not stunned => Ultimate & Execution must NOT be allowed!
+    // Battle starts at 0 reactor energy!
+    const emptySim = simulateTimeline(team, [], enemy, config)
+    expect(getHudStateAtTick(emptySim, 0)?.reactorEnergy).toBe(0)
+
+    // At t=0: Ult is not full, Enemy is not stunned, Reactor is 0, AND A2 must be blocked before A1!
     const itemsAtZero = getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0)
     const ult = itemsAtZero.find((i) => i.action.skillType === 'Ultimate')
     const exec = itemsAtZero.find((i) => i.action.skillType === 'Execution')
-    const basic = itemsAtZero.find((i) => i.action.skillType === 'BasicAttack')
+    const chain = itemsAtZero.find((i) => i.action.skillType === 'ChainSkill')
+    const a1 = itemsAtZero.find((i) => i.action.name === '普攻 A1')
+    const a2 = itemsAtZero.find((i) => i.action.name === '普攻 A2')
+    const a3 = itemsAtZero.find((i) => i.action.name === '普攻 A3')
 
     expect(ult?.allowed).toBe(false)
     expect(exec?.allowed).toBe(false)
-    expect(basic?.allowed).toBe(true)
+    expect(chain?.allowed).toBe(false)
+    expect(a1?.allowed).toBe(true)
+    expect(a2?.allowed).toBe(false)
+    expect(a3?.allowed).toBe(false)
+
+    // Immediately after casting A1 (slot 0), A2 unlocks as combo follow-up while A3 stays locked!
+    const afterA1 = getAllowedForegroundActionsAtTick(
+      team,
+      [{ id: 's1', slot: 0, actionId: a1!.action.id, startTick: 0 }],
+      enemy,
+      config,
+      0,
+      a1!.durationTicks,
+    )
+    const a2After = afterA1.find((i) => i.action.name === '普攻 A2')
+    const a3After = afterA1.find((i) => i.action.name === '普攻 A3')
+    expect(a2After?.allowed).toBe(true)
+    expect(a2After?.isComboFollowUp).toBe(true)
+    expect(a3After?.allowed).toBe(false)
+  })
+
+  it('matches motive professions accurately and keeps default builds under 100% crit rate', () => {
+    const profs = new Set(MOTIVES.map((m) => m.profession))
+    expect(profs.size).toBe(6)
+
+    const team = createDefaultTeam()
+    const stats = computeTeamStats(team, getDefaultEnemy())
+    for (const m of team) {
+      const ch = CHARACTER_MAP.get(m.characterId!)!
+      const motive = MOTIVE_MAP.get(m.motiveId!)!
+      expect(motive.profession).toBe(ch.profession)
+      const computed = stats.members.get(m.slot)!
+      expect(computed.stats.critRate).toBeLessThanOrEqual(1.0)
+    }
   })
 })

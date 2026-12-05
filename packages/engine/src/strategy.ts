@@ -39,8 +39,27 @@ export function getCombosForCharacter(characterId: string): CharacterComboDef[] 
   if (!ch) return []
   const acts = ACTIONS_BY_CHAR.get(characterId) ?? []
   const basics = acts.filter((a) => a.skillType === 'BasicAttack' && !a.id.endsWith('_perfect_dodge'))
-  const skills = acts.filter((a) => a.skillType === 'SelfSkill')
-  const charges = acts.filter((a) => a.skillType === 'ChargeAttack')
+  // Build legal A1 -> A2 -> A3 -> A4 chain using unpacked DT_Command links
+  const starterBasic =
+    basics.find((a) => a.name === '普攻 A1') ??
+    basics.find((a) => a.isComboStarter && !a.name.includes('冲刺')) ??
+    basics[0]
+  const orderedBasicChain: ActionDef[] = []
+  if (starterBasic) {
+    orderedBasicChain.push(starterBasic)
+    const used = new Set([starterBasic.id])
+    for (let step = 0; step < 3; step++) {
+      const prev = orderedBasicChain[orderedBasicChain.length - 1]
+      const next = basics.find(
+        (b) => !used.has(b.id) && b.requiredPrevSkillIds.includes(prev.skillId),
+      )
+      if (!next) break
+      orderedBasicChain.push(next)
+      used.add(next.id)
+    }
+  }
+  const skills = acts.filter((a) => a.skillType === 'SelfSkill' && a.isComboStarter)
+  const charges = acts.filter((a) => a.skillType === 'ChargeAttack' && a.isComboStarter)
   const ults = acts.filter((a) => a.skillType === 'Ultimate')
   const chains = acts.filter((a) => a.skillType === 'ChainSkill')
   const execs = acts.filter((a) => a.skillType === 'Execution')
@@ -104,8 +123,8 @@ export function getCombosForCharacter(characterId: string): CharacterComboDef[] 
     })
   }
 
-  // 5. On-field Sustain Loop: A1..A3/A4 + Charge or Skill
-  const loopSteps: ComboStepRef[] = basics.slice(0, Math.min(4, basics.length)).map((b) => ({
+  // 5. On-field Sustain Loop: legal A1..A4 + Charge or Skill
+  const loopSteps: ComboStepRef[] = orderedBasicChain.map((b) => ({
     skillType: 'BasicAttack',
     actionId: b.id,
     label: b.shortName,
@@ -435,7 +454,7 @@ export function simulateStrategy(
     if (ch && m.slot >= 0 && m.slot < 4) slotUltMax[m.slot] = ch.ultMax
   }
 
-  let reactorEnergy = REACTOR_PIP_COST
+  let reactorEnergy = clamp(formulaConfig.initialReactorEnergy ?? 0, 0, REACTOR_MAX)
   let enemyStun = 0
   let enemyStunnedUntilTick = -1
   let executedInCurrentStun = false

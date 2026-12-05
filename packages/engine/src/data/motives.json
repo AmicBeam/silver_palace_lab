@@ -1,9 +1,311 @@
 [
   {
+    "id": "12054001",
+    "name": "小美人鱼之谜",
+    "rarity": 5,
+    "profession": "亡者",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12054001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 4233.6,
+      "atk": 529.2
+    },
+    "rawBase": {
+      "hp": 1935.36,
+      "atk": 445.6421
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "小美人鱼",
+        "desc": "启用该动机的角色攻击力提升10%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升8，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "atkPct": 0.1
+        }
+      },
+      {
+        "level": 2,
+        "name": "小美人鱼",
+        "desc": "启用该动机的角色攻击力提升12.5%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升10，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "atkPct": 0.125
+        }
+      },
+      {
+        "level": 3,
+        "name": "小美人鱼",
+        "desc": "启用该动机的角色攻击力提升15%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升12，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "atkPct": 0.15
+        }
+      },
+      {
+        "level": 4,
+        "name": "小美人鱼",
+        "desc": "启用该动机的角色攻击力提升17.5%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升14，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "atkPct": 0.175
+        }
+      },
+      {
+        "level": 5,
+        "name": "小美人鱼",
+        "desc": "启用该动机的角色攻击力提升20%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升16，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "atkPct": 0.2
+        }
+      }
+    ]
+  },
+  {
+    "id": "12053001",
+    "name": "石中流火之谜",
+    "rarity": 5,
+    "profession": "凶手",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12053001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 4762.8,
+      "atk": 582.12
+    },
+    "rawBase": {
+      "hp": 2177.28,
+      "atk": 490.2063
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "石中流火",
+        "desc": "启用该动机的角色暴击率提升30%。普攻命中敌人时，自身暴击伤害提升18%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "passiveBonuses": {
+          "critRate": 0.3
+        }
+      },
+      {
+        "level": 2,
+        "name": "石中流火",
+        "desc": "启用该动机的角色暴击率提升35%。普攻命中敌人时，自身暴击伤害提升21%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "passiveBonuses": {
+          "critRate": 0.35
+        }
+      },
+      {
+        "level": 3,
+        "name": "石中流火",
+        "desc": "启用该动机的角色暴击率提升40%。普攻命中敌人时，自身暴击伤害提升24%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "passiveBonuses": {
+          "critRate": 0.4
+        }
+      },
+      {
+        "level": 4,
+        "name": "石中流火",
+        "desc": "启用该动机的角色暴击率提升45%。普攻命中敌人时，自身暴击伤害提升27%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "passiveBonuses": {
+          "critRate": 0.45
+        }
+      },
+      {
+        "level": 5,
+        "name": "石中流火",
+        "desc": "启用该动机的角色暴击率提升50%。普攻命中敌人时，自身暴击伤害提升30%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "passiveBonuses": {
+          "critRate": 0.5
+        }
+      }
+    ]
+  },
+  {
+    "id": "12052001",
+    "name": "骑士精神之谜",
+    "rarity": 5,
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12052001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 5821.2,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 2661.12,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "骑士精神",
+        "desc": "启用该动机的角色生命值上限提升20%。自身提供护盾时，全队角色的攻击力提升16%，持续40秒。",
+        "passiveBonuses": {
+          "hpPct": 0.2
+        }
+      },
+      {
+        "level": 2,
+        "name": "骑士精神",
+        "desc": "启用该动机的角色生命值上限提升24%。自身提供护盾时，全队角色的攻击力提升19.2%，持续40秒。",
+        "passiveBonuses": {
+          "hpPct": 0.24
+        }
+      },
+      {
+        "level": 3,
+        "name": "骑士精神",
+        "desc": "启用该动机的角色生命值上限提升28%。自身提供护盾时，全队角色的攻击力提升22.4%，持续40秒。",
+        "passiveBonuses": {
+          "hpPct": 0.28
+        }
+      },
+      {
+        "level": 4,
+        "name": "骑士精神",
+        "desc": "启用该动机的角色生命值上限提升32%。自身提供护盾时，全队角色的攻击力提升25.6%，持续40秒。",
+        "passiveBonuses": {
+          "hpPct": 0.32
+        }
+      },
+      {
+        "level": 5,
+        "name": "骑士精神",
+        "desc": "启用该动机的角色生命值上限提升36%。自身提供护盾时，全队角色的攻击力提升28.8%，持续40秒。",
+        "passiveBonuses": {
+          "hpPct": 0.36
+        }
+      }
+    ]
+  },
+  {
+    "id": "12052002",
+    "name": "灰姑娘之谜",
+    "rarity": 5,
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12052002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 4233.6,
+      "atk": 529.2
+    },
+    "rawBase": {
+      "hp": 1935.36,
+      "atk": 445.6421
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "灰姑娘",
+        "desc": "启用该动机的角色暴击率提升12.5%。对当前生命值低于50%的敌人，暴击率额外提升12.5%。当该角色击败敌人时，自身攻击力提升15%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.125
+        }
+      },
+      {
+        "level": 2,
+        "name": "灰姑娘",
+        "desc": "启用该动机的角色暴击率提升15%。对当前生命值低于50%的敌人，暴击率额外提升15%。当该角色击败敌人时，自身攻击力提升18%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.15
+        }
+      },
+      {
+        "level": 3,
+        "name": "灰姑娘",
+        "desc": "启用该动机的角色暴击率提升17.5%。对当前生命值低于50%的敌人，暴击率额外提升17.5%。当该角色击败敌人时，自身攻击力提升21%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.175
+        }
+      },
+      {
+        "level": 4,
+        "name": "灰姑娘",
+        "desc": "启用该动机的角色暴击率提升20%。对当前生命值低于50%的敌人，暴击率额外提升20%。当该角色击败敌人时，自身攻击力提升24%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.2
+        }
+      },
+      {
+        "level": 5,
+        "name": "灰姑娘",
+        "desc": "启用该动机的角色暴击率提升22.5%。对当前生命值低于50%的敌人，暴击率额外提升22.5%。当该角色击败敌人时，自身攻击力提升27%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.225
+        }
+      }
+    ]
+  },
+  {
+    "id": "12055001",
+    "name": "血洗礼之谜",
+    "rarity": 5,
+    "profession": "救星",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12055001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 5292.0,
+      "atk": 529.2
+    },
+    "rawBase": {
+      "hp": 2419.2,
+      "atk": 445.6421
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "血洗礼",
+        "desc": "启用该动机的角色攻击力提升24%。释放技能后，全队角色的燃烧属性伤害提升7%，持续40秒，最多可叠加2层。",
+        "passiveBonuses": {
+          "atkPct": 0.24
+        }
+      },
+      {
+        "level": 2,
+        "name": "血洗礼",
+        "desc": "启用该动机的角色攻击力提升28%。释放技能后，全队角色的燃烧属性伤害提升8.16%，持续40秒，最多可叠加2层。",
+        "passiveBonuses": {
+          "atkPct": 0.28
+        }
+      },
+      {
+        "level": 3,
+        "name": "血洗礼",
+        "desc": "启用该动机的角色攻击力提升32%。释放技能后，全队角色的燃烧属性伤害提升9.33%，持续40秒，最多可叠加2层。",
+        "passiveBonuses": {
+          "atkPct": 0.32
+        }
+      },
+      {
+        "level": 4,
+        "name": "血洗礼",
+        "desc": "启用该动机的角色攻击力提升36%。释放技能后，全队角色的燃烧属性伤害提升10.5%，持续40秒，最多可叠加2层。",
+        "passiveBonuses": {
+          "atkPct": 0.36
+        }
+      },
+      {
+        "level": 5,
+        "name": "血洗礼",
+        "desc": "启用该动机的角色攻击力提升40%。释放技能后，全队角色的燃烧属性伤害提升11.66%，持续40秒，最多可叠加2层。",
+        "passiveBonuses": {
+          "atkPct": 0.4
+        }
+      }
+    ]
+  },
+  {
     "id": "12051001",
     "name": "镜中你我之谜",
     "rarity": 5,
     "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12051001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -62,6 +364,8 @@
     "name": "秩序与罚之谜",
     "rarity": 5,
     "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12051002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -116,300 +420,12 @@
     ]
   },
   {
-    "id": "12052001",
-    "name": "骑士精神之谜",
-    "rarity": 5,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 5821.2,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 2661.12,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "骑士精神",
-        "desc": "启用该动机的角色生命值上限提升20%。自身提供护盾时，全队角色的攻击力提升16%，持续40秒。",
-        "passiveBonuses": {
-          "hpPct": 0.2
-        }
-      },
-      {
-        "level": 2,
-        "name": "骑士精神",
-        "desc": "启用该动机的角色生命值上限提升24%。自身提供护盾时，全队角色的攻击力提升19.2%，持续40秒。",
-        "passiveBonuses": {
-          "hpPct": 0.24
-        }
-      },
-      {
-        "level": 3,
-        "name": "骑士精神",
-        "desc": "启用该动机的角色生命值上限提升28%。自身提供护盾时，全队角色的攻击力提升22.4%，持续40秒。",
-        "passiveBonuses": {
-          "hpPct": 0.28
-        }
-      },
-      {
-        "level": 4,
-        "name": "骑士精神",
-        "desc": "启用该动机的角色生命值上限提升32%。自身提供护盾时，全队角色的攻击力提升25.6%，持续40秒。",
-        "passiveBonuses": {
-          "hpPct": 0.32
-        }
-      },
-      {
-        "level": 5,
-        "name": "骑士精神",
-        "desc": "启用该动机的角色生命值上限提升36%。自身提供护盾时，全队角色的攻击力提升28.8%，持续40秒。",
-        "passiveBonuses": {
-          "hpPct": 0.36
-        }
-      }
-    ]
-  },
-  {
-    "id": "12052002",
-    "name": "灰姑娘之谜",
-    "rarity": 5,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 4233.6,
-      "atk": 529.2
-    },
-    "rawBase": {
-      "hp": 1935.36,
-      "atk": 445.6421
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "灰姑娘",
-        "desc": "启用该动机的角色暴击率提升12.5%。对当前生命值低于50%的敌人，暴击率额外提升12.5%。当该角色击败敌人时，自身攻击力提升15%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.125
-        }
-      },
-      {
-        "level": 2,
-        "name": "灰姑娘",
-        "desc": "启用该动机的角色暴击率提升15%。对当前生命值低于50%的敌人，暴击率额外提升15%。当该角色击败敌人时，自身攻击力提升18%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.15
-        }
-      },
-      {
-        "level": 3,
-        "name": "灰姑娘",
-        "desc": "启用该动机的角色暴击率提升17.5%。对当前生命值低于50%的敌人，暴击率额外提升17.5%。当该角色击败敌人时，自身攻击力提升21%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.175
-        }
-      },
-      {
-        "level": 4,
-        "name": "灰姑娘",
-        "desc": "启用该动机的角色暴击率提升20%。对当前生命值低于50%的敌人，暴击率额外提升20%。当该角色击败敌人时，自身攻击力提升24%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.2
-        }
-      },
-      {
-        "level": 5,
-        "name": "灰姑娘",
-        "desc": "启用该动机的角色暴击率提升22.5%。对当前生命值低于50%的敌人，暴击率额外提升22.5%。当该角色击败敌人时，自身攻击力提升27%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.225
-        }
-      }
-    ]
-  },
-  {
-    "id": "12053001",
-    "name": "石中流火之谜",
-    "rarity": 5,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 4762.8,
-      "atk": 582.12
-    },
-    "rawBase": {
-      "hp": 2177.28,
-      "atk": 490.2063
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升30%。普攻命中敌人时，自身暴击伤害提升18%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
-        "passiveBonuses": {
-          "critRate": 0.3
-        }
-      },
-      {
-        "level": 2,
-        "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升35%。普攻命中敌人时，自身暴击伤害提升21%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
-        "passiveBonuses": {
-          "critRate": 0.35
-        }
-      },
-      {
-        "level": 3,
-        "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升40%。普攻命中敌人时，自身暴击伤害提升24%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
-        "passiveBonuses": {
-          "critRate": 0.4
-        }
-      },
-      {
-        "level": 4,
-        "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升45%。普攻命中敌人时，自身暴击伤害提升27%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
-        "passiveBonuses": {
-          "critRate": 0.45
-        }
-      },
-      {
-        "level": 5,
-        "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升50%。普攻命中敌人时，自身暴击伤害提升30%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
-        "passiveBonuses": {
-          "critRate": 0.5
-        }
-      }
-    ]
-  },
-  {
-    "id": "12054001",
-    "name": "小美人鱼之谜",
-    "rarity": 5,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 4233.6,
-      "atk": 529.2
-    },
-    "rawBase": {
-      "hp": 1935.36,
-      "atk": 445.6421
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "小美人鱼",
-        "desc": "启用该动机的角色攻击力提升10%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升8，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "atkPct": 0.1
-        }
-      },
-      {
-        "level": 2,
-        "name": "小美人鱼",
-        "desc": "启用该动机的角色攻击力提升12.5%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升10，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "atkPct": 0.125
-        }
-      },
-      {
-        "level": 3,
-        "name": "小美人鱼",
-        "desc": "启用该动机的角色攻击力提升15%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升12，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "atkPct": 0.15
-        }
-      },
-      {
-        "level": 4,
-        "name": "小美人鱼",
-        "desc": "启用该动机的角色攻击力提升17.5%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升14，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "atkPct": 0.175
-        }
-      },
-      {
-        "level": 5,
-        "name": "小美人鱼",
-        "desc": "启用该动机的角色攻击力提升20%。当该角色的普攻、技能或绝技对敌人造成伤害时，可分别获得1层【无望之爱】。每层【无望之爱】可使角色的伤害提升16，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "atkPct": 0.2
-        }
-      }
-    ]
-  },
-  {
-    "id": "12055001",
-    "name": "血洗礼之谜",
-    "rarity": 5,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 5292.0,
-      "atk": 529.2
-    },
-    "rawBase": {
-      "hp": 2419.2,
-      "atk": 445.6421
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "血洗礼",
-        "desc": "启用该动机的角色攻击力提升24%。释放技能后，全队角色的燃烧属性伤害提升7%，持续40秒，最多可叠加2层。",
-        "passiveBonuses": {
-          "atkPct": 0.24
-        }
-      },
-      {
-        "level": 2,
-        "name": "血洗礼",
-        "desc": "启用该动机的角色攻击力提升28%。释放技能后，全队角色的燃烧属性伤害提升8.16%，持续40秒，最多可叠加2层。",
-        "passiveBonuses": {
-          "atkPct": 0.28
-        }
-      },
-      {
-        "level": 3,
-        "name": "血洗礼",
-        "desc": "启用该动机的角色攻击力提升32%。释放技能后，全队角色的燃烧属性伤害提升9.33%，持续40秒，最多可叠加2层。",
-        "passiveBonuses": {
-          "atkPct": 0.32
-        }
-      },
-      {
-        "level": 4,
-        "name": "血洗礼",
-        "desc": "启用该动机的角色攻击力提升36%。释放技能后，全队角色的燃烧属性伤害提升10.5%，持续40秒，最多可叠加2层。",
-        "passiveBonuses": {
-          "atkPct": 0.36
-        }
-      },
-      {
-        "level": 5,
-        "name": "血洗礼",
-        "desc": "启用该动机的角色攻击力提升40%。释放技能后，全队角色的燃烧属性伤害提升11.66%，持续40秒，最多可叠加2层。",
-        "passiveBonuses": {
-          "atkPct": 0.4
-        }
-      }
-    ]
-  },
-  {
     "id": "12056001",
     "name": "午间梦之谜",
     "rarity": 5,
-    "profession": "英雄",
+    "profession": "证人",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12056001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -467,7 +483,9 @@
     "id": "12056002",
     "name": "睡美人之谜",
     "rarity": 5,
-    "profession": "英雄",
+    "profession": "证人",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12056002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -522,10 +540,12 @@
     ]
   },
   {
-    "id": "12041001",
-    "name": "求知欲之谜",
+    "id": "12044001",
+    "name": "繁盛辉光之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "亡者",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12044001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -539,564 +559,42 @@
     "refinements": [
       {
         "level": 1,
-        "name": "求知欲",
-        "desc": "启用该动机的角色攻击力提升10%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升8%，持续16秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "atkPct": 0.1
-        }
-      },
-      {
-        "level": 2,
-        "name": "求知欲",
-        "desc": "启用该动机的角色攻击力提升12.5%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升10%，持续16秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "atkPct": 0.125
-        }
-      },
-      {
-        "level": 3,
-        "name": "求知欲",
-        "desc": "启用该动机的角色攻击力提升15%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升12%，持续16秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "atkPct": 0.15
-        }
-      },
-      {
-        "level": 4,
-        "name": "求知欲",
-        "desc": "启用该动机的角色攻击力提升17.5%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升14%，持续16秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "atkPct": 0.175
-        }
-      },
-      {
-        "level": 5,
-        "name": "求知欲",
-        "desc": "启用该动机的角色攻击力提升20%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升16%，持续16秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "atkPct": 0.2
-        }
-      }
-    ]
-  },
-  {
-    "id": "12041002",
-    "name": "洞若观火之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3704.4,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 1693.44,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升12.5%。释放奇袭技时，自身攻击力提升24%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.125
-        }
-      },
-      {
-        "level": 2,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升15.62%。释放奇袭技时，自身攻击力提升30%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.1562
-        }
-      },
-      {
-        "level": 3,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升18.75%。释放奇袭技时，自身攻击力提升36%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.1875
-        }
-      },
-      {
-        "level": 4,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升21.87%。释放奇袭技时，自身攻击力提升42%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.2187
-        }
-      },
-      {
-        "level": 5,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升25%。释放奇袭技时，自身攻击力提升48%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.25
-        }
-      }
-    ]
-  },
-  {
-    "id": "12041003",
-    "name": "洞若观火之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3704.4,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 1693.44,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升12.5%。释放奇袭技时，自身攻击力提升24%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.125
-        }
-      },
-      {
-        "level": 2,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升15.62%。释放奇袭技时，自身攻击力提升30%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.1562
-        }
-      },
-      {
-        "level": 3,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升18.75%。释放奇袭技时，自身攻击力提升36%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.1875
-        }
-      },
-      {
-        "level": 4,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升21.87%。释放奇袭技时，自身攻击力提升42%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.2187
-        }
-      },
-      {
-        "level": 5,
-        "name": "洞若观火",
-        "desc": "启用该动机的角色暴击率提升25%。释放奇袭技时，自身攻击力提升48%，持续16秒。",
-        "passiveBonuses": {
-          "critRate": 0.25
-        }
-      }
-    ]
-  },
-  {
-    "id": "12041004",
-    "name": "茶涩味之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3704.4,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 1693.44,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升12.5%。触发暴击时，有25%的概率使自身攻击力提升8%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.125
-        }
-      },
-      {
-        "level": 2,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升15.62%。触发暴击时，有25%的概率使自身攻击力提升10%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.1562
-        }
-      },
-      {
-        "level": 3,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升18.75%。触发暴击时，有25%的概率使自身攻击力提升12%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.1875
-        }
-      },
-      {
-        "level": 4,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升21.87%。触发暴击时，有25%的概率使自身攻击力提升14%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.2187
-        }
-      },
-      {
-        "level": 5,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升25%。触发暴击时，有25%的概率使自身攻击力提升16%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.25
-        }
-      }
-    ]
-  },
-  {
-    "id": "12041005",
-    "name": "白银失窃之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3704.4,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 1693.44,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "白银失窃",
-        "desc": "启用该动机的角色攻击力提升10%。通过谐振效果对敌人造成伤害时，自身伤害提升18%，持续10秒。",
-        "passiveBonuses": {
-          "atkPct": 0.1
-        }
-      },
-      {
-        "level": 2,
-        "name": "白银失窃",
-        "desc": "启用该动机的角色攻击力提升12.5%。通过谐振效果对敌人造成伤害时，自身伤害提升22.5%，持续10秒。",
-        "passiveBonuses": {
-          "atkPct": 0.125
-        }
-      },
-      {
-        "level": 3,
-        "name": "白银失窃",
-        "desc": "启用该动机的角色攻击力提升15%。通过谐振效果对敌人造成伤害时，自身伤害提升27%，持续10秒。",
-        "passiveBonuses": {
-          "atkPct": 0.15
-        }
-      },
-      {
-        "level": 4,
-        "name": "白银失窃",
-        "desc": "启用该动机的角色攻击力提升17.5%。通过谐振效果对敌人造成伤害时，自身伤害提升31.5%，持续10秒。",
-        "passiveBonuses": {
-          "atkPct": 0.175
-        }
-      },
-      {
-        "level": 5,
-        "name": "白银失窃",
-        "desc": "启用该动机的角色攻击力提升20%。通过谐振效果对敌人造成伤害时，自身伤害提升36%，持续10秒。",
-        "passiveBonuses": {
-          "atkPct": 0.2
-        }
-      }
-    ]
-  },
-  {
-    "id": "12041006",
-    "name": "茶涩味之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3704.4,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 1693.44,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升12.5%。触发暴击时，有25%的概率使自身攻击力提升8%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.125
-        }
-      },
-      {
-        "level": 2,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升15.62%。触发暴击时，有25%的概率使自身攻击力提升10%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.1562
-        }
-      },
-      {
-        "level": 3,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升18.75%。触发暴击时，有25%的概率使自身攻击力提升12%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.1875
-        }
-      },
-      {
-        "level": 4,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升21.87%。触发暴击时，有25%的概率使自身攻击力提升14%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.2187
-        }
-      },
-      {
-        "level": 5,
-        "name": "茶涩味",
-        "desc": "启用该动机的角色暴击率提升25%。触发暴击时，有25%的概率使自身攻击力提升16%，持续16秒，最多可叠加3层。",
-        "passiveBonuses": {
-          "critRate": 0.25
-        }
-      }
-    ]
-  },
-  {
-    "id": "12042001",
-    "name": "心跳率之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 4762.8,
-      "atk": 370.44
-    },
-    "rawBase": {
-      "hp": 2177.28,
-      "atk": 311.9495
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "心跳率",
-        "desc": "启用该动机的角色生命值上限提升10%。提供治疗效果时，全队角色的攻击力提升2%，持续40秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "hpPct": 0.1
-        }
-      },
-      {
-        "level": 2,
-        "name": "心跳率",
-        "desc": "启用该动机的角色生命值上限提升12.5%。提供治疗效果时，全队角色的攻击力提升2.5%，持续40秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "hpPct": 0.125
-        }
-      },
-      {
-        "level": 3,
-        "name": "心跳率",
-        "desc": "启用该动机的角色生命值上限提升15%。提供治疗效果时，全队角色的攻击力提升3%，持续40秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "hpPct": 0.15
-        }
-      },
-      {
-        "level": 4,
-        "name": "心跳率",
-        "desc": "启用该动机的角色生命值上限提升17.5%。提供治疗效果时，全队角色的攻击力提升3.5%，持续40秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "hpPct": 0.175
-        }
-      },
-      {
-        "level": 5,
-        "name": "心跳率",
-        "desc": "启用该动机的角色生命值上限提升20%。提供治疗效果时，全队角色的攻击力提升4%，持续40秒，最多可叠加5层。",
-        "passiveBonuses": {
-          "hpPct": 0.2
-        }
-      }
-    ]
-  },
-  {
-    "id": "12042002",
-    "name": "形式主义之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3704.4,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 1693.44,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "形式主义",
-        "desc": "启用该动机的角色攻击力提升10%。释放奇袭技时，自身的晕眩效率伤害加深提升42%，持续15秒。",
-        "passiveBonuses": {
-          "atkPct": 0.1
-        }
-      },
-      {
-        "level": 2,
-        "name": "形式主义",
-        "desc": "启用该动机的角色攻击力提升12.5%。释放奇袭技时，自身的晕眩效率伤害加深提升52.5%，持续15秒。",
-        "passiveBonuses": {
-          "atkPct": 0.125
-        }
-      },
-      {
-        "level": 3,
-        "name": "形式主义",
-        "desc": "启用该动机的角色攻击力提升15%。释放奇袭技时，自身的晕眩效率伤害加深提升63%，持续15秒。",
-        "passiveBonuses": {
-          "atkPct": 0.15
-        }
-      },
-      {
-        "level": 4,
-        "name": "形式主义",
-        "desc": "启用该动机的角色攻击力提升17.5%。释放奇袭技时，自身的晕眩效率伤害加深提升73.5%，持续15秒。",
-        "passiveBonuses": {
-          "atkPct": 0.175
-        }
-      },
-      {
-        "level": 5,
-        "name": "形式主义",
-        "desc": "启用该动机的角色攻击力提升20%。释放奇袭技时，自身的晕眩效率伤害加深提升84%，持续15秒。",
-        "passiveBonuses": {
-          "atkPct": 0.2
-        }
-      }
-    ]
-  },
-  {
-    "id": "12042003",
-    "name": "野家族之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3704.4,
-      "atk": 476.28
-    },
-    "rawBase": {
-      "hp": 1693.44,
-      "atk": 401.0779
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "野家族",
-        "desc": "启用该动机的角色伤害提升7.5%。对当前生命值百分比高于自身的敌人造成的伤害提升18%。",
+        "name": "繁盛辉光",
+        "desc": "启用该动机的角色伤害提升7.5%。每击败1个敌人，自身攻击力提升8%，最多可叠加3层。",
         "passiveBonuses": {
           "allDmg": 0.075
         }
       },
       {
         "level": 2,
-        "name": "野家族",
-        "desc": "启用该动机的角色伤害提升9.37%。对当前生命值百分比高于自身的敌人造成的伤害提升22.5%。",
+        "name": "繁盛辉光",
+        "desc": "启用该动机的角色伤害提升9.37%。每击败1个敌人，自身攻击力提升10%，最多可叠加3层。",
         "passiveBonuses": {
           "allDmg": 0.0937
         }
       },
       {
         "level": 3,
-        "name": "野家族",
-        "desc": "启用该动机的角色伤害提升11.25%。对当前生命值百分比高于自身的敌人造成的伤害提升27%。",
+        "name": "繁盛辉光",
+        "desc": "启用该动机的角色伤害提升11.25%。每击败1个敌人，自身攻击力提升12%，最多可叠加3层。",
         "passiveBonuses": {
           "allDmg": 0.1125
         }
       },
       {
         "level": 4,
-        "name": "野家族",
-        "desc": "启用该动机的角色伤害提升13.12%。对当前生命值百分比高于自身的敌人造成的伤害提升31.5%。",
+        "name": "繁盛辉光",
+        "desc": "启用该动机的角色伤害提升13.12%。每击败1个敌人，自身攻击力提升14%，最多可叠加3层。",
         "passiveBonuses": {
           "allDmg": 0.1312
         }
       },
       {
         "level": 5,
-        "name": "野家族",
-        "desc": "启用该动机的角色伤害提升15%。对当前生命值百分比高于自身的敌人造成的伤害提升36%。",
+        "name": "繁盛辉光",
+        "desc": "启用该动机的角色伤害提升15%。每击败1个敌人，自身攻击力提升16%，最多可叠加3层。",
         "passiveBonuses": {
           "allDmg": 0.15
-        }
-      }
-    ]
-  },
-  {
-    "id": "12042004",
-    "name": "死体苏生之谜",
-    "rarity": 4,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 4233.6,
-      "atk": 423.36
-    },
-    "rawBase": {
-      "hp": 1935.36,
-      "atk": 356.5137
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "死体苏生",
-        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升7%。",
-        "passiveBonuses": {
-          "allDmg": 0.07
-        }
-      },
-      {
-        "level": 2,
-        "name": "死体苏生",
-        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升8.75%。",
-        "passiveBonuses": {
-          "allDmg": 0.0875
-        }
-      },
-      {
-        "level": 3,
-        "name": "死体苏生",
-        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升10.5%。",
-        "passiveBonuses": {
-          "allDmg": 0.105
-        }
-      },
-      {
-        "level": 4,
-        "name": "死体苏生",
-        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升12.25%。",
-        "passiveBonuses": {
-          "allDmg": 0.1225
-        }
-      },
-      {
-        "level": 5,
-        "name": "死体苏生",
-        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升14%。",
-        "passiveBonuses": {
-          "allDmg": 0.14
         }
       }
     ]
@@ -1105,7 +603,9 @@
     "id": "12043001",
     "name": "办公室之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "凶手",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12043001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1163,7 +663,9 @@
     "id": "12043002",
     "name": "机械造物之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "凶手",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12043002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1218,10 +720,72 @@
     ]
   },
   {
-    "id": "12044001",
-    "name": "繁盛辉光之谜",
+    "id": "12042001",
+    "name": "心跳率之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 4762.8,
+      "atk": 370.44
+    },
+    "rawBase": {
+      "hp": 2177.28,
+      "atk": 311.9495
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "心跳率",
+        "desc": "启用该动机的角色生命值上限提升10%。提供治疗效果时，全队角色的攻击力提升2%，持续40秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "hpPct": 0.1
+        }
+      },
+      {
+        "level": 2,
+        "name": "心跳率",
+        "desc": "启用该动机的角色生命值上限提升12.5%。提供治疗效果时，全队角色的攻击力提升2.5%，持续40秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "hpPct": 0.125
+        }
+      },
+      {
+        "level": 3,
+        "name": "心跳率",
+        "desc": "启用该动机的角色生命值上限提升15%。提供治疗效果时，全队角色的攻击力提升3%，持续40秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "hpPct": 0.15
+        }
+      },
+      {
+        "level": 4,
+        "name": "心跳率",
+        "desc": "启用该动机的角色生命值上限提升17.5%。提供治疗效果时，全队角色的攻击力提升3.5%，持续40秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "hpPct": 0.175
+        }
+      },
+      {
+        "level": 5,
+        "name": "心跳率",
+        "desc": "启用该动机的角色生命值上限提升20%。提供治疗效果时，全队角色的攻击力提升4%，持续40秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "hpPct": 0.2
+        }
+      }
+    ]
+  },
+  {
+    "id": "12042002",
+    "name": "形式主义之谜",
+    "rarity": 4,
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1235,42 +799,162 @@
     "refinements": [
       {
         "level": 1,
-        "name": "繁盛辉光",
-        "desc": "启用该动机的角色伤害提升7.5%。每击败1个敌人，自身攻击力提升8%，最多可叠加3层。",
+        "name": "形式主义",
+        "desc": "启用该动机的角色攻击力提升10%。释放奇袭技时，自身的晕眩效率伤害加深提升42%，持续15秒。",
+        "passiveBonuses": {
+          "atkPct": 0.1
+        }
+      },
+      {
+        "level": 2,
+        "name": "形式主义",
+        "desc": "启用该动机的角色攻击力提升12.5%。释放奇袭技时，自身的晕眩效率伤害加深提升52.5%，持续15秒。",
+        "passiveBonuses": {
+          "atkPct": 0.125
+        }
+      },
+      {
+        "level": 3,
+        "name": "形式主义",
+        "desc": "启用该动机的角色攻击力提升15%。释放奇袭技时，自身的晕眩效率伤害加深提升63%，持续15秒。",
+        "passiveBonuses": {
+          "atkPct": 0.15
+        }
+      },
+      {
+        "level": 4,
+        "name": "形式主义",
+        "desc": "启用该动机的角色攻击力提升17.5%。释放奇袭技时，自身的晕眩效率伤害加深提升73.5%，持续15秒。",
+        "passiveBonuses": {
+          "atkPct": 0.175
+        }
+      },
+      {
+        "level": 5,
+        "name": "形式主义",
+        "desc": "启用该动机的角色攻击力提升20%。释放奇袭技时，自身的晕眩效率伤害加深提升84%，持续15秒。",
+        "passiveBonuses": {
+          "atkPct": 0.2
+        }
+      }
+    ]
+  },
+  {
+    "id": "12042003",
+    "name": "野家族之谜",
+    "rarity": 4,
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042003.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3704.4,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 1693.44,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "野家族",
+        "desc": "启用该动机的角色伤害提升7.5%。对当前生命值百分比高于自身的敌人造成的伤害提升18%。",
         "passiveBonuses": {
           "allDmg": 0.075
         }
       },
       {
         "level": 2,
-        "name": "繁盛辉光",
-        "desc": "启用该动机的角色伤害提升9.37%。每击败1个敌人，自身攻击力提升10%，最多可叠加3层。",
+        "name": "野家族",
+        "desc": "启用该动机的角色伤害提升9.37%。对当前生命值百分比高于自身的敌人造成的伤害提升22.5%。",
         "passiveBonuses": {
           "allDmg": 0.0937
         }
       },
       {
         "level": 3,
-        "name": "繁盛辉光",
-        "desc": "启用该动机的角色伤害提升11.25%。每击败1个敌人，自身攻击力提升12%，最多可叠加3层。",
+        "name": "野家族",
+        "desc": "启用该动机的角色伤害提升11.25%。对当前生命值百分比高于自身的敌人造成的伤害提升27%。",
         "passiveBonuses": {
           "allDmg": 0.1125
         }
       },
       {
         "level": 4,
-        "name": "繁盛辉光",
-        "desc": "启用该动机的角色伤害提升13.12%。每击败1个敌人，自身攻击力提升14%，最多可叠加3层。",
+        "name": "野家族",
+        "desc": "启用该动机的角色伤害提升13.12%。对当前生命值百分比高于自身的敌人造成的伤害提升31.5%。",
         "passiveBonuses": {
           "allDmg": 0.1312
         }
       },
       {
         "level": 5,
-        "name": "繁盛辉光",
-        "desc": "启用该动机的角色伤害提升15%。每击败1个敌人，自身攻击力提升16%，最多可叠加3层。",
+        "name": "野家族",
+        "desc": "启用该动机的角色伤害提升15%。对当前生命值百分比高于自身的敌人造成的伤害提升36%。",
         "passiveBonuses": {
           "allDmg": 0.15
+        }
+      }
+    ]
+  },
+  {
+    "id": "12042004",
+    "name": "死体苏生之谜",
+    "rarity": 4,
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042004.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 4233.6,
+      "atk": 423.36
+    },
+    "rawBase": {
+      "hp": 1935.36,
+      "atk": 356.5137
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "死体苏生",
+        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升7%。",
+        "passiveBonuses": {
+          "allDmg": 0.07
+        }
+      },
+      {
+        "level": 2,
+        "name": "死体苏生",
+        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升8.75%。",
+        "passiveBonuses": {
+          "allDmg": 0.0875
+        }
+      },
+      {
+        "level": 3,
+        "name": "死体苏生",
+        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升10.5%。",
+        "passiveBonuses": {
+          "allDmg": 0.105
+        }
+      },
+      {
+        "level": 4,
+        "name": "死体苏生",
+        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升12.25%。",
+        "passiveBonuses": {
+          "allDmg": 0.1225
+        }
+      },
+      {
+        "level": 5,
+        "name": "死体苏生",
+        "desc": "战斗开始时，全队与启用该动机的角色反应釜属性相同的角色，伤害提升14%。",
+        "passiveBonuses": {
+          "allDmg": 0.14
         }
       }
     ]
@@ -1279,7 +963,9 @@
     "id": "12045001",
     "name": "象牙塔之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "救星",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1337,7 +1023,9 @@
     "id": "12045002",
     "name": "小大人之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "救星",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1400,7 +1088,9 @@
     "id": "12045003",
     "name": "细针脚之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "救星",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045003.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1445,10 +1135,372 @@
     ]
   },
   {
+    "id": "12041001",
+    "name": "求知欲之谜",
+    "rarity": 4,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3704.4,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 1693.44,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "求知欲",
+        "desc": "启用该动机的角色攻击力提升10%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升8%，持续16秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "atkPct": 0.1
+        }
+      },
+      {
+        "level": 2,
+        "name": "求知欲",
+        "desc": "启用该动机的角色攻击力提升12.5%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升10%，持续16秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "atkPct": 0.125
+        }
+      },
+      {
+        "level": 3,
+        "name": "求知欲",
+        "desc": "启用该动机的角色攻击力提升15%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升12%，持续16秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "atkPct": 0.15
+        }
+      },
+      {
+        "level": 4,
+        "name": "求知欲",
+        "desc": "启用该动机的角色攻击力提升17.5%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升14%，持续16秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "atkPct": 0.175
+        }
+      },
+      {
+        "level": 5,
+        "name": "求知欲",
+        "desc": "启用该动机的角色攻击力提升20%。当该角色通过普攻、蓄力攻击、技能、奇袭技和绝技对敌人造成伤害时，每种攻击类型都可使自身的晕眩效率伤害加深提升16%，持续16秒，最多可叠加5层。",
+        "passiveBonuses": {
+          "atkPct": 0.2
+        }
+      }
+    ]
+  },
+  {
+    "id": "12041002",
+    "name": "洞若观火之谜",
+    "rarity": 4,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3704.4,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 1693.44,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升12.5%。释放奇袭技时，自身攻击力提升24%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.125
+        }
+      },
+      {
+        "level": 2,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升15.62%。释放奇袭技时，自身攻击力提升30%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.1562
+        }
+      },
+      {
+        "level": 3,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升18.75%。释放奇袭技时，自身攻击力提升36%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.1875
+        }
+      },
+      {
+        "level": 4,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升21.87%。释放奇袭技时，自身攻击力提升42%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.2187
+        }
+      },
+      {
+        "level": 5,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升25%。释放奇袭技时，自身攻击力提升48%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.25
+        }
+      }
+    ]
+  },
+  {
+    "id": "12041003",
+    "name": "洞若观火之谜",
+    "rarity": 4,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041003.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3704.4,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 1693.44,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升12.5%。释放奇袭技时，自身攻击力提升24%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.125
+        }
+      },
+      {
+        "level": 2,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升15.62%。释放奇袭技时，自身攻击力提升30%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.1562
+        }
+      },
+      {
+        "level": 3,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升18.75%。释放奇袭技时，自身攻击力提升36%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.1875
+        }
+      },
+      {
+        "level": 4,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升21.87%。释放奇袭技时，自身攻击力提升42%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.2187
+        }
+      },
+      {
+        "level": 5,
+        "name": "洞若观火",
+        "desc": "启用该动机的角色暴击率提升25%。释放奇袭技时，自身攻击力提升48%，持续16秒。",
+        "passiveBonuses": {
+          "critRate": 0.25
+        }
+      }
+    ]
+  },
+  {
+    "id": "12041004",
+    "name": "茶涩味之谜",
+    "rarity": 4,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041004.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3704.4,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 1693.44,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升12.5%。触发暴击时，有25%的概率使自身攻击力提升8%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.125
+        }
+      },
+      {
+        "level": 2,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升15.62%。触发暴击时，有25%的概率使自身攻击力提升10%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.1562
+        }
+      },
+      {
+        "level": 3,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升18.75%。触发暴击时，有25%的概率使自身攻击力提升12%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.1875
+        }
+      },
+      {
+        "level": 4,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升21.87%。触发暴击时，有25%的概率使自身攻击力提升14%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.2187
+        }
+      },
+      {
+        "level": 5,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升25%。触发暴击时，有25%的概率使自身攻击力提升16%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.25
+        }
+      }
+    ]
+  },
+  {
+    "id": "12041005",
+    "name": "白银失窃之谜",
+    "rarity": 4,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041005.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3704.4,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 1693.44,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "白银失窃",
+        "desc": "启用该动机的角色攻击力提升10%。通过谐振效果对敌人造成伤害时，自身伤害提升18%，持续10秒。",
+        "passiveBonuses": {
+          "atkPct": 0.1
+        }
+      },
+      {
+        "level": 2,
+        "name": "白银失窃",
+        "desc": "启用该动机的角色攻击力提升12.5%。通过谐振效果对敌人造成伤害时，自身伤害提升22.5%，持续10秒。",
+        "passiveBonuses": {
+          "atkPct": 0.125
+        }
+      },
+      {
+        "level": 3,
+        "name": "白银失窃",
+        "desc": "启用该动机的角色攻击力提升15%。通过谐振效果对敌人造成伤害时，自身伤害提升27%，持续10秒。",
+        "passiveBonuses": {
+          "atkPct": 0.15
+        }
+      },
+      {
+        "level": 4,
+        "name": "白银失窃",
+        "desc": "启用该动机的角色攻击力提升17.5%。通过谐振效果对敌人造成伤害时，自身伤害提升31.5%，持续10秒。",
+        "passiveBonuses": {
+          "atkPct": 0.175
+        }
+      },
+      {
+        "level": 5,
+        "name": "白银失窃",
+        "desc": "启用该动机的角色攻击力提升20%。通过谐振效果对敌人造成伤害时，自身伤害提升36%，持续10秒。",
+        "passiveBonuses": {
+          "atkPct": 0.2
+        }
+      }
+    ]
+  },
+  {
+    "id": "12041006",
+    "name": "茶涩味之谜",
+    "rarity": 4,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041006.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3704.4,
+      "atk": 476.28
+    },
+    "rawBase": {
+      "hp": 1693.44,
+      "atk": 401.0779
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升12.5%。触发暴击时，有25%的概率使自身攻击力提升8%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.125
+        }
+      },
+      {
+        "level": 2,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升15.62%。触发暴击时，有25%的概率使自身攻击力提升10%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.1562
+        }
+      },
+      {
+        "level": 3,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升18.75%。触发暴击时，有25%的概率使自身攻击力提升12%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.1875
+        }
+      },
+      {
+        "level": 4,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升21.87%。触发暴击时，有25%的概率使自身攻击力提升14%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.2187
+        }
+      },
+      {
+        "level": 5,
+        "name": "茶涩味",
+        "desc": "启用该动机的角色暴击率提升25%。触发暴击时，有25%的概率使自身攻击力提升16%，持续16秒，最多可叠加3层。",
+        "passiveBonuses": {
+          "critRate": 0.25
+        }
+      }
+    ]
+  },
+  {
     "id": "12046001",
     "name": "假真心之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "证人",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1506,7 +1558,9 @@
     "id": "12046002",
     "name": "闪光灯之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "证人",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1564,7 +1618,9 @@
     "id": "12046003",
     "name": "庆典冷饮之谜",
     "rarity": 4,
-    "profession": "英雄",
+    "profession": "证人",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046003.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1619,10 +1675,12 @@
     ]
   },
   {
-    "id": "12031001",
-    "name": "硬币之谜",
+    "id": "12034001",
+    "name": "守护之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "亡者",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12034001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1636,51 +1694,43 @@
     "refinements": [
       {
         "level": 1,
-        "name": "硬币",
-        "desc": "战斗开始时，全队角色的绝技准备效率提升15%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.15
-        }
+        "name": "守护",
+        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升8%，持续40秒。",
+        "passiveBonuses": {}
       },
       {
         "level": 2,
-        "name": "硬币",
-        "desc": "战斗开始时，全队角色的绝技准备效率提升18.75%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.1875
-        }
+        "name": "守护",
+        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升10%，持续40秒。",
+        "passiveBonuses": {}
       },
       {
         "level": 3,
-        "name": "硬币",
-        "desc": "战斗开始时，全队角色的绝技准备效率提升22.5%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.225
-        }
+        "name": "守护",
+        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升12%，持续40秒。",
+        "passiveBonuses": {}
       },
       {
         "level": 4,
-        "name": "硬币",
-        "desc": "战斗开始时，全队角色的绝技准备效率提升26.25%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.2625
-        }
+        "name": "守护",
+        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升14%，持续40秒。",
+        "passiveBonuses": {}
       },
       {
         "level": 5,
-        "name": "硬币",
-        "desc": "战斗开始时，全队角色的绝技准备效率提升30%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.3
-        }
+        "name": "守护",
+        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升16%，持续40秒。",
+        "passiveBonuses": {}
       }
     ]
   },
   {
-    "id": "12031002",
-    "name": "尖啸之谜",
+    "id": "12034002",
+    "name": "婉歌之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "亡者",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12034002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1694,43 +1744,143 @@
     "refinements": [
       {
         "level": 1,
-        "name": "尖啸",
-        "desc": "启用该动机的角色击败敌人后，攻击力提升24%，持续16秒。",
+        "name": "婉歌",
+        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升24%，持续16秒。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 2,
+        "name": "婉歌",
+        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升30%，持续16秒。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 3,
+        "name": "婉歌",
+        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升36%，持续16秒。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 4,
+        "name": "婉歌",
+        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升42%，持续16秒。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 5,
+        "name": "婉歌",
+        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升48%，持续16秒。",
+        "passiveBonuses": {}
+      }
+    ]
+  },
+  {
+    "id": "12033001",
+    "name": "异类之谜",
+    "rarity": 3,
+    "profession": "凶手",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12033001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 2646.0,
+      "atk": 370.44
+    },
+    "rawBase": {
+      "hp": 1209.6,
+      "atk": 311.9495
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "异类",
+        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升10%。",
         "passiveBonuses": {
-          "atkPct": 0.24
+          "allDmg": 0.1
         }
       },
       {
         "level": 2,
-        "name": "尖啸",
-        "desc": "启用该动机的角色击败敌人后，攻击力提升30%，持续16秒。",
+        "name": "异类",
+        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升12.5%。",
         "passiveBonuses": {
-          "atkPct": 0.3
+          "allDmg": 0.125
         }
       },
       {
         "level": 3,
-        "name": "尖啸",
-        "desc": "启用该动机的角色击败敌人后，攻击力提升36%，持续16秒。",
+        "name": "异类",
+        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升15%。",
         "passiveBonuses": {
-          "atkPct": 0.36
+          "allDmg": 0.15
         }
       },
       {
         "level": 4,
-        "name": "尖啸",
-        "desc": "启用该动机的角色击败敌人后，攻击力提升42%，持续16秒。",
+        "name": "异类",
+        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升17.5%。",
         "passiveBonuses": {
-          "atkPct": 0.42
+          "allDmg": 0.175
         }
       },
       {
         "level": 5,
-        "name": "尖啸",
-        "desc": "启用该动机的角色击败敌人后，攻击力提升48%，持续16秒。",
+        "name": "异类",
+        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升20%。",
         "passiveBonuses": {
-          "atkPct": 0.48
+          "allDmg": 0.2
         }
+      }
+    ]
+  },
+  {
+    "id": "12033002",
+    "name": "狂速之谜",
+    "rarity": 3,
+    "profession": "凶手",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12033002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 2646.0,
+      "atk": 370.44
+    },
+    "rawBase": {
+      "hp": 1209.6,
+      "atk": 311.9495
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "狂速",
+        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升15%。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 2,
+        "name": "狂速",
+        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升18.75%。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 3,
+        "name": "狂速",
+        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升22.5%。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 4,
+        "name": "狂速",
+        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升26.25%。",
+        "passiveBonuses": {}
+      },
+      {
+        "level": 5,
+        "name": "狂速",
+        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升30%。",
+        "passiveBonuses": {}
       }
     ]
   },
@@ -1738,7 +1888,9 @@
     "id": "12032001",
     "name": "醇厚之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12032001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1801,7 +1953,9 @@
     "id": "12032002",
     "name": "螯肢之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "护卫",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12032002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1856,212 +2010,12 @@
     ]
   },
   {
-    "id": "12033001",
-    "name": "异类之谜",
-    "rarity": 3,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 2646.0,
-      "atk": 370.44
-    },
-    "rawBase": {
-      "hp": 1209.6,
-      "atk": 311.9495
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "异类",
-        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升10%。",
-        "passiveBonuses": {
-          "allDmg": 0.1
-        }
-      },
-      {
-        "level": 2,
-        "name": "异类",
-        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升12.5%。",
-        "passiveBonuses": {
-          "allDmg": 0.125
-        }
-      },
-      {
-        "level": 3,
-        "name": "异类",
-        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升15%。",
-        "passiveBonuses": {
-          "allDmg": 0.15
-        }
-      },
-      {
-        "level": 4,
-        "name": "异类",
-        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升17.5%。",
-        "passiveBonuses": {
-          "allDmg": 0.175
-        }
-      },
-      {
-        "level": 5,
-        "name": "异类",
-        "desc": "启用该动机的角色，通过普攻和技能造成的伤害提升20%。",
-        "passiveBonuses": {
-          "allDmg": 0.2
-        }
-      }
-    ]
-  },
-  {
-    "id": "12033002",
-    "name": "狂速之谜",
-    "rarity": 3,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 2646.0,
-      "atk": 370.44
-    },
-    "rawBase": {
-      "hp": 1209.6,
-      "atk": 311.9495
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "狂速",
-        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升15%。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 2,
-        "name": "狂速",
-        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升18.75%。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 3,
-        "name": "狂速",
-        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升22.5%。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 4,
-        "name": "狂速",
-        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升26.25%。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 5,
-        "name": "狂速",
-        "desc": "启用该动机的角色，当前生命值低于50%时，自身暴击率和振幅系数提升30%。",
-        "passiveBonuses": {}
-      }
-    ]
-  },
-  {
-    "id": "12034001",
-    "name": "守护之谜",
-    "rarity": 3,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 3175.2,
-      "atk": 317.52
-    },
-    "rawBase": {
-      "hp": 1451.52,
-      "atk": 267.3853
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "守护",
-        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升8%，持续40秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 2,
-        "name": "守护",
-        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升10%，持续40秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 3,
-        "name": "守护",
-        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升12%，持续40秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 4,
-        "name": "守护",
-        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升14%，持续40秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 5,
-        "name": "守护",
-        "desc": "启用该动机的角色释放绝技后，全队角色的攻击力提升16%，持续40秒。",
-        "passiveBonuses": {}
-      }
-    ]
-  },
-  {
-    "id": "12034002",
-    "name": "婉歌之谜",
-    "rarity": 3,
-    "profession": "英雄",
-    "substatKey": "",
-    "substatLabel": "",
-    "statsLv80": {
-      "hp": 2646.0,
-      "atk": 370.44
-    },
-    "rawBase": {
-      "hp": 1209.6,
-      "atk": 311.9495
-    },
-    "refinements": [
-      {
-        "level": 1,
-        "name": "婉歌",
-        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升24%，持续16秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 2,
-        "name": "婉歌",
-        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升30%，持续16秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 3,
-        "name": "婉歌",
-        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升36%，持续16秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 4,
-        "name": "婉歌",
-        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升42%，持续16秒。",
-        "passiveBonuses": {}
-      },
-      {
-        "level": 5,
-        "name": "婉歌",
-        "desc": "启用该动机的角色释放奇袭技时，自身攻击力提升48%，持续16秒。",
-        "passiveBonuses": {}
-      }
-    ]
-  },
-  {
     "id": "12035001",
     "name": "铅弹之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "救星",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12035001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2119,7 +2073,9 @@
     "id": "12035002",
     "name": "刃风之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "救星",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12035002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2164,10 +2120,132 @@
     ]
   },
   {
+    "id": "12031001",
+    "name": "硬币之谜",
+    "rarity": 3,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12031001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 3175.2,
+      "atk": 317.52
+    },
+    "rawBase": {
+      "hp": 1451.52,
+      "atk": 267.3853
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "硬币",
+        "desc": "战斗开始时，全队角色的绝技准备效率提升15%，持续40秒。",
+        "passiveBonuses": {
+          "ultChargeEff": 0.15
+        }
+      },
+      {
+        "level": 2,
+        "name": "硬币",
+        "desc": "战斗开始时，全队角色的绝技准备效率提升18.75%，持续40秒。",
+        "passiveBonuses": {
+          "ultChargeEff": 0.1875
+        }
+      },
+      {
+        "level": 3,
+        "name": "硬币",
+        "desc": "战斗开始时，全队角色的绝技准备效率提升22.5%，持续40秒。",
+        "passiveBonuses": {
+          "ultChargeEff": 0.225
+        }
+      },
+      {
+        "level": 4,
+        "name": "硬币",
+        "desc": "战斗开始时，全队角色的绝技准备效率提升26.25%，持续40秒。",
+        "passiveBonuses": {
+          "ultChargeEff": 0.2625
+        }
+      },
+      {
+        "level": 5,
+        "name": "硬币",
+        "desc": "战斗开始时，全队角色的绝技准备效率提升30%，持续40秒。",
+        "passiveBonuses": {
+          "ultChargeEff": 0.3
+        }
+      }
+    ]
+  },
+  {
+    "id": "12031002",
+    "name": "尖啸之谜",
+    "rarity": 3,
+    "profession": "英雄",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12031002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "substatKey": "",
+    "substatLabel": "",
+    "statsLv80": {
+      "hp": 2646.0,
+      "atk": 370.44
+    },
+    "rawBase": {
+      "hp": 1209.6,
+      "atk": 311.9495
+    },
+    "refinements": [
+      {
+        "level": 1,
+        "name": "尖啸",
+        "desc": "启用该动机的角色击败敌人后，攻击力提升24%，持续16秒。",
+        "passiveBonuses": {
+          "atkPct": 0.24
+        }
+      },
+      {
+        "level": 2,
+        "name": "尖啸",
+        "desc": "启用该动机的角色击败敌人后，攻击力提升30%，持续16秒。",
+        "passiveBonuses": {
+          "atkPct": 0.3
+        }
+      },
+      {
+        "level": 3,
+        "name": "尖啸",
+        "desc": "启用该动机的角色击败敌人后，攻击力提升36%，持续16秒。",
+        "passiveBonuses": {
+          "atkPct": 0.36
+        }
+      },
+      {
+        "level": 4,
+        "name": "尖啸",
+        "desc": "启用该动机的角色击败敌人后，攻击力提升42%，持续16秒。",
+        "passiveBonuses": {
+          "atkPct": 0.42
+        }
+      },
+      {
+        "level": 5,
+        "name": "尖啸",
+        "desc": "启用该动机的角色击败敌人后，攻击力提升48%，持续16秒。",
+        "passiveBonuses": {
+          "atkPct": 0.48
+        }
+      }
+    ]
+  },
+  {
     "id": "12036001",
     "name": "糊涂之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "证人",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12036001.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2215,7 +2293,9 @@
     "id": "12036002",
     "name": "馥郁之谜",
     "rarity": 3,
-    "profession": "英雄",
+    "profession": "证人",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12036002.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {

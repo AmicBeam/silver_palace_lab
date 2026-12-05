@@ -2,23 +2,39 @@
 import { computed, ref } from 'vue'
 import {
   ACTIONS,
+  ACTIONS_BY_CHAR,
   CHARACTERS,
   CHARACTER_MAP,
   DATA_META,
   MOTIVES,
   REVELATIONS,
   SUITS,
+  getCombosForCharacter,
   getEffectiveDurationTicks,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
-const tab = ref<'durations' | 'characters' | 'motives' | 'suits' | 'revelations'>('durations')
+const tab = ref<'combos' | 'durations' | 'characters' | 'motives' | 'suits' | 'revelations'>('combos')
 const filterCharId = ref<string>('1001')
 
 const filteredActions = computed(() =>
   ACTIONS.filter((a) => (!filterCharId.value ? true : a.characterId === filterCharId.value)),
 )
+
+const selectedComboChar = computed(() => CHARACTER_MAP.get(filterCharId.value || '1001') ?? CHARACTERS[0])
+const selectedCharCombos = computed(() =>
+  selectedComboChar.value ? getCombosForCharacter(selectedComboChar.value.id) : [],
+)
+const selectedCharActions = computed(() =>
+  selectedComboChar.value ? ACTIONS_BY_CHAR.get(selectedComboChar.value.id) ?? [] : [],
+)
+
+function resolveSkillNames(charId: string, skillIds: string[]): string[] {
+  const list = ACTIONS_BY_CHAR.get(charId) ?? []
+  const map = new Map(list.map((a) => [a.skillId, a.name]))
+  return skillIds.map((sid) => map.get(sid) ?? sid)
+}
 
 async function setOverride(actionId: string, secStr: string) {
   const sec = Number(secStr)
@@ -34,8 +50,11 @@ async function setOverride(actionId: string, secStr: string) {
 <template>
   <div class="card">
     <div class="card-title">
-      <span>数据图鉴 & 动作计时器时长校准表（版本 {{ DATA_META.gameVersion }}）</span>
+      <span>图鉴、角色连招 & 动作耗时校准表（版本 {{ DATA_META.gameVersion }}）</span>
       <div style="display: flex; gap: 6px; flex-wrap: wrap">
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'combos' }" @click="tab = 'combos'">
+          角色连招与派生链
+        </button>
         <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'durations' }" @click="tab = 'durations'">
           动作耗时校准（{{ ACTIONS.length }}）
         </button>
@@ -54,7 +73,90 @@ async function setOverride(actionId: string, secStr: string) {
       </div>
     </div>
 
-    <div v-if="tab === 'durations'">
+    <!-- Character Combos & Unpacked DT_Command Transition Graph -->
+    <div v-if="tab === 'combos'">
+      <div class="char-strip">
+        <button
+          v-for="c in CHARACTERS"
+          :key="c.id"
+          type="button"
+          class="char-chip"
+          :class="{ active: selectedComboChar?.id === c.id }"
+          @click="filterCharId = c.id"
+        >
+          <img :src="c.avatarUrl" class="chip-av" alt="" />
+          <span>{{ c.name }}</span>
+        </button>
+      </div>
+
+      <div v-if="selectedComboChar" class="combo-detail-grid">
+        <div class="combo-panel">
+          <div class="combo-char-head">
+            <img :src="selectedComboChar.avatarUrl" class="avatar" alt="" />
+            <div>
+              <div style="display: flex; align-items: center; gap: 6px">
+                <strong>{{ selectedComboChar.name }}</strong>
+                <img :src="selectedComboChar.elementIconUrl" class="mini-ic" alt="" />
+                <img :src="selectedComboChar.professionIconUrl" class="mini-ic" alt="" />
+                <span class="pill" :class="`elem-${selectedComboChar.element}`">{{ selectedComboChar.element }}</span>
+                <span class="pill">{{ selectedComboChar.profession }}</span>
+              </div>
+              <div class="muted" style="font-size: 12px; margin-top: 2px">
+                专属资源：{{ selectedComboChar.weaponResource.name }}（上限 {{ selectedComboChar.weaponResource.max }}）· 绝技上限 {{ selectedComboChar.ultMax }}
+              </div>
+            </div>
+          </div>
+
+          <h3 style="margin: 12px 0 8px; font-size: 14px">标准连招模板</h3>
+          <div class="combo-list">
+            <div v-for="cb in selectedCharCombos" :key="cb.id" class="combo-row">
+              <div>
+                <strong>{{ cb.name }}</strong>
+                <div class="muted" style="font-size: 12px">{{ cb.description }}</div>
+              </div>
+              <div class="combo-seq">
+                <span v-for="(st, i) in cb.steps" :key="i" class="pill pill-accent">{{ st.label }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="combo-panel">
+          <h3 style="margin: 0 0 8px; font-size: 14px">
+            解包动作连段与派生前置（来源：DT_Command_{{ selectedComboChar.code }}）
+          </h3>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>动作</th>
+                <th>按键</th>
+                <th>起手 / 前置连段</th>
+                <th>数据源</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="a in selectedCharActions" :key="a.id">
+                <td style="display: flex; align-items: center; gap: 6px">
+                  <img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" />
+                  <strong>{{ a.name }}</strong>
+                </td>
+                <td><span class="keycap">{{ a.inputKey }}</span></td>
+                <td>
+                  <span v-if="a.isComboStarter" class="pill pill-success">可独立起手</span>
+                  <span v-else class="pill pill-gold">
+                    接在 {{ resolveSkillNames(selectedComboChar.id, a.requiredPrevSkillIds).join(' / ') }} 之后
+                  </span>
+                </td>
+                <td class="muted">{{ a.comboSource === 'dt_command' ? '解包指令表' : '通用规则' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Duration Table -->
+    <div v-else-if="tab === 'durations'">
       <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap">
         <label style="display: flex; align-items: center; gap: 6px">
           <span class="muted">筛选角色</span>
@@ -84,7 +186,10 @@ async function setOverride(actionId: string, secStr: string) {
           <tbody>
             <tr v-for="a in filteredActions" :key="a.id">
               <td>{{ CHARACTER_MAP.get(a.characterId)?.name }}</td>
-              <td><strong>{{ a.name }}</strong></td>
+              <td style="display: flex; align-items: center; gap: 6px">
+                <img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" />
+                <strong>{{ a.name }}</strong>
+              </td>
               <td>{{ ((a.scalesLv1To20[9] ?? a.scalesLv1To20[0]) * 100).toFixed(1) }}%</td>
               <td>{{ a.baseValidHitTimeSec.toFixed(2) }}s</td>
               <td>{{ a.hitstopSec.toFixed(2) }}s</td>
@@ -118,7 +223,7 @@ async function setOverride(actionId: string, secStr: string) {
         <thead>
           <tr>
             <th>角色</th>
-            <th>属性 / 职阶</th>
+            <th>属性 / 职业</th>
             <th>Lv.80 生命 / 攻击 / 防御</th>
             <th>绝技上限 / 绝技回釜</th>
             <th>专属武器弹药仓</th>
@@ -131,8 +236,12 @@ async function setOverride(actionId: string, secStr: string) {
               <strong>{{ c.name }}</strong>
             </td>
             <td>
-              <span class="pill" :class="`elem-${c.element}`">{{ c.element }}</span>
-              <span class="pill" style="margin-left: 4px">{{ c.profession }}</span>
+              <div style="display: flex; align-items: center; gap: 5px">
+                <img :src="c.elementIconUrl" class="mini-ic" alt="" />
+                <span class="pill" :class="`elem-${c.element}`">{{ c.element }}</span>
+                <img :src="c.professionIconUrl" class="mini-ic" alt="" />
+                <span class="pill">{{ c.profession }}</span>
+              </div>
             </td>
             <td>{{ c.statsLv80.hp }} / {{ c.statsLv80.atk }} / {{ c.statsLv80.def }}</td>
             <td>{{ c.ultMax }} / +{{ c.ultReactorRefund }}</td>
@@ -147,15 +256,24 @@ async function setOverride(actionId: string, secStr: string) {
         <thead>
           <tr>
             <th>动机</th>
-            <th>星级 / 职阶</th>
+            <th>星级 / 职业</th>
             <th>Lv.80 生命 / 攻击</th>
             <th>共感 1 阶效果</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="m in MOTIVES" :key="m.id">
-            <td><strong>{{ m.name }}</strong></td>
-            <td>{{ '★'.repeat(m.rarity) }} · {{ m.profession }}</td>
+            <td style="display: flex; align-items: center; gap: 8px">
+              <img :src="m.iconUrl" class="item-ic" alt="" loading="lazy" />
+              <strong>{{ m.name }}</strong>
+            </td>
+            <td>
+              <div style="display: flex; align-items: center; gap: 5px">
+                <span style="color: #d97706">{{ '★'.repeat(m.rarity) }}</span>
+                <img :src="m.professionIconUrl" class="mini-ic" alt="" />
+                <span class="pill">{{ m.profession }}</span>
+              </div>
+            </td>
             <td>{{ m.statsLv80.hp }} / {{ m.statsLv80.atk }}</td>
             <td class="muted">{{ m.refinements[0]?.desc }}</td>
           </tr>
@@ -174,7 +292,10 @@ async function setOverride(actionId: string, secStr: string) {
         </thead>
         <tbody>
           <tr v-for="s in SUITS" :key="s.id">
-            <td><strong>{{ s.name }}</strong></td>
+            <td style="display: flex; align-items: center; gap: 8px">
+              <img v-if="s.iconUrl" :src="s.iconUrl" class="item-ic" alt="" loading="lazy" />
+              <strong>{{ s.name }}</strong>
+            </td>
             <td>
               <span v-if="s.threshold" class="pill pill-gold">{{ s.threshold.desc }}</span>
               <span v-else class="muted">无阈值限制</span>
@@ -197,7 +318,10 @@ async function setOverride(actionId: string, secStr: string) {
         </thead>
         <tbody>
           <tr v-for="r in REVELATIONS" :key="r.id">
-            <td><strong>{{ r.name }}</strong></td>
+            <td style="display: flex; align-items: center; gap: 8px">
+              <img :src="r.iconUrl" class="item-ic" alt="" loading="lazy" />
+              <strong>{{ r.name }}</strong>
+            </td>
             <td>{{ r.mainStat.label }}</td>
             <td class="muted">
               <div v-for="sub in r.substats" :key="sub.label">
@@ -211,3 +335,108 @@ async function setOverride(actionId: string, secStr: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.char-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.char-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.char-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.chip-av {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+.combo-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 14px;
+}
+@media (max-width: 1080px) {
+  .combo-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.combo-panel {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.combo-char-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.combo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.combo-row {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.combo-seq {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mini-ic {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.8);
+  padding: 2px;
+}
+.skill-ic {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.82);
+  padding: 2px;
+}
+.item-ic {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+.keycap {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+</style>

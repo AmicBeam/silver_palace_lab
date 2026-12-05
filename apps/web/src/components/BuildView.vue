@@ -14,10 +14,12 @@ import {
 } from '@sp-lab/engine'
 import type { SubstatAllocation } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import AssetPicker, { type AssetPickerOption } from './AssetPicker.vue'
 
 const store = useLabStore()
 const activeSlot = ref(0)
 const showSubstatAnalysis = ref(false)
+const compareAddedToast = ref(false)
 
 const currentMember = computed(() => store.team.value[activeSlot.value])
 const currentChar = computed(() =>
@@ -33,11 +35,64 @@ const matchingMotives = computed(() => {
   return MOTIVES.filter((m) => m.profession === currentChar.value!.profession)
 })
 
+const characterPickerOptions = computed<AssetPickerOption[]>(() => [
+  { value: null, label: '（空槽位）', sublabel: '不编入角色' },
+  ...CHARACTERS.map((c) => ({
+    value: c.id,
+    label: c.name,
+    iconUrl: c.avatarUrl,
+    rarity: c.rarity,
+    badgeIcons: [c.elementIconUrl, c.professionIconUrl].filter(Boolean),
+    tag: c.element,
+    tagClass: `elem-${c.element}`,
+    sublabel: `${c.profession} · 绝技上限 ${c.ultMax}`,
+    meta: `Lv.80 攻 ${Math.floor(c.statsLv80.atk)} · 生 ${Math.floor(c.statsLv80.hp)}`,
+  })),
+])
+
+const motivePickerOptions = computed<AssetPickerOption[]>(() => [
+  { value: null, label: '无动机', sublabel: '不装配角色动机' },
+  ...matchingMotives.value.map((m) => ({
+    value: m.id,
+    label: m.name,
+    iconUrl: m.iconUrl,
+    rarity: m.rarity,
+    badgeIcons: [m.professionIconUrl].filter(Boolean),
+    tag: m.profession,
+    sublabel: `Lv.80 攻 ${Math.floor(m.statsLv80.atk)} · 生 ${Math.floor(m.statsLv80.hp)}`,
+    meta: m.refinements[0]?.desc ?? '',
+  })),
+])
+
+const suitPickerOptions = computed<AssetPickerOption[]>(() => [
+  { value: null, label: '无套装', sublabel: '不装配演绎套装' },
+  ...SUITS.map((s) => ({
+    value: s.id,
+    label: s.name,
+    iconUrl: s.iconUrl,
+    tag: s.threshold ? s.threshold.desc : '无阈值',
+    tagClass: s.threshold ? 'pill-gold' : '',
+    sublabel: s.effectText,
+  })),
+])
+
+const revelationPickerOptions = computed<AssetPickerOption[]>(() => [
+  { value: null, label: '无启示', sublabel: '不装配 5 号位启示' },
+  ...REVELATIONS.map((r) => ({
+    value: r.id,
+    label: r.name,
+    iconUrl: r.iconUrl,
+    tag: `主：${r.mainStat.label}`,
+    sublabel: r.substats.map((s) => s.label).join(' / '),
+    meta: r.passiveText,
+  })),
+])
+
 const substatWeights = computed(() =>
   showSubstatAnalysis.value ? store.computeSlotSubstatWeights(activeSlot.value) : [],
 )
 
-function onCharacterChange(slot: number, nextId: string) {
+function onCharacterChange(slot: number, nextId: string | null) {
   const member = store.team.value[slot]
   if (!member) return
   if (!nextId) {
@@ -47,8 +102,11 @@ function onCharacterChange(slot: number, nextId: string) {
   member.characterId = nextId
   const ch = CHARACTER_MAP.get(nextId)
   if (ch) {
-    const bestMotive = pickBestMotiveForProfession(ch.profession)
-    if (bestMotive) member.motiveId = bestMotive.id
+    const curMotive = member.motiveId ? MOTIVES.find((m) => m.id === member.motiveId) : null
+    if (!curMotive || curMotive.profession !== ch.profession) {
+      const bestMotive = pickBestMotiveForProfession(ch.profession)
+      member.motiveId = bestMotive ? bestMotive.id : null
+    }
   }
 }
 
@@ -63,6 +121,14 @@ function takeSnapshot() {
     dps: store.timelineResult.value.dps,
     totalDamage: store.timelineResult.value.totalDamage,
   }
+}
+
+function addToCompare() {
+  store.addCurrentToCompare()
+  compareAddedToast.value = true
+  setTimeout(() => {
+    compareAddedToast.value = false
+  }, 1800)
 }
 
 const snapshotRatioPct = computed(() => {
@@ -97,23 +163,38 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
             :class="{ active: activeSlot === m.slot }"
             @click="activeSlot = m.slot"
           >
-            <img
-              v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
-              :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
-              class="avatar"
-              alt=""
-            />
-            <div v-else class="avatar avatar-empty">+</div>
+            <div class="slot-avatar-wrap">
+              <img
+                v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
+                :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
+                class="avatar"
+                alt=""
+              />
+              <div v-else class="avatar avatar-empty">+</div>
+              <span class="slot-num">{{ m.slot + 1 }}</span>
+            </div>
             <div class="slot-info">
               <div class="slot-head">
                 <strong>{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `槽位 ${m.slot + 1}（空）` }}</strong>
-                <span
-                  v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
-                  class="pill"
-                  :class="`elem-${CHARACTER_MAP.get(m.characterId)!.element}`"
-                >
-                  {{ CHARACTER_MAP.get(m.characterId)!.element }}
-                </span>
+                <div v-if="m.characterId && CHARACTER_MAP.get(m.characterId)" class="icon-badge-row">
+                  <img
+                    v-if="CHARACTER_MAP.get(m.characterId)!.elementIconUrl"
+                    :src="CHARACTER_MAP.get(m.characterId)!.elementIconUrl"
+                    class="mini-badge-icon"
+                    :title="CHARACTER_MAP.get(m.characterId)!.element"
+                    alt=""
+                  />
+                  <img
+                    v-if="CHARACTER_MAP.get(m.characterId)!.professionIconUrl"
+                    :src="CHARACTER_MAP.get(m.characterId)!.professionIconUrl"
+                    class="mini-badge-icon"
+                    :title="CHARACTER_MAP.get(m.characterId)!.profession"
+                    alt=""
+                  />
+                  <span class="pill" :class="`elem-${CHARACTER_MAP.get(m.characterId)!.element}`">
+                    {{ CHARACTER_MAP.get(m.characterId)!.element }}
+                  </span>
+                </div>
               </div>
               <div class="muted" v-if="store.teamStats.value.members.get(m.slot)">
                 攻 {{ store.teamStats.value.members.get(m.slot)!.displayPanel.atk }} · 暴
@@ -157,7 +238,12 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
     <!-- Center Column: Active Character Build Editor -->
     <section class="card" v-if="currentMember">
       <div class="card-title">
-        <span>位置 {{ activeSlot + 1 }} 配装配置</span>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span>位置 {{ activeSlot + 1 }} 配装配置</span>
+          <span v-if="currentChar" class="pill" :class="`elem-${currentChar.element}`">
+            {{ currentChar.element }} · {{ currentChar.profession }}
+          </span>
+        </div>
         <div style="display: flex; gap: 6px; align-items: center">
           <button type="button" class="btn btn-sm" @click="showSubstatAnalysis = !showSubstatAnalysis">
             {{ showSubstatAnalysis ? '返回配装编辑' : '副词条贡献度分析' }}
@@ -195,27 +281,24 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
       </div>
 
       <div v-else class="editor-sections">
-        <!-- Row 1: Character, Level, Constellation -->
-        <div class="form-row-3">
-          <label>
-            <span class="field-label">角色</span>
-            <select
-              class="field-select"
-              :value="currentMember.characterId ?? ''"
-              @change="onCharacterChange(activeSlot, ($event.target as HTMLSelectElement).value)"
-            >
-              <option value="">（空槽位）</option>
-              <option v-for="c in CHARACTERS" :key="c.id" :value="c.id">
-                {{ c.name }} · {{ c.element }} · {{ c.profession }}
-              </option>
-            </select>
-          </label>
+        <!-- Row 1: Character (Visual Picker), Level, 本性 (0–6 阶) -->
+        <div class="form-row-char">
+          <div>
+            <span class="field-label">角色（含属性 / 职业贴图）</span>
+            <AssetPicker
+              :model-value="currentMember.characterId"
+              :options="characterPickerOptions"
+              placeholder="选择出战角色"
+              :columns="2"
+              @update:model-value="onCharacterChange(activeSlot, $event)"
+            />
+          </div>
           <label>
             <span class="field-label">角色等级（1–80）</span>
             <input v-model.number="currentMember.level" type="number" min="1" max="80" class="field-input" />
           </label>
           <label>
-            <span class="field-label">本性（命座 0–6）</span>
+            <span class="field-label">本性（0–6 阶）</span>
             <input v-model.number="currentMember.constellation" type="number" min="0" max="6" class="field-input" />
           </label>
         </div>
@@ -241,32 +324,34 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
             </label>
           </div>
 
-          <!-- Motive (专武) -->
-          <div class="form-row-2">
-            <label>
-              <span class="field-label">动机（{{ currentChar.profession }}限定）</span>
-              <select v-model="currentMember.motiveId" class="field-select">
-                <option :value="null">无动机</option>
-                <option v-for="m in matchingMotives" :key="m.id" :value="m.id">
-                  {{ '★'.repeat(m.rarity) }} {{ m.name }}（攻 {{ m.statsLv80.atk }}）
-                </option>
-              </select>
-            </label>
+          <!-- Motive (Strictly profession-locked visual picker!) -->
+          <div class="form-row-picker">
+            <div>
+              <span class="field-label">
+                动机（严格匹配「{{ currentChar.profession }}」职业 · 可选 {{ matchingMotives.length }} 件）
+              </span>
+              <AssetPicker
+                v-model="currentMember.motiveId"
+                :options="motivePickerOptions"
+                placeholder="选择同职业动机"
+              />
+            </div>
             <label>
               <span class="field-label">共感等阶（1–5）</span>
               <input v-model.number="currentMember.motiveRefinement" type="number" min="1" max="5" class="field-input" />
             </label>
           </div>
 
-          <!-- 演绎 Suit (4-slot) -->
-          <div class="form-row-2">
-            <label>
-              <span class="field-label">演绎套装（头部/项链/副武器/饰品）</span>
-              <select v-model="currentMember.suitId" class="field-select">
-                <option :value="null">无套装</option>
-                <option v-for="s in SUITS" :key="s.id" :value="s.id">{{ s.name }}</option>
-              </select>
-            </label>
+          <!-- 演绎 Suit (Visual picker) -->
+          <div class="form-row-picker">
+            <div>
+              <span class="field-label">演绎套装（头部 / 项链 / 副武器 / 饰品）</span>
+              <AssetPicker
+                v-model="currentMember.suitId"
+                :options="suitPickerOptions"
+                placeholder="选择演绎套装"
+              />
+            </div>
             <label>
               <span class="field-label">件数</span>
               <select v-model.number="currentMember.suitPieceCount" class="field-select">
@@ -283,18 +368,17 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
             </span>
           </div>
 
-          <!-- 启示 (5th slot) + 3 independent study levels -->
+          <!-- 启示 (5th slot) visual picker + 3 independent study levels -->
           <div class="revelation-box">
-            <label>
+            <div>
               <span class="field-label">启示（5 号位 · 三条副属性独立研读 0–5 级）</span>
-              <select v-model="currentMember.revelationId" class="field-select">
-                <option :value="null">无启示</option>
-                <option v-for="r in REVELATIONS" :key="r.id" :value="r.id">
-                  {{ r.name }}（主：{{ r.mainStat.label }}）
-                </option>
-              </select>
-            </label>
-            <div v-if="currentRev" class="form-row-3" style="margin-top: 8px">
+              <AssetPicker
+                v-model="currentMember.revelationId"
+                :options="revelationPickerOptions"
+                placeholder="选择 5 号位启示"
+              />
+            </div>
+            <div v-if="currentRev" class="form-row-3" style="margin-top: 10px">
               <label v-for="(sub, idx) in currentRev.substats" :key="sub.label">
                 <span class="field-label">
                   {{ sub.label }}：{{ (sub.levels[currentMember.revelationStudyLevels[idx]] * 100).toFixed(1) }}%
@@ -344,7 +428,10 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
     <aside class="col-stack">
       <section class="card" v-if="currentComputed && currentChar">
         <h2 class="card-title">
-          <span>{{ currentChar.name }} 实时面板</span>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <img :src="currentChar.avatarUrl" class="mini-avatar" alt="" />
+            <span>{{ currentChar.name }} 实时面板</span>
+          </div>
           <span class="pill" title="底层保留 4 位小数投入运算，界面向下取整">10⁻⁴ 精确</span>
         </h2>
         <div class="stat-grid">
@@ -362,6 +449,9 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
               {{ (currentComputed.stats.critRate * 100).toFixed(1) }}% /
               {{ (currentComputed.stats.critDmg * 100).toFixed(0) }}%
             </strong>
+            <span v-if="currentComputed.stats.critRate > 1" class="pill pill-danger" style="margin-top: 2px">
+              暴击溢出 +{{ ((currentComputed.stats.critRate - 1) * 100).toFixed(1) }}%
+            </span>
           </div>
           <div class="stat-tile">
             <span>振幅系数 / 倍率</span>
@@ -395,7 +485,12 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
       <section class="card">
         <div class="card-title">
           <span>当前排轴伤害总览</span>
-          <button type="button" class="btn btn-sm" @click="takeSnapshot">保存对比快照</button>
+          <div style="display: flex; gap: 6px">
+            <button type="button" class="btn btn-sm" @click="takeSnapshot">基线快照</button>
+            <button type="button" class="btn btn-sm btn-primary" @click="addToCompare">
+              {{ compareAddedToast ? '已加入对比 ✓' : '+ 加入对比' }}
+            </button>
+          </div>
         </div>
         <div class="stat-grid">
           <div class="stat-tile">
@@ -429,6 +524,12 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
 
         <div class="share-list">
           <div v-for="m in store.team.value" :key="m.slot" class="share-row">
+            <img
+              v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
+              :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
+              class="mini-avatar"
+              alt=""
+            />
             <span class="share-name">{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `空位${m.slot + 1}` }}</span>
             <div class="progress-track" style="flex: 1">
               <div
@@ -447,7 +548,7 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
 <style scoped>
 .build-grid {
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr) 340px;
+  grid-template-columns: 315px minmax(0, 1fr) 340px;
   gap: 16px;
   align-items: start;
 }
@@ -482,6 +583,45 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+.slot-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.slot-num {
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mini-badge-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.78);
+  padding: 2px;
+}
+.mini-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+}
 .avatar-empty {
   display: flex;
   align-items: center;
@@ -511,10 +651,17 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
   color: var(--text-secondary);
   margin-bottom: 4px;
 }
-.form-row-2 {
+.form-row-char {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1.8fr) 115px 115px;
   gap: 10px;
+  align-items: end;
+}
+.form-row-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) 150px;
+  gap: 10px;
+  align-items: end;
 }
 .form-row-3 {
   display: grid;
@@ -581,7 +728,7 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
   font-size: 12px;
 }
 .share-name {
-  width: 78px;
+  width: 72px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

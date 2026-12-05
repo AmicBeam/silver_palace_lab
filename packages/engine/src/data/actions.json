@@ -1,9 +1,10 @@
 [
   {
     "id": "1001_10011001_BasicAttack",
+    "skillId": "10011001",
     "characterId": "1001",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -44,6 +45,11 @@
     "resonanceGain": 136.0,
     "stunGain": 39.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001100101",
       "1001100102"
@@ -51,9 +57,10 @@
   },
   {
     "id": "1001_10011011_BasicAttack",
+    "skillId": "10011011",
     "characterId": "1001",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -94,15 +101,21 @@
     "resonanceGain": 75.0,
     "stunGain": 13.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001101101"
     ]
   },
   {
     "id": "1001_10011021_BasicAttack",
+    "skillId": "10011021",
     "characterId": "1001",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -143,6 +156,14 @@
     "resonanceGain": 97.0,
     "stunGain": 17.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011001",
+      "10011011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001102101",
       "1001102102"
@@ -150,9 +171,10 @@
   },
   {
     "id": "1001_10011031_BasicAttack",
+    "skillId": "10011031",
     "characterId": "1001",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -193,6 +215,13 @@
     "resonanceGain": 109.0,
     "stunGain": 51.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001103101",
       "1001103102",
@@ -201,9 +230,10 @@
   },
   {
     "id": "1001_10011041_BasicAttack",
+    "skillId": "10011041",
     "characterId": "1001",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -244,6 +274,13 @@
     "resonanceGain": 193.0,
     "stunGain": 34.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001104101",
       "1001104102",
@@ -252,9 +289,10 @@
   },
   {
     "id": "1001_10011051_BasicAttack",
+    "skillId": "10011051",
     "characterId": "1001",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "射击派生 E1",
+    "shortName": "E1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -295,15 +333,21 @@
     "resonanceGain": 327.0,
     "stunGain": 57.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001105101"
     ]
   },
   {
     "id": "1001_10011061_SelfSkill",
+    "skillId": "10011061",
     "characterId": "1001",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "射击派生 E2",
+    "shortName": "E2",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -344,15 +388,23 @@
     "resonanceGain": 75.0,
     "stunGain": 13.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011051"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1001106101"
     ]
   },
   {
     "id": "1001_10011071_SelfSkill",
+    "skillId": "10011071",
     "characterId": "1001",
-    "name": "技能 E2",
-    "shortName": "E2",
+    "name": "射击派生 E3",
+    "shortName": "E3",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -393,15 +445,25 @@
     "resonanceGain": 133.0,
     "stunGain": 23.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011061",
+      "10011081",
+      "10011091"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1001107101"
     ]
   },
   {
     "id": "1001_10011081_SelfSkill",
+    "skillId": "10011081",
     "characterId": "1001",
-    "name": "技能 E3",
-    "shortName": "E3",
+    "name": "普攻 A5",
+    "shortName": "A5",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -442,13 +504,77 @@
     "resonanceGain": 204.0,
     "stunGain": 36.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011041",
+      "10011061"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1001108101",
       "1001108102"
     ]
   },
   {
+    "id": "1001_10011091_BasicAttack",
+    "skillId": "10011091",
+    "characterId": "1001",
+    "name": "普攻 A7",
+    "shortName": "A7",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "重力",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.9551,
+      1.0315,
+      1.114,
+      1.2031,
+      1.2994,
+      1.4033,
+      1.5156,
+      1.6368,
+      1.7677,
+      1.9092,
+      2.0619,
+      2.2268,
+      2.405,
+      2.5974,
+      2.8052,
+      3.0297,
+      3.272,
+      3.5337,
+      3.8164,
+      4.1218
+    ],
+    "durationTicks": 13,
+    "baseValidHitTimeSec": 1.333,
+    "hitstopSec": 0.0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 5.333,
+    "ultGain": 2.667,
+    "resonanceGain": 272.0,
+    "stunGain": 47.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
+    "sourceIds": [
+      "1001109101"
+    ]
+  },
+  {
     "id": "1001_10012101_ChargeAttack",
+    "skillId": "10012101",
     "characterId": "1001",
     "name": "蓄力攻击 Z1",
     "shortName": "Z1",
@@ -492,6 +618,11 @@
     "resonanceGain": 170.0,
     "stunGain": 30.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001210101",
       "1001210102"
@@ -499,6 +630,7 @@
   },
   {
     "id": "1001_10012102_ChargeAttack",
+    "skillId": "10012102",
     "characterId": "1001",
     "name": "蓄力攻击 Z2",
     "shortName": "Z2",
@@ -542,6 +674,11 @@
     "resonanceGain": 409.0,
     "stunGain": 35.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001210201",
       "1001210202",
@@ -550,6 +687,7 @@
   },
   {
     "id": "1001_10013001_Ultimate",
+    "skillId": "10013001",
     "characterId": "1001",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -593,6 +731,11 @@
     "resonanceGain": 858.0,
     "stunGain": 194.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png",
     "sourceIds": [
       "1001300101",
       "1001300102"
@@ -600,6 +743,7 @@
   },
   {
     "id": "1001_10014001_SelfSkill",
+    "skillId": "10014001",
     "characterId": "1001",
     "name": "技能 E4",
     "shortName": "E4",
@@ -643,6 +787,11 @@
     "resonanceGain": 636.0,
     "stunGain": 660.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1001400101",
       "1001400102",
@@ -653,6 +802,7 @@
   },
   {
     "id": "1001_10015001_Execution",
+    "skillId": "10015001",
     "characterId": "1001",
     "name": "处决技",
     "shortName": "处决",
@@ -696,6 +846,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png",
     "sourceIds": [
       "1001500101",
       "1001500102",
@@ -704,6 +859,7 @@
   },
   {
     "id": "1001_10015101_Execution",
+    "skillId": "10015101",
     "characterId": "1001",
     "name": "处决技2",
     "shortName": "处决2",
@@ -747,6 +903,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png",
     "sourceIds": [
       "1001510101",
       "1001510102",
@@ -756,6 +917,7 @@
   },
   {
     "id": "1001_10017001_ChainSkill",
+    "skillId": "10017001",
     "characterId": "1001",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -799,6 +961,11 @@
     "resonanceGain": 296.0,
     "stunGain": 237.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.png",
     "sourceIds": [
       "1001700101",
       "1001700102",
@@ -807,6 +974,7 @@
   },
   {
     "id": "1001_perfect_dodge",
+    "skillId": "1001_dodge",
     "characterId": "1001",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -850,13 +1018,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1002_10021001_BasicAttack",
+    "skillId": "10021001",
     "characterId": "1002",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -897,12 +1071,18 @@
     "resonanceGain": 82.0,
     "stunGain": 15.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002100101"
     ]
   },
   {
     "id": "1002_10021002_BasicAttack",
+    "skillId": "10021002",
     "characterId": "1002",
     "name": "普攻 A2",
     "shortName": "A2",
@@ -946,15 +1126,23 @@
     "resonanceGain": 0.0,
     "stunGain": 15.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10021011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002100201"
     ]
   },
   {
     "id": "1002_10021011_BasicAttack",
+    "skillId": "10021011",
     "characterId": "1002",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -995,15 +1183,21 @@
     "resonanceGain": 102.0,
     "stunGain": 18.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002101101"
     ]
   },
   {
     "id": "1002_10021021_BasicAttack",
+    "skillId": "10021021",
     "characterId": "1002",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A2·4",
+    "shortName": "A2·4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1044,6 +1238,15 @@
     "resonanceGain": 120.0,
     "stunGain": 22.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10021001",
+      "10021011",
+      "10021061"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002102101",
       "1002102102"
@@ -1051,9 +1254,10 @@
   },
   {
     "id": "1002_10021031_BasicAttack",
+    "skillId": "10021031",
     "characterId": "1002",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1094,6 +1298,13 @@
     "resonanceGain": 130.0,
     "stunGain": 43.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10021021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002103101",
       "1002103102"
@@ -1101,9 +1312,10 @@
   },
   {
     "id": "1002_10021041_BasicAttack",
+    "skillId": "10021041",
     "characterId": "1002",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1144,6 +1356,13 @@
     "resonanceGain": 51.0,
     "stunGain": 52.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10021031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002104101",
       "1002104102",
@@ -1151,10 +1370,71 @@
     ]
   },
   {
-    "id": "1002_10021061_SelfSkill",
+    "id": "1002_10021051_BasicAttack",
+    "skillId": "10021051",
     "characterId": "1002",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "普攻 A5",
+    "shortName": "A5",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "重力",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      1.552,
+      1.6761,
+      1.8102,
+      1.955,
+      2.1114,
+      2.2804,
+      2.4629,
+      2.6598,
+      2.8726,
+      3.1024,
+      3.3506,
+      3.6186,
+      3.9082,
+      4.2208,
+      4.5584,
+      4.9232,
+      5.317,
+      5.7424,
+      6.2017,
+      6.6979
+    ],
+    "durationTicks": 22,
+    "baseValidHitTimeSec": 2.167,
+    "hitstopSec": 0.25,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 8.667,
+    "ultGain": 4.333,
+    "resonanceGain": 443.0,
+    "stunGain": 77.0,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10021041",
+      "10021071"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
+    "sourceIds": [
+      "1002105101",
+      "1002105102",
+      "1002105103"
+    ]
+  },
+  {
+    "id": "1002_10021061_SelfSkill",
+    "skillId": "10021061",
+    "characterId": "1002",
+    "name": "射击派生 E1",
+    "shortName": "E1",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1195,14 +1475,20 @@
     "resonanceGain": 62.0,
     "stunGain": 11.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002106101"
     ]
   },
   {
     "id": "1002_10021071_SelfSkill",
+    "skillId": "10021071",
     "characterId": "1002",
-    "name": "技能 E2",
+    "name": "射击派生 E2",
     "shortName": "E2",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
@@ -1244,14 +1530,22 @@
     "resonanceGain": 102.0,
     "stunGain": 18.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10021061"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002107101"
     ]
   },
   {
     "id": "1002_10021081_SelfSkill",
+    "skillId": "10021081",
     "characterId": "1002",
-    "name": "技能 E3",
+    "name": "射击派生 E3",
     "shortName": "E3",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
@@ -1293,12 +1587,21 @@
     "resonanceGain": 191.0,
     "stunGain": 33.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10021051",
+      "10021071"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002108101"
     ]
   },
   {
     "id": "1002_10022101_ChargeAttack",
+    "skillId": "10022101",
     "characterId": "1002",
     "name": "蓄力攻击 Z1",
     "shortName": "Z1",
@@ -1342,6 +1645,11 @@
     "resonanceGain": 170.0,
     "stunGain": 30.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002210101",
       "1002210102"
@@ -1349,6 +1657,7 @@
   },
   {
     "id": "1002_10022102_ChargeAttack",
+    "skillId": "10022102",
     "characterId": "1002",
     "name": "蓄力攻击 Z2",
     "shortName": "Z2",
@@ -1392,6 +1701,11 @@
     "resonanceGain": 340.0,
     "stunGain": 30.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002210201",
       "1002210202",
@@ -1400,6 +1714,7 @@
   },
   {
     "id": "1002_10023001_Ultimate",
+    "skillId": "10023001",
     "characterId": "1002",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -1443,6 +1758,11 @@
     "resonanceGain": 861.0,
     "stunGain": 194.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png",
     "sourceIds": [
       "1002300101",
       "1002300102"
@@ -1450,6 +1770,7 @@
   },
   {
     "id": "1002_10024001_SelfSkill",
+    "skillId": "10024001",
     "characterId": "1002",
     "name": "技能 E4",
     "shortName": "E4",
@@ -1493,6 +1814,11 @@
     "resonanceGain": 659.0,
     "stunGain": 746.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002400101",
       "1002400102",
@@ -1503,6 +1829,7 @@
   },
   {
     "id": "1002_10025001_Execution",
+    "skillId": "10025001",
     "characterId": "1002",
     "name": "处决技",
     "shortName": "处决",
@@ -1546,6 +1873,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png",
     "sourceIds": [
       "1002500101",
       "1002500102",
@@ -1554,6 +1886,7 @@
   },
   {
     "id": "1002_10025002_Execution",
+    "skillId": "10025002",
     "characterId": "1002",
     "name": "处决技2",
     "shortName": "处决2",
@@ -1597,6 +1930,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png",
     "sourceIds": [
       "1002500201",
       "1002500202"
@@ -1604,6 +1942,7 @@
   },
   {
     "id": "1002_10027001_ChainSkill",
+    "skillId": "10027001",
     "characterId": "1002",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -1647,6 +1986,11 @@
     "resonanceGain": 174.0,
     "stunGain": 156.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.png",
     "sourceIds": [
       "1002700101",
       "1002700102",
@@ -1655,6 +1999,7 @@
   },
   {
     "id": "1002_perfect_dodge",
+    "skillId": "1002_dodge",
     "characterId": "1002",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -1698,10 +2043,16 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1003_10031101_ChainSkill",
+    "skillId": "10031101",
     "characterId": "1003",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -1745,6 +2096,11 @@
     "resonanceGain": 179.0,
     "stunGain": 161.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Entry01.png",
     "sourceIds": [
       "1003110101",
       "1003110102",
@@ -1753,6 +2109,7 @@
   },
   {
     "id": "1003_10032001_ChargeAttack",
+    "skillId": "10032001",
     "characterId": "1003",
     "name": "蓄力攻击 Z1",
     "shortName": "Z1",
@@ -1796,6 +2153,11 @@
     "resonanceGain": 455.0,
     "stunGain": 127.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
     "sourceIds": [
       "1003200101",
       "1003200102"
@@ -1803,6 +2165,7 @@
   },
   {
     "id": "1003_10032001_BasicAttack",
+    "skillId": "10032001",
     "characterId": "1003",
     "name": "普攻 A1",
     "shortName": "A1",
@@ -1846,12 +2209,18 @@
     "resonanceGain": 136.0,
     "stunGain": 38.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
     "sourceIds": [
       "1003200103"
     ]
   },
   {
     "id": "1003_10032101_ChargeAttack",
+    "skillId": "10032101",
     "characterId": "1003",
     "name": "蓄力攻击 Z2",
     "shortName": "Z2",
@@ -1895,6 +2264,11 @@
     "resonanceGain": 0.0,
     "stunGain": 176.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
     "sourceIds": [
       "1003210101",
       "1003210102"
@@ -1902,6 +2276,7 @@
   },
   {
     "id": "1003_10032111_SelfSkill",
+    "skillId": "10032111",
     "characterId": "1003",
     "name": "技能 E",
     "shortName": "E",
@@ -1945,110 +2320,18 @@
     "resonanceGain": 0.0,
     "stunGain": 88.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Strafe01.png",
     "sourceIds": [
       "1003211101"
     ]
   },
   {
-    "id": "1003_10036101_BasicAttack",
-    "characterId": "1003",
-    "name": "普攻 A2",
-    "shortName": "A2",
-    "skillType": "BasicAttack",
-    "pipeline": "normal_direct",
-    "element": "辐射",
-    "isAssistantAttack": false,
-    "hitCount": 1,
-    "scalesLv1To20": [
-      0.7,
-      0.756,
-      0.8165,
-      0.8818,
-      0.9524,
-      1.0285,
-      1.1108,
-      1.1997,
-      1.2956,
-      1.3993,
-      1.5112,
-      1.6321,
-      1.7627,
-      1.9037,
-      2.056,
-      2.2205,
-      2.3981,
-      2.59,
-      2.7972,
-      3.021
-    ],
-    "durationTicks": 5,
-    "baseValidHitTimeSec": 0.5,
-    "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 0,
-    "reactorGain": 0.0,
-    "ultGain": 2.0,
-    "resonanceGain": 200.0,
-    "stunGain": 60.0,
-    "requiresStunned": false,
-    "sourceIds": [
-      "1003610101"
-    ]
-  },
-  {
-    "id": "1003_10036201_BasicAttack",
-    "characterId": "1003",
-    "name": "普攻 A3",
-    "shortName": "A3",
-    "skillType": "BasicAttack",
-    "pipeline": "normal_direct",
-    "element": "辐射",
-    "isAssistantAttack": false,
-    "hitCount": 1,
-    "scalesLv1To20": [
-      1.0,
-      1.08,
-      1.1664,
-      1.2597,
-      1.3605,
-      1.4693,
-      1.5869,
-      1.7138,
-      1.8509,
-      1.999,
-      2.1589,
-      2.3316,
-      2.5182,
-      2.7196,
-      2.9372,
-      3.1722,
-      3.4259,
-      3.7,
-      3.996,
-      4.3157
-    ],
-    "durationTicks": 5,
-    "baseValidHitTimeSec": 0.5,
-    "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 0,
-    "reactorGain": 0.0,
-    "ultGain": 2.0,
-    "resonanceGain": 250.0,
-    "stunGain": 60.0,
-    "requiresStunned": false,
-    "sourceIds": [
-      "1003620101"
-    ]
-  },
-  {
     "id": "1003_exec_default",
+    "skillId": "1003_exec",
     "characterId": "1003",
     "name": "处决技",
     "shortName": "处决",
@@ -2092,10 +2375,16 @@
     "resonanceGain": 0,
     "stunGain": 0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Ultimate01.png",
     "sourceIds": []
   },
   {
     "id": "1003_perfect_dodge",
+    "skillId": "1003_dodge",
     "characterId": "1003",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -2139,13 +2428,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1004_10041001_BasicAttack",
+    "skillId": "10041001",
     "characterId": "1004",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -2186,6 +2481,11 @@
     "resonanceGain": 273.0,
     "stunGain": 134.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
       "1004100101",
       "1004100102"
@@ -2193,9 +2493,10 @@
   },
   {
     "id": "1004_10041011_BasicAttack",
+    "skillId": "10041011",
     "characterId": "1004",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -2236,15 +2537,21 @@
     "resonanceGain": 75.0,
     "stunGain": 45.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
       "1004101101"
     ]
   },
   {
     "id": "1004_10041021_BasicAttack",
+    "skillId": "10041021",
     "characterId": "1004",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -2285,6 +2592,13 @@
     "resonanceGain": 118.0,
     "stunGain": 70.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10041011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
       "1004102101",
       "1004102102"
@@ -2292,9 +2606,10 @@
   },
   {
     "id": "1004_10041031_BasicAttack",
+    "skillId": "10041031",
     "characterId": "1004",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -2335,6 +2650,13 @@
     "resonanceGain": 179.0,
     "stunGain": 82.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10041021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
       "1004103101",
       "1004103102",
@@ -2345,9 +2667,10 @@
   },
   {
     "id": "1004_10041031_SelfSkill",
+    "skillId": "10041031",
     "characterId": "1004",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "普攻 A3·1",
+    "shortName": "A3·1",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -2388,6 +2711,13 @@
     "resonanceGain": 470.0,
     "stunGain": 346.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10041021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
     "sourceIds": [
       "1004103104",
       "1004103105",
@@ -2398,8 +2728,9 @@
   },
   {
     "id": "1004_10042001_ChargeAttack",
+    "skillId": "10042001",
     "characterId": "1004",
-    "name": "蓄力攻击 Z1",
+    "name": "蓄力技能",
     "shortName": "Z1",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -2441,6 +2772,11 @@
     "resonanceGain": 317.0,
     "stunGain": 211.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
       "1004200101",
       "1004200102",
@@ -2449,6 +2785,7 @@
   },
   {
     "id": "1004_10042011_ChainSkill",
+    "skillId": "10042011",
     "characterId": "1004",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -2492,12 +2829,18 @@
     "resonanceGain": 423.0,
     "stunGain": 665.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Entry01.png",
     "sourceIds": [
       "1004201101"
     ]
   },
   {
     "id": "1004_10042021_SelfSkill",
+    "skillId": "10042021",
     "characterId": "1004",
     "name": "技能 E2",
     "shortName": "E2",
@@ -2541,12 +2884,18 @@
     "resonanceGain": 600.0,
     "stunGain": 107.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
     "sourceIds": [
       "1004202102"
     ]
   },
   {
     "id": "1004_10044001_SelfSkill",
+    "skillId": "10044001",
     "characterId": "1004",
     "name": "技能 E3",
     "shortName": "E3",
@@ -2590,12 +2939,18 @@
     "resonanceGain": 0.0,
     "stunGain": 19.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
     "sourceIds": [
       "1004400101"
     ]
   },
   {
     "id": "1004_10044002_Ultimate",
+    "skillId": "10044002",
     "characterId": "1004",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -2639,6 +2994,11 @@
     "resonanceGain": 191.0,
     "stunGain": 117.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Ultimate01.png",
     "sourceIds": [
       "1004400201",
       "1004400202"
@@ -2646,9 +3006,10 @@
   },
   {
     "id": "1004_10044004_ChargeAttack",
+    "skillId": "10044004",
     "characterId": "1004",
-    "name": "蓄力攻击 Z2",
-    "shortName": "Z2",
+    "name": "技能 E2·2",
+    "shortName": "E2·2",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -2689,6 +3050,11 @@
     "resonanceGain": 264.0,
     "stunGain": 151.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
       "1004400401",
       "1004400402",
@@ -2697,6 +3063,7 @@
   },
   {
     "id": "1004_10045001_Execution",
+    "skillId": "10045001",
     "characterId": "1004",
     "name": "处决技",
     "shortName": "处决",
@@ -2740,6 +3107,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Ultimate01.png",
     "sourceIds": [
       "1004500101",
       "1004500102",
@@ -2747,105 +3119,8 @@
     ]
   },
   {
-    "id": "1004_10046101_BasicAttack",
-    "characterId": "1004",
-    "name": "普攻 A5",
-    "shortName": "A5",
-    "skillType": "BasicAttack",
-    "pipeline": "normal_direct",
-    "element": "燃烧",
-    "isAssistantAttack": false,
-    "hitCount": 1,
-    "scalesLv1To20": [
-      0.35,
-      0.378,
-      0.4082,
-      0.4409,
-      0.4762,
-      0.5143,
-      0.5554,
-      0.5998,
-      0.6478,
-      0.6997,
-      0.7556,
-      0.8161,
-      0.8814,
-      0.9519,
-      1.028,
-      1.1103,
-      1.1991,
-      1.295,
-      1.3986,
-      1.5105
-    ],
-    "durationTicks": 4,
-    "baseValidHitTimeSec": 0.25,
-    "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 0,
-    "reactorGain": 0.0,
-    "ultGain": 1.0,
-    "resonanceGain": 100.0,
-    "stunGain": 30.0,
-    "requiresStunned": false,
-    "sourceIds": [
-      "1004610101"
-    ]
-  },
-  {
-    "id": "1004_10046201_BasicAttack",
-    "characterId": "1004",
-    "name": "普攻 A6",
-    "shortName": "A6",
-    "skillType": "BasicAttack",
-    "pipeline": "normal_direct",
-    "element": "燃烧",
-    "isAssistantAttack": false,
-    "hitCount": 1,
-    "scalesLv1To20": [
-      0.5,
-      0.54,
-      0.5832,
-      0.6299,
-      0.6803,
-      0.7347,
-      0.7935,
-      0.8569,
-      0.9255,
-      0.9995,
-      1.0795,
-      1.1658,
-      1.2591,
-      1.3598,
-      1.4686,
-      1.5861,
-      1.713,
-      1.85,
-      1.998,
-      2.1579
-    ],
-    "durationTicks": 4,
-    "baseValidHitTimeSec": 0.25,
-    "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 0,
-    "reactorGain": 0.0,
-    "ultGain": 1.0,
-    "resonanceGain": 125.0,
-    "stunGain": 30.0,
-    "requiresStunned": false,
-    "sourceIds": [
-      "1004620101"
-    ]
-  },
-  {
     "id": "1004_perfect_dodge",
+    "skillId": "1004_dodge",
     "characterId": "1004",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -2889,13 +3164,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1005_10051001_BasicAttack",
+    "skillId": "10051001",
     "characterId": "1005",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -2936,15 +3217,21 @@
     "resonanceGain": 54.0,
     "stunGain": 14.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005100101"
     ]
   },
   {
     "id": "1005_10051011_BasicAttack",
+    "skillId": "10051011",
     "characterId": "1005",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -2985,15 +3272,21 @@
     "resonanceGain": 98.0,
     "stunGain": 25.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005101101"
     ]
   },
   {
     "id": "1005_10051021_BasicAttack",
+    "skillId": "10051021",
     "characterId": "1005",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -3034,6 +3327,14 @@
     "resonanceGain": 142.0,
     "stunGain": 36.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10051001",
+      "10051011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005102101",
       "1005102102"
@@ -3041,9 +3342,10 @@
   },
   {
     "id": "1005_10051031_BasicAttack",
+    "skillId": "10051031",
     "characterId": "1005",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "化解接普攻3",
+    "shortName": "化解接普",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -3084,15 +3386,25 @@
     "resonanceGain": 199.0,
     "stunGain": 50.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10051021",
+      "10052012",
+      "1005_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005103101"
     ]
   },
   {
     "id": "1005_10051041_BasicAttack",
+    "skillId": "10051041",
     "characterId": "1005",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -3133,6 +3445,13 @@
     "resonanceGain": 183.0,
     "stunGain": 45.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10051031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005104101",
       "1005104102",
@@ -3141,9 +3460,10 @@
   },
   {
     "id": "1005_10051051_BasicAttack",
+    "skillId": "10051051",
     "characterId": "1005",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "冲刺/反击·6",
+    "shortName": "反击·6",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -3184,6 +3504,13 @@
     "resonanceGain": 338.0,
     "stunGain": 84.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10051041"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005105101",
       "1005105102"
@@ -3191,8 +3518,9 @@
   },
   {
     "id": "1005_10052001_ChargeAttack",
+    "skillId": "10052001",
     "characterId": "1005",
-    "name": "蓄力攻击 Z1",
+    "name": "蓄力攻击",
     "shortName": "Z1",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -3234,6 +3562,11 @@
     "resonanceGain": 1047.0,
     "stunGain": 260.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005200101",
       "1005200102",
@@ -3242,9 +3575,10 @@
   },
   {
     "id": "1005_10052001_SelfSkill",
+    "skillId": "10052001",
     "characterId": "1005",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "蓄力攻击·1",
+    "shortName": "Z1·1",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -3285,12 +3619,18 @@
     "resonanceGain": 187.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
     "sourceIds": [
       "1005200104"
     ]
   },
   {
     "id": "1005_10052012_ChainSkill",
+    "skillId": "10052012",
     "characterId": "1005",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -3334,6 +3674,11 @@
     "resonanceGain": 202.0,
     "stunGain": 100.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Entry01.png",
     "sourceIds": [
       "1005201201",
       "1005201202"
@@ -3341,6 +3686,7 @@
   },
   {
     "id": "1005_10053001_Ultimate",
+    "skillId": "10053001",
     "characterId": "1005",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -3384,12 +3730,18 @@
     "resonanceGain": 276.0,
     "stunGain": 118.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Ultimate01.png",
     "sourceIds": [
       "1005300101"
     ]
   },
   {
     "id": "1005_10054001_SelfSkill",
+    "skillId": "10054001",
     "characterId": "1005",
     "name": "技能 E2",
     "shortName": "E2",
@@ -3433,6 +3785,11 @@
     "resonanceGain": 979.0,
     "stunGain": 317.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
     "sourceIds": [
       "1005400101",
       "1005400102",
@@ -3441,6 +3798,7 @@
   },
   {
     "id": "1005_10055003_Execution",
+    "skillId": "10055003",
     "characterId": "1005",
     "name": "处决技",
     "shortName": "处决",
@@ -3484,6 +3842,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Ultimate01.png",
     "sourceIds": [
       "1005500301",
       "1005500302"
@@ -3491,6 +3854,7 @@
   },
   {
     "id": "1005_10057001_SelfSkill",
+    "skillId": "10057001",
     "characterId": "1005",
     "name": "技能 E3",
     "shortName": "E3",
@@ -3534,12 +3898,18 @@
     "resonanceGain": 63.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
     "sourceIds": [
       "1005700101"
     ]
   },
   {
     "id": "1005_perfect_dodge",
+    "skillId": "1005_dodge",
     "characterId": "1005",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -3583,12 +3953,18 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1006_10061011_BasicAttack",
+    "skillId": "10061011",
     "characterId": "1006",
-    "name": "普攻 A1",
+    "name": "A1",
     "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
@@ -3630,14 +4006,20 @@
     "resonanceGain": 46.0,
     "stunGain": 28.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006101101"
     ]
   },
   {
     "id": "1006_10061021_BasicAttack",
+    "skillId": "10061021",
     "characterId": "1006",
-    "name": "普攻 A2",
+    "name": "A2",
     "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
@@ -3679,6 +4061,13 @@
     "resonanceGain": 74.0,
     "stunGain": 46.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10061011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006102101",
       "1006102102"
@@ -3686,8 +4075,9 @@
   },
   {
     "id": "1006_10061031_BasicAttack",
+    "skillId": "10061031",
     "characterId": "1006",
-    "name": "普攻 A3",
+    "name": "A3",
     "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
@@ -3729,6 +4119,14 @@
     "resonanceGain": 141.0,
     "stunGain": 84.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10061021",
+      "1006_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006103101",
       "1006103102",
@@ -3737,8 +4135,9 @@
   },
   {
     "id": "1006_10061041_BasicAttack",
+    "skillId": "10061041",
     "characterId": "1006",
-    "name": "普攻 A4",
+    "name": "A4",
     "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
@@ -3780,14 +4179,22 @@
     "resonanceGain": 43.0,
     "stunGain": 26.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10061031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006104101"
     ]
   },
   {
     "id": "1006_10061051_BasicAttack",
+    "skillId": "10061051",
     "characterId": "1006",
-    "name": "普攻 A5",
+    "name": "A5",
     "shortName": "A5",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
@@ -3829,12 +4236,21 @@
     "resonanceGain": 194.0,
     "stunGain": 117.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10061041",
+      "1006_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006105101"
     ]
   },
   {
     "id": "1006_10061061_BasicAttack",
+    "skillId": "10061061",
     "characterId": "1006",
     "name": "普攻 A6",
     "shortName": "A6",
@@ -3878,13 +4294,74 @@
     "resonanceGain": 114.0,
     "stunGain": 70.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006106101",
       "1006106102"
     ]
   },
   {
+    "id": "1006_10062003_BasicAttack",
+    "skillId": "10062003",
+    "characterId": "1006",
+    "name": "普攻 A7",
+    "shortName": "A7",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "电激",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.2659,
+      0.2872,
+      0.3102,
+      0.335,
+      0.3618,
+      0.3907,
+      0.422,
+      0.4557,
+      0.4922,
+      0.5316,
+      0.5741,
+      0.62,
+      0.6696,
+      0.7232,
+      0.7811,
+      0.8436,
+      0.911,
+      0.9839,
+      1.0626,
+      1.1476
+    ],
+    "durationTicks": 7,
+    "baseValidHitTimeSec": 0.683,
+    "hitstopSec": 0.2,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.733,
+    "ultGain": 2.392,
+    "resonanceGain": 114.0,
+    "stunGain": 69.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
+    "sourceIds": [
+      "1006200301"
+    ]
+  },
+  {
     "id": "1006_10062011_ChargeAttack",
+    "skillId": "10062011",
     "characterId": "1006",
     "name": "蓄力攻击 Z1",
     "shortName": "Z1",
@@ -3928,12 +4405,18 @@
     "resonanceGain": 100.0,
     "stunGain": 61.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006201101"
     ]
   },
   {
     "id": "1006_10063011_ChargeAttack",
+    "skillId": "10063011",
     "characterId": "1006",
     "name": "蓄力攻击 Z2",
     "shortName": "Z2",
@@ -3977,6 +4460,11 @@
     "resonanceGain": 57.0,
     "stunGain": 36.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006301101",
       "1006301102",
@@ -3985,6 +4473,7 @@
   },
   {
     "id": "1006_10063011_SelfSkill",
+    "skillId": "10063011",
     "characterId": "1006",
     "name": "技能 E",
     "shortName": "E",
@@ -4028,6 +4517,11 @@
     "resonanceGain": 448.0,
     "stunGain": 344.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Strafe01.png",
     "sourceIds": [
       "1006301105",
       "1006301106",
@@ -4041,6 +4535,7 @@
   },
   {
     "id": "1006_10066011_Execution",
+    "skillId": "10066011",
     "characterId": "1006",
     "name": "处决技",
     "shortName": "处决",
@@ -4084,6 +4579,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Ultimate01.png",
     "sourceIds": [
       "1006601101",
       "1006601102"
@@ -4091,6 +4591,7 @@
   },
   {
     "id": "1006_10068011_Ultimate",
+    "skillId": "10068011",
     "characterId": "1006",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -4134,12 +4635,18 @@
     "resonanceGain": 590.0,
     "stunGain": 480.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Ultimate01.png",
     "sourceIds": [
       "1006801101"
     ]
   },
   {
     "id": "1006_10069011_ChainSkill",
+    "skillId": "10069011",
     "characterId": "1006",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -4183,6 +4690,11 @@
     "resonanceGain": 70.0,
     "stunGain": 156.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Entry01.png",
     "sourceIds": [
       "1006901101",
       "1006901102"
@@ -4190,6 +4702,7 @@
   },
   {
     "id": "1006_perfect_dodge",
+    "skillId": "1006_dodge",
     "characterId": "1006",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -4233,13 +4746,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1007_10071001_BasicAttack",
+    "skillId": "10071001",
     "characterId": "1007",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -4280,15 +4799,21 @@
     "resonanceGain": 172.0,
     "stunGain": 28.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007100101"
     ]
   },
   {
     "id": "1007_10071011_BasicAttack",
+    "skillId": "10071011",
     "characterId": "1007",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -4329,6 +4854,11 @@
     "resonanceGain": 94.0,
     "stunGain": 86.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007101101",
       "1007101102"
@@ -4336,9 +4866,10 @@
   },
   {
     "id": "1007_10071021_BasicAttack",
+    "skillId": "10071021",
     "characterId": "1007",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -4379,6 +4910,14 @@
     "resonanceGain": 210.0,
     "stunGain": 34.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10071001",
+      "10071011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007102101",
       "1007102102"
@@ -4386,9 +4925,10 @@
   },
   {
     "id": "1007_10071031_BasicAttack",
+    "skillId": "10071031",
     "characterId": "1007",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -4429,6 +4969,13 @@
     "resonanceGain": 184.0,
     "stunGain": 32.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10071021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007103101",
       "1007103102",
@@ -4438,9 +4985,10 @@
   },
   {
     "id": "1007_10071041_BasicAttack",
+    "skillId": "10071041",
     "characterId": "1007",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -4481,6 +5029,13 @@
     "resonanceGain": 408.0,
     "stunGain": 66.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10071031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007104101",
       "1007104102"
@@ -4488,6 +5043,7 @@
   },
   {
     "id": "1007_10071141_BasicAttack",
+    "skillId": "10071141",
     "characterId": "1007",
     "name": "普攻 A6",
     "shortName": "A6",
@@ -4531,12 +5087,18 @@
     "resonanceGain": 469.0,
     "stunGain": 50.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007114101"
     ]
   },
   {
     "id": "1007_10071141_ChargeAttack",
+    "skillId": "10071141",
     "characterId": "1007",
     "name": "蓄力攻击 Z1",
     "shortName": "Z1",
@@ -4580,14 +5142,20 @@
     "resonanceGain": 67.0,
     "stunGain": 18.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007114199"
     ]
   },
   {
     "id": "1007_10072001_ChargeAttack",
+    "skillId": "10072001",
     "characterId": "1007",
-    "name": "蓄力攻击 Z2",
+    "name": "蓄力攻击",
     "shortName": "Z2",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -4629,15 +5197,21 @@
     "resonanceGain": 151.0,
     "stunGain": 40.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007200101"
     ]
   },
   {
     "id": "1007_10072001_SelfSkill",
+    "skillId": "10072001",
     "characterId": "1007",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "蓄力攻击·1",
+    "shortName": "Z1·1",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -4678,12 +5252,18 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Strafe01.png",
     "sourceIds": [
       "1007200102"
     ]
   },
   {
     "id": "1007_10072002_ChargeAttack",
+    "skillId": "10072002",
     "characterId": "1007",
     "name": "蓄力攻击 Z3",
     "shortName": "Z3",
@@ -4727,6 +5307,13 @@
     "resonanceGain": 402.0,
     "stunGain": 105.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10072001"
+    ],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007200201",
       "1007200202",
@@ -4735,6 +5322,7 @@
   },
   {
     "id": "1007_10072101_ChainSkill",
+    "skillId": "10072101",
     "characterId": "1007",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -4778,6 +5366,11 @@
     "resonanceGain": 240.0,
     "stunGain": 184.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Entry01.png",
     "sourceIds": [
       "1007210101",
       "1007210102",
@@ -4787,6 +5380,7 @@
   },
   {
     "id": "1007_10073001_Ultimate",
+    "skillId": "10073001",
     "characterId": "1007",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -4830,12 +5424,74 @@
     "resonanceGain": 81.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Ultimate01.png",
     "sourceIds": [
       "1007300101"
     ]
   },
   {
+    "id": "1007_10074001_BasicAttack",
+    "skillId": "10074001",
+    "characterId": "1007",
+    "name": "技能 E7",
+    "shortName": "E7",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 2,
+    "scalesLv1To20": [
+      5.2233,
+      5.6257,
+      6.0603,
+      6.5297,
+      7.0367,
+      7.5843,
+      8.1758,
+      8.8147,
+      9.5047,
+      10.25,
+      10.6083,
+      10.9961,
+      11.4117,
+      11.8573,
+      12.3349,
+      12.8469,
+      13.3958,
+      13.9843,
+      14.6151,
+      15.2913
+    ],
+    "durationTicks": 4,
+    "baseValidHitTimeSec": 0.0,
+    "hitstopSec": 0.0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 17.133,
+    "ultGain": 10.567,
+    "resonanceGain": 0.0,
+    "stunGain": 130.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
+    "sourceIds": [
+      "1007400101",
+      "1007400103"
+    ]
+  },
+  {
     "id": "1007_10074001_SelfSkill",
+    "skillId": "10074001",
     "characterId": "1007",
     "name": "技能 E2",
     "shortName": "E2",
@@ -4879,6 +5535,11 @@
     "resonanceGain": 494.0,
     "stunGain": 440.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Strafe01.png",
     "sourceIds": [
       "1007400102",
       "1007400199"
@@ -4886,6 +5547,7 @@
   },
   {
     "id": "1007_10075001_Execution",
+    "skillId": "10075001",
     "characterId": "1007",
     "name": "处决技",
     "shortName": "处决",
@@ -4929,6 +5591,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Ultimate01.png",
     "sourceIds": [
       "1007500101",
       "1007500102",
@@ -4937,6 +5604,7 @@
   },
   {
     "id": "1007_perfect_dodge",
+    "skillId": "1007_dodge",
     "characterId": "1007",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -4980,13 +5648,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1008_10081001_BasicAttack",
+    "skillId": "10081001",
     "characterId": "1008",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5027,15 +5701,21 @@
     "resonanceGain": 211.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008100101"
     ]
   },
   {
     "id": "1008_10081011_BasicAttack",
+    "skillId": "10081011",
     "characterId": "1008",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5076,15 +5756,21 @@
     "resonanceGain": 121.0,
     "stunGain": 12.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008101101"
     ]
   },
   {
     "id": "1008_10081021_BasicAttack",
+    "skillId": "10081021",
     "characterId": "1008",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5125,6 +5811,15 @@
     "resonanceGain": 254.0,
     "stunGain": 25.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10081001",
+      "10081011",
+      "1008_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008102101",
       "1008102102"
@@ -5132,9 +5827,10 @@
   },
   {
     "id": "1008_10081031_BasicAttack",
+    "skillId": "10081031",
     "characterId": "1008",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5175,6 +5871,16 @@
     "resonanceGain": 254.0,
     "stunGain": 27.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10081021",
+      "10084001",
+      "10084002",
+      "1008_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008103101",
       "1008103102",
@@ -5184,9 +5890,10 @@
   },
   {
     "id": "1008_10081041_BasicAttack",
+    "skillId": "10081041",
     "characterId": "1008",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5227,6 +5934,13 @@
     "resonanceGain": 507.0,
     "stunGain": 51.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10081031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008104101",
       "1008104102",
@@ -5235,9 +5949,10 @@
   },
   {
     "id": "1008_10082001_BasicAttack",
+    "skillId": "10082001",
     "characterId": "1008",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "左键派生连段1",
+    "shortName": "左键派生",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5278,15 +5993,21 @@
     "resonanceGain": 0.0,
     "stunGain": 21.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008200101"
     ]
   },
   {
     "id": "1008_10082001_ChargeAttack",
+    "skillId": "10082001",
     "characterId": "1008",
-    "name": "蓄力攻击 Z1",
-    "shortName": "Z1",
+    "name": "左键派生连段1·1",
+    "shortName": "左键派生·1",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5327,6 +6048,11 @@
     "resonanceGain": 1895.0,
     "stunGain": 235.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008200111",
       "1008200112",
@@ -5346,9 +6072,10 @@
   },
   {
     "id": "1008_10082002_ChargeAttack",
+    "skillId": "10082002",
     "characterId": "1008",
-    "name": "蓄力攻击 Z2",
-    "shortName": "Z2",
+    "name": "左键派生连段2",
+    "shortName": "左键派生",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5389,6 +6116,13 @@
     "resonanceGain": 885.0,
     "stunGain": 81.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10082001"
+    ],
+    "inputKey": "Shift",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008200201",
       "1008200202",
@@ -5400,9 +6134,10 @@
   },
   {
     "id": "1008_10082003_ChargeAttack",
+    "skillId": "10082003",
     "characterId": "1008",
-    "name": "蓄力攻击 Z3",
-    "shortName": "Z3",
+    "name": "左键派生连段3",
+    "shortName": "左键派生",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -5443,6 +6178,13 @@
     "resonanceGain": 679.0,
     "stunGain": 62.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10082002"
+    ],
+    "inputKey": "Shift",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008200301",
       "1008200311",
@@ -5453,6 +6195,7 @@
   },
   {
     "id": "1008_10082101_ChainSkill",
+    "skillId": "10082101",
     "characterId": "1008",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -5496,6 +6239,11 @@
     "resonanceGain": 664.0,
     "stunGain": 316.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Entry01.png",
     "sourceIds": [
       "1008210101",
       "1008210102",
@@ -5505,6 +6253,7 @@
   },
   {
     "id": "1008_10083001_Ultimate",
+    "skillId": "10083001",
     "characterId": "1008",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -5548,12 +6297,18 @@
     "resonanceGain": 72.0,
     "stunGain": 9.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Ultimate01.png",
     "sourceIds": [
       "1008300101"
     ]
   },
   {
     "id": "1008_10084001_SelfSkill",
+    "skillId": "10084001",
     "characterId": "1008",
     "name": "技能 E",
     "shortName": "E",
@@ -5597,6 +6352,11 @@
     "resonanceGain": 570.0,
     "stunGain": 280.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Strafe01.png",
     "sourceIds": [
       "1008400101",
       "1008400102",
@@ -5605,7 +6365,63 @@
     ]
   },
   {
+    "id": "1008_10084001_BasicAttack",
+    "skillId": "10084001",
+    "characterId": "1008",
+    "name": "技能 E7",
+    "shortName": "E7",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.98,
+      1.176,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372,
+      1.372
+    ],
+    "durationTicks": 4,
+    "baseValidHitTimeSec": 0.0,
+    "hitstopSec": 0.0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 1.4,
+    "ultGain": 1.4,
+    "resonanceGain": 0.0,
+    "stunGain": 13.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008400141"
+    ]
+  },
+  {
     "id": "1008_10084002_SelfSkill",
+    "skillId": "10084002",
     "characterId": "1008",
     "name": "技能 E2",
     "shortName": "E2",
@@ -5649,6 +6465,14 @@
     "resonanceGain": 790.0,
     "stunGain": 40.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10081041",
+      "10084001"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Strafe01.png",
     "sourceIds": [
       "1008400201",
       "1008400202",
@@ -5660,6 +6484,7 @@
   },
   {
     "id": "1008_10085001_Execution",
+    "skillId": "10085001",
     "characterId": "1008",
     "name": "处决技",
     "shortName": "处决",
@@ -5703,6 +6528,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Ultimate01.png",
     "sourceIds": [
       "1008500101",
       "1008500102",
@@ -5717,6 +6547,7 @@
   },
   {
     "id": "1008_perfect_dodge",
+    "skillId": "1008_dodge",
     "characterId": "1008",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -5760,13 +6591,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1009_10091001_BasicAttack",
+    "skillId": "10091001",
     "characterId": "1009",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -5807,15 +6644,21 @@
     "resonanceGain": 155.0,
     "stunGain": 155.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009100101"
     ]
   },
   {
     "id": "1009_10091011_BasicAttack",
+    "skillId": "10091011",
     "characterId": "1009",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -5856,15 +6699,21 @@
     "resonanceGain": 132.0,
     "stunGain": 132.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009101101"
     ]
   },
   {
     "id": "1009_10091021_BasicAttack",
+    "skillId": "10091021",
     "characterId": "1009",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "闪避派生普攻2",
+    "shortName": "闪避派生",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -5905,6 +6754,15 @@
     "resonanceGain": 212.0,
     "stunGain": 212.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10091001",
+      "10091011",
+      "1009_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009102101",
       "1009102102"
@@ -5912,9 +6770,10 @@
   },
   {
     "id": "1009_10091031_BasicAttack",
+    "skillId": "10091031",
     "characterId": "1009",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -5955,15 +6814,24 @@
     "resonanceGain": 79.0,
     "stunGain": 79.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10091021",
+      "1009_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009103101"
     ]
   },
   {
     "id": "1009_10091041_BasicAttack",
+    "skillId": "10091041",
     "characterId": "1009",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -6004,6 +6872,13 @@
     "resonanceGain": 490.0,
     "stunGain": 286.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10091031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009104101",
       "1009104102"
@@ -6011,8 +6886,9 @@
   },
   {
     "id": "1009_10092001_ChargeAttack",
+    "skillId": "10092001",
     "characterId": "1009",
-    "name": "蓄力攻击 Z1",
+    "name": "普通蓄力",
     "shortName": "Z1",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -6054,6 +6930,11 @@
     "resonanceGain": 1612.0,
     "stunGain": 1079.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009200101",
       "1009200102",
@@ -6064,9 +6945,10 @@
   },
   {
     "id": "1009_10092001_BasicAttack",
+    "skillId": "10092001",
     "characterId": "1009",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "普通蓄力·6",
+    "shortName": "Z6·6",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -6107,12 +6989,18 @@
     "resonanceGain": 172.0,
     "stunGain": 172.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009200106"
     ]
   },
   {
     "id": "1009_10092011_ChainSkill",
+    "skillId": "10092011",
     "characterId": "1009",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -6156,12 +7044,18 @@
     "resonanceGain": 55.0,
     "stunGain": 55.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Entry01.png",
     "sourceIds": [
       "1009201101"
     ]
   },
   {
     "id": "1009_10093011_SelfSkill",
+    "skillId": "10093011",
     "characterId": "1009",
     "name": "技能 E",
     "shortName": "E",
@@ -6205,6 +7099,11 @@
     "resonanceGain": 484.0,
     "stunGain": 484.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Strafe01.png",
     "sourceIds": [
       "1009301101",
       "1009301102"
@@ -6212,9 +7111,10 @@
   },
   {
     "id": "1009_10094001_Ultimate",
+    "skillId": "10094001",
     "characterId": "1009",
-    "name": "绝技 Q",
-    "shortName": "Q",
+    "name": "技能 E·1",
+    "shortName": "E·1",
     "skillType": "Ultimate",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -6255,12 +7155,18 @@
     "resonanceGain": 662.0,
     "stunGain": 550.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Ultimate01.png",
     "sourceIds": [
       "1009400101"
     ]
   },
   {
     "id": "1009_10095001_Execution",
+    "skillId": "10095001",
     "characterId": "1009",
     "name": "处决技",
     "shortName": "处决",
@@ -6304,6 +7210,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Ultimate01.png",
     "sourceIds": [
       "1009500101",
       "1009500102"
@@ -6311,6 +7222,7 @@
   },
   {
     "id": "1009_10097001_ChargeAttack",
+    "skillId": "10097001",
     "characterId": "1009",
     "name": "蓄力攻击 Z2",
     "shortName": "Z2",
@@ -6354,6 +7266,11 @@
     "resonanceGain": 48.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009700101",
       "1009700102"
@@ -6361,6 +7278,7 @@
   },
   {
     "id": "1009_perfect_dodge",
+    "skillId": "1009_dodge",
     "characterId": "1009",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -6404,10 +7322,16 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1016_10160000_BasicAttack",
+    "skillId": "10160000",
     "characterId": "1016",
     "name": "普攻 A1",
     "shortName": "A1",
@@ -6451,15 +7375,21 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016000001"
     ]
   },
   {
     "id": "1016_10161001_BasicAttack",
+    "skillId": "10161001",
     "characterId": "1016",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -6500,12 +7430,18 @@
     "resonanceGain": 162.0,
     "stunGain": 26.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016100101"
     ]
   },
   {
     "id": "1016_10161011_BasicAttack",
+    "skillId": "10161011",
     "characterId": "1016",
     "name": "普攻 A3",
     "shortName": "A3",
@@ -6549,6 +7485,11 @@
     "resonanceGain": 131.0,
     "stunGain": 50.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016101101",
       "1016101103"
@@ -6556,6 +7497,7 @@
   },
   {
     "id": "1016_10161021_BasicAttack",
+    "skillId": "10161021",
     "characterId": "1016",
     "name": "普攻 A4",
     "shortName": "A4",
@@ -6599,6 +7541,14 @@
     "resonanceGain": 252.0,
     "stunGain": 42.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10161001",
+      "10161011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016102101",
       "1016102102"
@@ -6606,6 +7556,7 @@
   },
   {
     "id": "1016_10161031_BasicAttack",
+    "skillId": "10161031",
     "characterId": "1016",
     "name": "普攻 A5",
     "shortName": "A5",
@@ -6649,6 +7600,13 @@
     "resonanceGain": 315.0,
     "stunGain": 50.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10161021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016103101",
       "1016103102"
@@ -6656,6 +7614,7 @@
   },
   {
     "id": "1016_10161041_BasicAttack",
+    "skillId": "10161041",
     "characterId": "1016",
     "name": "普攻 A6",
     "shortName": "A6",
@@ -6699,6 +7658,13 @@
     "resonanceGain": 473.0,
     "stunGain": 76.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10161031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016104101",
       "1016104102",
@@ -6706,7 +7672,65 @@
     ]
   },
   {
+    "id": "1016_10161051_BasicAttack",
+    "skillId": "10161051",
+    "characterId": "1016",
+    "name": "普攻 A7",
+    "shortName": "A7",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "纯化",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      0.7263,
+      0.7844,
+      0.8471,
+      0.915,
+      0.988,
+      1.067,
+      1.1526,
+      1.2447,
+      1.3443,
+      1.4517,
+      1.568,
+      1.6934,
+      1.829,
+      1.9753,
+      2.1333,
+      2.304,
+      2.4881,
+      2.6873,
+      2.9023,
+      3.1344
+    ],
+    "durationTicks": 22,
+    "baseValidHitTimeSec": 2.167,
+    "hitstopSec": 0.2,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 8.667,
+    "ultGain": 4.334,
+    "resonanceGain": 680.0,
+    "stunGain": 110.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
+    "sourceIds": [
+      "1016105101",
+      "1016105102",
+      "1016105103"
+    ]
+  },
+  {
     "id": "1016_10162101_ChargeAttack",
+    "skillId": "10162101",
     "characterId": "1016",
     "name": "蓄力攻击 Z1",
     "shortName": "Z1",
@@ -6750,12 +7774,18 @@
     "resonanceGain": 314.0,
     "stunGain": 50.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016210101"
     ]
   },
   {
     "id": "1016_10162102_ChargeAttack",
+    "skillId": "10162102",
     "characterId": "1016",
     "name": "蓄力攻击 Z2",
     "shortName": "Z2",
@@ -6799,6 +7829,11 @@
     "resonanceGain": 714.0,
     "stunGain": 83.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016210201",
       "1016210202",
@@ -6807,6 +7842,7 @@
   },
   {
     "id": "1016_10163001_Ultimate",
+    "skillId": "10163001",
     "characterId": "1016",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -6850,12 +7886,18 @@
     "resonanceGain": 891.0,
     "stunGain": 250.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Ultimate01.png",
     "sourceIds": [
       "1016300101"
     ]
   },
   {
     "id": "1016_10164101_SelfSkill",
+    "skillId": "10164101",
     "characterId": "1016",
     "name": "技能 E",
     "shortName": "E",
@@ -6899,6 +7941,11 @@
     "resonanceGain": 765.0,
     "stunGain": 315.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Strafe01.png",
     "sourceIds": [
       "1016410101",
       "1016410102",
@@ -6907,6 +7954,7 @@
   },
   {
     "id": "1016_10165001_Execution",
+    "skillId": "10165001",
     "characterId": "1016",
     "name": "处决技",
     "shortName": "处决",
@@ -6950,6 +7998,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Ultimate01.png",
     "sourceIds": [
       "1016500101",
       "1016500102",
@@ -6958,6 +8011,7 @@
   },
   {
     "id": "1016_10167001_ChainSkill",
+    "skillId": "10167001",
     "characterId": "1016",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -7001,6 +8055,11 @@
     "resonanceGain": 529.0,
     "stunGain": 336.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Entry01.png",
     "sourceIds": [
       "1016700101",
       "1016700102",
@@ -7009,6 +8068,7 @@
   },
   {
     "id": "1016_perfect_dodge",
+    "skillId": "1016_dodge",
     "characterId": "1016",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -7052,13 +8112,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1501_15011001_BasicAttack",
+    "skillId": "15011001",
     "characterId": "1501",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -7099,15 +8165,21 @@
     "resonanceGain": 114.0,
     "stunGain": 18.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501100101"
     ]
   },
   {
     "id": "1501_15011011_BasicAttack",
+    "skillId": "15011011",
     "characterId": "1501",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -7148,15 +8220,21 @@
     "resonanceGain": 99.0,
     "stunGain": 16.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501101101"
     ]
   },
   {
     "id": "1501_15011021_BasicAttack",
+    "skillId": "15011021",
     "characterId": "1501",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -7197,6 +8275,15 @@
     "resonanceGain": 134.0,
     "stunGain": 22.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011001",
+      "15011011",
+      "1501_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501102101",
       "1501102102"
@@ -7204,9 +8291,10 @@
   },
   {
     "id": "1501_15011031_BasicAttack",
+    "skillId": "15011031",
     "characterId": "1501",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -7247,6 +8335,15 @@
     "resonanceGain": 92.0,
     "stunGain": 16.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011021",
+      "15012001",
+      "1501_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501103101",
       "1501103102"
@@ -7254,9 +8351,10 @@
   },
   {
     "id": "1501_15011041_BasicAttack",
+    "skillId": "15011041",
     "characterId": "1501",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -7297,15 +8395,23 @@
     "resonanceGain": 78.0,
     "stunGain": 12.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501104101"
     ]
   },
   {
     "id": "1501_15011051_BasicAttack",
+    "skillId": "15011051",
     "characterId": "1501",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "普攻 A5",
+    "shortName": "A5",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -7346,15 +8452,81 @@
     "resonanceGain": 180.0,
     "stunGain": 28.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011041"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501105101",
       "1501105102"
     ]
   },
   {
-    "id": "1501_15012001_ChargeAttack",
+    "id": "1501_15011111_BasicAttack",
+    "skillId": "15011111",
     "characterId": "1501",
-    "name": "蓄力攻击 Z1",
+    "name": "爆发普攻1",
+    "shortName": "爆发普攻",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 4,
+    "scalesLv1To20": [
+      0.5144,
+      0.5556,
+      0.6,
+      0.648,
+      0.7,
+      0.756,
+      0.8164,
+      0.8816,
+      0.9524,
+      1.0284,
+      1.1108,
+      1.1996,
+      1.2956,
+      1.3992,
+      1.5112,
+      1.632,
+      1.7624,
+      1.9036,
+      2.056,
+      2.2204
+    ],
+    "durationTicks": 5,
+    "baseValidHitTimeSec": 0.533,
+    "hitstopSec": 0.16,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.134,
+    "ultGain": 0.0,
+    "resonanceGain": 176.0,
+    "stunGain": 44.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
+    "sourceIds": [
+      "1501111101",
+      "1501111102",
+      "1501111103",
+      "1501111104"
+    ]
+  },
+  {
+    "id": "1501_15012001_ChargeAttack",
+    "skillId": "15012001",
+    "characterId": "1501",
+    "name": "普攻蓄力",
     "shortName": "Z1",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -7396,6 +8568,11 @@
     "resonanceGain": 805.0,
     "stunGain": 86.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501200101",
       "1501200103",
@@ -7404,6 +8581,7 @@
   },
   {
     "id": "1501_15013001_Ultimate",
+    "skillId": "15013001",
     "characterId": "1501",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -7447,6 +8625,11 @@
     "resonanceGain": 389.0,
     "stunGain": 150.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png",
     "sourceIds": [
       "1501300101",
       "1501300102",
@@ -7457,6 +8640,7 @@
   },
   {
     "id": "1501_15014001_SelfSkill",
+    "skillId": "15014001",
     "characterId": "1501",
     "name": "技能 E",
     "shortName": "E",
@@ -7500,12 +8684,18 @@
     "resonanceGain": 35.0,
     "stunGain": 6.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501400101"
     ]
   },
   {
     "id": "1501_15014002_SelfSkill",
+    "skillId": "15014002",
     "characterId": "1501",
     "name": "技能 E2",
     "shortName": "E2",
@@ -7549,12 +8739,18 @@
     "resonanceGain": 88.0,
     "stunGain": 14.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501400201"
     ]
   },
   {
     "id": "1501_15014003_ChainSkill",
+    "skillId": "15014003",
     "characterId": "1501",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -7598,6 +8794,11 @@
     "resonanceGain": 416.0,
     "stunGain": 266.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Entry01.png",
     "sourceIds": [
       "1501400301",
       "1501400302"
@@ -7605,6 +8806,7 @@
   },
   {
     "id": "1501_15014111_SelfSkill",
+    "skillId": "15014111",
     "characterId": "1501",
     "name": "技能 E3",
     "shortName": "E3",
@@ -7648,15 +8850,21 @@
     "resonanceGain": 0.0,
     "stunGain": 5.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501411101"
     ]
   },
   {
     "id": "1501_15014201_SelfSkill",
+    "skillId": "15014201",
     "characterId": "1501",
-    "name": "技能 E4",
-    "shortName": "E4",
+    "name": "绝技 Q4",
+    "shortName": "Q4",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -7697,12 +8905,18 @@
     "resonanceGain": 76.0,
     "stunGain": 18.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501420101"
     ]
   },
   {
     "id": "1501_15015001_Execution",
+    "skillId": "15015001",
     "characterId": "1501",
     "name": "处决技",
     "shortName": "处决",
@@ -7746,6 +8960,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png",
     "sourceIds": [
       "1501500101",
       "1501500102",
@@ -7754,6 +8973,7 @@
   },
   {
     "id": "1501_15015101_Execution",
+    "skillId": "15015101",
     "characterId": "1501",
     "name": "处决技2",
     "shortName": "处决2",
@@ -7797,12 +9017,18 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png",
     "sourceIds": [
       "1501510101"
     ]
   },
   {
     "id": "1501_perfect_dodge",
+    "skillId": "1501_dodge",
     "characterId": "1501",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -7846,13 +9072,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1502_15021001_BasicAttack",
+    "skillId": "15021001",
     "characterId": "1502",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -7893,15 +9125,21 @@
     "resonanceGain": 257.0,
     "stunGain": 39.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502100101"
     ]
   },
   {
     "id": "1502_15021011_BasicAttack",
+    "skillId": "15021011",
     "characterId": "1502",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -7942,15 +9180,21 @@
     "resonanceGain": 212.0,
     "stunGain": 32.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502101101"
     ]
   },
   {
     "id": "1502_15021021_BasicAttack",
+    "skillId": "15021021",
     "characterId": "1502",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -7991,6 +9235,15 @@
     "resonanceGain": 393.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15021001",
+      "15021011",
+      "15022001"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502102101",
       "1502102102",
@@ -7999,9 +9252,10 @@
   },
   {
     "id": "1502_15021031_BasicAttack",
+    "skillId": "15021031",
     "characterId": "1502",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -8042,15 +9296,24 @@
     "resonanceGain": 223.0,
     "stunGain": 34.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15021021",
+      "1502_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502103101"
     ]
   },
   {
     "id": "1502_15021041_BasicAttack",
+    "skillId": "15021041",
     "characterId": "1502",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "普攻 A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -8091,6 +9354,14 @@
     "resonanceGain": 349.0,
     "stunGain": 42.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15021031",
+      "15022001"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502104101",
       "1502104102",
@@ -8100,9 +9371,10 @@
   },
   {
     "id": "1502_15021051_BasicAttack",
+    "skillId": "15021051",
     "characterId": "1502",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "普攻 A5",
+    "shortName": "A5",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -8143,6 +9415,13 @@
     "resonanceGain": 359.0,
     "stunGain": 55.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15021041"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502105101",
       "1502105102",
@@ -8151,8 +9430,9 @@
   },
   {
     "id": "1502_15022001_ChargeAttack",
+    "skillId": "15022001",
     "characterId": "1502",
-    "name": "蓄力攻击 Z1",
+    "name": "蓄力技能",
     "shortName": "Z1",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -8194,6 +9474,11 @@
     "resonanceGain": 413.0,
     "stunGain": 63.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502200101",
       "1502200102"
@@ -8201,6 +9486,7 @@
   },
   {
     "id": "1502_15022002_ChargeAttack",
+    "skillId": "15022002",
     "characterId": "1502",
     "name": "蓄力攻击 Z2",
     "shortName": "Z2",
@@ -8244,13 +9530,76 @@
     "resonanceGain": 513.0,
     "stunGain": 55.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502200201",
       "1502200202"
     ]
   },
   {
+    "id": "1502_15022003_BasicAttack",
+    "skillId": "15022003",
+    "characterId": "1502",
+    "name": "普攻 A7",
+    "shortName": "A7",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      2.0899,
+      2.2574,
+      2.4382,
+      2.6336,
+      2.8445,
+      3.0724,
+      3.3184,
+      3.5842,
+      3.8713,
+      4.1815,
+      4.3305,
+      4.4918,
+      4.6648,
+      4.8501,
+      5.0489,
+      5.2619,
+      5.4903,
+      5.735,
+      5.9975,
+      6.2789
+    ],
+    "durationTicks": 4,
+    "baseValidHitTimeSec": 0.0,
+    "hitstopSec": 0.0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 8.167,
+    "ultGain": 4.583,
+    "resonanceGain": 0.0,
+    "stunGain": 143.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
+    "sourceIds": [
+      "1502200301",
+      "1502200302",
+      "1502200303"
+    ]
+  },
+  {
     "id": "1502_15022011_SelfSkill",
+    "skillId": "15022011",
     "characterId": "1502",
     "name": "技能 E",
     "shortName": "E",
@@ -8294,12 +9643,18 @@
     "resonanceGain": 424.0,
     "stunGain": 225.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Strafe01.png",
     "sourceIds": [
       "1502201101"
     ]
   },
   {
     "id": "1502_15022021_ChainSkill",
+    "skillId": "15022021",
     "characterId": "1502",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -8343,6 +9698,11 @@
     "resonanceGain": 531.0,
     "stunGain": 366.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Entry01.png",
     "sourceIds": [
       "1502202101",
       "1502202102",
@@ -8351,6 +9711,7 @@
   },
   {
     "id": "1502_15022111_ChargeAttack",
+    "skillId": "15022111",
     "characterId": "1502",
     "name": "蓄力攻击 Z3",
     "shortName": "Z3",
@@ -8394,12 +9755,18 @@
     "resonanceGain": 0.0,
     "stunGain": 47.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502211102"
     ]
   },
   {
     "id": "1502_15023001_Ultimate",
+    "skillId": "15023001",
     "characterId": "1502",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -8443,6 +9810,11 @@
     "resonanceGain": 617.0,
     "stunGain": 80.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Ultimate01.png",
     "sourceIds": [
       "1502300101",
       "1502300102"
@@ -8450,6 +9822,7 @@
   },
   {
     "id": "1502_15025001_Execution",
+    "skillId": "15025001",
     "characterId": "1502",
     "name": "处决技",
     "shortName": "处决",
@@ -8493,6 +9866,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Ultimate01.png",
     "sourceIds": [
       "1502500101",
       "1502500102",
@@ -8501,6 +9879,7 @@
   },
   {
     "id": "1502_15025101_Execution",
+    "skillId": "15025101",
     "characterId": "1502",
     "name": "处决技2",
     "shortName": "处决2",
@@ -8544,6 +9923,11 @@
     "resonanceGain": 0.0,
     "stunGain": 1150.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Ultimate01.png",
     "sourceIds": [
       "1502510101",
       "1502510102"
@@ -8551,6 +9935,7 @@
   },
   {
     "id": "1502_perfect_dodge",
+    "skillId": "1502_dodge",
     "characterId": "1502",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -8594,10 +9979,16 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1503_15030001_BasicAttack",
+    "skillId": "15030001",
     "characterId": "1503",
     "name": "普攻 A1",
     "shortName": "A1",
@@ -8641,15 +10032,21 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
     "sourceIds": [
       "1503000101"
     ]
   },
   {
     "id": "1503_15031001_BasicAttack",
+    "skillId": "15031001",
     "characterId": "1503",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -8690,12 +10087,18 @@
     "resonanceGain": 124.0,
     "stunGain": 16.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
     "sourceIds": [
       "1503100101"
     ]
   },
   {
     "id": "1503_15031011_BasicAttack",
+    "skillId": "15031011",
     "characterId": "1503",
     "name": "普攻 A3",
     "shortName": "A3",
@@ -8739,6 +10142,11 @@
     "resonanceGain": 112.0,
     "stunGain": 16.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
     "sourceIds": [
       "1503101101",
       "1503101102"
@@ -8746,6 +10154,7 @@
   },
   {
     "id": "1503_15031021_BasicAttack",
+    "skillId": "15031021",
     "characterId": "1503",
     "name": "普攻 A4",
     "shortName": "A4",
@@ -8789,6 +10198,13 @@
     "resonanceGain": 267.0,
     "stunGain": 36.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15031011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
     "sourceIds": [
       "1503102101",
       "1503102102",
@@ -8797,6 +10213,7 @@
   },
   {
     "id": "1503_15031031_BasicAttack",
+    "skillId": "15031031",
     "characterId": "1503",
     "name": "普攻 A5",
     "shortName": "A5",
@@ -8840,6 +10257,13 @@
     "resonanceGain": 329.0,
     "stunGain": 42.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15031021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
     "sourceIds": [
       "1503103101",
       "1503103102",
@@ -8852,6 +10276,7 @@
   },
   {
     "id": "1503_15031041_BasicAttack",
+    "skillId": "15031041",
     "characterId": "1503",
     "name": "普攻 A6",
     "shortName": "A6",
@@ -8895,6 +10320,13 @@
     "resonanceGain": 255.0,
     "stunGain": 35.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15031031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
     "sourceIds": [
       "1503104101",
       "1503104102",
@@ -8905,6 +10337,7 @@
   },
   {
     "id": "1503_15032001_SelfSkill",
+    "skillId": "15032001",
     "characterId": "1503",
     "name": "技能 E",
     "shortName": "E",
@@ -8948,6 +10381,11 @@
     "resonanceGain": 166.0,
     "stunGain": 18.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
     "sourceIds": [
       "1503200101",
       "1503200102"
@@ -8955,6 +10393,7 @@
   },
   {
     "id": "1503_15032002_SelfSkill",
+    "skillId": "15032002",
     "characterId": "1503",
     "name": "技能 E2",
     "shortName": "E2",
@@ -8998,6 +10437,11 @@
     "resonanceGain": 504.0,
     "stunGain": 104.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
     "sourceIds": [
       "1503200201",
       "1503200202",
@@ -9007,6 +10451,7 @@
   },
   {
     "id": "1503_15032101_ChainSkill",
+    "skillId": "15032101",
     "characterId": "1503",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -9050,6 +10495,11 @@
     "resonanceGain": 552.0,
     "stunGain": 240.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Entry01.png",
     "sourceIds": [
       "1503210101",
       "1503210102",
@@ -9063,6 +10513,7 @@
   },
   {
     "id": "1503_15032201_SelfSkill",
+    "skillId": "15032201",
     "characterId": "1503",
     "name": "技能 E3",
     "shortName": "E3",
@@ -9106,12 +10557,18 @@
     "resonanceGain": 0.0,
     "stunGain": 6.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
     "sourceIds": [
       "1503220101"
     ]
   },
   {
     "id": "1503_15033001_Ultimate",
+    "skillId": "15033001",
     "characterId": "1503",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -9155,6 +10612,11 @@
     "resonanceGain": 260.0,
     "stunGain": 160.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Ultimate01.png",
     "sourceIds": [
       "1503300101",
       "1503300102",
@@ -9170,6 +10632,7 @@
   },
   {
     "id": "1503_15034011_SelfSkill",
+    "skillId": "15034011",
     "characterId": "1503",
     "name": "技能 E4",
     "shortName": "E4",
@@ -9213,6 +10676,11 @@
     "resonanceGain": 276.0,
     "stunGain": 56.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
     "sourceIds": [
       "1503401101",
       "1503401102",
@@ -9222,6 +10690,7 @@
   },
   {
     "id": "1503_15035001_Execution",
+    "skillId": "15035001",
     "characterId": "1503",
     "name": "处决技",
     "shortName": "处决",
@@ -9265,6 +10734,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Ultimate01.png",
     "sourceIds": [
       "1503500101",
       "1503500102",
@@ -9273,6 +10747,7 @@
   },
   {
     "id": "1503_15035101_Execution",
+    "skillId": "15035101",
     "characterId": "1503",
     "name": "处决技2",
     "shortName": "处决2",
@@ -9316,6 +10791,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Ultimate01.png",
     "sourceIds": [
       "1503510101",
       "1503510102",
@@ -9324,6 +10804,7 @@
   },
   {
     "id": "1503_perfect_dodge",
+    "skillId": "1503_dodge",
     "characterId": "1503",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -9367,13 +10848,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1504_15041001_BasicAttack",
+    "skillId": "15041001",
     "characterId": "1504",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9414,12 +10901,18 @@
     "resonanceGain": 0.0,
     "stunGain": 70.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504100101"
     ]
   },
   {
     "id": "1504_15041005_Ultimate",
+    "skillId": "15041005",
     "characterId": "1504",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -9463,6 +10956,11 @@
     "resonanceGain": 306.0,
     "stunGain": 250.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Ultimate01.png",
     "sourceIds": [
       "1504100501",
       "1504100502"
@@ -9470,9 +10968,10 @@
   },
   {
     "id": "1504_15041011_BasicAttack",
+    "skillId": "15041011",
     "characterId": "1504",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9513,15 +11012,21 @@
     "resonanceGain": 85.0,
     "stunGain": 23.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504101101"
     ]
   },
   {
     "id": "1504_15041021_BasicAttack",
+    "skillId": "15041021",
     "characterId": "1504",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9562,6 +11067,15 @@
     "resonanceGain": 110.0,
     "stunGain": 30.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15041001",
+      "15041011",
+      "1504_dodge"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504102101",
       "1504102102"
@@ -9569,9 +11083,10 @@
   },
   {
     "id": "1504_15041031_BasicAttack",
+    "skillId": "15041031",
     "characterId": "1504",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9612,15 +11127,23 @@
     "resonanceGain": 138.0,
     "stunGain": 37.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15041021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504103101"
     ]
   },
   {
     "id": "1504_15041041_BasicAttack",
+    "skillId": "15041041",
     "characterId": "1504",
-    "name": "普攻 A5",
-    "shortName": "A5",
+    "name": "A4",
+    "shortName": "A4",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9661,6 +11184,13 @@
     "resonanceGain": 189.0,
     "stunGain": 51.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15041031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504104101",
       "1504104102",
@@ -9669,9 +11199,10 @@
   },
   {
     "id": "1504_15041051_BasicAttack",
+    "skillId": "15041051",
     "characterId": "1504",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "A5",
+    "shortName": "A5",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9712,12 +11243,75 @@
     "resonanceGain": 219.0,
     "stunGain": 59.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15041041"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504105101"
     ]
   },
   {
+    "id": "1504_15041115_BasicAttack",
+    "skillId": "15041115",
+    "characterId": "1504",
+    "name": "普攻 A7",
+    "shortName": "A7",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4,
+      2.4
+    ],
+    "durationTicks": 4,
+    "baseValidHitTimeSec": 0.0,
+    "hitstopSec": 0.0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.3,
+    "ultGain": 1.15,
+    "resonanceGain": 0.0,
+    "stunGain": 29.0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
+    "sourceIds": [
+      "1504111501"
+    ]
+  },
+  {
     "id": "1504_15042001_ChargeAttack",
+    "skillId": "15042001",
     "characterId": "1504",
     "name": "蓄力攻击 Z1",
     "shortName": "Z1",
@@ -9761,6 +11355,11 @@
     "resonanceGain": 128.0,
     "stunGain": 28.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504200101",
       "1504200102"
@@ -9768,9 +11367,10 @@
   },
   {
     "id": "1504_15042002_ChargeAttack",
+    "skillId": "15042002",
     "characterId": "1504",
-    "name": "蓄力攻击 Z2",
-    "shortName": "Z2",
+    "name": "技能 E2",
+    "shortName": "E2",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9811,6 +11411,11 @@
     "resonanceGain": 496.0,
     "stunGain": 84.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504200201",
       "1504200202",
@@ -9820,6 +11425,7 @@
   },
   {
     "id": "1504_15042003_SelfSkill",
+    "skillId": "15042003",
     "characterId": "1504",
     "name": "技能 E",
     "shortName": "E",
@@ -9863,6 +11469,11 @@
     "resonanceGain": 246.0,
     "stunGain": 54.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
     "sourceIds": [
       "1504200301",
       "1504200302",
@@ -9874,6 +11485,7 @@
   },
   {
     "id": "1504_15042101_ChainSkill",
+    "skillId": "15042101",
     "characterId": "1504",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -9917,6 +11529,11 @@
     "resonanceGain": 90.0,
     "stunGain": 104.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Entry01.png",
     "sourceIds": [
       "1504210101",
       "1504210102"
@@ -9924,9 +11541,10 @@
   },
   {
     "id": "1504_15044001_SelfSkill",
+    "skillId": "15044001",
     "characterId": "1504",
-    "name": "技能 E2",
-    "shortName": "E2",
+    "name": "技能 E2·2",
+    "shortName": "E2·2",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -9967,6 +11585,11 @@
     "resonanceGain": 297.0,
     "stunGain": 243.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
     "sourceIds": [
       "1504400101",
       "1504400102",
@@ -9981,9 +11604,10 @@
   },
   {
     "id": "1504_15044002_SelfSkill",
+    "skillId": "15044002",
     "characterId": "1504",
-    "name": "技能 E3",
-    "shortName": "E3",
+    "name": "强化射击",
+    "shortName": "强化射击",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -10024,12 +11648,18 @@
     "resonanceGain": 33.0,
     "stunGain": 27.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
     "sourceIds": [
       "1504400201"
     ]
   },
   {
     "id": "1504_15045001_Execution",
+    "skillId": "15045001",
     "characterId": "1504",
     "name": "处决技",
     "shortName": "处决",
@@ -10073,6 +11703,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Ultimate01.png",
     "sourceIds": [
       "1504500101",
       "1504500102"
@@ -10080,6 +11715,7 @@
   },
   {
     "id": "1504_15045002_Execution",
+    "skillId": "15045002",
     "characterId": "1504",
     "name": "处决技2",
     "shortName": "处决2",
@@ -10123,6 +11759,11 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Ultimate01.png",
     "sourceIds": [
       "1504500201",
       "1504500202",
@@ -10131,6 +11772,7 @@
   },
   {
     "id": "1504_perfect_dodge",
+    "skillId": "1504_dodge",
     "characterId": "1504",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -10174,13 +11816,19 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": []
   },
   {
     "id": "1505_15051001_BasicAttack",
+    "skillId": "15051001",
     "characterId": "1505",
-    "name": "普攻 A1",
-    "shortName": "A1",
+    "name": "冲刺/反击",
+    "shortName": "反击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -10221,15 +11869,21 @@
     "resonanceGain": 216.0,
     "stunGain": 34.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505100101"
     ]
   },
   {
     "id": "1505_15051011_BasicAttack",
+    "skillId": "15051011",
     "characterId": "1505",
-    "name": "普攻 A2",
-    "shortName": "A2",
+    "name": "普攻 A1",
+    "shortName": "A1",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -10270,15 +11924,21 @@
     "resonanceGain": 98.0,
     "stunGain": 16.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505101101"
     ]
   },
   {
     "id": "1505_15051021_BasicAttack",
+    "skillId": "15051021",
     "characterId": "1505",
-    "name": "普攻 A3",
-    "shortName": "A3",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -10319,6 +11979,14 @@
     "resonanceGain": 162.0,
     "stunGain": 26.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15051001",
+      "15051011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505102101",
       "1505102102"
@@ -10326,9 +11994,10 @@
   },
   {
     "id": "1505_15051031_BasicAttack",
+    "skillId": "15051031",
     "characterId": "1505",
-    "name": "普攻 A4",
-    "shortName": "A4",
+    "name": "普攻 A3",
+    "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -10369,14 +12038,22 @@
     "resonanceGain": 65.0,
     "stunGain": 10.0,
     "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15051021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505103101"
     ]
   },
   {
     "id": "1505_15051041_ChargeAttack",
+    "skillId": "15051041",
     "characterId": "1505",
-    "name": "蓄力攻击 Z1",
+    "name": "左键蓄力",
     "shortName": "Z1",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -10418,15 +12095,21 @@
     "resonanceGain": 33.0,
     "stunGain": 6.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505104101"
     ]
   },
   {
     "id": "1505_15051051_ChargeAttack",
+    "skillId": "15051051",
     "characterId": "1505",
-    "name": "蓄力攻击 Z2",
-    "shortName": "Z2",
+    "name": "冲刺/反击·2",
+    "shortName": "反击·2",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -10467,12 +12150,18 @@
     "resonanceGain": 0.0,
     "stunGain": 84.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505105101"
     ]
   },
   {
     "id": "1505_15051061_ChargeAttack",
+    "skillId": "15051061",
     "characterId": "1505",
     "name": "蓄力攻击 Z3",
     "shortName": "Z3",
@@ -10516,12 +12205,18 @@
     "resonanceGain": 540.0,
     "stunGain": 334.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505106101"
     ]
   },
   {
     "id": "1505_15051071_BasicAttack",
+    "skillId": "15051071",
     "characterId": "1505",
     "name": "普攻 A5",
     "shortName": "A5",
@@ -10565,12 +12260,18 @@
     "resonanceGain": 0.0,
     "stunGain": 84.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": [
       "1505107101"
     ]
   },
   {
     "id": "1505_15053001_Ultimate",
+    "skillId": "15053001",
     "characterId": "1505",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -10614,6 +12315,11 @@
     "resonanceGain": 134.0,
     "stunGain": 84.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Ultimate01.png",
     "sourceIds": [
       "1505300101",
       "1505300102"
@@ -10621,6 +12327,7 @@
   },
   {
     "id": "1505_15053002_Ultimate",
+    "skillId": "15053002",
     "characterId": "1505",
     "name": "绝技 Q2",
     "shortName": "Q2",
@@ -10664,6 +12371,11 @@
     "resonanceGain": 50.0,
     "stunGain": 0.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Ultimate01.png",
     "sourceIds": [
       "1505300201",
       "1505300202",
@@ -10679,6 +12391,7 @@
   },
   {
     "id": "1505_15054001_SelfSkill",
+    "skillId": "15054001",
     "characterId": "1505",
     "name": "技能 E",
     "shortName": "E",
@@ -10722,6 +12435,11 @@
     "resonanceGain": 354.0,
     "stunGain": 132.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.png",
     "sourceIds": [
       "1505400102",
       "1505400103",
@@ -10731,9 +12449,10 @@
   },
   {
     "id": "1505_15056001_Execution",
+    "skillId": "15056001",
     "characterId": "1505",
-    "name": "处决技",
-    "shortName": "处决",
+    "name": "闪避后",
+    "shortName": "闪避后",
     "skillType": "Execution",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -10774,62 +12493,19 @@
     "resonanceGain": 0.0,
     "stunGain": 0.0,
     "requiresStunned": true,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "处决",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Ultimate01.png",
     "sourceIds": [
       "1505600101",
       "1505600102"
     ]
   },
   {
-    "id": "1505_15056101_BasicAttack",
-    "characterId": "1505",
-    "name": "普攻 A6",
-    "shortName": "A6",
-    "skillType": "BasicAttack",
-    "pipeline": "normal_direct",
-    "element": "纯化",
-    "isAssistantAttack": false,
-    "hitCount": 1,
-    "scalesLv1To20": [
-      0.7,
-      0.756,
-      0.8165,
-      0.8818,
-      0.9524,
-      1.0285,
-      1.1108,
-      1.1997,
-      1.2956,
-      1.3993,
-      1.5112,
-      1.6321,
-      1.7627,
-      1.9037,
-      2.056,
-      2.2205,
-      2.3981,
-      2.59,
-      2.7972,
-      3.021
-    ],
-    "durationTicks": 5,
-    "baseValidHitTimeSec": 0.5,
-    "hitstopSec": 0.05,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 0,
-    "reactorGain": 0.0,
-    "ultGain": 2.0,
-    "resonanceGain": 200.0,
-    "stunGain": 60.0,
-    "requiresStunned": false,
-    "sourceIds": [
-      "1505610101"
-    ]
-  },
-  {
     "id": "1505_15057001_ChainSkill",
+    "skillId": "15057001",
     "characterId": "1505",
     "name": "奇袭技",
     "shortName": "奇袭",
@@ -10873,6 +12549,11 @@
     "resonanceGain": 752.0,
     "stunGain": 348.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "切人",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Entry01.png",
     "sourceIds": [
       "1505700101",
       "1505700102"
@@ -10880,6 +12561,7 @@
   },
   {
     "id": "1505_perfect_dodge",
+    "skillId": "1505_dodge",
     "characterId": "1505",
     "name": "极限闪反",
     "shortName": "闪反",
@@ -10923,6 +12605,11 @@
     "resonanceGain": 200.0,
     "stunGain": 60.0,
     "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": []
   }
 ]

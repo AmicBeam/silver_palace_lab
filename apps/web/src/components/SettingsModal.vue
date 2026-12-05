@@ -46,7 +46,7 @@ async function resetOverrides() {
       <div class="setting-block">
         <strong>计算引擎与战斗口径参数</strong>
         <label class="setting-row">
-          <span>绝技充能后台队友分享比例（当前实测待定，支持 0%–100% 校准）</span>
+          <span>绝技充能后台队友分享比例（《导论》§4.2 与解包表均未写明后台分享系数，默认 0%，支持 0%–100% 手动校准）</span>
           <div style="display: flex; align-items: center; gap: 8px">
             <input
               v-model.number="store.formulaConfig.value.offFieldUltShareRatio"
@@ -57,6 +57,22 @@ async function resetOverrides() {
               @change="onConfigChange"
             />
             <strong>{{ Math.round(store.formulaConfig.value.offFieldUltShareRatio * 100) }}%</strong>
+          </div>
+        </label>
+
+        <label class="setting-row">
+          <span>开局初始反应釜能量（默认 0 点空釜起手，可按需校准 0–200）</span>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <input
+              :value="store.formulaConfig.value.initialReactorEnergy ?? 0"
+              type="range"
+              min="0"
+              max="200"
+              step="5"
+              @input="store.formulaConfig.value.initialReactorEnergy = Number(($event.target as HTMLInputElement).value)"
+              @change="onConfigChange"
+            />
+            <strong>{{ Math.round(store.formulaConfig.value.initialReactorEnergy ?? 0) }} / 200</strong>
           </div>
         </label>
 

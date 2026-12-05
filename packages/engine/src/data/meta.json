@@ -1,13 +1,13 @@
 {
   "gameVersion": "v0.10.82.1",
   "guideRevision": "2026-12-05",
-  "syncedAt": "2026-12-05T22:24:06+08:00",
+  "syncedAt": "2026-12-05T23:17:04+08:00",
   "counts": {
     "characters": 15,
     "motives": 40,
     "suits": 13,
     "revelations": 30,
-    "actions": 218,
+    "actions": 222,
     "enemies": 6
   },
   "sources": [

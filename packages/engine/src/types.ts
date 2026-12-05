@@ -79,6 +79,9 @@ export interface CharacterDef {
   roleTag: string
   rarity: number
   avatarUrl: string
+  elementIconUrl: string
+  professionIconUrl: string
+  skillIcons: Record<string, string>
   rawBase: { hp: number; atk: number; def: number }
   statsLv80: {
     hp: number
@@ -105,6 +108,8 @@ export interface MotiveDef {
   name: string
   rarity: number
   profession: ProfessionType
+  iconUrl: string
+  professionIconUrl: string
   substatKey: string
   substatLabel: string
   statsLv80: { hp: number; atk: number }
@@ -126,6 +131,7 @@ export interface SuitThreshold {
 export interface SuitDef {
   id: string
   name: string
+  iconUrl: string
   effectText: string
   twoPieceBonuses: Record<string, number>
   threshold: SuitThreshold | null
@@ -140,6 +146,7 @@ export interface RevelationSubstat {
 export interface RevelationDef {
   id: string
   name: string
+  iconUrl: string
   level: number
   mainStat: { key: string; label: string; value: number }
   substats: RevelationSubstat[]
@@ -149,6 +156,7 @@ export interface RevelationDef {
 
 export interface ActionDef {
   id: string
+  skillId: string
   characterId: string
   name: string
   shortName: string
@@ -171,6 +179,11 @@ export interface ActionDef {
   resonanceGain: number
   stunGain: number
   requiresStunned: boolean
+  isComboStarter: boolean
+  requiredPrevSkillIds: string[]
+  inputKey: string
+  comboSource: 'dt_command' | 'heuristic'
+  iconUrl: string
   sourceIds: string[]
 }
 
@@ -234,6 +247,7 @@ export interface FormulaConfig {
   offFieldUltShareRatio: number
   useEnhancedAmplitude: boolean
   includeHitstopInDuration: boolean
+  initialReactorEnergy?: number
   durationOverrides: Record<string, number>
 }
 
@@ -332,6 +346,18 @@ export interface CursorHudState {
   activeBuffs: ActiveBuffInfo[]
 }
 
+export interface TimelineBuffSpan {
+  id: string
+  name: string
+  sourceSlot: number
+  sourceName: string
+  targetSlot: number | 'team'
+  startTick: number
+  endTick: number
+  summary: string
+  color: string
+}
+
 export interface TimelineResult {
   totalTicks: number
   totalSeconds: number
@@ -347,6 +373,7 @@ export interface TimelineResult {
   slotDamage: Record<number, number>
   slotShare: Record<number, number>
   events: TimelineEventResult[]
+  buffSpans: TimelineBuffSpan[]
   snapshots: CursorHudState[]
   warnings: Array<{ tick: number; stepId?: string; message: string }>
 }

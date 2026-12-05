@@ -32,7 +32,30 @@ import type {
 } from '@sp-lab/engine'
 import { storage, type SavedRotationPlan } from '../storage/storageAdapter'
 
-export type NavPage = 'build' | 'timeline' | 'strategy' | 'optimizer' | 'catalog'
+export type NavPage = 'build' | 'timeline' | 'compare' | 'optimizer' | 'catalog'
+
+export interface CompareEntry {
+  id: string
+  label: string
+  createdAt: string
+  enemyId: string
+  enemyName: string
+  team: TeamMemberBuild[]
+  steps: RotationStep[]
+  summary: {
+    dps: number
+    totalDamage: number
+    directDamage: number
+    resonanceDamage: number
+    stunWindowDamage: number
+    totalSeconds: number
+    stunCount: number
+    resonanceCount: number
+    phaseTransitionActive: boolean
+    slotDamage: Record<number, number>
+    slotShare: Record<number, number>
+  }
+}
 
 let workerInstance: Worker | null = null
 let workerSeq = 1
@@ -75,6 +98,9 @@ const theme = ref<'light' | 'dark'>(
   typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
 )
 const settingsOpen = ref(false)
+const strategyModalOpen = ref(false)
+const clipboardStep = ref<RotationStep | null>(null)
+const compareEntries = ref<CompareEntry[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
 const enemyId = ref<string>('thought_exp_max')
@@ -211,6 +237,92 @@ export function useLabStore() {
       .sort((a, b) => a.startTick - b.startTick)
   }
 
+  function moveStepTick(stepId: string, nextTick: number, recordUndo = true) {
+    const clamped = Math.max(0, Math.round(nextTick))
+    if (recordUndo) pushUndo()
+    steps.value = steps.value
+      .map((s) => (s.id === stepId ? { ...s, startTick: clamped } : s))
+      .sort((a, b) => a.startTick - b.startTick)
+  }
+
+  function copySelectedStep(): boolean {
+    if (!selectedStepId.value) return false
+    const found = steps.value.find((s) => s.id === selectedStepId.value)
+    if (!found) return false
+    clipboardStep.value = JSON.parse(JSON.stringify(found))
+    return true
+  }
+
+  function pasteStepAtCursor(): boolean {
+    if (!clipboardStep.value) return false
+    const act = ACTION_MAP.get(clipboardStep.value.actionId)
+    if (!act) return false
+    pushUndo()
+    const startTick = Math.max(0, Math.round(cursorTick.value))
+    const dur = getEffectiveDurationTicks(act, formulaConfig.value, clipboardStep.value.durationTicksOverride)
+    const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    const next: RotationStep = {
+      ...JSON.parse(JSON.stringify(clipboardStep.value)),
+      id,
+      startTick,
+    }
+    steps.value = [...steps.value, next].sort((a, b) => a.startTick - b.startTick)
+    selectedStepId.value = id
+    cursorTick.value = startTick + dur
+    return true
+  }
+
+  function addCurrentToCompare(customLabel?: string) {
+    const res = timelineResult.value
+    const names = team.value
+      .map((m) => (m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : null))
+      .filter(Boolean)
+      .join(' / ')
+    const entry: CompareEntry = {
+      id: `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      label: customLabel?.trim() || `${names}（${res.dps.toLocaleString()} DPS）`,
+      createdAt: new Date().toLocaleTimeString(),
+      enemyId: enemyId.value,
+      enemyName: enemy.value.name,
+      team: JSON.parse(JSON.stringify(team.value)),
+      steps: JSON.parse(JSON.stringify(steps.value)),
+      summary: {
+        dps: res.dps,
+        totalDamage: res.totalDamage,
+        directDamage: res.directDamage,
+        resonanceDamage: res.resonanceDamage,
+        stunWindowDamage: res.stunWindowDamage,
+        totalSeconds: res.totalSeconds,
+        stunCount: res.stunCount,
+        resonanceCount: res.resonanceCount,
+        phaseTransitionActive: res.phaseTransitionActive,
+        slotDamage: { ...res.slotDamage },
+        slotShare: { ...res.slotShare },
+      },
+    }
+    compareEntries.value = [entry, ...compareEntries.value].slice(0, 12)
+  }
+
+  function removeCompareEntry(id: string) {
+    compareEntries.value = compareEntries.value.filter((c) => c.id !== id)
+  }
+
+  function loadCompareEntry(id: string, goTo: NavPage = 'build') {
+    const found = compareEntries.value.find((c) => c.id === id)
+    if (!found) return
+    enemyId.value = found.enemyId
+    team.value = JSON.parse(JSON.stringify(found.team))
+    pushUndo()
+    steps.value = JSON.parse(JSON.stringify(found.steps))
+    cursorTick.value = 0
+    selectedStepId.value = steps.value[0]?.id ?? null
+    activePage.value = goTo
+  }
+
+  function clearCompareEntries() {
+    compareEntries.value = []
+  }
+
   function compactSteps() {
     pushUndo()
     steps.value = compactRotationSteps(steps.value, formulaConfig.value)
@@ -279,6 +391,7 @@ export function useLabStore() {
     steps.value = JSON.parse(JSON.stringify(sim.steps))
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
+    strategyModalOpen.value = false
     activePage.value = 'timeline'
   }
 
@@ -419,6 +532,13 @@ export function useLabStore() {
     theme,
     setTheme,
     settingsOpen,
+    strategyModalOpen,
+    clipboardStep,
+    compareEntries,
+    addCurrentToCompare,
+    removeCompareEntry,
+    loadCompareEntry,
+    clearCompareEntries,
     team,
     enemyId,
     enemy,
@@ -438,6 +558,9 @@ export function useLabStore() {
     insertComboAtCursor,
     deleteStep,
     updateStep,
+    moveStepTick,
+    copySelectedStep,
+    pasteStepAtCursor,
     compactSteps,
     clearSteps,
     strategyTargetSec,

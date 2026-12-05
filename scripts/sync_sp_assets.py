@@ -120,6 +120,34 @@ STAT_LABEL_MAP = {
     "腐化伤害加成": "elemDmg_腐化",
 }
 
+ELEMENT_ICON_MAP = {
+    "燃烧": f"{WIKI_BASE}/icons/Character/CharacterElement/icon_character_element_fire.png",
+    "凝结": f"{WIKI_BASE}/icons/Character/CharacterElement/icon_character_element_ice.png",
+    "电激": f"{WIKI_BASE}/icons/Character/CharacterElement/icon_character_element_thunder.png",
+    "重力": f"{WIKI_BASE}/icons/Character/CharacterElement/icon_character_element_gravity.png",
+    "辐射": f"{WIKI_BASE}/icons/Character/CharacterElement/icon_character_element_radiation.png",
+    "纯化": f"{WIKI_BASE}/icons/Character/CharacterElement/icon_character_element_burst.png",
+    "腐化": f"{WIKI_BASE}/icons/Character/CharacterElement/icon_character_element_radiation.png",
+}
+
+PROFESSION_ICON_MAP = {
+    "护卫": f"{WIKI_BASE}/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "救星": f"{WIKI_BASE}/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "亡者": f"{WIKI_BASE}/icons/Character/CharacterType/icon_character_charactertype_03.png",
+    "凶手": f"{WIKI_BASE}/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "英雄": f"{WIKI_BASE}/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "证人": f"{WIKI_BASE}/icons/Character/CharacterType/icon_character_charactertype_06.png",
+}
+
+CHAR_TYPE_NUM_TO_PROF = {
+    "01": "护卫",
+    "02": "救星",
+    "03": "亡者",
+    "04": "凶手",
+    "05": "英雄",
+    "06": "证人",
+}
+
 SKILL_TYPE_LABELS = {
     "BasicAttack": "普攻",
     "ChargeAttack": "蓄力",
@@ -235,6 +263,30 @@ def parse_character(cid: int) -> dict[str, Any]:
     raw_atk = round(atk80 / 1.25, 4)
     raw_def = round(def80 / 2.2053, 4)
 
+    # Extract skill icons from character page
+    ability_icons = sorted(set(re.findall(r'/icons/Character/CharacterAbility/[^"\']+\.png', page)))
+    skill_icons: dict[str, str] = {}
+    for u in ability_icons:
+        full_u = f"{WIKI_BASE}{u}"
+        ul = u.lower()
+        if "attack" in ul and "basic" not in skill_icons:
+            skill_icons["basic"] = full_u
+        elif ("strafe" in ul or "skill" in ul) and "attack" not in ul and "ultimate" not in ul and "entry" not in ul and "passive" not in ul and "skill" not in skill_icons:
+            skill_icons["skill"] = full_u
+        elif "ultimate" in ul and "ultimate" not in skill_icons:
+            skill_icons["ultimate"] = full_u
+        elif "entry" in ul and "chain" not in skill_icons:
+            skill_icons["chain"] = full_u
+        elif "passive" in ul and "passive" not in skill_icons:
+            skill_icons["passive"] = full_u
+    if "skill" not in skill_icons and ability_icons:
+        skill_icons["skill"] = skill_icons.get("passive") or f"{WIKI_BASE}{ability_icons[0]}"
+
+    m_el_icon = re.search(r'/icons/Character/CharacterElement/icon_character_element_[a-z]+\.png', page)
+    elem_icon_url = f"{WIKI_BASE}{m_el_icon.group(0)}" if m_el_icon else ELEMENT_ICON_MAP.get(element, "")
+    m_pr_icon = re.search(r'/icons/Character/CharacterType/icon_character_charactertype_(\d+)\.png', page)
+    prof_icon_url = f"{WIKI_BASE}{m_pr_icon.group(0)}" if m_pr_icon else PROFESSION_ICON_MAP.get(profession, "")
+
     return {
         "id": str(cid),
         "numericId": cid,
@@ -245,6 +297,9 @@ def parse_character(cid: int) -> dict[str, Any]:
         "roleTag": role_tag,
         "rarity": rarity,
         "avatarUrl": f"{WIKI_BASE}/icons/Character/CharacterHead/icon_character_head_{cid}.png",
+        "elementIconUrl": elem_icon_url,
+        "professionIconUrl": prof_icon_url,
+        "skillIcons": skill_icons,
         "rawBase": {"hp": raw_hp, "atk": raw_atk, "def": raw_def},
         "statsLv80": {
             "hp": hp80,
@@ -299,20 +354,36 @@ def parse_motive(mid: str) -> dict[str, Any]:
     lines = clean_lines(page)
     name = ""
     rarity = 4
-    profession = "英雄"
+    profession = ""
     substat_label = ""
+
+    # Determine rarity reliably from ID (1205xxxx = 5★, 1204xxxx = 4★, 1203xxxx = 3★) or stars
+    if len(mid) >= 4 and mid.startswith("120") and mid[3] in ("3", "4", "5"):
+        rarity = int(mid[3])
+
+    # Determine profession reliably from icon_character_charactertype_XX.png on the detail page!
+    m_pr_icon = re.search(r'/icons/Character/CharacterType/icon_character_charactertype_(\d+)\.png', page)
+    if m_pr_icon and m_pr_icon.group(1) in CHAR_TYPE_NUM_TO_PROF:
+        profession = CHAR_TYPE_NUM_TO_PROF[m_pr_icon.group(1)]
+
     for line in lines:
         if line in ("★★★★★", "★★★★", "★★★"):
             rarity = len(line)
         m_title = re.match(r"^(.+?)\s*·\s*动机\s*·", line)
         if m_title and not name:
             name = m_title.group(1).strip()
-        for pr in ("英雄", "护卫", "凶手", "亡者", "救星", "证人"):
-            if line.startswith(pr) and len(line) < 30:
-                profession = pr
-                rest = line[len(pr):].strip(" ·")
-                if rest and rest in STAT_LABEL_MAP:
-                    substat_label = rest
+        if not profession:
+            for pr in ("英雄", "护卫", "凶手", "亡者", "救星", "证人"):
+                if re.search(rf"(?:^|\s){pr}(?:\s|$)", line) and len(line) < 40:
+                    profession = pr
+                    break
+        for stat_cn in STAT_LABEL_MAP:
+            if f"· {stat_cn}" in line or line == stat_cn:
+                if not substat_label:
+                    substat_label = stat_cn
+
+    if not profession:
+        profession = "英雄"
 
     m_tmpl = re.search(rf'<template id="motive-{mid}-data">(.*?)</template>', page, re.S)
     lv_data = json.loads(html.unescape(m_tmpl.group(1)))["levels"] if m_tmpl else []
@@ -340,6 +411,8 @@ def parse_motive(mid: str) -> dict[str, Any]:
         "name": name or f"动机#{mid}",
         "rarity": rarity,
         "profession": profession,
+        "iconUrl": f"{WIKI_BASE}/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_{mid}.png",
+        "professionIconUrl": PROFESSION_ICON_MAP.get(profession, ""),
         "substatKey": STAT_LABEL_MAP.get(substat_label, ""),
         "substatLabel": substat_label,
         "statsLv80": {"hp": hp80, "atk": atk80},
@@ -359,6 +432,9 @@ def parse_suit(sid: int) -> dict[str, Any]:
             name = m_title.group(1).strip()
         if line == "套装效果" and i + 1 < len(lines):
             effect_text = lines[i + 1]
+    # Extract primary piece icon for this suit
+    m_icon = re.search(r'/icons/Item_L/T_ItemLarge_Equipment_\d+\.png', page)
+    icon_url = f"{WIKI_BASE}{m_icon.group(0)}" if m_icon else ""
     # Parse threshold condition if any (e.g. "振幅倍率高于150%")
     threshold = None
     m_th = re.search(r"当角色(振幅倍率|绝技准备效率|晕眩效率伤害加深|暴击率|攻击力)高于(\d+(?:\.\d+)?)%", effect_text)
@@ -374,6 +450,7 @@ def parse_suit(sid: int) -> dict[str, Any]:
     return {
         "id": str(sid),
         "name": name or f"套装#{sid}",
+        "iconUrl": icon_url,
         "effectText": effect_text,
         "twoPieceBonuses": parse_stat_bonuses_from_text(effect_text),
         "threshold": threshold,
@@ -425,6 +502,7 @@ def parse_revelation(rid: str) -> dict[str, Any]:
     return {
         "id": rid,
         "name": name or f"启示#{rid}",
+        "iconUrl": f"{WIKI_BASE}/icons/Character/CharacterEquipment/icon_equipment_{rid}.png",
         "level": level,
         "mainStat": main_stat,
         "substats": substats,
@@ -469,11 +547,150 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
         for d in ex.map(load_ae, code_to_ae_file.values()):
             ae_map.update(d)
 
+    # Fetch DT_Command_<Hero>.json for all 15 heroes (exact unpacked combo-chain prerequisites!)
+    hero_cmd_files: dict[str, list[str]] = {
+        "Munin": ["DT_Command_Munin.json"],
+        "Hugin": ["DT_Command_Hugin.json"],
+        "Firtho": ["DT_Command_Firtho.json"],
+        "Alf": ["DT_Command_Alf.json", "DT_Command_Alf_Flamethrower.json"],
+        "Grimm": ["DT_Command_Grimm.json"],
+        "Lorin": ["DT_Command_Lorin.json"],
+        "Argos": ["DT_Command_Argos.json", "DT_Command_Argos_E.json"],
+        "Bentham": ["DT_Command_Bentham.json"],
+        "Lisa": ["DT_Command_Lisa.json"],
+        "Guna": ["DT_Command_Guna.json"],
+        "Ashley": ["DT_Command_Ashley.json", "DT_Command_Ashley_FlareMode.json"],
+        "Gratia": ["DT_Command_Gratia.json"],
+        "Rex": ["DT_Command_Rex.json", "DT_Command_Rex_Batons.json"],
+        "Rosy": ["DT_Command_Rosy.json"],
+        "Cynthia": ["DT_Command_Cynthia.json"],
+    }
+
+    def load_hero_commands(code: str) -> tuple[str, dict[str, dict[str, Any]]]:
+        skill_info: dict[str, dict[str, Any]] = {}
+        for fname in hero_cmd_files.get(code, []):
+            try:
+                rows = gh_fetch_json(
+                    f"LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/{code}/CommandData/{fname}"
+                )[0]["Rows"]
+            except Exception:
+                continue
+            for rname, row in rows.items():
+                # Skip roguelike-only command variants
+                if "肉鸽" in rname or "rogue" in rname.lower():
+                    continue
+                sid = str(row.get("MatchedSkillID", 0))
+                if not sid or sid == "0":
+                    continue
+                pres: set[str] = set()
+                if row.get("PreSkill"):
+                    pres.add(str(row["PreSkill"]))
+                for p in row.get("PreSkills") or []:
+                    if isinstance(p, dict) and p.get("ID"):
+                        pres.add(str(p["ID"]))
+                entry = skill_info.setdefault(
+                    sid,
+                    {"names": [], "pres": set(), "is_starter": False, "keys": set(), "triggers": set()},
+                )
+                if not rname.startswith("NewRow") and not re.match(r"^[\d_]+$", rname):
+                    if rname not in entry["names"]:
+                        entry["names"].append(rname)
+                if not pres:
+                    entry["is_starter"] = True
+                else:
+                    entry["pres"].update(pres)
+                ki = row.get("InputKeyInfo") or {}
+                lk = str(ki.get("LogicKey", "")).replace("ELogicKey::LK_", "")
+                tr = str(ki.get("InputTriggerType", "")).replace("ESPInputTriggerType::", "")
+                if lk and lk != "None":
+                    entry["keys"].add(lk)
+                if tr:
+                    entry["triggers"].add(tr)
+        return code, skill_info
+
+    print("Fetching 15 hero DT_Command files for unpacked combo-chain transitions...")
+    cmd_by_code: dict[str, dict[str, dict[str, Any]]] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        for code, info in ex.map(load_hero_commands, hero_cmd_files.keys()):
+            cmd_by_code[code] = info
+
+    def friendly_input_key(st: str, keys: set[str], triggers: set[str]) -> str:
+        if st == "Ultimate":
+            return "Q"
+        if st == "ChainSkill":
+            return "切人"
+        if st == "Execution":
+            return "处决"
+        if "Key_Q" in keys:
+            return "Q"
+        if "Key_E" in keys:
+            return "长按 E" if "Hold" in triggers and "Pressed" not in triggers else "E"
+        if "Key_Mouse0" in keys:
+            return "长按 LMB" if (st == "ChargeAttack" or ("Hold" in triggers and "Pressed" not in triggers and "Released" not in triggers)) else "LMB"
+        if "Key_LeftShift" in keys or "Key_Mouse1" in keys:
+            return "Shift"
+        return {"BasicAttack": "LMB", "ChargeAttack": "长按 LMB", "SelfSkill": "E", "AssistantAttack": "协同"}.get(st, "LMB")
+
+    def clean_cmd_label(raw_names: list[str], st: str, idx: int, prefix8: str = "") -> tuple[str, str]:
+        # Normalize unpacked Chinese command names into crisp labels
+        cn_digit = {"一": "1", "二": "2", "三": "3", "四": "4", "五": "5", "六": "6"}
+        for rn in raw_names:
+            s = rn.strip()
+            s = re.sub(r"(_release|_press|-地面|_地面|（单人）|\(单人\)|-冲刺时|-翻滚后|-蓄力后|-冲刺攻击后|-化解后)$", "", s).strip()
+            for k_cn, k_num in cn_digit.items():
+                s = s.replace(f"第{k_cn}段", f"{k_num}段")
+            m_na = re.match(r"^普攻\s*(\d)段?$", s)
+            if m_na:
+                n = m_na.group(1)
+                return f"普攻 A{n}", f"A{n}"
+            m_sh = re.match(r"^射击派生\s*(\d)$", s)
+            if m_sh:
+                n = m_sh.group(1)
+                return f"射击派生 E{n}", f"E{n}"
+            if any(w in s for w in ("冲刺攻击", "闪避攻击", "闪避反击", "化解反击")):
+                return "冲刺/反击", "反击"
+            if "派生" in s and len(s) <= 10:
+                return s, s[:4]
+            if any(w in s for w in ("蓄力", "重击")) and len(s) <= 8:
+                return f"蓄力 {s}" if "蓄力" not in s else s, f"Z{idx}"
+            if any(w in s for w in ("自体技能", "E技能", "主动技能")):
+                return ("技能 E" if idx == 1 else f"技能 E{idx}"), ("E" if idx == 1 else f"E{idx}")
+            if any(w in s for w in ("大招", "变身", "绝技")):
+                return ("绝技 Q" if idx == 1 else f"绝技 Q{idx}"), ("Q" if idx == 1 else f"Q{idx}")
+            if "入场技" in s:
+                return ("奇袭技" if idx == 1 else f"奇袭技{idx}"), ("奇袭" if idx == 1 else f"奇袭{idx}")
+            if "处决" in s:
+                return ("处决技" if idx == 1 else f"处决技{idx}"), ("处决" if idx == 1 else f"处决{idx}")
+            if 2 <= len(s) <= 8 and not re.search(r"[a-zA-Z]{4,}", s):
+                return s, s[:4]
+
+        # Standard hero skill ID convention: xxxx1001 is dash/dodge counter attack
+        if st == "BasicAttack" and len(prefix8) == 8 and prefix8.endswith("1001"):
+            return "冲刺/反击", "反击"
+        # Fallback if no command name matched
+        cn_type = SKILL_TYPE_LABELS.get(st, st)
+        if st == "BasicAttack":
+            return f"普攻 A{idx}", f"A{idx}"
+        if st == "ChargeAttack":
+            return f"蓄力攻击 Z{idx}", f"Z{idx}"
+        if st == "SelfSkill":
+            return (f"技能 E{idx}" if idx > 1 else "技能 E"), (f"E{idx}" if idx > 1 else "E")
+        if st == "Ultimate":
+            return ("绝技 Q" if idx == 1 else f"绝技 Q{idx}"), ("Q" if idx == 1 else f"Q{idx}")
+        if st == "ChainSkill":
+            return ("奇袭技" if idx == 1 else f"奇袭技{idx}"), ("奇袭" if idx == 1 else f"奇袭{idx}")
+        if st == "Execution":
+            return ("处决技" if idx == 1 else f"处决技{idx}"), ("处决" if idx == 1 else f"处决{idx}")
+        return f"{cn_type}{idx}", f"{cn_type}{idx}"
+
     # Group damage rows per character & clean into combat timeline actions
     actions: list[dict[str, Any]] = []
     for ch in chars:
         cid = ch["id"]
+        code = ch["code"]
         elem = ch["element"]
+        hero_cmds = cmd_by_code.get(code, {})
+        skill_icons = ch.get("skillIcons") or {}
         # Collect rows matching {cid}xxxxxx (10-digit hero damage IDs)
         hero_rows = []
         for k, r in sorted(dmg_raw.items()):
@@ -506,20 +723,23 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
             grouped.setdefault((hr["prefix8"], hr["skillType"]), []).append(hr)
 
         # Build clean, deduplicated action definitions per skillType
+        hero_actions: list[dict[str, Any]] = []
         type_counters: dict[str, int] = {}
+        seen_names: set[str] = set()
         for (prefix8, st), hits in grouped.items():
             # Skip zero-multiplier dummy rows unless execution
             lv1_sum = sum(h["scales"][0] for h in hits)
             if lv1_sum <= 0.001 and st != "Execution":
                 continue
+            # Skip pure defuse/dodge damage rows (xxxx61xx/62xx) from BasicAttack clutter since we have 极限闪反
+            if st == "BasicAttack" and len(prefix8) == 8 and prefix8[4] == "6":
+                continue
             type_counters[st] = type_counters.get(st, 0) + 1
             idx = type_counters[st]
-            # Limit noisy unused variants per category (keep up to 6 basic, 3 charge, 4 skill, 2 ult, 2 chain, 1 exec)
-            limits = {"BasicAttack": 6, "ChargeAttack": 3, "SelfSkill": 4, "Ultimate": 2, "ChainSkill": 2, "Execution": 2, "AssistantAttack": 2}
+            limits = {"BasicAttack": 7, "ChargeAttack": 3, "SelfSkill": 4, "Ultimate": 2, "ChainSkill": 2, "Execution": 2, "AssistantAttack": 2}
             if idx > limits.get(st, 2):
                 continue
 
-            # Sum scales across hits in same action
             max_lvs = max(len(h["scales"]) for h in hits)
             scales_sum = [
                 round(sum(h["scales"][lv] if lv < len(h["scales"]) else h["scales"][-1] for h in hits), 5)
@@ -532,8 +752,6 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
             hitstop_sum = round(sum(h["hitstopSec"] for h in hits), 3)
             valid_sum = round(sum(h["validHitTime"] for h in hits), 3)
 
-            # Derive battle-timer durationTicks (0.1s unit) cleanly
-            # Note: ValidHitTime in DT_DamageInfo aligns closely with cancel window; add realistic bounds by skill type
             default_min_sec = {
                 "BasicAttack": 0.4,
                 "ChargeAttack": 0.9,
@@ -557,39 +775,51 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
 
             dur_ticks = max(2, int(round(raw_sec * 10)))
 
-            # Friendly Chinese label
-            cn_type = SKILL_TYPE_LABELS.get(st, st)
-            if st == "BasicAttack":
-                action_name = f"普攻 A{idx}"
-                short_name = f"A{idx}"
-            elif st == "ChargeAttack":
-                action_name = f"蓄力攻击 Z{idx}"
-                short_name = f"Z{idx}"
-            elif st == "SelfSkill":
-                action_name = f"技能 E{idx}" if idx > 1 else "技能 E"
-                short_name = f"E{idx}" if idx > 1 else "E"
-            elif st == "Ultimate":
-                action_name = "绝技 Q" if idx == 1 else f"绝技 Q{idx}"
-                short_name = "Q" if idx == 1 else f"Q{idx}"
-            elif st == "ChainSkill":
-                action_name = "奇袭技" if idx == 1 else f"奇袭技{idx}"
-                short_name = "奇袭" if idx == 1 else f"奇袭{idx}"
-            elif st == "Execution":
-                action_name = "处决技" if idx == 1 else f"处决技{idx}"
-                short_name = "处决" if idx == 1 else f"处决{idx}"
-            else:
-                action_name = f"{cn_type}{idx}"
-                short_name = f"{cn_type}{idx}"
+            cmd_info = hero_cmds.get(prefix8)
+            action_name, short_name = clean_cmd_label(cmd_info["names"] if cmd_info else [], st, idx, prefix8)
+            if action_name in seen_names:
+                action_name = f"{action_name}·{idx}"
+                short_name = f"{short_name}·{idx}"
+            seen_names.add(action_name)
 
-            # Extra reactor refund for Ultimate (from Guide §4.3) or Firtho normal
+            # Determine unpacked combo-chain prerequisites
+            if cmd_info:
+                is_starter = bool(cmd_info["is_starter"])
+                raw_pres = sorted(cmd_info["pres"])
+                combo_source = "dt_command"
+                input_key = friendly_input_key(st, cmd_info["keys"], cmd_info["triggers"])
+            else:
+                is_starter = True
+                raw_pres = []
+                combo_source = "heuristic"
+                input_key = friendly_input_key(st, set(), set())
+
+            # Ultimate, ChainSkill, Execution are always independent of normal combo chain
+            if st in ("Ultimate", "ChainSkill", "Execution"):
+                is_starter = True
+                raw_pres = []
+
+            # Pick matching skill icon
+            icon_key = {
+                "BasicAttack": "basic",
+                "ChargeAttack": "basic",
+                "SelfSkill": "skill",
+                "Ultimate": "ultimate",
+                "ChainSkill": "chain",
+                "Execution": "ultimate",
+                "AssistantAttack": "passive",
+            }.get(st, "basic")
+            act_icon = skill_icons.get(icon_key) or skill_icons.get("basic") or ""
+
             extra_reactor = 0.0
             if st == "Ultimate" and idx == 1:
                 extra_reactor = float(ch["ultReactorRefund"])
             elif st == "BasicAttack" and cid == "1003" and idx == 1:
                 extra_reactor = float(ch["normalReactorRefund"])
 
-            actions.append({
+            hero_actions.append({
                 "id": f"{cid}_{prefix8}_{st}",
+                "skillId": prefix8,
                 "characterId": cid,
                 "name": action_name,
                 "shortName": short_name,
@@ -612,14 +842,20 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
                 "resonanceGain": res_sum,
                 "stunGain": stun_sum,
                 "requiresStunned": st == "Execution",
+                "isComboStarter": is_starter,
+                "requiredPrevSkillIds": [] if is_starter else raw_pres,
+                "inputKey": input_key,
+                "comboSource": combo_source,
+                "iconUrl": act_icon,
                 "sourceIds": [h["id"] for h in hits],
             })
 
         # Ensure every character has a Dodge Counter (极限闪反, +50 stamina) & Execution fallback
-        has_exec = any(a["characterId"] == cid and a["skillType"] == "Execution" for a in actions)
+        has_exec = any(a["skillType"] == "Execution" for a in hero_actions)
         if not has_exec:
-            actions.append({
+            hero_actions.append({
                 "id": f"{cid}_exec_default",
+                "skillId": f"{cid}_exec",
                 "characterId": cid,
                 "name": "处决技",
                 "shortName": "处决",
@@ -642,11 +878,17 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
                 "resonanceGain": 0,
                 "stunGain": 0,
                 "requiresStunned": True,
+                "isComboStarter": True,
+                "requiredPrevSkillIds": [],
+                "inputKey": "处决",
+                "comboSource": "heuristic",
+                "iconUrl": skill_icons.get("ultimate") or "",
                 "sourceIds": [],
             })
 
-        actions.append({
+        hero_actions.append({
             "id": f"{cid}_perfect_dodge",
+            "skillId": f"{cid}_dodge",
             "characterId": cid,
             "name": "极限闪反",
             "shortName": "闪反",
@@ -669,8 +911,47 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
             "resonanceGain": 200.0,
             "stunGain": 60.0,
             "requiresStunned": False,
+            "isComboStarter": True,
+            "requiredPrevSkillIds": [],
+            "inputKey": "Shift",
+            "comboSource": "heuristic",
+            "iconUrl": skill_icons.get("basic") or "",
             "sourceIds": [],
         })
+
+        # Normalize requiredPrevSkillIds to only reachable skillIds in hero_actions
+        # (mapping xxxx6xxx dodge/defuse IDs to {cid}_dodge!)
+        valid_sids = {a["skillId"] for a in hero_actions}
+        for a in hero_actions:
+            if not a["isComboStarter"] and a["requiredPrevSkillIds"]:
+                mapped_pres: list[str] = []
+                for psid in a["requiredPrevSkillIds"]:
+                    if psid in valid_sids:
+                        mapped_pres.append(psid)
+                    elif len(psid) == 8 and psid.startswith(cid) and psid[4] == "6":
+                        if f"{cid}_dodge" not in mapped_pres:
+                            mapped_pres.append(f"{cid}_dodge")
+                # Deduplicate preserving order
+                a["requiredPrevSkillIds"] = list(dict.fromkeys(mapped_pres))
+                # If none of the unpacked PreSkills map to any kept combat action, allow as starter
+                if not a["requiredPrevSkillIds"]:
+                    a["isComboStarter"] = True
+
+        # Fallback heuristic combo gating for unmapped BasicAttack A2..A5 (if any hero had unmapped basic rows)
+        basic_by_num: dict[int, str] = {}
+        for a in hero_actions:
+            m = re.match(r"^普攻 A(\d)$", a["name"])
+            if m:
+                basic_by_num[int(m.group(1))] = a["skillId"]
+        for a in hero_actions:
+            m = re.match(r"^普攻 A(\d)$", a["name"])
+            if m and int(m.group(1)) >= 2 and a["isComboStarter"] and a["comboSource"] == "heuristic":
+                prev_sid = basic_by_num.get(int(m.group(1)) - 1)
+                if prev_sid:
+                    a["isComboStarter"] = False
+                    a["requiredPrevSkillIds"] = [prev_sid]
+
+        actions.extend(hero_actions)
 
     return actions
 

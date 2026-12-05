@@ -2,6 +2,7 @@
   {
     "id": "72205015",
     "name": "命定之死",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72205015.png",
     "level": 20,
     "mainStat": {
       "key": "allDmg",
@@ -54,6 +55,7 @@
   {
     "id": "72205025",
     "name": "岩窟恩仇记",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72205025.png",
     "level": 20,
     "mainStat": {
       "key": "breakBoost",
@@ -104,6 +106,7 @@
   {
     "id": "72205035",
     "name": "少年的烦恼",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72205035.png",
     "level": 20,
     "mainStat": {
       "key": "ultChargeEff",
@@ -156,6 +159,7 @@
   {
     "id": "72205045",
     "name": "钻石项链",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72205045.png",
     "level": 20,
     "mainStat": {
       "key": "hpPct",
@@ -206,6 +210,7 @@
   {
     "id": "72405055",
     "name": "枯朽之屋的倒塌",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72405055.png",
     "level": 40,
     "mainStat": {
       "key": "allDmg",
@@ -258,6 +263,7 @@
   {
     "id": "72405065",
     "name": "魔犬的诅咒",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72405065.png",
     "level": 40,
     "mainStat": {
       "key": "breakBoost",
@@ -308,6 +314,7 @@
   {
     "id": "72405075",
     "name": "变虫记",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72405075.png",
     "level": 40,
     "mainStat": {
       "key": "ultChargeEff",
@@ -360,6 +367,7 @@
   {
     "id": "72405085",
     "name": "最后一叶",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72405085.png",
     "level": 40,
     "mainStat": {
       "key": "hpPct",
@@ -410,6 +418,7 @@
   {
     "id": "72605095",
     "name": "银中剑",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72605095.png",
     "level": 60,
     "mainStat": {
       "key": "allDmg",
@@ -462,6 +471,7 @@
   {
     "id": "72605105",
     "name": "怒海白影",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72605105.png",
     "level": 60,
     "mainStat": {
       "key": "breakBoost",
@@ -512,6 +522,7 @@
   {
     "id": "72605115",
     "name": "致命之胛",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72605115.png",
     "level": 60,
     "mainStat": {
       "key": "ultChargeEff",
@@ -564,6 +575,7 @@
   {
     "id": "72605125",
     "name": "神父与面包贼",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72605125.png",
     "level": 60,
     "mainStat": {
       "key": "hpPct",
@@ -614,6 +626,7 @@
   {
     "id": "72705135",
     "name": "血海深仇",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72705135.png",
     "level": 70,
     "mainStat": {
       "key": "allDmg",
@@ -666,6 +679,7 @@
   {
     "id": "72705145",
     "name": "卑鄙者的王冠",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72705145.png",
     "level": 70,
     "mainStat": {
       "key": "breakBoost",
@@ -718,6 +732,7 @@
   {
     "id": "72705155",
     "name": "通行的代价",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72705155.png",
     "level": 70,
     "mainStat": {
       "key": "ultChargeEff",
@@ -770,6 +785,7 @@
   {
     "id": "72705165",
     "name": "荒岛生存记",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72705165.png",
     "level": 70,
     "mainStat": {
       "key": "hpPct",
@@ -820,6 +836,7 @@
   {
     "id": "72805175",
     "name": "灰姑娘",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805175.png",
     "level": 60,
     "mainStat": {
       "key": "atkPct",
@@ -872,6 +889,7 @@
   {
     "id": "72805185",
     "name": "直到死亡分离我们",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805185.png",
     "level": 60,
     "mainStat": {
       "key": "atkPct",
@@ -924,6 +942,7 @@
   {
     "id": "72805195",
     "name": "莫戈街惨案",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805195.png",
     "level": 60,
     "mainStat": {
       "key": "atkPct",
@@ -976,6 +995,7 @@
   {
     "id": "72805205",
     "name": "小办事员之死",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805205.png",
     "level": 60,
     "mainStat": {
       "key": "atkPct",
@@ -1028,6 +1048,7 @@
   {
     "id": "72805215",
     "name": "来自深渊的复仇",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805215.png",
     "level": 60,
     "mainStat": {
       "key": "allDmg",
@@ -1080,6 +1101,7 @@
   {
     "id": "72805225",
     "name": "再见，骑士时代",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805225.png",
     "level": 60,
     "mainStat": {
       "key": "atkPct",
@@ -1130,6 +1152,7 @@
   {
     "id": "72805235",
     "name": "杀死汝爱",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805235.png",
     "level": 60,
     "mainStat": {
       "key": "atkPct",
@@ -1182,6 +1205,7 @@
   {
     "id": "72805245",
     "name": "圣骑士之歌",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805245.png",
     "level": 60,
     "mainStat": {
       "key": "hpPct",
@@ -1234,6 +1258,7 @@
   {
     "id": "72805255",
     "name": "红舞鞋",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805255.png",
     "level": 60,
     "mainStat": {
       "key": "ultChargeEff",
@@ -1286,6 +1311,7 @@
   {
     "id": "72805265",
     "name": "奉承与真心",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805265.png",
     "level": 60,
     "mainStat": {
       "key": "ultChargeEff",
@@ -1338,6 +1364,7 @@
   {
     "id": "72805275",
     "name": "人间悲剧",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805275.png",
     "level": 60,
     "mainStat": {
       "key": "ultChargeEff",
@@ -1390,6 +1417,7 @@
   {
     "id": "72805285",
     "name": "亡者归途",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805285.png",
     "level": 60,
     "mainStat": {
       "key": "ultChargeEff",
@@ -1442,6 +1470,7 @@
   {
     "id": "72805295",
     "name": "苏生的怪物",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805295.png",
     "level": 60,
     "mainStat": {
       "key": "ultChargeEff",
@@ -1494,6 +1523,7 @@
   {
     "id": "72805305",
     "name": "丰草区的理发师",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterEquipment/icon_equipment_72805305.png",
     "level": 60,
     "mainStat": {
       "key": "hpPct",

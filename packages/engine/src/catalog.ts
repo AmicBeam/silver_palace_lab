@@ -20,13 +20,40 @@ import type {
 
 export const ELEMENTS: ElementType[] = ['燃烧', '凝结', '电激', '重力', '辐射', '纯化', '腐化']
 
+export const ELEMENT_ICON_MAP: Record<ElementType, string> = {
+  燃烧: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_fire.png',
+  凝结: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_ice.png',
+  电激: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_thunder.png',
+  重力: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_gravity.png',
+  辐射: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_radiation.png',
+  纯化: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_burst.png',
+  腐化: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_radiation.png',
+}
+
+export const PROFESSION_ICON_MAP: Record<string, string> = {
+  护卫: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png',
+  救星: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png',
+  亡者: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png',
+  凶手: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png',
+  英雄: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png',
+  证人: 'https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png',
+}
+
 export const CHARACTERS = charactersRaw as unknown as CharacterDef[]
 export const MOTIVES = motivesRaw as unknown as MotiveDef[]
 export const SUITS = suitsRaw as unknown as SuitDef[]
 export const REVELATIONS = revelationsRaw as unknown as RevelationDef[]
 export const ACTIONS = actionsRaw as unknown as ActionDef[]
 export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
-export const DATA_META = metaRaw
+export interface DataMeta {
+  gameVersion: string
+  guideRevision: string
+  syncedAt: string
+  counts: Record<string, number>
+  sources: string[]
+}
+
+export const DATA_META = metaRaw as DataMeta
 
 export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))
 export const MOTIVE_MAP = new Map<string, MotiveDef>(MOTIVES.map((m) => [m.id, m]))
@@ -162,19 +189,20 @@ export function createEmptySubstats(): SubstatAllocation {
 
 export function createPresetSubstats(tier: 'starter' | 'standard' | 'endgame'): SubstatAllocation {
   if (tier === 'starter') {
-    return { ...createEmptySubstats(), critRate: 4, critDmg: 4, atkPct: 4, elemDmg: 2, ultChargeEff: 2 }
+    return { ...createEmptySubstats(), critRate: 2, critDmg: 4, atkPct: 4, elemDmg: 2, ultChargeEff: 2 }
   }
   if (tier === 'endgame') {
-    return { ...createEmptySubstats(), critRate: 10, critDmg: 10, atkPct: 8, elemDmg: 6, ampRate: 4, ampMult: 4, ultChargeEff: 4 }
+    return { ...createEmptySubstats(), critRate: 4, critDmg: 10, atkPct: 8, elemDmg: 6, ampRate: 4, ampMult: 4, ultChargeEff: 4 }
   }
-  return { ...createEmptySubstats(), critRate: 7, critDmg: 7, atkPct: 6, elemDmg: 4, ampRate: 2, ampMult: 2, ultChargeEff: 2 }
+  return { ...createEmptySubstats(), critRate: 3, critDmg: 7, atkPct: 6, elemDmg: 4, ampRate: 2, ampMult: 2, ultChargeEff: 2 }
 }
 
 export function createDefaultFormulaConfig(): FormulaConfig {
   return {
-    offFieldUltShareRatio: 0, // Unverified in C++; configurable 0.0~1.0
+    offFieldUltShareRatio: 0, // PDF §4.2 & unpacked tables do not specify off-field ult share; configurable 0.0~1.0
     useEnhancedAmplitude: false,
     includeHitstopInDuration: false,
+    initialReactorEnergy: 0, // Battle starts with 0/200 reactor energy (builds up via hits)
     durationOverrides: {},
   }
 }
@@ -186,6 +214,53 @@ export function pickBestMotiveForProfession(profession: string): MotiveDef | nul
 export function createDefaultMemberBuild(slot: number, characterId: string | null): TeamMemberBuild {
   const ch = characterId ? CHARACTER_MAP.get(characterId) : null
   const motive = ch ? pickBestMotiveForProfession(ch.profession) : null
+  const substats = createPresetSubstats('standard')
+
+  // Compute baseline critRate from character + talents + motive to pick a non-overflowing Revelation
+  let preRevCrit = 0.05
+  if (ch) {
+    preRevCrit = ch.statsLv80.critRate + (ch.talentBonuses.critRate ?? 0)
+    if (motive?.refinements[0]?.passiveBonuses?.critRate) {
+      preRevCrit += motive.refinements[0].passiveBonuses.critRate
+    }
+  }
+
+  // Pick a role-sensible Revelation that avoids overflowing 100% critRate
+  const studyLevels: [number, number, number] = [3, 3, 3]
+  const revCritBonus = (r: RevelationDef): number => {
+    let sum = r.passiveBonuses?.critRate ?? 0
+    if (r.mainStat.key === 'critRate') sum += r.mainStat.value
+    r.substats.forEach((sub, idx) => {
+      if (sub.key === 'critRate') sum += sub.levels[studyLevels[idx]] ?? 0
+    })
+    return sum
+  }
+
+  let rev = REVELATIONS[0] ?? null
+  if (preRevCrit >= 0.45) {
+    // High-crit carry: pick an allDmg / amp / critDmg revelation without massive redundant critRate
+    rev =
+      REVELATIONS.find((r) => r.mainStat.key === 'allDmg' && revCritBonus(r) === 0) ??
+      REVELATIONS.find((r) => revCritBonus(r) <= 0.15) ??
+      REVELATIONS[0] ??
+      null
+  } else if (ch?.profession === '护卫' || ch?.profession === '救星' || ch?.profession === '证人') {
+    rev =
+      REVELATIONS.find((r) => r.mainStat.key === 'ultChargeEff' || r.mainStat.key === 'hpPct') ??
+      REVELATIONS[0] ??
+      null
+  }
+
+  // Cap default critRate substat rolls so default builds stay cleanly below 95% critRate
+  const totalBaseCrit = preRevCrit + (rev ? revCritBonus(rev) : 0)
+  const maxExtraCrit = Math.max(0, 0.92 - totalBaseCrit)
+  const allowedRolls = Math.max(0, Math.floor(maxExtraCrit / SUBSTAT_UNIT_VALUES.critRate.perRoll))
+  if (substats.critRate > allowedRolls) {
+    const shifted = substats.critRate - allowedRolls
+    substats.critRate = allowedRolls
+    substats.critDmg += shifted
+  }
+
   return {
     slot,
     characterId,
@@ -196,9 +271,9 @@ export function createDefaultMemberBuild(slot: number, characterId: string | nul
     motiveRefinement: 1,
     suitId: SUITS[0]?.id ?? null,
     suitPieceCount: 4,
-    revelationId: REVELATIONS[0]?.id ?? null,
-    revelationStudyLevels: [3, 3, 3],
-    substats: createPresetSubstats('standard'),
+    revelationId: rev?.id ?? null,
+    revelationStudyLevels: studyLevels,
+    substats,
     enableTalents: true,
   }
 }

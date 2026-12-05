@@ -9,6 +9,15 @@
     "roleTag": "战技输出",
     "rarity": 5,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1001.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_gravity.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7257.2682,
       "atk": 423.2,
@@ -87,6 +96,15 @@
     "roleTag": "战技输出",
     "rarity": 5,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1002.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_gravity.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7257.2682,
       "atk": 423.2,
@@ -165,6 +183,15 @@
     "roleTag": "生存治疗",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1003.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_radiation.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 8225.4526,
       "atk": 352.8,
@@ -239,6 +266,15 @@
     "roleTag": "破势压制",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1004.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_fire.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 6531.8157,
       "atk": 437.6,
@@ -314,6 +350,15 @@
     "roleTag": "战场支援",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1005.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_thunder.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7498.6286,
       "atk": 409.6,
@@ -389,6 +434,15 @@
     "roleTag": "破势压制",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1006.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_thunder.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7498.6286,
       "atk": 451.2,
@@ -467,6 +521,15 @@
     "roleTag": "战场支援",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1007.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_ice.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7015.9078,
       "atk": 395.2,
@@ -542,6 +605,15 @@
     "roleTag": "谐振输出",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1008.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_ice.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 6289.0839,
       "atk": 465.6,
@@ -620,6 +692,15 @@
     "roleTag": "破势压制",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1009.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_radiation.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7015.9078,
       "atk": 437.6,
@@ -695,6 +776,15 @@
     "roleTag": "战场支援",
     "rarity": 4,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1016.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_burst.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7257.2682,
       "atk": 395.2,
@@ -770,6 +860,15 @@
     "roleTag": "战技输出",
     "rarity": 5,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1501.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_fire.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Passive02.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 7450.6308,
       "atk": 559.2,
@@ -848,6 +947,15 @@
     "roleTag": "生存治疗",
     "rarity": 5,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1502.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_ice.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 8514.8108,
       "atk": 419.2,
@@ -923,6 +1031,15 @@
     "roleTag": "谐振输出",
     "rarity": 5,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1503.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_thunder.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 8248.7658,
       "atk": 419.2,
@@ -998,6 +1115,15 @@
     "roleTag": "战场支援",
     "rarity": 5,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1504.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_fire.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 9312.9457,
       "atk": 465.6,
@@ -1076,6 +1202,15 @@
     "roleTag": "战场支援",
     "rarity": 5,
     "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1505.png",
+    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_burst.png",
+    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "skillIcons": {
+      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
+      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Entry01.png",
+      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Passive01.png",
+      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.png",
+      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Ultimate01.png"
+    },
     "rawBase": {
       "hp": 8514.8108,
       "atk": 419.2,
