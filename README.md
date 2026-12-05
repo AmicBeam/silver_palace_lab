@@ -2,7 +2,7 @@
 
 > A team DPS calculator, timeline rotation simulator, strategy-driven auto-scheduler, and local roster optimizer for Silver Palace.
 
-基于《白银之城数据机制导论》（2026/12/05）、`mc-ctrl/SilverPalaceAssets`（`v0.10.82.1`）与 `sp-cbt2.csxylic.com` 构建的纯前端 JS/TS 排轴与智能寻优网站（聚焦常规 4 人战斗与假想实验，暂不含肉鸽模式与循环轴）。
+基于《白银之城数据机制导论》（2026/12/06）、`mc-ctrl/SilverPalaceAssets`（`v0.10.82.1`）与 `sp-cbt2.csxylic.com` 构建的纯前端 JS/TS 排轴与智能寻优网站（聚焦常规 4 人战斗与假想实验，暂不含肉鸽模式与循环轴）。
 
 ## 核心特性
 

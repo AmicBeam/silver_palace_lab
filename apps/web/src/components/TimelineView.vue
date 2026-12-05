@@ -566,7 +566,7 @@ function handleAddCompare() {
                 🔒 处决锁条中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（处决期间眩晕条暂停计时）
               </template>
               <template v-else-if="store.cursorHud.value.enemyStunned">
-                ⚡ 晕眩易伤窗口 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（含 +130% 防御损耗/谐振速率）
+                ⚡ 晕眩中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s
               </template>
               <template v-else>
                 破韧槽 {{ store.cursorHud.value.enemyStun }} / {{ store.cursorHud.value.enemyMaxStun }}
@@ -596,8 +596,6 @@ function handleAddCompare() {
               </div>
             </div>
             <div class="boss-mult-badges">
-              <span v-if="store.cursorHud.value.enemyStunLocked" class="mult-tag mult-stun">🔒 处决锁条</span>
-              <span v-else-if="store.cursorHud.value.enemyStunned" class="mult-tag mult-stun">×230% 晕眩易伤</span>
               <span v-if="store.cursorHud.value.phaseTransitionActive" class="mult-tag mult-phase">相变 ×142.7%</span>
               <span
                 v-for="er in store.teamStats.value.elementResonances.filter((x) => x.isSameElementGroup)"
@@ -608,6 +606,13 @@ function handleAddCompare() {
                 {{ er.element }}×{{ er.count }}·{{ er.effectName }}
               </span>
             </div>
+          </div>
+          <div
+            class="boss-vulnerability"
+            :class="{ active: store.cursorHud.value.enemyStunned }"
+            title="当前前台角色的常规直伤与追击获得的晕眩增伤"
+          >
+            失衡期易伤 +{{ Number(store.cursorHud.value.enemyVulnerabilityPct.toFixed(2)) }}%
           </div>
         </div>
 
@@ -1355,9 +1360,29 @@ function handleAddCompare() {
   padding: 2px 7px;
   border-radius: 6px;
 }
-.mult-stun {
-  background: rgba(217, 119, 6, 0.18);
-  color: #b45309;
+.boss-vulnerability {
+  align-self: flex-end;
+  color: #555b64;
+  background: #f7f8fa;
+  border-radius: 6px;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.boss-vulnerability.active {
+  color: #8a501c;
+  background: #f7ecd9;
+  font-size: 12px;
+}
+:global([data-theme='dark'] .boss-vulnerability) {
+  color: #d0d4db;
+  background: #303744;
+}
+:global([data-theme='dark'] .boss-vulnerability.active) {
+  color: #e3b372;
+  background: #3c2c1e;
 }
 .mult-phase {
   background: var(--accent-soft);

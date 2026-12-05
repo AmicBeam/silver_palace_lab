@@ -800,10 +800,11 @@ export function useLabStore() {
     }
     savedPlans.value = loadedPlans
     if (loadedCfg) {
+      const defaults = createDefaultFormulaConfig()
       formulaConfig.value = {
-        ...createDefaultFormulaConfig(),
+        ...defaults,
         ...loadedCfg,
-        offFieldUltShareRatio: 1.0,
+        offFieldUltShareRatio: defaults.offFieldUltShareRatio,
         includeHitstopInDuration: true,
         initialReactorEnergy: 0,
       }

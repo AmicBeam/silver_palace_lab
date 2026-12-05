@@ -612,11 +612,12 @@ export function simulateStrategy(
           slotUltMax[pickedRule.slot],
         )
         if (formulaConfig.offFieldUltShareRatio > 0) {
+          // 2026/12/06 §4.2.3: 后台统一分摊 50% 未缩放基础充能，零效率放大隔离
+          const offFieldGain = act.ultGain * formulaConfig.offFieldUltShareRatio
           for (const m of team) {
             if (m.characterId && m.slot !== pickedRule.slot) {
-              const eff = members.get(m.slot)?.stats.ultChargeEff ?? 1
               slotUlt[m.slot] = clamp(
-                slotUlt[m.slot] + act.ultGain * formulaConfig.offFieldUltShareRatio * eff,
+                slotUlt[m.slot] + offFieldGain,
                 0,
                 slotUltMax[m.slot],
               )

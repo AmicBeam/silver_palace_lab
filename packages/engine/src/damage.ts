@@ -58,6 +58,11 @@ function getSkillTypeDmgBonus(stats: StatMap, skillType: SkillType, isAssistant:
   }
 }
 
+export function getStunVulnerabilityBonus(stats: StatMap, usesDefense: boolean): number {
+  const breakBonus = usesDefense ? Math.min(0.5, stats.breakBoost / 500) : 0
+  return Math.min(1.3, stats.stunDmgBonus + breakBonus)
+}
+
 /**
  * Exact 7-pipeline 3-stage damage settlement matching 《白银之城数据机制导论》(2026/12/05).
  */
@@ -210,9 +215,7 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   if (pipeline !== 'abnormal_dot') {
     if (isStunned) {
       // Stunned: direct/followup read breakBoost + stunDmgBonus; element_abnormal reads stunDmgBonus only
-      // Official stun vulnerability capped at +130% defense loss, combined with attacker stunDmgBonus
-      const stunVuln = 1 + Math.min(1.3, stats.stunDmgBonus + (usesDefense ? Math.min(0.5, stats.breakBoost / 500) : 0))
-      stage2Mult = stunVuln
+      stage2Mult = 1 + getStunVulnerabilityBonus(stats, usesDefense)
     } else if (unStunnedDmgReducePct > 0) {
       stage2Mult = Math.max(0, 1 - unStunnedDmgReducePct)
     }

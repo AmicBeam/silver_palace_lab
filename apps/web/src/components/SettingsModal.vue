@@ -76,7 +76,7 @@ async function resetOverrides() {
       <div class="setting-block">
         <strong>计算引擎与战斗口径参数</strong>
         <p class="muted" style="margin: 6px 0 0; font-size: 12px">
-          绝技充能默认按全队 100% 分享计算（各角色仍分别乘以自身「绝技准备效率」）；开局反应釜默认 0 / 200 空釜起手。
+          绝技充能按 2026/12/06 导论 §4.2 计算。前台按自身「绝技准备效率」获得充能，每名存活后台队友固定获得基础充能的 50%。战场物理液滴汇入反应釜，开局默认 0 / 200。
         </p>
 
         <label class="setting-check">

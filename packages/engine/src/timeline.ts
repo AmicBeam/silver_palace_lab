@@ -9,7 +9,7 @@ import {
   TEAM_STAMINA_MAX,
   TEAM_STAMINA_REGEN_PER_SEC,
 } from './catalog'
-import { calculateHitDamage, calculateResonanceBurst } from './damage'
+import { calculateHitDamage, calculateResonanceBurst, getStunVulnerabilityBonus } from './damage'
 import { clamp, trunc4 } from './fixed'
 import { computeTeamStats, createZeroElemMap } from './stats'
 import type {
@@ -477,7 +477,6 @@ export function simulateTimeline(
   let teamStamina = TEAM_STAMINA_MAX
   let enemyStun = 0
   let enemyStunnedUntilTick = -1
-  let stunLockStartTick = -1
   let stunLockEndTick = -1
   let executedInCurrentStun = false
   const enemyResonance = createZeroElemMap()
@@ -498,6 +497,7 @@ export function simulateTimeline(
   let prevTick = 0
 
   const snapshots: CursorHudState[] = []
+  const pendingActionEnds = new Set<number>()
 
   const advanceTime = (toTick: number) => {
     if (toTick <= prevTick) return
@@ -516,7 +516,6 @@ export function simulateTimeline(
     }
     if (enemyStunnedUntilTick >= 0 && toTick >= enemyStunnedUntilTick) {
       enemyStunnedUntilTick = -1
-      stunLockStartTick = -1
       stunLockEndTick = -1
       enemyStun = 0
       executedInCurrentStun = false
@@ -525,14 +524,10 @@ export function simulateTimeline(
   }
 
   const recordSnapshot = (tick: number) => {
-    const isStunned = enemyStunnedUntilTick >= 0 && tick < enemyStunnedUntilTick
-    const isStunLocked =
-      isStunned && stunLockStartTick >= 0 && tick >= stunLockStartTick && tick < stunLockEndTick
-    const remainTicks = isStunned
-      ? isStunLocked
-        ? Math.max(0, enemyStunnedUntilTick - stunLockEndTick)
-        : Math.max(0, enemyStunnedUntilTick - tick)
-      : 0
+    const isStunned = tick < enemyStunnedUntilTick
+    const isStunLocked = isStunned && tick < stunLockEndTick
+    const remainTicks = Math.max(0, enemyStunnedUntilTick - Math.max(tick, stunLockEndTick))
+    const activeStats = members.get(activeSlot)?.stats
     const activeBuffInfos: ActiveBuffInfo[] = buffs
       .filter((b) => tick >= b.startTick && tick < b.endTick)
       .map((b) => ({
@@ -551,8 +546,10 @@ export function simulateTimeline(
       enemyMaxStun: enemy.maxStun,
       enemyStunned: isStunned,
       enemyStunLocked: isStunLocked,
+      enemyStunEndTick: enemyStunnedUntilTick,
+      enemyStunLockEndTick: stunLockEndTick,
       enemyStunRemainSec: Number((remainTicks / 10).toFixed(1)),
-      enemyVulnerabilityPct: isStunned ? 130 : 0,
+      enemyVulnerabilityPct: isStunned && activeStats ? getStunVulnerabilityBonus(activeStats, true) * 100 : 0,
       enemyResonance: { ...enemyResonance },
       enemyResonanceThreshold: enemy.resonanceThreshold,
       reactorEnergy: Number(reactorEnergy.toFixed(1)),
@@ -570,6 +567,15 @@ export function simulateTimeline(
     })
   }
 
+  const recordActionEndsThrough = (tick: number) => {
+    const endTicks = [...pendingActionEnds].filter((endTick) => endTick <= tick).sort((a, b) => a - b)
+    for (const endTick of endTicks) {
+      advanceTime(endTick)
+      recordSnapshot(endTick)
+      pendingActionEnds.delete(endTick)
+    }
+  }
+
   recordSnapshot(0)
 
   for (const step of sortedSteps) {
@@ -580,6 +586,7 @@ export function simulateTimeline(
     if (!build || !computed || !ch || !action) continue
 
     const startTick = Math.max(0, Math.round(step.startTick))
+    recordActionEndsThrough(startTick)
     advanceTime(startTick)
     activeSlot = step.slot
 
@@ -616,7 +623,6 @@ export function simulateTimeline(
       } else {
         executedInCurrentStun = true
         // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
-        stunLockStartTick = startTick
         stunLockEndTick = endTick
         enemyStunnedUntilTick += durationTicks
       }
@@ -674,12 +680,13 @@ export function simulateTimeline(
       const selfGain = action.ultGain * liveStats.ultChargeEff
       slotUlt[step.slot] = clamp(slotUlt[step.slot] + selfGain, 0, slotUltMax[step.slot])
       if (formulaConfig.offFieldUltShareRatio > 0) {
+        // 《白银之城数据机制导论》(2026/12/06) §4.2.3：
+        // 后台分摊（同/异元素统一 50%）严格使用未缩放基础值 E_有效基础 × 50%，零效率放大隔离（不吃前台与后台双方绝技准备效率）
+        const offFieldGain = action.ultGain * formulaConfig.offFieldUltShareRatio
         for (const m of team) {
           if (m.characterId && m.slot !== step.slot) {
-            const mateStats = members.get(m.slot)?.stats
-            const mateEff = mateStats?.ultChargeEff ?? 1.0
             slotUlt[m.slot] = clamp(
-              slotUlt[m.slot] + action.ultGain * formulaConfig.offFieldUltShareRatio * mateEff,
+              slotUlt[m.slot] + offFieldGain,
               0,
               slotUltMax[m.slot],
             )
@@ -767,9 +774,9 @@ export function simulateTimeline(
     })
 
     recordSnapshot(startTick)
-    advanceTime(endTick)
-    recordSnapshot(endTick)
+    pendingActionEnds.add(endTick)
   }
+  recordActionEndsThrough(lastEndTick)
 
   const totalDamage = directDamage + resonanceDamage
   const totalSeconds = Math.max(0.1, Number((lastEndTick / 10).toFixed(1)))
@@ -778,8 +785,6 @@ export function simulateTimeline(
   for (const s of [0, 1, 2, 3]) {
     slotShare[s] = totalDamage > 0 ? Number(((slotDamage[s] / totalDamage) * 100).toFixed(1)) : 0
   }
-
-  snapshots.sort((a, b) => a.tick - b.tick)
 
   return {
     totalTicks: lastEndTick,
@@ -802,7 +807,7 @@ export function simulateTimeline(
   }
 }
 
-/** Retrieve the latest HUD snapshot at or before the requested cursor tick. */
+/** Read the latest action state and advance the stun timer to the cursor, including gaps. */
 export function getHudStateAtTick(result: TimelineResult, tick: number): CursorHudState | null {
   if (!result.snapshots.length) return null
   let best = result.snapshots[0]
@@ -810,7 +815,19 @@ export function getHudStateAtTick(result: TimelineResult, tick: number): CursorH
     if (snap.tick <= tick) best = snap
     else break
   }
-  return best
+  const cursorTick = Math.max(best.tick, tick)
+  const isStunned = best.enemyStunned && cursorTick < best.enemyStunEndTick
+  const remainTicks = isStunned ? best.enemyStunEndTick - Math.max(cursorTick, best.enemyStunLockEndTick) : 0
+  return {
+    ...best,
+    tick: cursorTick,
+    timeSec: cursorTick / 10,
+    enemyStun: best.enemyStunned && !isStunned ? 0 : best.enemyStun,
+    enemyStunned: isStunned,
+    enemyStunLocked: isStunned && cursorTick < best.enemyStunLockEndTick,
+    enemyStunRemainSec: remainTicks / 10,
+    enemyVulnerabilityPct: isStunned ? best.enemyVulnerabilityPct : 0,
+  }
 }
 
 export interface InsertableActionItem {

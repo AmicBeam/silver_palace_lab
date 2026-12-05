@@ -354,7 +354,10 @@ export interface CursorHudState {
   enemyMaxStun: number
   enemyStunned: boolean
   enemyStunLocked?: boolean
+  enemyStunEndTick: number
+  enemyStunLockEndTick: number
   enemyStunRemainSec: number
+  /** The active character's direct and follow-up damage bonus against the stunned target. */
   enemyVulnerabilityPct: number
   enemyResonance: Record<ElementType, number>
   enemyResonanceThreshold: number

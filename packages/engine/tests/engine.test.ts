@@ -302,8 +302,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const enemy = getDefaultEnemy()
     const config = createDefaultFormulaConfig()
 
-    // Battle starts at 0 reactor energy, 100% team-wide ult sharing, and hitstop enabled by default!
-    expect(config.offFieldUltShareRatio).toBe(1.0)
+    // Battle starts at 0 reactor energy, 50% unscaled off-field ult share (§4.2.3), and hitstop enabled by default!
+    expect(config.offFieldUltShareRatio).toBe(0.5)
     expect(config.includeHitstopInDuration).toBe(true)
     const emptySim = simulateTimeline(team, [], enemy, config)
     const hud0 = getHudStateAtTick(emptySim, 0)!
@@ -433,12 +433,12 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(hudDuringExec?.enemyStunned).toBe(true)
     expect(hudDuringExec?.enemyStunLocked).toBe(true)
     expect(hudDuringExec?.enemyStunRemainSec).toBe(4.0)
-    // After Execution finishes: stun bar unlocks and resumes with 4.0s remaining (+130% vulnerability)!
+    // The remaining stun and this build's direct-hit vulnerability persist after execution.
     const hudAfterExec = getHudStateAtTick(simExec, afterExecTick)
     expect(hudAfterExec?.enemyStunned).toBe(true)
     expect(hudAfterExec?.enemyStunLocked).toBe(false)
     expect(hudAfterExec?.enemyStunRemainSec).toBe(4.0)
-    expect(hudAfterExec?.enemyVulnerabilityPct).toBe(130)
+    expect(hudAfterExec?.enemyVulnerabilityPct).toBe(50)
     // A second Execution in the same stun window MUST be blocked!
     const allowedAfterExec = getAllowedForegroundActionsAtTick(team, withExec, enemy, config, 0, afterExecTick)
     expect(allowedAfterExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(false)
@@ -539,5 +539,96 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       ['u1'],
     )
     expect(ultRes.find((s) => s.id === 'm1')!.startTick).toBeGreaterThanOrEqual(ultDur)
+  })
+
+  it('Golden Case 4 (§4.2.3 p.26, 2026/12/06): off-field ult share is 50% unscaled with zero efficiency isolation', () => {
+    const team = createDefaultTeam()
+    // Build clean 2-member test team with controlled ultChargeEff:
+    // Slot 0 (foreground): +40% ultChargeEff => 140%; Slot 1 (off-field): +30% ultChargeEff => 130%
+    for (const m of team) {
+      m.motiveId = null
+      m.suitId = null
+      m.revelationIds = [null, null, null]
+      m.catalystIds = []
+      m.enableTalents = false
+      m.substats = {
+        critRate: 0,
+        critDmg: 0,
+        atkPct: 0,
+        atkFlat: 0,
+        hpPct: 0,
+        defPct: 0,
+        elemDmg: 0,
+        ampRate: 0,
+        ampMult: 0,
+        ultChargeEff: 0,
+        breakBoost: 0,
+      }
+    }
+    // 1 roll of ultChargeEff = +5%, so 8 rolls = +40% (1.40x) and 6 rolls = +30% (1.30x)
+    team[0].substats.ultChargeEff = 8
+    team[1].substats.ultChargeEff = 6
+
+    const enemy = ENEMY_MAP.get('standard_boss_80')! // starts at 0 Ult so gains do not cap
+    const config = createDefaultFormulaConfig()
+    const fgAction = (ACTIONS_BY_CHAR.get(team[0].characterId!) ?? []).find(
+      (a) => a.skillType === 'BasicAttack' && a.ultGain > 0,
+    )!
+    expect(fgAction.ultGain).toBeGreaterThan(0)
+
+    const steps = Array.from({ length: 10 }, (_, idx) => ({
+      id: `s${idx + 1}`,
+      slot: 0,
+      actionId: fgAction.id,
+      startTick: idx * 20,
+    }))
+    const res = simulateTimeline(team, steps, enemy, config)
+    const endHud = getHudStateAtTick(res, res.totalTicks)!
+    // HUD snapshots round ult to 1 decimal place; over 10 hits:
+    // Foreground attacker gets 10 * E_base * 140%
+    expect(endHud.slotUlt[0]).toBeCloseTo(Number((10 * fgAction.ultGain * 1.4).toFixed(1)), 5)
+    // Off-field teammate gets 10 * E_base * 50% (strictly NOT * 1.4 and NOT * 1.3!)
+    const expectedOffField = Number((10 * fgAction.ultGain * 0.5).toFixed(1))
+    expect(endHud.slotUlt[1]).toBeCloseTo(expectedOffField, 5)
+    expect(endHud.slotUlt[1]).not.toBeCloseTo(Number((10 * fgAction.ultGain * 0.5 * 1.3).toFixed(1)), 1)
+    expect(endHud.slotUlt[1]).not.toBeCloseTo(Number((10 * fgAction.ultGain * 0.5 * 1.4).toFixed(1)), 1)
+    // Verify other surviving off-field teammates also receive exact unscaled 50%
+    expect(endHud.slotUlt[2]).toBeCloseTo(expectedOffField, 5)
+    expect(endHud.slotUlt[3]).toBeCloseTo(expectedOffField, 5)
+  })
+
+  it('tracks direct-hit vulnerability through execution, a foreground switch, and stun expiry', () => {
+    const team = createDefaultTeam()
+    const config = createDefaultFormulaConfig()
+    const breaker = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.stunGain > 0)!
+    const execution = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.skillType === 'Execution')!
+    const nextHit = ACTIONS_BY_CHAR.get(team[1].characterId!)!.find((a) => a.pipeline === 'normal_direct')!
+    const enemy = { ...getDefaultEnemy(), maxStun: breaker.stunGain }
+    const lockStart = 20
+    const lockEnd = 40
+    const stunEnd = 10 + lockEnd - lockStart + enemy.stunDurationSec * 10
+    const nextHitStart = lockEnd + 10
+    const result = simulateTimeline(team, [
+      { id: 'break', slot: 0, actionId: breaker.id, startTick: 0, durationTicksOverride: 10 },
+      { id: 'overlap', slot: 2, actionId: ACTIONS_BY_CHAR.get(team[2].characterId!)![0].id, startTick: 15, durationTicksOverride: 90 },
+      { id: 'exec', slot: 0, actionId: execution.id, startTick: lockStart, durationTicksOverride: lockEnd - lockStart },
+      { id: 'hit', slot: 1, actionId: nextHit.id, startTick: nextHitStart, durationTicksOverride: 10 },
+    ], enemy, config)
+
+    const lock = getHudStateAtTick(result, lockStart + 5)!
+    expect(lock.enemyStunLocked).toBe(true)
+    expect(lock.enemyStunRemainSec).toBe((stunEnd - lockEnd) / 10)
+    const switched = getHudStateAtTick(result, nextHitStart + 1)!
+    expect(switched.activeSlot).toBe(1)
+    expect(switched.enemyStunLocked).toBe(false)
+    expect(switched.enemyStunRemainSec).toBe((stunEnd - nextHitStart - 1) / 10)
+    expect(switched.enemyVulnerabilityPct / 100 + 1).toBeCloseTo(result.events[3].breakdown.stage2Mult)
+    expect(getHudStateAtTick(result, stunEnd - 1)?.enemyVulnerabilityPct).toBeGreaterThan(0)
+    expect(getHudStateAtTick(result, stunEnd)).toMatchObject({
+      tick: stunEnd,
+      enemyStunned: false,
+      enemyStunRemainSec: 0,
+      enemyVulnerabilityPct: 0,
+    })
   })
 })

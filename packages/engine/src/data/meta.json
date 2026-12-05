@@ -1,7 +1,7 @@
 {
   "gameVersion": "v0.10.82.1",
-  "guideRevision": "2026-12-05",
-  "syncedAt": "2026-12-05T23:17:04+08:00",
+  "guideRevision": "2026-12-06",
+  "syncedAt": "2026-12-06T01:20:00+08:00",
   "counts": {
     "characters": 15,
     "motives": 40,
@@ -13,6 +13,6 @@
   "sources": [
     "https://sp-cbt2.csxylic.com/",
     "https://github.com/mc-ctrl/SilverPalaceAssets",
-    "白银之城数据机制导论 (2026/12/05)"
+    "白银之城数据机制导论 (2026/12/06)"
   ]
 }

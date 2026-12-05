@@ -4,7 +4,7 @@ Offline data sync script for Silver Palace Lab.
 Fetches & normalizes v0.10.82.1 static data from:
   1. https://sp-cbt2.csxylic.com/ (15 characters, 40 motives, 13 suits, 30 revelations, enemies)
   2. GitHub mc-ctrl/SilverPalaceAssets via `gh api` (DT_DamageInfo, DT_AttackEffect_*, DT_SkillRecoverEnergy)
-  3. Authoritative constants from 《白银之城数据机制导论》(2026/12/05)
+  3. Authoritative constants from 《白银之城数据机制导论》(2026/12/06)
 
 Writes deterministic JSON snapshots into packages/engine/src/data/.
 """
@@ -1100,7 +1100,7 @@ def main() -> None:
     enemies = build_enemies()
     meta = {
         "gameVersion": "v0.10.82.1",
-        "guideRevision": "2026-12-05",
+        "guideRevision": "2026-12-06",
         "syncedAt": time.strftime("%Y-%m-%dT%H:%M:%S+08:00"),
         "counts": {
             "characters": len(characters),
@@ -1113,7 +1113,7 @@ def main() -> None:
         "sources": [
             "https://sp-cbt2.csxylic.com/",
             "https://github.com/mc-ctrl/SilverPalaceAssets",
-            "白银之城数据机制导论 (2026/12/05)",
+            "白银之城数据机制导论 (2026/12/06)",
         ],
     }
 

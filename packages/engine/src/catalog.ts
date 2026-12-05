@@ -217,7 +217,8 @@ export function createPresetSubstats(tier: 'starter' | 'standard' | 'endgame'): 
 
 export function createDefaultFormulaConfig(): FormulaConfig {
   return {
-    offFieldUltShareRatio: 1.0, // Full-team 100% ult energy sharing
+    // 《白银之城数据机制导论》(2026/12/06) §4.2.3: 同/异元素后台统一分摊 50%，且不吃前台与后台双方「绝技准备效率」
+    offFieldUltShareRatio: 0.5,
     useEnhancedAmplitude: false,
     includeHitstopInDuration: true, // Always include DT_AttackEffect self hitstop duration by default
     initialReactorEnergy: 0, // Battle starts with 0/200 reactor energy (builds up via hits)
