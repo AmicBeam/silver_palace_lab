@@ -26,10 +26,24 @@ import type {
 
 export function createStarterPlayerBox(): PlayerBoxSnapshot {
   const starterCharIds = ['1001', '1004', '1007', '1501', '1502', '1503', '1504', '1505']
+  // Default own ALL 3-star motives (共感 5), plus starter 4-star/5-star sample motives
+  const all3StarMotives = MOTIVES.filter((m) => m.rarity <= 3).map((m) => ({
+    uid: `m_3s_${m.id}`,
+    motiveId: m.id,
+    refinement: 5,
+  }))
+  const starterHighRarityMotives = MOTIVES.filter((m) => m.rarity >= 4)
+    .slice(0, 6)
+    .map((m, idx) => ({
+      uid: `m_hi_${idx + 1}_${m.id}`,
+      motiveId: m.id,
+      refinement: m.rarity === 5 ? 1 : 3,
+    }))
+
   return {
     id: 'box_default',
     name: '默认主号仓库',
-    schemaVersion: 1,
+    schemaVersion: 2,
     importSource: 'manual',
     mode: 'quick',
     updatedAt: new Date().toISOString(),
@@ -40,20 +54,41 @@ export function createStarterPlayerBox(): PlayerBoxSnapshot {
       constellation: id === '1001' ? 2 : 0,
       skillLevel: 10,
     })),
-    motives: MOTIVES.filter((m) => m.rarity >= 4)
-      .slice(0, 12)
-      .map((m, idx) => ({
-        uid: `m_${idx + 1}`,
-        motiveId: m.id,
-        refinement: m.rarity === 5 ? 1 : 3,
-      })),
-    revelations: REVELATIONS.slice(0, 8).map((r, idx) => ({
-      uid: `r_${idx + 1}`,
+    motives: [...all3StarMotives, ...starterHighRarityMotives],
+    // Default own ALL Revelations & ALL 演绎 Suits
+    revelations: REVELATIONS.map((r) => ({
+      uid: `r_all_${r.id}`,
       revelationId: r.id,
       studyLevels: [3, 3, 3] as [number, number, number],
     })),
-    availableSuitIds: SUITS.slice(0, 8).map((s) => s.id),
+    availableSuitIds: SUITS.map((s) => s.id),
     exactGears: [],
+  }
+}
+
+/** Upgrade older v1 cached boxes so all 3-star motives, all revelations, and all suits are owned by default. */
+export function ensureDefaultBoxOwnership(box: PlayerBoxSnapshot): PlayerBoxSnapshot {
+  if ((box.schemaVersion ?? 1) >= 2) return box
+  const existingMotiveIds = new Set(box.motives.map((m) => m.motiveId))
+  const missing3Stars = MOTIVES.filter((m) => m.rarity <= 3 && !existingMotiveIds.has(m.id)).map((m) => ({
+    uid: `m_3s_${m.id}`,
+    motiveId: m.id,
+    refinement: 5,
+  }))
+  const existingRevIds = new Set(box.revelations.map((r) => r.revelationId))
+  const missingRevs = REVELATIONS.filter((r) => !existingRevIds.has(r.id)).map((r) => ({
+    uid: `r_all_${r.id}`,
+    revelationId: r.id,
+    studyLevels: [3, 3, 3] as [number, number, number],
+  }))
+  const suitSet = new Set(box.availableSuitIds)
+  for (const s of SUITS) suitSet.add(s.id)
+  return {
+    ...box,
+    schemaVersion: 2,
+    motives: [...box.motives, ...missing3Stars],
+    revelations: [...box.revelations, ...missingRevs],
+    availableSuitIds: Array.from(suitSet),
   }
 }
 

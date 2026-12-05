@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ACTIONS_BY_CHAR,
+  CATALYSTS,
   CHARACTERS,
   CHARACTER_MAP,
   ENEMY_MAP,
   MOTIVES,
   MOTIVE_MAP,
+  REVELATIONS,
+  SUITS,
   calculateHitDamage,
   calculateResonanceBurst,
   computeDefenseRatio,
@@ -299,9 +303,14 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     // Battle starts at 0 reactor energy and defaults to 100% team-wide ult energy sharing!
     expect(config.offFieldUltShareRatio).toBe(1.0)
     const emptySim = simulateTimeline(team, [], enemy, config)
-    expect(getHudStateAtTick(emptySim, 0)?.reactorEnergy).toBe(0)
+    const hud0 = getHudStateAtTick(emptySim, 0)!
+    expect(hud0.reactorEnergy).toBe(0)
+    // 假想实验 starts with ALL 4 teammates at 100% full Ult!
+    for (let s = 0; s < 4; s++) {
+      expect(hud0.slotUlt[s]).toBe(hud0.slotUltMax[s])
+    }
 
-    // At t=0: Ult is not full, Enemy is not stunned, Reactor is 0, AND A2 must be blocked before A1!
+    // At t=0 in 假想实验: Ult IS ready, Enemy is not stunned, Reactor is 0, AND A2 must be blocked before A1!
     const itemsAtZero = getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0)
     const ult = itemsAtZero.find((i) => i.action.skillType === 'Ultimate')
     const exec = itemsAtZero.find((i) => i.action.skillType === 'Execution')
@@ -310,12 +319,17 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const a2 = itemsAtZero.find((i) => i.action.name === '普攻 A2')
     const a3 = itemsAtZero.find((i) => i.action.name === '普攻 A3')
 
-    expect(ult?.allowed).toBe(false)
+    expect(ult?.allowed).toBe(true)
     expect(exec?.allowed).toBe(false)
     expect(chain?.allowed).toBe(false)
     expect(a1?.allowed).toBe(true)
     expect(a2?.allowed).toBe(false)
     expect(a3?.allowed).toBe(false)
+
+    // Non-假想实验 target (standard_boss_80) starts with 0 Ult, so Ult is blocked at t=0
+    const nonFullUltEnemy = ENEMY_MAP.get('standard_boss_80')!
+    const itemsNonFull = getAllowedForegroundActionsAtTick(team, [], nonFullUltEnemy, config, 0, 0)
+    expect(itemsNonFull.find((i) => i.action.skillType === 'Ultimate')?.allowed).toBe(false)
 
     // Immediately after casting A1 (slot 0), A2 unlocks as combo follow-up while A3 stays locked!
     const afterA1 = getAllowedForegroundActionsAtTick(
@@ -372,4 +386,93 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const inv = computeTeamInvestmentCost(team)
     expect(inv.goldCost).toBeGreaterThan(0)
   }, 15000)
+
+  it('enforces single execution per stun window and preserves post-execution stun vulnerability', () => {
+    const team = createDefaultTeam()
+    const enemy = { ...getDefaultEnemy(), maxStun: 500, stunDurationSec: 5.0 }
+    const config = createDefaultFormulaConfig()
+    const skill0 = getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0).find(
+      (i) => i.action.stunGain >= 200,
+    ) ?? getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0)[0]
+    const execAction = getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0).find(
+      (i) => i.action.skillType === 'Execution',
+    )!
+
+    // Break stun with 3 hits before t=60
+    const breakSteps = [
+      { id: 'b1', slot: 0, actionId: skill0.action.id, startTick: 0 },
+      { id: 'b2', slot: 0, actionId: skill0.action.id, startTick: 20 },
+      { id: 'b3', slot: 0, actionId: skill0.action.id, startTick: 40 },
+    ]
+    const simBreak = simulateTimeline(team, breakSteps, enemy, config)
+    const stunEv = simBreak.events.find((e) => e.stunAfter >= enemy.maxStun)!
+    const execTick = stunEv.endTick
+    // Execution is allowed once right after break
+    const allowedBeforeExec = getAllowedForegroundActionsAtTick(team, breakSteps, enemy, config, 0, execTick)
+    expect(allowedBeforeExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(true)
+
+    // Cast Execution at execTick (duration 20 ticks = 2.0s)
+    const withExec = [...breakSteps, { id: 'ex1', slot: 0, actionId: execAction.action.id, startTick: execTick }]
+    const simExec = simulateTimeline(team, withExec, enemy, config)
+    const afterExecTick = execTick + 20
+    // Post-execution stun window MUST remain active with +130% vulnerability for 5.0s after execution ends!
+    const hudAfterExec = getHudStateAtTick(simExec, afterExecTick + 10)
+    expect(hudAfterExec?.enemyStunned).toBe(true)
+    expect(hudAfterExec?.enemyVulnerabilityPct).toBe(130)
+    // A second Execution in the same stun window MUST be blocked!
+    const allowedAfterExec = getAllowedForegroundActionsAtTick(team, withExec, enemy, config, 0, afterExecTick)
+    expect(allowedAfterExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(false)
+  })
+
+  it('schedules ALL 4 teammates in Smart Strategy (including slots 2 & 3 like 红蔷薇/阿芙) and triggers Reactor Catalysts', () => {
+    const team = createDefaultTeam()
+    // Put 阿芙(1004) in slot 2 and 红蔷薇(1504) in slot 3 specifically to mirror user squad!
+    team[2].characterId = '1004'
+    team[3].characterId = '1504'
+    const enemy = getDefaultEnemy() // 假想实验: initialFullUlt = true
+    const config = createDefaultFormulaConfig()
+
+    const results = evaluateTeamStrategies(team, enemy, config, 45)
+    for (const res of results) {
+      const activeSlots = new Set(res.steps.map((s) => s.slot))
+      expect(activeSlots.has(0)).toBe(true)
+      expect(activeSlots.has(1)).toBe(true)
+      expect(activeSlots.has(2)).toBe(true)
+      expect(activeSlots.has(3)).toBe(true)
+    }
+
+    // Verify 反应釜催化剂 triggers on ChainSkill (冷却水 refunds reactor & 沥青铀 creates buffSpan)
+    expect(CATALYSTS.length).toBe(17)
+    const defaultTeam = createDefaultTeam()
+    const chainSlot0 = (ACTIONS_BY_CHAR.get(defaultTeam[0].characterId!) ?? []).find(
+      (a) => a.skillType === 'ChainSkill',
+    )!
+    const chainSlot2 = (ACTIONS_BY_CHAR.get(defaultTeam[2].characterId!) ?? []).find(
+      (a) => a.skillType === 'ChainSkill',
+    )!
+    const simCat = simulateTimeline(
+      defaultTeam,
+      [
+        { id: 'c0', slot: 0, actionId: chainSlot0.id, startTick: 0 },
+        { id: 'c2', slot: 2, actionId: chainSlot2.id, startTick: 20 },
+      ],
+      enemy,
+      { ...config, initialReactorEnergy: 200 },
+    )
+    expect(simCat.buffSpans.some((b) => b.id === 'catalyst_21501001')).toBe(true)
+    // Slot 2 has 冷却水 (21501007): 25% of 66.6667 = ~16.7 refunded on ChainSkill
+    const ev2 = simCat.events.find((e) => e.stepId === 'c2')!
+    expect(ev2.reactorAfter).toBeGreaterThan(ev2.reactorBefore - 66.67 + 15)
+  })
+
+  it('defaults starter player box to own all 3-star motives, all revelations, and all suits', () => {
+    const box = createStarterPlayerBox()
+    const all3Stars = MOTIVES.filter((m) => m.rarity <= 3)
+    const ownedMotiveIds = new Set(box.motives.map((m) => m.motiveId))
+    for (const m of all3Stars) {
+      expect(ownedMotiveIds.has(m.id)).toBe(true)
+    }
+    expect(box.revelations.length).toBe(REVELATIONS.length)
+    expect(box.availableSuitIds.length).toBe(SUITS.length)
+  })
 })

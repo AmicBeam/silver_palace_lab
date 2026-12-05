@@ -1,5 +1,6 @@
 import {
   ACTION_MAP,
+  CATALYST_MAP,
   CHARACTER_MAP,
   ELEMENTS,
   MOTIVE_MAP,
@@ -49,8 +50,13 @@ interface RuntimeBuff {
     allDmg?: number
     ultDmg?: number
     defIgnore?: number
+    allResPen?: number
     ampRate?: number
     elemDmg?: Partial<Record<ElementType, number>>
+    resonanceRateBonus?: number
+    blockStunAndResonance?: boolean
+    reactorGainOnHit?: number
+    reactorGainOnResonance?: number
   }
   summary: string
 }
@@ -80,9 +86,11 @@ function triggerBuiltinBuffs(
   slot: number,
   build: TeamMemberBuild,
   action: ActionDef,
-): void {
+  teamElements: Set<ElementType>,
+): { reactorRefund: number } {
   const ch = CHARACTER_MAP.get(build.characterId ?? '')
-  if (!ch) return
+  if (!ch) return { reactorRefund: 0 }
+  let reactorRefund = 0
 
   const upsert = (b: RuntimeBuff) => {
     const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot)
@@ -232,6 +240,53 @@ function triggerBuiltinBuffs(
         summary: `自身攻+${Math.round(bonus * 100)}%`,
       })
     }
+    // 反应釜催化剂 (Reactor Catalysts equipped on this character, unlocked by team elements)
+    for (const catId of build.catalystIds ?? []) {
+      const cat = CATALYST_MAP.get(catId)
+      if (!cat) continue
+      if (cat.element !== '通用' && !teamElements.has(cat.element)) continue
+      if (cat.effects.reactorRefundPct) {
+        reactorRefund += REACTOR_PIP_COST * cat.effects.reactorRefundPct
+      }
+      if (cat.durationSec > 0) {
+        const effKeys = Object.keys(cat.effects).filter((k) => k !== 'reactorRefundPct')
+        if (effKeys.length > 0) {
+          const parts: string[] = []
+          if (cat.effects.allDmg) parts.push(`增伤+${Math.round(cat.effects.allDmg * 100)}%`)
+          if (cat.effects.atkPct) parts.push(`攻+${Math.round(cat.effects.atkPct * 100)}%`)
+          if (cat.effects.critRate) parts.push(`暴击+${Math.round(cat.effects.critRate * 100)}%`)
+          if (cat.effects.allResPen) parts.push(`全穿+${Math.round(cat.effects.allResPen * 100)}%`)
+          if (cat.effects.defIgnore) parts.push(`减防+${Math.round(cat.effects.defIgnore * 100)}%`)
+          if (cat.effects.ampRate) parts.push(`振幅+${Math.round(cat.effects.ampRate * 100)}%`)
+          if (cat.effects.resonanceRateBonus) parts.push(`谐振效率+${Math.round(cat.effects.resonanceRateBonus * 100)}%`)
+          if (cat.effects.reactorGainOnHit) parts.push(`命中回液滴+${cat.effects.reactorGainOnHit}`)
+          if (cat.effects.reactorGainOnResonance) parts.push(`谐振回液滴+${cat.effects.reactorGainOnResonance}`)
+          if (cat.effects.blockStunAndResonance) parts.push('禁异常/晕眩')
+          upsert({
+            id: `catalyst_${cat.id}`,
+            name: `催化剂·${cat.name}`,
+            sourceSlot: slot,
+            sourceName: ch.name,
+            targetSlot: cat.effects.defIgnore ? 'team' : slot,
+            startTick: tick,
+            endTick: tick + Math.round(cat.durationSec * 10),
+            effects: {
+              allDmg: cat.effects.allDmg,
+              atkPct: cat.effects.atkPct,
+              critRate: cat.effects.critRate,
+              allResPen: cat.effects.allResPen,
+              defIgnore: cat.effects.defIgnore,
+              ampRate: cat.effects.ampRate,
+              resonanceRateBonus: cat.effects.resonanceRateBonus,
+              blockStunAndResonance: cat.effects.blockStunAndResonance,
+              reactorGainOnHit: cat.effects.reactorGainOnHit,
+              reactorGainOnResonance: cat.effects.reactorGainOnResonance,
+            },
+            summary: parts.join(', ') || cat.tags.join('/'),
+          })
+        }
+      }
+    }
   }
 
   if (action.skillType === 'SelfSkill') {
@@ -298,11 +353,20 @@ function triggerBuiltinBuffs(
       })
     }
   }
+  return { reactorRefund }
+}
+
+interface CatalystRuntimeMods {
+  resonanceRateBonus: number
+  blockStunAndResonance: boolean
+  reactorGainOnHit: number
+  reactorGainOnResonance: number
 }
 
 function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, tick: number): {
   stats: StatMap
   activeInfos: ActiveBuffInfo[]
+  catalystMods: CatalystRuntimeMods
 } {
   const s: StatMap = {
     ...base,
@@ -310,6 +374,12 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
     resPen: { ...base.resPen },
   }
   const activeInfos: ActiveBuffInfo[] = []
+  const catalystMods: CatalystRuntimeMods = {
+    resonanceRateBonus: 0,
+    blockStunAndResonance: false,
+    reactorGainOnHit: 0,
+    reactorGainOnResonance: 0,
+  }
   for (const b of buffs) {
     if (tick < b.startTick || tick >= b.endTick) continue
     if (b.targetSlot !== 'team' && b.targetSlot !== slot) continue
@@ -327,16 +397,23 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
     if (b.effects.allDmg) s.allDmg += b.effects.allDmg
     if (b.effects.ultDmg) s.ultDmg += b.effects.ultDmg
     if (b.effects.defIgnore) s.defIgnore += b.effects.defIgnore
+    if (b.effects.allResPen) {
+      for (const el of ELEMENTS) s.resPen[el] = (s.resPen[el] ?? 0) + b.effects.allResPen
+    }
     if (b.effects.ampRate) s.ampRate += b.effects.ampRate
     if (b.effects.elemDmg) {
       for (const [el, val] of Object.entries(b.effects.elemDmg)) {
         if (val) s.elemDmg[el as ElementType] += val
       }
     }
+    if (b.effects.resonanceRateBonus) catalystMods.resonanceRateBonus += b.effects.resonanceRateBonus
+    if (b.effects.blockStunAndResonance) catalystMods.blockStunAndResonance = true
+    if (b.effects.reactorGainOnHit) catalystMods.reactorGainOnHit += b.effects.reactorGainOnHit
+    if (b.effects.reactorGainOnResonance) catalystMods.reactorGainOnResonance += b.effects.reactorGainOnResonance
   }
   const extraAtk = trunc4(s.baseAtk * s.atkPct + s.flatAtk)
   s.atk = trunc4(s.baseAtk + extraAtk)
-  return { stats: s, activeInfos }
+  return { stats: s, activeInfos, catalystMods }
 }
 
 /**
@@ -359,10 +436,13 @@ export function simulateTimeline(
   const slotResourceMax = [100, 100, 100, 100]
   const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
 
+  const teamElementSet = new Set<ElementType>(distinctElements)
   for (const m of team) {
     const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) : null
     if (ch && m.slot >= 0 && m.slot < 4) {
       slotUltMax[m.slot] = ch.ultMax
+      // 假想实验开局全队 4 人满绝技能量
+      slotUlt[m.slot] = enemy.initialFullUlt ? ch.ultMax : 0
       slotResource[m.slot] = ch.weaponResource.initial
       slotResourceMax[m.slot] = ch.weaponResource.max
     }
@@ -384,6 +464,7 @@ export function simulateTimeline(
   let teamStamina = TEAM_STAMINA_MAX
   let enemyStun = 0
   let enemyStunnedUntilTick = -1
+  let executedInCurrentStun = false
   const enemyResonance = createZeroElemMap()
   const buffs: RuntimeBuff[] = []
   const buffSpans: TimelineBuffSpan[] = []
@@ -421,6 +502,7 @@ export function simulateTimeline(
     if (enemyStunnedUntilTick >= 0 && toTick >= enemyStunnedUntilTick) {
       enemyStunnedUntilTick = -1
       enemyStun = 0
+      executedInCurrentStun = false
     }
     prevTick = toTick
   }
@@ -501,8 +583,19 @@ export function simulateTimeline(
       slotUlt[step.slot] = 0
     }
 
-    if (action.requiresStunned && !isStunned) {
-      stepWarnings.push('处决技要求敌人处于晕眩状态')
+    if (action.requiresStunned || action.skillType === 'Execution') {
+      if (!isStunned) {
+        stepWarnings.push('处决技要求敌人处于晕眩状态')
+      } else if (executedInCurrentStun) {
+        stepWarnings.push('本次晕眩周期已施放过处决技（单次破韧仅可处决 1 次）')
+      } else {
+        executedInCurrentStun = true
+        // Preserve full post-execution stun vulnerability window (PDF §3.5: 5s base paralysis)
+        enemyStunnedUntilTick = Math.max(
+          enemyStunnedUntilTick,
+          endTick + Math.round(enemy.stunDurationSec * 10),
+        )
+      }
     }
 
     if (action.cooldownTicks > 0) {
@@ -517,11 +610,14 @@ export function simulateTimeline(
       teamStamina = clamp(teamStamina - action.staminaCost, 0, TEAM_STAMINA_MAX)
     }
 
-    // Trigger action start buffs
-    triggerBuiltinBuffs(buffs, buffSpans, startTick, step.slot, build, action)
+    // Trigger action start buffs & equipped reactor catalysts
+    const { reactorRefund } = triggerBuiltinBuffs(buffs, buffSpans, startTick, step.slot, build, action, teamElementSet)
+    if (reactorRefund > 0) {
+      reactorEnergy = clamp(reactorEnergy + reactorRefund, 0, REACTOR_MAX)
+    }
 
     // Compute live runtime stats
-    const { stats: liveStats, activeInfos } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
+    const { stats: liveStats, activeInfos, catalystMods } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
     const baseScale = getActionScaleAtSkillLevel(action, build)
 
     // Calculate Direct Action Damage
@@ -546,7 +642,9 @@ export function simulateTimeline(
     if (isStunned) stunWindowDamage += hitDamage
 
     // Gains: Reactor (Temporary Liquid), Ult (Permanent Liquid), Stun, Resonance
-    reactorEnergy = clamp(reactorEnergy + action.reactorGain, 0, REACTOR_MAX)
+    const extraCatalystReactor =
+      catalystMods.reactorGainOnHit > 0 && action.element === '燃烧' ? catalystMods.reactorGainOnHit : 0
+    reactorEnergy = clamp(reactorEnergy + action.reactorGain + extraCatalystReactor, 0, REACTOR_MAX)
 
     if (action.ultGain > 0) {
       const selfGain = action.ultGain * liveStats.ultChargeEff
@@ -567,23 +665,27 @@ export function simulateTimeline(
     }
 
     // Enemy Stun build-up
-    if (!isStunned && action.stunGain > 0) {
+    if (!isStunned && !catalystMods.blockStunAndResonance && action.stunGain > 0) {
       const stunEff = 1 + liveStats.breakBoost / 500
       enemyStun = Math.min(enemy.maxStun, enemyStun + action.stunGain * stunEff)
       if (enemyStun >= enemy.maxStun) {
         stunCount += 1
-        enemyStunnedUntilTick = startTick + Math.round(enemy.stunDurationSec * 10)
+        enemyStunnedUntilTick = endTick + Math.round(enemy.stunDurationSec * 10)
+        executedInCurrentStun = false
       }
     }
 
     // Enemy Element Resonance build-up & Level-5 burst trigger
     let triggeredResonance: TimelineEventResult['triggeredResonance']
-    if (action.resonanceGain > 0) {
-      const resRateMult = isStunned ? 1.5 : 1.0 // Stunned vulnerability accelerates resonance accumulation
+    if (!catalystMods.blockStunAndResonance && action.resonanceGain > 0) {
+      const resRateMult = (isStunned ? 1.5 : 1.0) * (1 + catalystMods.resonanceRateBonus)
       enemyResonance[action.element] += action.resonanceGain * resRateMult
       if (enemyResonance[action.element] >= enemy.resonanceThreshold) {
         const overflow = enemyResonance[action.element] - enemy.resonanceThreshold
         enemyResonance[action.element] = 0
+        if (catalystMods.reactorGainOnResonance > 0) {
+          reactorEnergy = clamp(reactorEnergy + catalystMods.reactorGainOnResonance, 0, REACTOR_MAX)
+        }
         const resBurst = calculateResonanceBurst({
           element: action.element,
           triggerLevel: build.level,
@@ -736,6 +838,22 @@ export function getAllowedForegroundActionsAtTick(
       cursorTick - lastEvent.endTick <= 15,
   )
 
+  // Check whether an execution has already been cast in the currently active stun window
+  let alreadyExecutedInCurrentStun = false
+  if (hud?.enemyStunned) {
+    // Walk backwards through prior events while enemy remained stunned
+    for (let i = sim.events.length - 1; i >= 0; i--) {
+      const ev = sim.events[i]
+      if (ev.skillType === 'Execution' && ev.isStunnedHit) {
+        alreadyExecutedInCurrentStun = true
+        break
+      }
+      if (!ev.isStunnedHit && ev.stunAfter < enemy.maxStun) {
+        break
+      }
+    }
+  }
+
   const validTeamCount = team.filter((m) => m.characterId).length
   const actions = Array.from(ACTION_MAP.values()).filter((a) => a.characterId === charId)
   const skillIdToName = new Map<string, string>()
@@ -787,6 +905,9 @@ export function getAllowedForegroundActionsAtTick(
       if (!hud?.enemyStunned) {
         allowed = false
         reason = `敌人未晕眩（当前破韧 ${hud?.enemyStun ?? 0}/${enemy.maxStun}）`
+      } else if (alreadyExecutedInCurrentStun) {
+        allowed = false
+        reason = '本次晕眩周期已施放过处决技（处决后剩余晕眩期可继续打易伤输出）'
       }
     } else if (allowed && action.cooldownTicks > 0 && !isComboFollowUp) {
       const cdEnd = cdEndByType[action.skillType] ?? 0

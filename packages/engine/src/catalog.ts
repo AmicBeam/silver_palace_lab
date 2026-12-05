@@ -4,9 +4,11 @@ import suitsRaw from './data/suits.json'
 import revelationsRaw from './data/revelations.json'
 import actionsRaw from './data/actions.json'
 import enemiesRaw from './data/enemies.json'
+import catalystsRaw from './data/catalysts.json'
 import metaRaw from './data/meta.json'
 import type {
   ActionDef,
+  CatalystDef,
   CharacterDef,
   ElementType,
   EnemyDef,
@@ -45,6 +47,9 @@ export const SUITS = suitsRaw as unknown as SuitDef[]
 export const REVELATIONS = revelationsRaw as unknown as RevelationDef[]
 export const ACTIONS = actionsRaw as unknown as ActionDef[]
 export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
+export const CATALYSTS = catalystsRaw as unknown as CatalystDef[]
+export const REACTOR_CATALYST_COSTS = [1, 2, 4] as const
+export const MAX_CATALYSTS_PER_MEMBER = 3
 export interface DataMeta {
   gameVersion: string
   guideRevision: string
@@ -61,6 +66,19 @@ export const SUIT_MAP = new Map<string, SuitDef>(SUITS.map((s) => [s.id, s]))
 export const REVELATION_MAP = new Map<string, RevelationDef>(REVELATIONS.map((r) => [r.id, r]))
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
 export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]))
+export const CATALYST_MAP = new Map<string, CatalystDef>(CATALYSTS.map((c) => [c.id, c]))
+
+/** Power cost for equipping N catalysts on a single character: 1st=1, 2nd=2, 3rd=4 (gemglobalconfig.json) */
+export function computeMemberCatalystPower(catalystIds?: string[]): number {
+  const count = Math.min(MAX_CATALYSTS_PER_MEMBER, catalystIds?.length ?? 0)
+  let sum = 0
+  for (let i = 0; i < count; i++) sum += REACTOR_CATALYST_COSTS[i] ?? 4
+  return sum
+}
+
+export function computeTeamCatalystPower(team: TeamMemberBuild[]): number {
+  return team.reduce((acc, m) => acc + computeMemberCatalystPower(m.catalystIds), 0)
+}
 
 export const ACTIONS_BY_CHAR = new Map<string, ActionDef[]>()
 for (const act of ACTIONS) {
@@ -274,18 +292,22 @@ export function createDefaultMemberBuild(slot: number, characterId: string | nul
     revelationId: rev?.id ?? null,
     revelationStudyLevels: studyLevels,
     substats,
+    catalystIds: [],
     enableTalents: true,
   }
 }
 
 /** Default starter 4-char team: 侦探(重力) + 厄什栗(燃烧) + 库拉蒂(凝结) + 红蔷薇(燃烧) -> triggers 3-element 相变! */
 export function createDefaultTeam(): TeamMemberBuild[] {
-  return [
-    createDefaultMemberBuild(0, '1001'),
-    createDefaultMemberBuild(1, '1501'),
-    createDefaultMemberBuild(2, '1502'),
-    createDefaultMemberBuild(3, '1504'),
-  ]
+  const m0 = createDefaultMemberBuild(0, '1001')
+  m0.catalystIds = ['21501001'] // 沥青铀 (+6% 伤害)
+  const m1 = createDefaultMemberBuild(1, '1501')
+  m1.catalystIds = ['21501009'] // 火山灰 (燃烧回液滴)
+  const m2 = createDefaultMemberBuild(2, '1502')
+  m2.catalystIds = ['21501007'] // 冷却水 (奇袭返还25%液滴)
+  const m3 = createDefaultMemberBuild(3, '1504')
+  m3.catalystIds = ['21501012'] // 铅 (谐振积累+24%)
+  return [m0, m1, m2, m3]
 }
 
 export function getDefaultEnemy(): EnemyDef {

@@ -1,25 +1,32 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
+  CATALYSTS,
+  CATALYST_MAP,
   CHARACTERS,
   CHARACTER_MAP,
   ENEMIES,
+  MAX_CATALYSTS_PER_MEMBER,
   MOTIVES,
   REVELATIONS,
   REVELATION_MAP,
   SUBSTAT_UNIT_VALUES,
   SUITS,
+  computeMemberCatalystPower,
+  computeTeamCatalystPower,
   createPresetSubstats,
   pickBestMotiveForProfession,
 } from '@sp-lab/engine'
-import type { SubstatAllocation } from '@sp-lab/engine'
+import type { CatalystDef, SubstatAllocation } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import AssetPicker, { type AssetPickerOption } from './AssetPicker.vue'
 import LoadoutRankPanel from './LoadoutRankPanel.vue'
+import BuildExportModal from './BuildExportModal.vue'
 
 const store = useLabStore()
 const activeSlot = ref(0)
 const showLoadoutRank = ref(false)
+const exportModalOpen = ref(false)
 const compareAddedToast = ref(false)
 
 const currentMember = computed(() => store.team.value[activeSlot.value])
@@ -134,6 +141,44 @@ const snapshotRatioPct = computed(() => {
 })
 
 const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>
+
+const teamElementSet = computed(() => new Set(store.teamStats.value.distinctElements))
+
+const memberCatalystPower = computed(() =>
+  computeMemberCatalystPower(currentMember.value?.catalystIds),
+)
+
+const teamCatalystPower = computed(() => computeTeamCatalystPower(store.team.value))
+
+function getCatalystOwner(catId: string): { slot: number; name: string } | null {
+  for (const m of store.team.value) {
+    if ((m.catalystIds ?? []).includes(catId)) {
+      const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) : null
+      return { slot: m.slot, name: ch?.name ?? `位置${m.slot + 1}` }
+    }
+  }
+  return null
+}
+
+function isCatalystElementUnlocked(cat: CatalystDef): boolean {
+  return cat.element === '通用' || teamElementSet.value.has(cat.element)
+}
+
+function toggleCatalyst(cat: CatalystDef) {
+  const member = currentMember.value
+  if (!member) return
+  if (!member.catalystIds) member.catalystIds = []
+  const idx = member.catalystIds.indexOf(cat.id)
+  if (idx >= 0) {
+    member.catalystIds.splice(idx, 1)
+    return
+  }
+  if (!isCatalystElementUnlocked(cat)) return
+  const owner = getCatalystOwner(cat.id)
+  if (owner && owner.slot !== member.slot) return
+  if (member.catalystIds.length >= MAX_CATALYSTS_PER_MEMBER) return
+  member.catalystIds.push(cat.id)
+}
 </script>
 
 <template>
@@ -197,6 +242,9 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
                 攻 {{ store.teamStats.value.members.get(m.slot)!.displayPanel.atk }} · 暴
                 {{ (store.teamStats.value.members.get(m.slot)!.stats.critRate * 100).toFixed(1) }}% /
                 {{ (store.teamStats.value.members.get(m.slot)!.stats.critDmg * 100).toFixed(0) }}%
+                <span v-if="(m.catalystIds?.length ?? 0) > 0">
+                  · 釜 {{ m.catalystIds!.map((id) => CATALYST_MAP.get(id)?.name).filter(Boolean).join('/') }}
+                </span>
               </div>
             </div>
           </button>
@@ -245,11 +293,19 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
           <button
             type="button"
             class="btn btn-sm"
+            :disabled="!currentChar"
+            @click="exportModalOpen = true"
+          >
+            🖼️ 导出长图
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
             :class="{ 'btn-primary': showLoadoutRank }"
             :disabled="!currentChar"
             @click="showLoadoutRank = !showLoadoutRank"
           >
-            {{ showLoadoutRank ? '返回配装编辑' : '🏆 单角色择优与排行（动机/套装/启示/副词条）' }}
+            {{ showLoadoutRank ? '返回配装编辑' : '🏆 单角色择优与排行' }}
           </button>
         </div>
       </div>
@@ -371,6 +427,82 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
               </label>
             </div>
             <p v-if="currentRev" class="muted" style="margin: 6px 0 0">{{ currentRev.passiveText }}</p>
+          </div>
+
+          <!-- 反应釜催化剂 (Reactor Catalysts from gemtable.json: max 3/char, power 1/2/4, team-unique) -->
+          <div class="catalyst-box">
+            <div class="catalyst-header">
+              <div>
+                <span class="field-label" style="margin-bottom: 0">
+                  反应釜催化剂（奇袭技登场触发 · 每人至多 {{ MAX_CATALYSTS_PER_MEMBER }} 个 · 队内唯一）
+                </span>
+                <div class="muted" style="font-size: 11px">
+                  阶梯功率 1 / 2 / 4 · 当前角色功率 {{ memberCatalystPower }}（{{ currentMember.catalystIds?.length ?? 0 }}/{{ MAX_CATALYSTS_PER_MEMBER }}）· 全队总功率 {{ teamCatalystPower }}
+                </div>
+              </div>
+              <div v-if="(currentMember.catalystIds?.length ?? 0) > 0" class="equipped-cat-row">
+                <span
+                  v-for="cid in currentMember.catalystIds"
+                  :key="cid"
+                  class="pill pill-accent cat-equipped-chip"
+                  :title="CATALYST_MAP.get(cid)?.desc"
+                >
+                  {{ CATALYST_MAP.get(cid)?.name }}
+                  <button
+                    type="button"
+                    class="cat-rm-btn"
+                    @click="toggleCatalyst(CATALYST_MAP.get(cid)!)"
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
+            </div>
+            <div class="catalyst-grid">
+              <button
+                v-for="cat in CATALYSTS"
+                :key="cat.id"
+                type="button"
+                class="catalyst-card"
+                :class="{
+                  equipped: (currentMember.catalystIds ?? []).includes(cat.id),
+                  occupied: getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== currentMember.slot,
+                  locked: !isCatalystElementUnlocked(cat),
+                }"
+                :disabled="
+                  !isCatalystElementUnlocked(cat) ||
+                  Boolean(getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== currentMember.slot) ||
+                  (!(currentMember.catalystIds ?? []).includes(cat.id) &&
+                    (currentMember.catalystIds?.length ?? 0) >= MAX_CATALYSTS_PER_MEMBER)
+                "
+                :title="cat.desc"
+                @click="toggleCatalyst(cat)"
+              >
+                <div class="cat-top">
+                  <strong>{{ cat.name }}</strong>
+                  <span
+                    class="pill cat-elem-pill"
+                    :class="cat.element === '通用' ? '' : `elem-${cat.element}`"
+                  >
+                    {{ cat.element }}
+                  </span>
+                </div>
+                <div class="cat-desc">{{ cat.desc }}</div>
+                <div class="cat-foot">
+                  <span class="muted">{{ cat.tags.join(' · ') }}</span>
+                  <span v-if="(currentMember.catalystIds ?? []).includes(cat.id)" class="cat-status ok">已装配</span>
+                  <span
+                    v-else-if="getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== currentMember.slot"
+                    class="cat-status"
+                  >
+                    {{ getCatalystOwner(cat.id)!.name }} 已用
+                  </span>
+                  <span v-else-if="!isCatalystElementUnlocked(cat)" class="cat-status warn">
+                    需队含{{ cat.element }}
+                  </span>
+                </div>
+              </button>
+            </div>
           </div>
 
           <!-- Substat rolls -->
@@ -518,6 +650,8 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
         </div>
       </section>
     </aside>
+
+    <BuildExportModal v-model:open="exportModalOpen" :slot-index="activeSlot" />
   </div>
 </template>
 
@@ -662,6 +796,108 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
   padding: 12px;
   border-radius: 10px;
   background: var(--bg-subtle);
+}
+.catalyst-box {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.catalyst-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.equipped-cat-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cat-equipped-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cat-rm-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0 2px;
+}
+.catalyst-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 7px;
+  max-height: 245px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.catalyst-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.catalyst-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.catalyst-card.equipped {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.catalyst-card.occupied,
+.catalyst-card.locked {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.cat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+}
+.cat-elem-pill {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+.cat-desc {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  margin-top: auto;
+}
+.cat-status {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.cat-status.ok {
+  color: var(--accent);
+}
+.cat-status.warn {
+  color: var(--danger);
 }
 .substat-header {
   display: flex;

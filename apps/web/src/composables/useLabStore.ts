@@ -10,6 +10,7 @@ import {
   createDefaultFormulaConfig,
   createDefaultTeam,
   createStarterPlayerBox,
+  ensureDefaultBoxOwnership,
   evaluateTeamStrategies,
   generateDefaultStrategiesForTeam,
   getDefaultEnemy,
@@ -615,8 +616,14 @@ export function useLabStore() {
       storage.loadFormulaConfig(),
     ])
     if (loadedBoxes.length > 0) {
-      boxes.value = loadedBoxes
-      activeBoxId.value = loadedBoxes[0].id
+      const upgraded = loadedBoxes.map((b) => ensureDefaultBoxOwnership(b))
+      boxes.value = upgraded
+      activeBoxId.value = upgraded[0].id
+      for (let i = 0; i < upgraded.length; i++) {
+        if ((loadedBoxes[i].schemaVersion ?? 1) < (upgraded[i].schemaVersion ?? 1)) {
+          await storage.saveBox(upgraded[i])
+        }
+      }
     } else {
       await storage.saveBox(boxes.value[0])
     }

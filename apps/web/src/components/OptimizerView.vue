@@ -6,15 +6,15 @@ import {
   MOTIVES,
   MOTIVE_MAP,
   REVELATIONS,
-  REVELATION_MAP,
   SUITS,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
 const expandedCandidateIdx = ref<number | null>(0)
-const newMotiveId = ref(MOTIVES[0]?.id ?? '')
-const newRevId = ref(REVELATIONS[0]?.id ?? '')
+const motiveProfFilter = ref<string>('全部')
+const motiveRarityFilter = ref<number>(0) // 0=全部(4★/5★), 5=仅5★, 4=仅4★
+const showRevSuitDetails = ref(false)
 const importText = ref('')
 const showImport = ref(false)
 const statusTip = ref('')
@@ -22,6 +22,91 @@ const statusTip = ref('')
 const ownedCharMap = computed(
   () => new Map(store.activeBox.value.characters.map((c) => [c.characterId, c])),
 )
+
+const threeStarMotives = computed(() => MOTIVES.filter((m) => m.rarity <= 3))
+const highRarityMotives = computed(() =>
+  MOTIVES.filter((m) => m.rarity >= 4).sort((a, b) => b.rarity - a.rarity || a.profession.localeCompare(b.profession)),
+)
+const filteredHighMotives = computed(() =>
+  highRarityMotives.value.filter((m) => {
+    if (motiveProfFilter.value !== '全部' && m.profession !== motiveProfFilter.value) return false
+    if (motiveRarityFilter.value > 0 && m.rarity !== motiveRarityFilter.value) return false
+    return true
+  }),
+)
+const motiveProfessions = ['全部', '英雄', '凶手', '亡者', '护卫', '救星', '证人']
+
+function getOwnedMotiveCopies(motiveId: string) {
+  return store.activeBox.value.motives.filter((m) => m.motiveId === motiveId)
+}
+
+async function toggleHighMotive(motiveId: string, defaultRef: number) {
+  const copies = getOwnedMotiveCopies(motiveId)
+  if (copies.length > 0) {
+    store.activeBox.value.motives = store.activeBox.value.motives.filter((m) => m.motiveId !== motiveId)
+  } else {
+    store.activeBox.value.motives.push({
+      uid: `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      motiveId,
+      refinement: defaultRef,
+    })
+  }
+  await store.persistActiveBox()
+}
+
+async function addExtraMotiveCopy(motiveId: string, defaultRef: number) {
+  store.activeBox.value.motives.push({
+    uid: `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    motiveId,
+    refinement: defaultRef,
+  })
+  await store.persistActiveBox()
+}
+
+async function removeMotive(uid: string) {
+  store.activeBox.value.motives = store.activeBox.value.motives.filter((m) => m.uid !== uid)
+  await store.persistActiveBox()
+}
+
+async function restoreDefaultOwnership() {
+  const box = store.activeBox.value
+  const existingMotiveIds = new Set(box.motives.map((m) => m.motiveId))
+  for (const m of threeStarMotives.value) {
+    if (!existingMotiveIds.has(m.id)) {
+      box.motives.push({ uid: `m_3s_${m.id}`, motiveId: m.id, refinement: 5 })
+    }
+  }
+  const existingRevIds = new Set(box.revelations.map((r) => r.revelationId))
+  for (const r of REVELATIONS) {
+    if (!existingRevIds.has(r.id)) {
+      box.revelations.push({ uid: `r_all_${r.id}`, revelationId: r.id, studyLevels: [3, 3, 3] })
+    }
+  }
+  box.availableSuitIds = SUITS.map((s) => s.id)
+  box.schemaVersion = 2
+  await store.persistActiveBox()
+  statusTip.value = '已恢复全三星动机、全启示、全演绎默认拥有'
+}
+
+const ownedHighMotiveCount = computed(
+  () => new Set(store.activeBox.value.motives.filter((om) => (MOTIVE_MAP.get(om.motiveId)?.rarity ?? 0) >= 4).map((om) => om.motiveId)).size,
+)
+
+const ownedRevIdSet = computed(() => new Set(store.activeBox.value.revelations.map((r) => r.revelationId)))
+
+async function toggleRevelation(revId: string) {
+  const idx = store.activeBox.value.revelations.findIndex((r) => r.revelationId === revId)
+  if (idx >= 0) {
+    store.activeBox.value.revelations.splice(idx, 1)
+  } else {
+    store.activeBox.value.revelations.push({
+      uid: `r_${Date.now()}_${revId}`,
+      revelationId: revId,
+      studyLevels: [3, 3, 3],
+    })
+  }
+  await store.persistActiveBox()
+}
 
 async function toggleOwnedChar(charId: string) {
   const box = store.activeBox.value
@@ -32,36 +117,6 @@ async function toggleOwnedChar(charId: string) {
   } else {
     box.characters.push({ characterId: charId, level: 80, constellation: 0, skillLevel: 10 })
   }
-  await store.persistActiveBox()
-}
-
-async function addMotiveToBox() {
-  if (!newMotiveId.value) return
-  store.activeBox.value.motives.push({
-    uid: `m_${Date.now()}`,
-    motiveId: newMotiveId.value,
-    refinement: 1,
-  })
-  await store.persistActiveBox()
-}
-
-async function removeMotive(uid: string) {
-  store.activeBox.value.motives = store.activeBox.value.motives.filter((m) => m.uid !== uid)
-  await store.persistActiveBox()
-}
-
-async function addRevToBox() {
-  if (!newRevId.value) return
-  store.activeBox.value.revelations.push({
-    uid: `r_${Date.now()}`,
-    revelationId: newRevId.value,
-    studyLevels: [3, 3, 3],
-  })
-  await store.persistActiveBox()
-}
-
-async function removeRev(uid: string) {
-  store.activeBox.value.revelations = store.activeBox.value.revelations.filter((r) => r.uid !== uid)
   await store.persistActiveBox()
 }
 
@@ -209,51 +264,139 @@ async function importBoxJson() {
         </div>
       </div>
 
-      <!-- Owned Motives -->
-      <h3 class="sub-h3">2. 动机库存（{{ store.activeBox.value.motives.length }} 件）</h3>
-      <div class="inline-add-row">
-        <select v-model="newMotiveId" class="field-select">
-          <option v-for="m in MOTIVES" :key="m.id" :value="m.id">
-            {{ '★'.repeat(m.rarity) }} [{{ m.profession }}] {{ m.name }}
-          </option>
-        </select>
-        <button type="button" class="btn btn-sm btn-primary" @click="addMotiveToBox">+ 添加</button>
-      </div>
-      <div class="tag-wrap">
-        <span v-for="om in store.activeBox.value.motives" :key="om.uid" class="inv-chip">
-          {{ MOTIVE_MAP.get(om.motiveId)?.name }} · 共感{{ om.refinement }}
-          <button type="button" class="chip-x" @click="removeMotive(om.uid)">×</button>
-        </span>
+      <!-- Owned Motives: 3★ default all owned, 4★/5★ expanded visual selector -->
+      <div class="section-head-row">
+        <h3 class="sub-h3" style="margin: 0">
+          2. 动机选择（4★/5★ 已选 {{ ownedHighMotiveCount }} / {{ highRarityMotives.length }}）
+        </h3>
+        <span class="pill pill-success">全部 {{ threeStarMotives.length }} 件 3★ 默认满共感拥有</span>
       </div>
 
-      <!-- Owned Revelations -->
-      <h3 class="sub-h3">3. 启示库存（{{ store.activeBox.value.revelations.length }} 件）</h3>
-      <div class="inline-add-row">
-        <select v-model="newRevId" class="field-select">
-          <option v-for="r in REVELATIONS" :key="r.id" :value="r.id">{{ r.name }}（{{ r.mainStat.label }}）</option>
-        </select>
-        <button type="button" class="btn btn-sm btn-primary" @click="addRevToBox">+ 添加</button>
-      </div>
-      <div class="tag-wrap">
-        <span v-for="or in store.activeBox.value.revelations" :key="or.uid" class="inv-chip">
-          {{ REVELATION_MAP.get(or.revelationId)?.name }} ({{ or.studyLevels.join('/') }})
-          <button type="button" class="chip-x" @click="removeRev(or.uid)">×</button>
-        </span>
-      </div>
-
-      <!-- Available 演绎 Suits -->
-      <h3 class="sub-h3">4. 可用演绎套装（点击勾选）</h3>
-      <div class="tag-wrap">
+      <div class="motive-filter-bar">
         <button
-          v-for="s in SUITS"
-          :key="s.id"
+          v-for="r in [
+            { val: 0, label: '全部高星' },
+            { val: 5, label: '5★' },
+            { val: 4, label: '4★' },
+          ]"
+          :key="r.val"
           type="button"
           class="btn btn-sm"
-          :class="{ 'btn-primary': store.activeBox.value.availableSuitIds.includes(s.id) }"
-          @click="toggleSuit(s.id)"
+          :class="{ 'btn-primary': motiveRarityFilter === r.val }"
+          @click="motiveRarityFilter = r.val"
         >
-          {{ s.name }}
+          {{ r.label }}
         </button>
+        <select v-model="motiveProfFilter" class="field-select" style="width: auto; padding: 3px 8px; font-size: 12px">
+          <option v-for="prof in motiveProfessions" :key="prof" :value="prof">职业：{{ prof }}</option>
+        </select>
+      </div>
+
+      <div class="motive-box-grid">
+        <div
+          v-for="m in filteredHighMotives"
+          :key="m.id"
+          class="motive-box-card"
+          :class="{ owned: getOwnedMotiveCopies(m.id).length > 0 }"
+        >
+          <div class="motive-box-top" @click="toggleHighMotive(m.id, m.rarity === 5 ? 1 : 3)">
+            <img :src="m.iconUrl" class="motive-icon" alt="" />
+            <div style="flex: 1; min-width: 0">
+              <div class="motive-name-row">
+                <strong class="motive-title">{{ m.name }}</strong>
+                <span class="motive-stars" :class="m.rarity === 5 ? 'star-5' : 'star-4'">
+                  {{ m.rarity }}★
+                </span>
+              </div>
+              <div class="muted" style="font-size: 11px">
+                {{ m.profession }} · 攻 {{ Math.floor(m.statsLv80.atk) }}
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              :checked="getOwnedMotiveCopies(m.id).length > 0"
+              @click.stop="toggleHighMotive(m.id, m.rarity === 5 ? 1 : 3)"
+            />
+          </div>
+          <div v-if="getOwnedMotiveCopies(m.id).length > 0" class="motive-copies-list">
+            <div v-for="(copy, cIdx) in getOwnedMotiveCopies(m.id)" :key="copy.uid" class="motive-copy-row">
+              <span class="muted">共感</span>
+              <input
+                v-model.number="copy.refinement"
+                type="number"
+                min="1"
+                max="5"
+                class="field-input copy-ref-input"
+                @change="store.persistActiveBox()"
+              />
+              <button
+                v-if="cIdx === 0"
+                type="button"
+                class="btn btn-sm"
+                title="如果拥有多件同名动机，点击追加副本"
+                @click="addExtraMotiveCopy(m.id, 1)"
+              >
+                +副本
+              </button>
+              <button
+                v-else
+                type="button"
+                class="chip-x"
+                title="移除此副本"
+                @click="removeMotive(copy.uid)"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Default-owned Revelations & 演绎 Suits (collapsible fine-tuning) -->
+      <div class="default-owned-banner">
+        <div>
+          <strong style="font-size: 12px">3. 启示 & 演绎套装（默认全部拥有）</strong>
+          <div class="muted" style="font-size: 11px">
+            启示 {{ store.activeBox.value.revelations.length }}/{{ REVELATIONS.length }} · 演绎套装
+            {{ store.activeBox.value.availableSuitIds.length }}/{{ SUITS.length }}
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px">
+          <button type="button" class="btn btn-sm" @click="restoreDefaultOwnership">一键全选</button>
+          <button type="button" class="btn btn-sm" @click="showRevSuitDetails = !showRevSuitDetails">
+            {{ showRevSuitDetails ? '收起微调' : '展开微调' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="showRevSuitDetails" class="rev-suit-details">
+        <div class="muted" style="margin-bottom: 6px">启示（点击取消/勾选）：</div>
+        <div class="tag-wrap" style="margin-bottom: 10px">
+          <button
+            v-for="r in REVELATIONS"
+            :key="r.id"
+            type="button"
+            class="btn btn-sm"
+            :class="{ 'btn-primary': ownedRevIdSet.has(r.id) }"
+            :title="`${r.mainStat.label} · ${r.passiveText}`"
+            @click="toggleRevelation(r.id)"
+          >
+            {{ r.name }}
+          </button>
+        </div>
+        <div class="muted" style="margin-bottom: 6px">演绎套装（点击取消/勾选）：</div>
+        <div class="tag-wrap">
+          <button
+            v-for="s in SUITS"
+            :key="s.id"
+            type="button"
+            class="btn btn-sm"
+            :class="{ 'btn-primary': store.activeBox.value.availableSuitIds.includes(s.id) }"
+            @click="toggleSuit(s.id)"
+          >
+            {{ s.name }}
+          </button>
+        </div>
       </div>
     </section>
 
@@ -404,7 +547,7 @@ async function importBoxJson() {
 <style scoped>
 .opt-grid {
   display: grid;
-  grid-template-columns: 460px minmax(0, 1fr);
+  grid-template-columns: 520px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -463,6 +606,117 @@ async function importBoxJson() {
   display: flex;
   gap: 6px;
   margin-bottom: 8px;
+}
+.section-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0 8px;
+}
+.motive-filter-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.motive-box-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.motive-box-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 7px 8px;
+  background: var(--bg-subtle);
+  opacity: 0.72;
+}
+.motive-box-card.owned {
+  background: var(--bg-surface);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  opacity: 1;
+}
+.motive-box-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.motive-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  object-fit: cover;
+  background: #141a26;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.motive-name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.motive-title {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.motive-stars {
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.motive-stars.star-5 {
+  color: #d97706;
+}
+.motive-stars.star-4 {
+  color: #7c3aed;
+}
+.motive-copies-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border-subtle);
+}
+.motive-copy-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.copy-ref-input {
+  width: 48px;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+.default-owned-banner {
+  margin-top: 14px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rev-suit-details {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  max-height: 240px;
+  overflow-y: auto;
 }
 .tag-wrap {
   display: flex;

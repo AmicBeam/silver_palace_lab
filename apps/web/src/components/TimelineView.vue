@@ -9,14 +9,33 @@ import {
 import type { ElementType, TimelineBuffSpan } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
+import BuildExportModal from './BuildExportModal.vue'
 
 const store = useLabStore()
 const insertSlot = ref(0)
 const showUnavailableActions = ref(false)
 const showShortcutModal = ref(false)
+const exportModalOpen = ref(false)
 const saveTitle = ref('假想实验排轴方案')
 const compareToast = ref(false)
 const pxPerTick = 9 // 0.1s = 9px => 1s = 90px
+
+// NTE-style Context Menu / Popover for inserting foreground actions at cursor tick
+interface InsertMenuState {
+  open: boolean
+  slot: number
+  tick: number
+  x: number
+  y: number
+}
+const insertMenu = ref<InsertMenuState>({
+  open: false,
+  slot: 0,
+  tick: 0,
+  x: 120,
+  y: 120,
+})
+const insertMenuRef = ref<HTMLElement | null>(null)
 
 // Horizontal drag state for action bars
 interface DragState {
@@ -27,24 +46,32 @@ interface DragState {
   moved: boolean
 }
 const dragState = ref<DragState | null>(null)
-const hoveredBuff = ref<{ span: TimelineBuffSpan; x: number; y: number } | null>(null)
 
-const insertableItems = computed(() =>
-  getAllowedForegroundActionsAtTick(
-    store.team.value,
-    store.steps.value,
-    store.enemy.value,
-    store.formulaConfig.value,
-    insertSlot.value,
-    store.cursorTick.value,
-  ),
+interface MergedBuffSegment {
+  startTick: number
+  endTick: number
+  buffs: TimelineBuffSpan[]
+  color: string
+}
+const hoveredBuffSeg = ref<{ seg: MergedBuffSegment; x: number; y: number } | null>(null)
+
+const menuInsertableItems = computed(() =>
+  insertMenu.value.open
+    ? getAllowedForegroundActionsAtTick(
+        store.team.value,
+        store.steps.value,
+        store.enemy.value,
+        store.formulaConfig.value,
+        insertMenu.value.slot,
+        insertMenu.value.tick,
+      )
+    : [],
 )
 
-const visibleActions = computed(() => {
+const visibleMenuActions = computed(() => {
   const list = showUnavailableActions.value
-    ? insertableItems.value
-    : insertableItems.value.filter((item) => item.allowed)
-  // Put combo follow-ups first so the next legal link in the chain jumps right to the top!
+    ? menuInsertableItems.value
+    : menuInsertableItems.value.filter((item) => item.allowed)
   return [...list].sort((a, b) => Number(b.isComboFollowUp) - Number(a.isComboFollowUp))
 })
 
@@ -71,29 +98,99 @@ const teamElements = computed<ElementType[]>(() => {
   return Array.from(set)
 })
 
-// Compute NTE-style buff line lanes per character slot
-function getBuffLanesForSlot(slot: number): Array<{ span: TimelineBuffSpan; lane: number }> {
+// Real Boss HP (if finite maxHp configured) OR cumulative dealt damage vs total rotation damage!
+const bossBarMetrics = computed(() => {
+  const dealt = store.timelineResult.value.events
+    .filter((ev) => ev.startTick <= store.cursorTick.value)
+    .reduce((acc, ev) => acc + ev.damage, 0)
+  const finiteMaxHp = store.enemy.value.maxHp && store.enemy.value.maxHp > 0 ? store.enemy.value.maxHp : 0
+  if (finiteMaxHp > 0) {
+    const remain = Math.max(0, finiteMaxHp - dealt)
+    const pct = Math.max(0, Math.min(100, (remain / finiteMaxHp) * 100))
+    return {
+      mode: 'hp' as const,
+      fillPct: pct,
+      label: `HP ${remain.toLocaleString()} / ${finiteMaxHp.toLocaleString()}（${pct.toFixed(1)}%）`,
+    }
+  }
+  const total = Math.max(1, store.timelineResult.value.totalDamage)
+  const pct = Math.max(0, Math.min(100, (dealt / total) * 100))
+  return {
+    mode: 'damage' as const,
+    fillPct: pct,
+    label: `已造成伤害 ${dealt.toLocaleString()} / 全轴总伤 ${store.timelineResult.value.totalDamage.toLocaleString()}（${pct.toFixed(1)}%）`,
+  }
+})
+
+// Compute NTE-style SINGLE merged horizontal buff line per character slot
+function getMergedBuffSegmentsForSlot(slot: number): MergedBuffSegment[] {
   const spans = (store.timelineResult.value.buffSpans ?? []).filter(
     (b) => b.targetSlot === 'team' || b.targetSlot === slot,
   )
-  const laneEnds: number[] = []
-  return spans.map((span) => {
-    let lane = laneEnds.findIndex((end) => end <= span.startTick)
-    if (lane === -1) {
-      lane = laneEnds.length
-      laneEnds.push(span.endTick)
-    } else {
-      laneEnds[lane] = span.endTick
-    }
-    return { span, lane }
-  })
+  if (!spans.length) return []
+  const points = new Set<number>()
+  for (const sp of spans) {
+    points.add(sp.startTick)
+    points.add(sp.endTick)
+  }
+  const sortedPts = Array.from(points).sort((a, b) => a - b)
+  const segments: MergedBuffSegment[] = []
+  for (let i = 0; i < sortedPts.length - 1; i++) {
+    const a = sortedPts[i]
+    const b = sortedPts[i + 1]
+    if (b <= a) continue
+    const active = spans.filter((sp) => sp.startTick <= a && sp.endTick >= b)
+    if (!active.length) continue
+    segments.push({
+      startTick: a,
+      endTick: b,
+      buffs: active,
+      color: active.length > 1 ? '#0ea5e9' : active[0].color,
+    })
+  }
+  return segments
 }
 
-function getTrackBuffHeight(slot: number): number {
-  const items = getBuffLanesForSlot(slot)
-  if (!items.length) return 14
-  const maxLane = Math.max(...items.map((x) => x.lane))
-  return Math.min(48, (maxLane + 1) * 11 + 6)
+function clampPopoverPos(clientX: number, clientY: number) {
+  const menuW = 320
+  const menuH = 420
+  const x = Math.max(12, Math.min(window.innerWidth - menuW - 12, clientX + 6))
+  const y = Math.max(12, Math.min(window.innerHeight - menuH - 12, clientY + 6))
+  return { x, y }
+}
+
+function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number) {
+  if (!store.team.value[slot]?.characterId) return
+  insertSlot.value = slot
+  store.cursorTick.value = Math.max(0, tick)
+  const pos = clampPopoverPos(clientX, clientY)
+  insertMenu.value = {
+    open: true,
+    slot,
+    tick: Math.max(0, tick),
+    x: pos.x,
+    y: pos.y,
+  }
+}
+
+function onLaneContextMenu(ev: MouseEvent, slot: number) {
+  ev.preventDefault()
+  const target = ev.currentTarget as HTMLElement
+  const rect = target.getBoundingClientRect()
+  const x = Math.max(0, ev.clientX - rect.left)
+  const tick = Math.max(0, Math.round(x / pxPerTick))
+  openInsertMenuAt(slot, tick, ev.clientX, ev.clientY)
+}
+
+function onQuickInsertBtn(ev: MouseEvent, slot: number) {
+  ev.stopPropagation()
+  openInsertMenuAt(slot, store.cursorTick.value, ev.clientX, ev.clientY)
+}
+
+function handleInsertFromMenu(actionId: string) {
+  store.cursorTick.value = insertMenu.value.tick
+  store.insertActionAtCursor(insertMenu.value.slot, actionId)
+  insertMenu.value.open = false
 }
 
 function onRulerClick(ev: MouseEvent) {
@@ -112,12 +209,20 @@ function selectEvent(stepId: string, startTick: number) {
 function onBarPointerDown(ev: PointerEvent, stepId: string, startTick: number) {
   if (ev.button !== 0) return
   ev.stopPropagation()
+  insertMenu.value.open = false
   dragState.value = {
     stepId,
     originClientX: ev.clientX,
     originTick: startTick,
     previewTick: startTick,
     moved: false,
+  }
+}
+
+function onGlobalPointerDown(ev: PointerEvent) {
+  if (!insertMenu.value.open) return
+  if (insertMenuRef.value && !insertMenuRef.value.contains(ev.target as Node)) {
+    insertMenu.value.open = false
   }
 }
 
@@ -153,22 +258,22 @@ function getBarStartTick(stepId: string, defaultStartTick: number): number {
   return defaultStartTick
 }
 
-function onBuffEnter(ev: MouseEvent, span: TimelineBuffSpan) {
-  hoveredBuff.value = { span, x: ev.clientX, y: ev.clientY }
+function onBuffEnter(ev: MouseEvent, seg: MergedBuffSegment) {
+  hoveredBuffSeg.value = { seg, x: ev.clientX, y: ev.clientY }
 }
 
 function onBuffMove(ev: MouseEvent) {
-  if (hoveredBuff.value) {
-    hoveredBuff.value.x = ev.clientX
-    hoveredBuff.value.y = ev.clientY
+  if (hoveredBuffSeg.value) {
+    hoveredBuffSeg.value.x = ev.clientX
+    hoveredBuffSeg.value.y = ev.clientY
   }
 }
 
 function onBuffLeave() {
-  hoveredBuff.value = null
+  hoveredBuffSeg.value = null
 }
 
-// Keyboard navigation & NTE-style timeline shortcuts
+// Keyboard navigation & NTE-style timeline shortcuts (strictly page-scoped & text-selection safe!)
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   const tag = target.tagName
@@ -209,7 +314,19 @@ function selectAdjacentStep(dir: 'w' | 'a' | 's' | 'd') {
 
 function onKeyDown(ev: KeyboardEvent) {
   if (store.activePage.value !== 'timeline') return
-  if (store.settingsOpen.value || store.strategyModalOpen.value) return
+  if (store.settingsOpen.value || store.strategyModalOpen.value || store.publishModalOpen.value || exportModalOpen.value) {
+    return
+  }
+  if (ev.key === 'Escape') {
+    if (insertMenu.value.open) {
+      insertMenu.value.open = false
+      return
+    }
+    if (showShortcutModal.value) {
+      showShortcutModal.value = false
+      return
+    }
+  }
   if (isEditableTarget(ev.target)) return
 
   const key = ev.key.toLowerCase()
@@ -218,10 +335,6 @@ function onKeyDown(ev: KeyboardEvent) {
   if (ev.key === '?' || (ev.shiftKey && ev.key === '/')) {
     ev.preventDefault()
     showShortcutModal.value = !showShortcutModal.value
-    return
-  }
-  if (ev.key === 'Escape' && showShortcutModal.value) {
-    showShortcutModal.value = false
     return
   }
   if (mod && key === 'z' && !ev.shiftKey) {
@@ -235,6 +348,9 @@ function onKeyDown(ev: KeyboardEvent) {
     return
   }
   if (mod && key === 'c') {
+    // If user selected text anywhere on page, preserve native text copy!
+    const selectedText = window.getSelection()?.toString().trim()
+    if (selectedText) return
     if (store.copySelectedStep()) ev.preventDefault()
     return
   }
@@ -283,12 +399,14 @@ function onKeyDown(ev: KeyboardEvent) {
 }
 
 onMounted(() => {
+  window.addEventListener('pointerdown', onGlobalPointerDown)
   window.addEventListener('pointermove', onGlobalPointerMove)
   window.addEventListener('pointerup', onGlobalPointerUp)
   window.addEventListener('keydown', onKeyDown)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('pointerdown', onGlobalPointerDown)
   window.removeEventListener('pointermove', onGlobalPointerMove)
   window.removeEventListener('pointerup', onGlobalPointerUp)
   window.removeEventListener('keydown', onKeyDown)
@@ -336,9 +454,8 @@ function handleAddCompare() {
 
 <template>
   <div class="timeline-shell">
-    <!-- COMBAT-FAITHFUL HUD: CENTERED BOSS BAR + 4 CHAR STATUS + TEAM REACTOR BAR DIRECTLY BELOW -->
+    <!-- TOP CENTERED BOSS BAR HUD (Real HP or Cumulative Damage + Break/Stun + Resonance Icons) -->
     <section class="card hud-combat" v-if="store.cursorHud.value">
-      <!-- Top Row: Centered Boss Bar (Matching In-Game Battle HUD!) -->
       <div class="boss-hud-stage">
         <div class="boss-hud-side boss-hud-left">
           <div class="timer-pill">
@@ -352,19 +469,22 @@ function handleAddCompare() {
           </div>
         </div>
 
-        <!-- CENTER: Boss Name + Boss Armor Bar + Break/Stun Bar + Resonance Icons & Multiplier -->
+        <!-- CENTER: Boss Name + Real HP / Cumulative Damage Red Bar + Break/Stun Bar + Resonance Icons -->
         <div class="boss-bar-center" :class="{ stunned: store.cursorHud.value.enemyStunned }">
           <div class="boss-title-row">
             <span class="boss-ornament">◆</span>
             <strong class="boss-name">{{ store.enemy.value.name }}</strong>
+            <span class="muted" style="font-size: 11px">Lv.{{ store.enemy.value.level }} · 防御 {{ store.enemy.value.def }}</span>
             <span class="boss-ornament">◆</span>
           </div>
-          <!-- Decorative Boss HP / Level Frame -->
+
+          <!-- Red Bar: Real HP (finite enemy) OR Cumulative Dealt Damage / Total Rotation Damage -->
           <div class="boss-hp-frame">
-            <div class="boss-hp-fill" />
-            <span class="boss-hp-label">Lv.{{ store.enemy.value.level }} · 防御 {{ store.enemy.value.def }}</span>
+            <div class="boss-hp-fill" :style="{ width: `${bossBarMetrics.fillPct}%` }" />
+            <span class="boss-hp-label">{{ bossBarMetrics.label }}</span>
           </div>
-          <!-- Boss Break / Stun Gauge directly below HP bar -->
+
+          <!-- Boss Break / Stun Gauge directly below -->
           <div class="boss-stun-track">
             <div
               class="boss-stun-fill"
@@ -375,14 +495,15 @@ function handleAddCompare() {
             />
             <span class="boss-stun-text">
               <template v-if="store.cursorHud.value.enemyStunned">
-                ⚡ 晕眩处决窗口 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s
+                ⚡ 晕眩易伤窗口 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（处决后保持 5s 易伤）
               </template>
               <template v-else>
                 破韧槽 {{ store.cursorHud.value.enemyStun }} / {{ store.cursorHud.value.enemyMaxStun }}
               </template>
             </span>
           </div>
-          <!-- Sub-row: Element Resonance Gauges (Left) & Live Vulnerability / Phase Transition Multiplier (Right) -->
+
+          <!-- Element Resonance Gauges (Left) & Live Multipliers (Right) -->
           <div class="boss-sub-row">
             <div class="boss-res-icons">
               <div
@@ -411,214 +532,25 @@ function handleAddCompare() {
         </div>
 
         <div class="boss-hud-side boss-hud-right">
-          <button
-            type="button"
-            class="btn btn-sm btn-primary"
-            @click="store.strategyModalOpen.value = true"
-          >
+          <button type="button" class="btn btn-sm btn-primary" @click="store.strategyModalOpen.value = true">
             ⚡ 智能排轴
           </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            @click="store.publishModalOpen.value = true"
-          >
+          <button type="button" class="btn btn-sm" @click="store.publishModalOpen.value = true">
             🌐 发布至广场
           </button>
           <button type="button" class="btn btn-sm" @click="handleAddCompare">
             {{ compareToast ? '已加入对比 ✓' : '+ 加入对比' }}
           </button>
+          <button type="button" class="btn btn-sm" @click="exportModalOpen = true">
+            🖼️ 导出长图
+          </button>
           <button type="button" class="btn btn-sm" @click="showShortcutModal = true">? 快捷键</button>
         </div>
       </div>
-
-      <!-- Middle Row: 4-Character Squad Status Strip -->
-      <div class="squad-status-grid">
-        <button
-          v-for="m in store.team.value"
-          :key="m.slot"
-          type="button"
-          class="squad-status-card"
-          :class="{
-            foreground: store.cursorHud.value.activeSlot === m.slot,
-            selected: insertSlot === m.slot,
-          }"
-          :disabled="!m.characterId"
-          @click="m.characterId && (insertSlot = m.slot)"
-        >
-          <div class="sq-av-wrap">
-            <img
-              v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
-              :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
-              class="sq-avatar"
-              alt=""
-            />
-            <span class="sq-key">{{ m.slot + 1 }}</span>
-          </div>
-          <div v-if="m.characterId && CHARACTER_MAP.get(m.characterId)" class="sq-info">
-            <div class="sq-head">
-              <strong>{{ CHARACTER_MAP.get(m.characterId)!.name }}</strong>
-              <div class="sq-icons">
-                <img :src="CHARACTER_MAP.get(m.characterId)!.elementIconUrl" class="sq-mini-icon" alt="" />
-                <img :src="CHARACTER_MAP.get(m.characterId)!.professionIconUrl" class="sq-mini-icon" alt="" />
-                <span v-if="store.cursorHud.value.activeSlot === m.slot" class="pill pill-accent">前台</span>
-              </div>
-            </div>
-            <!-- Ult Gauge -->
-            <div class="sq-gauge-row">
-              <span class="sq-gauge-lbl">绝技</span>
-              <div class="progress-track" style="flex: 1; height: 6px">
-                <div
-                  class="progress-fill"
-                  :style="{
-                    width: `${Math.min(100, ((store.cursorHud.value.slotUlt[m.slot] ?? 0) / (store.cursorHud.value.slotUltMax[m.slot] || 100)) * 100)}%`,
-                    background:
-                      (store.cursorHud.value.slotUlt[m.slot] ?? 0) + 0.5 >= (store.cursorHud.value.slotUltMax[m.slot] || 100)
-                        ? 'var(--gold)'
-                        : 'var(--accent)',
-                  }"
-                />
-              </div>
-              <span class="sq-gauge-num">
-                {{ Math.round(store.cursorHud.value.slotUlt[m.slot] ?? 0) }}/{{ store.cursorHud.value.slotUltMax[m.slot] }}
-              </span>
-            </div>
-            <!-- Weapon Resource Gauge -->
-            <div class="sq-gauge-row">
-              <span class="sq-gauge-lbl">{{ CHARACTER_MAP.get(m.characterId)!.weaponResource.name.slice(0, 4) }}</span>
-              <div class="progress-track" style="flex: 1; height: 5px">
-                <div
-                  class="progress-fill"
-                  :style="{
-                    width: `${Math.min(100, ((store.cursorHud.value.slotResource[m.slot] ?? 0) / (store.cursorHud.value.slotResourceMax[m.slot] || 100)) * 100)}%`,
-                    background: '#0891b2',
-                  }"
-                />
-              </div>
-              <span class="sq-gauge-num">
-                {{ Math.round(store.cursorHud.value.slotResource[m.slot] ?? 0) }}/{{ store.cursorHud.value.slotResourceMax[m.slot] }}
-              </span>
-            </div>
-          </div>
-          <div v-else class="muted" style="font-size: 12px">空槽位 {{ m.slot + 1 }}</div>
-        </button>
-      </div>
-
-      <!-- Bottom Row (Directly below the 4 Characters!): Full-Width Team Reactor Status Bar + Stamina -->
-      <div class="reactor-bar-row">
-        <div class="reactor-pips-box">
-          <span class="reactor-title">全队反应釜</span>
-          <div class="pip-row">
-            <span
-              v-for="(roman, idx) in ['I', 'II', 'III']"
-              :key="roman"
-              class="reactor-pip"
-              :class="{ lit: store.cursorHud.value.reactorPips >= idx + 1 }"
-            >
-              {{ roman }}
-            </span>
-          </div>
-        </div>
-        <div class="reactor-track-wrap">
-          <div class="reactor-track">
-            <div
-              class="reactor-fill"
-              :style="{ width: `${(store.cursorHud.value.reactorEnergy / store.cursorHud.value.reactorMax) * 100}%` }"
-            />
-            <div class="reactor-divider" style="left: 33.33%" />
-            <div class="reactor-divider" style="left: 66.67%" />
-          </div>
-        </div>
-        <div class="reactor-numbers">
-          <strong>{{ store.cursorHud.value.reactorEnergy.toFixed(1) }}</strong>
-          <span class="muted">/ {{ store.cursorHud.value.reactorMax }}</span>
-          <span class="stamina-chip">体力 {{ Math.round(store.cursorHud.value.teamStamina) }}/100</span>
-        </div>
-      </div>
-
-      <!-- Active Buffs Summary Strip at Cursor -->
-      <div class="hud-buff-strip" v-if="store.cursorHud.value.activeBuffs.length">
-        <span class="muted">当前生效增益：</span>
-        <span v-for="b in store.cursorHud.value.activeBuffs" :key="`${b.id}_${b.sourceSlot}`" class="pill pill-success">
-          {{ b.name }}（{{ b.summary }} · 剩 {{ ((b.endTick - store.cursorTick.value) / 10).toFixed(1) }}s）
-        </span>
-      </div>
     </section>
 
-    <!-- MAIN 3-COLUMN EDITOR -->
-    <div class="timeline-workspace">
-      <!-- Left: Smart Foreground Action Insert Library (Strictly combo-chain & state gated!) -->
-      <aside class="card library-panel">
-        <div class="card-title">
-          <span>插入前台动作</span>
-          <span class="muted">t = {{ (store.cursorTick.value / 10).toFixed(1) }}s</span>
-        </div>
-
-        <div class="char-picker-tabs">
-          <button
-            v-for="m in store.team.value"
-            :key="m.slot"
-            type="button"
-            class="char-tab-btn"
-            :class="{ active: insertSlot === m.slot }"
-            :disabled="!m.characterId"
-            @click="insertSlot = m.slot"
-          >
-            <img
-              v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
-              :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
-              class="tab-av"
-              alt=""
-            />
-            <span>{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `空${m.slot + 1}` }}</span>
-          </button>
-        </div>
-
-        <label class="toggle-line">
-          <input v-model="showUnavailableActions" type="checkbox" />
-          <span>显示不可插入动作（含前置连段/能量原因）</span>
-        </label>
-
-        <div class="action-list">
-          <button
-            v-for="item in visibleActions"
-            :key="item.action.id"
-            type="button"
-            class="action-btn"
-            :class="{ locked: !item.allowed, followup: item.isComboFollowUp }"
-            :disabled="!item.allowed"
-            @click="store.insertActionAtCursor(insertSlot, item.action.id)"
-          >
-            <div class="action-btn-row">
-              <div class="action-icon-wrap">
-                <img v-if="item.action.iconUrl" :src="item.action.iconUrl" class="action-icon" alt="" />
-                <span v-else class="action-icon-fallback">{{ item.action.shortName }}</span>
-              </div>
-              <div class="action-btn-body">
-                <div class="action-btn-head">
-                  <strong>{{ item.action.name }}</strong>
-                  <div style="display: flex; gap: 4px; align-items: center">
-                    <span v-if="item.isComboFollowUp" class="pill pill-gold">连段可接</span>
-                    <span class="keycap">{{ item.action.inputKey }}</span>
-                    <span class="pill">{{ (item.durationTicks / 10).toFixed(1) }}s</span>
-                  </div>
-                </div>
-                <div class="action-btn-meta muted">
-                  <span>釜 +{{ item.action.reactorGain }}</span>
-                  <span>绝 +{{ item.action.ultGain }}</span>
-                  <span>破 {{ item.action.stunGain }}</span>
-                  <span>谐 {{ item.action.resonanceGain }}</span>
-                </div>
-                <div v-if="!item.allowed && item.reason" class="lock-reason">
-                  {{ item.reason }}
-                </div>
-              </div>
-            </div>
-          </button>
-        </div>
-      </aside>
-
-      <!-- Center: 0.1s Multi-Track No-Mask Timeline with NTE-style Buff Lines & Drag-Move -->
+    <!-- MAIN 2-COLUMN WORKSPACE: Wide Timeline (Unified Frozen Character Column + Tracks + Reactor Bar) + Right Action Inspector -->
+    <div class="timeline-workspace-2col">
       <section class="card track-panel">
         <div class="toolbar">
           <div class="toolbar-group">
@@ -663,23 +595,26 @@ function handleAddCompare() {
         </div>
 
         <div class="cursor-scrubber">
-          <span class="muted">游标（支持拖拽动作块、←/→移游标、Q/E移选中动作、按 ? 看快捷键）：</span>
+          <span class="muted">在轨道任意时刻 **右键**（或点角色卡「+」）插入动作 · 拖拽动作块改时刻 · ←/→ 移游标 · Q/E 移选中动作：</span>
           <input
             v-model.number="store.cursorTick.value"
             type="range"
             :min="0"
             :max="timelineSpanTicks"
             step="1"
-            style="flex: 1"
+            style="flex: 1; min-width: 120px"
           />
           <strong style="min-width: 52px; text-align: right">{{ (store.cursorTick.value / 10).toFixed(1) }}s</strong>
         </div>
 
+        <!-- Unified Scrollable Multi-Track Canvas with FROZEN Left Character Status Column -->
         <div class="tracks-scroll">
-          <div class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + 140}px` }">
+          <div class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + 260}px` }">
             <!-- Time Ruler -->
             <div class="ruler-row">
-              <div class="track-label muted">时间尺 (s)</div>
+              <div class="track-label ruler-corner muted">
+                <span>角色状态 / 时间尺 (s)</span>
+              </div>
               <div class="ruler-area" @click="onRulerClick">
                 <div
                   v-for="sec in rulerSeconds"
@@ -693,53 +628,110 @@ function handleAddCompare() {
               </div>
             </div>
 
-            <!-- 4 Character Tracks (with NTE-style Buff Lines above Action Bars!) -->
+            <!-- 4 Aligned Fixed-Height Character Tracks (108px each!) -->
             <div
               v-for="m in store.team.value"
               :key="m.slot"
               class="track-row"
-              :style="{ minHeight: `${getTrackBuffHeight(m.slot) + 52}px` }"
+              :class="{ 'is-foreground-row': store.cursorHud.value?.activeSlot === m.slot }"
             >
-              <div class="track-label" @click="m.characterId && (insertSlot = m.slot)">
-                <img
-                  v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
-                  :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
-                  class="track-avatar"
-                  alt=""
-                />
-                <div class="track-char-meta">
-                  <div style="display: flex; align-items: center; gap: 4px">
-                    <strong>{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `空位${m.slot + 1}` }}</strong>
-                    <img
-                      v-if="m.characterId && CHARACTER_MAP.get(m.characterId)?.elementIconUrl"
-                      :src="CHARACTER_MAP.get(m.characterId)!.elementIconUrl"
-                      class="track-elem-icon"
-                      alt=""
-                    />
+              <!-- Frozen Unified Character Status Card aligned 1:1 with Track Row -->
+              <div
+                class="track-label char-status-cell"
+                :class="{ foreground: store.cursorHud.value?.activeSlot === m.slot }"
+                @click="m.characterId && (insertSlot = m.slot)"
+              >
+                <template v-if="m.characterId && CHARACTER_MAP.get(m.characterId) && store.cursorHud.value">
+                  <div class="cs-top">
+                    <div class="cs-av-wrap">
+                      <img :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl" class="cs-av" alt="" />
+                      <span class="cs-slot-num">{{ m.slot + 1 }}</span>
+                    </div>
+                    <div class="cs-name-col">
+                      <div class="cs-name-row">
+                        <strong class="cs-name">{{ CHARACTER_MAP.get(m.characterId)!.name }}</strong>
+                        <img :src="CHARACTER_MAP.get(m.characterId)!.elementIconUrl" class="cs-mini-ic" alt="" />
+                        <img :src="CHARACTER_MAP.get(m.characterId)!.professionIconUrl" class="cs-mini-ic" alt="" />
+                      </div>
+                      <div class="cs-sub-row">
+                        <span v-if="store.cursorHud.value.activeSlot === m.slot" class="pill pill-accent">前台</span>
+                        <span class="muted">占比 {{ store.timelineResult.value.slotShare[m.slot] ?? 0 }}%</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-sm cs-add-btn"
+                      title="在当前游标处为该角色插入动作（也可在轨道右键）"
+                      @click="onQuickInsertBtn($event, m.slot)"
+                    >
+                      +
+                    </button>
                   </div>
-                  <span class="muted">占比 {{ store.timelineResult.value.slotShare[m.slot] ?? 0 }}%</span>
-                </div>
+
+                  <!-- Live Ult Gauge -->
+                  <div class="cs-gauge-row">
+                    <span class="cs-gauge-lbl">绝技</span>
+                    <div class="progress-track" style="flex: 1; height: 6px">
+                      <div
+                        class="progress-fill"
+                        :style="{
+                          width: `${Math.min(100, ((store.cursorHud.value.slotUlt[m.slot] ?? 0) / (store.cursorHud.value.slotUltMax[m.slot] || 100)) * 100)}%`,
+                          background:
+                            (store.cursorHud.value.slotUlt[m.slot] ?? 0) + 0.5 >= (store.cursorHud.value.slotUltMax[m.slot] || 100)
+                              ? 'var(--gold)'
+                              : 'var(--accent)',
+                        }"
+                      />
+                    </div>
+                    <span class="cs-gauge-num">
+                      {{ Math.round(store.cursorHud.value.slotUlt[m.slot] ?? 0) }}/{{ store.cursorHud.value.slotUltMax[m.slot] }}
+                    </span>
+                  </div>
+
+                  <!-- Live Weapon Resource Gauge -->
+                  <div class="cs-gauge-row">
+                    <span class="cs-gauge-lbl">{{ CHARACTER_MAP.get(m.characterId)!.weaponResource.name.slice(0, 4) }}</span>
+                    <div class="progress-track" style="flex: 1; height: 5px">
+                      <div
+                        class="progress-fill"
+                        :style="{
+                          width: `${Math.min(100, ((store.cursorHud.value.slotResource[m.slot] ?? 0) / (store.cursorHud.value.slotResourceMax[m.slot] || 100)) * 100)}%`,
+                          background: '#0891b2',
+                        }"
+                      />
+                    </div>
+                    <span class="cs-gauge-num">
+                      {{ Math.round(store.cursorHud.value.slotResource[m.slot] ?? 0) }}/{{ store.cursorHud.value.slotResourceMax[m.slot] }}
+                    </span>
+                  </div>
+                </template>
+                <div v-else class="muted" style="font-size: 12px">空槽位 {{ m.slot + 1 }}</div>
               </div>
 
-              <div class="track-lane" @click="onRulerClick">
-                <!-- NTE-style Horizontal Buff Lines -->
+              <!-- Fixed-Height Action Lane (Right-Click to Insert!) -->
+              <div
+                class="track-lane"
+                @click="onRulerClick"
+                @contextmenu="onLaneContextMenu($event, m.slot)"
+              >
+                <!-- NTE-style Single Merged Horizontal Buff Line -->
                 <div
-                  v-for="item in getBuffLanesForSlot(m.slot)"
-                  :key="`${item.span.id}_${item.span.sourceSlot}_${item.span.startTick}`"
+                  v-for="(seg, sIdx) in getMergedBuffSegmentsForSlot(m.slot)"
+                  :key="`${m.slot}_seg_${sIdx}_${seg.startTick}`"
                   class="sp-buff-line"
                   :style="{
-                    left: `${item.span.startTick * pxPerTick}px`,
-                    top: `${4 + item.lane * 11}px`,
-                    width: `${Math.max(18, (item.span.endTick - item.span.startTick) * pxPerTick)}px`,
-                    '--buff-color': item.span.color,
+                    left: `${seg.startTick * pxPerTick}px`,
+                    top: '14px',
+                    width: `${Math.max(14, (seg.endTick - seg.startTick) * pxPerTick)}px`,
+                    '--buff-color': seg.color,
                   }"
-                  @mouseenter="onBuffEnter($event, item.span)"
+                  @mouseenter="onBuffEnter($event, seg)"
                   @mousemove="onBuffMove"
                   @mouseleave="onBuffLeave"
                   @click.stop
                 />
 
-                <!-- Draggable Action Bars -->
+                <!-- Draggable Action Bars (centered cleanly in fixed 108px row) -->
                 <button
                   v-for="ev in store.timelineResult.value.events.filter((e) => e.slot === m.slot)"
                   :key="ev.stepId"
@@ -755,10 +747,10 @@ function handleAddCompare() {
                   ]"
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.startTick) * pxPerTick}px`,
-                    top: `${getTrackBuffHeight(m.slot) + 4}px`,
-                    width: `${Math.max(30, ev.durationTicks * pxPerTick - 2)}px`,
+                    top: '36px',
+                    width: `${Math.max(34, ev.durationTicks * pxPerTick - 2)}px`,
                   }"
-                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s) · 伤害 ${ev.damage.toLocaleString()} · 拖拽可调整时刻`"
+                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s) · 伤害 ${ev.damage.toLocaleString()} · 左键选中/拖拽，右键插入`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.startTick)"
                   @click.stop
                 >
@@ -768,13 +760,48 @@ function handleAddCompare() {
                     class="bar-skill-icon"
                     alt=""
                   />
-                  <span class="bar-name">{{ ev.shortName }}</span>
+                  <div class="bar-text-col">
+                    <span class="bar-name">{{ ev.shortName }}</span>
+                    <span class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
+                  </div>
                   <span v-if="ev.triggeredResonance" class="bar-res-dot" :title="ev.triggeredResonance.effectName">⚡</span>
                 </button>
 
                 <div class="cursor-line" :style="{ left: `${store.cursorTick.value * pxPerTick}px` }" />
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Team Reactor Status Bar directly underneath the 4 aligned character rows! -->
+        <div v-if="store.cursorHud.value" class="reactor-bar-row">
+          <div class="reactor-pips-box">
+            <span class="reactor-title">全队反应釜</span>
+            <div class="pip-row">
+              <span
+                v-for="(roman, idx) in ['I', 'II', 'III']"
+                :key="roman"
+                class="reactor-pip"
+                :class="{ lit: store.cursorHud.value.reactorPips >= idx + 1 }"
+              >
+                {{ roman }}
+              </span>
+            </div>
+          </div>
+          <div class="reactor-track-wrap">
+            <div class="reactor-track">
+              <div
+                class="reactor-fill"
+                :style="{ width: `${(store.cursorHud.value.reactorEnergy / store.cursorHud.value.reactorMax) * 100}%` }"
+              />
+              <div class="reactor-divider" style="left: 33.33%" />
+              <div class="reactor-divider" style="left: 66.67%" />
+            </div>
+          </div>
+          <div class="reactor-numbers">
+            <strong>{{ store.cursorHud.value.reactorEnergy.toFixed(1) }}</strong>
+            <span class="muted">/ {{ store.cursorHud.value.reactorMax }}</span>
+            <span class="stamina-chip">体力 {{ Math.round(store.cursorHud.value.teamStamina) }}/100</span>
           </div>
         </div>
 
@@ -805,7 +832,7 @@ function handleAddCompare() {
         </div>
       </section>
 
-      <!-- Right: Action Inspector (Real-time 4-layer breakdown & duration calibration) -->
+      <!-- Right Column: Action Inspector (Real-time 4-layer breakdown + Active Buffs eaten by clicked action!) -->
       <aside class="card inspector-panel">
         <h2 class="card-title">动作详情与乘区拆解</h2>
         <div v-if="selectedEvent && selectedStep" class="inspector-body">
@@ -904,58 +931,148 @@ function handleAddCompare() {
             <div v-if="selectedEvent.matchedRuleLabel">策略来源：{{ selectedEvent.matchedRuleLabel }}</div>
           </div>
 
-          <div v-if="selectedEvent.activeBuffs.length">
-            <div class="muted" style="font-weight: 600; margin-bottom: 4px">命中瞬间生效 Buff</div>
-            <div style="display: flex; flex-wrap: wrap; gap: 4px">
-              <span v-for="b in selectedEvent.activeBuffs" :key="`${b.id}_${b.sourceSlot}`" class="pill pill-success">
-                {{ b.name }}（{{ b.summary }}）
-              </span>
+          <div class="ins-buff-box">
+            <div class="muted" style="font-weight: 600; margin-bottom: 6px">
+              该动作吃到的生效增益（{{ selectedEvent.activeBuffs.length }} 项）
             </div>
+            <div v-if="selectedEvent.activeBuffs.length" class="ins-buff-list">
+              <div
+                v-for="b in selectedEvent.activeBuffs"
+                :key="`${b.id}_${b.sourceSlot}`"
+                class="ins-buff-item"
+              >
+                <div class="ins-buff-head">
+                  <strong>{{ b.name }}</strong>
+                  <span class="muted">剩 {{ Math.max(0, (b.endTick - selectedEvent.startTick) / 10).toFixed(1) }}s</span>
+                </div>
+                <div class="muted" style="font-size: 11px">{{ b.summary }} · 来源 {{ b.sourceName }}</div>
+              </div>
+            </div>
+            <div v-else class="muted" style="font-size: 12px">当前动作命中瞬间无额外临时 Buff（仅吃常驻面板与相变）。</div>
           </div>
         </div>
-        <div v-else class="muted">点击时间轴上的任意动作块查看四层乘区与资源变化。</div>
+        <div v-else class="muted">点击时间轴上的任意动作块查看四层乘区、资源变化与吃到的增益；在轨道任意处右键可插入前台动作。</div>
       </aside>
     </div>
 
-    <!-- Floating NTE-style Buff Line Hover Tooltip -->
+    <!-- NTE-Style Right-Click Floating Action Insert Popover (Click blank area or Esc to close) -->
     <div
-      v-if="hoveredBuff"
-      class="buff-float-tooltip"
-      :style="{ left: `${hoveredBuff.x + 12}px`, top: `${hoveredBuff.y + 14}px` }"
+      v-if="insertMenu.open"
+      ref="insertMenuRef"
+      class="insert-popover"
+      :style="{ left: `${insertMenu.x}px`, top: `${insertMenu.y}px` }"
     >
-      <div class="buff-tt-head">
-        <span class="buff-tt-dot" :style="{ background: hoveredBuff.span.color }" />
-        <strong>{{ hoveredBuff.span.name }}</strong>
+      <div class="ip-header">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <img
+            v-if="store.team.value[insertMenu.slot]?.characterId"
+            :src="CHARACTER_MAP.get(store.team.value[insertMenu.slot].characterId!)?.avatarUrl"
+            class="ip-av"
+            alt=""
+          />
+          <strong>
+            {{
+              store.team.value[insertMenu.slot]?.characterId
+                ? CHARACTER_MAP.get(store.team.value[insertMenu.slot].characterId!)?.name
+                : ''
+            }}
+          </strong>
+          <span class="pill pill-accent">t = {{ (insertMenu.tick / 10).toFixed(1) }}s</span>
+        </div>
+        <button type="button" class="btn btn-sm" @click="insertMenu.open = false">✕</button>
       </div>
-      <div class="buff-tt-row">效果：{{ hoveredBuff.span.summary }}</div>
-      <div class="buff-tt-row muted">
-        来源：{{ hoveredBuff.span.sourceName }} · 范围：{{ hoveredBuff.span.targetSlot === 'team' ? '全队' : '自身' }}
-      </div>
-      <div class="buff-tt-row muted">
-        持续：{{ (hoveredBuff.span.startTick / 10).toFixed(1) }}s ～ {{ (hoveredBuff.span.endTick / 10).toFixed(1) }}s（{{ ((hoveredBuff.span.endTick - hoveredBuff.span.startTick) / 10).toFixed(1) }}s）
+
+      <label class="toggle-line">
+        <input v-model="showUnavailableActions" type="checkbox" />
+        <span>显示不可插入动作（含前置连段/能量原因）</span>
+      </label>
+
+      <div class="ip-action-list">
+        <button
+          v-for="item in visibleMenuActions"
+          :key="item.action.id"
+          type="button"
+          class="action-btn"
+          :class="{ locked: !item.allowed, followup: item.isComboFollowUp }"
+          :disabled="!item.allowed"
+          @click="handleInsertFromMenu(item.action.id)"
+        >
+          <div class="action-btn-row">
+            <div class="action-icon-wrap">
+              <img v-if="item.action.iconUrl" :src="item.action.iconUrl" class="action-icon" alt="" />
+              <span v-else class="action-icon-fallback">{{ item.action.shortName }}</span>
+            </div>
+            <div class="action-btn-body">
+              <div class="action-btn-head">
+                <strong>{{ item.action.name }}</strong>
+                <div style="display: flex; gap: 4px; align-items: center">
+                  <span v-if="item.isComboFollowUp" class="pill pill-gold">连段可接</span>
+                  <span class="keycap">{{ item.action.inputKey }}</span>
+                  <span class="pill">{{ (item.durationTicks / 10).toFixed(1) }}s</span>
+                </div>
+              </div>
+              <div class="action-btn-meta muted">
+                <span>釜 +{{ item.action.reactorGain }}</span>
+                <span>绝 +{{ item.action.ultGain }}</span>
+                <span>破 {{ item.action.stunGain }}</span>
+                <span>谐 {{ item.action.resonanceGain }}</span>
+              </div>
+              <div v-if="!item.allowed && item.reason" class="lock-reason">
+                {{ item.reason }}
+              </div>
+            </div>
+          </div>
+        </button>
       </div>
     </div>
 
-    <!-- Smart Strategy Modal (Top Action Button) -->
+    <!-- Floating NTE-style Merged Buff Line Hover Tooltip -->
+    <div
+      v-if="hoveredBuffSeg"
+      class="buff-float-tooltip"
+      :style="{ left: `${hoveredBuffSeg.x + 12}px`, top: `${hoveredBuffSeg.y + 14}px` }"
+    >
+      <div class="buff-tt-time">
+        生效区间：{{ (hoveredBuffSeg.seg.startTick / 10).toFixed(1) }}s ～ {{ (hoveredBuffSeg.seg.endTick / 10).toFixed(1) }}s
+        （共 {{ hoveredBuffSeg.seg.buffs.length }} 项）
+      </div>
+      <div
+        v-for="sp in hoveredBuffSeg.seg.buffs"
+        :key="`${sp.id}_${sp.sourceSlot}`"
+        class="buff-tt-item"
+      >
+        <div class="buff-tt-head">
+          <span class="buff-tt-dot" :style="{ background: sp.color }" />
+          <strong>{{ sp.name }}</strong>
+          <span class="muted" style="margin-left: auto; font-size: 10px">{{ sp.targetSlot === 'team' ? '全队' : '自身' }}</span>
+        </div>
+        <div class="buff-tt-row">{{ sp.summary }}（来源 {{ sp.sourceName }}）</div>
+      </div>
+    </div>
+
+    <!-- Smart Strategy Modal -->
     <StrategyModal />
+
+    <!-- Build + Compact Rotation PNG Export Modal -->
+    <BuildExportModal v-model:open="exportModalOpen" :slot-index="insertSlot" />
 
     <!-- Keyboard Shortcuts Cheat-Sheet Modal -->
     <div v-if="showShortcutModal" class="modal-backdrop" @click.self="showShortcutModal = false">
-      <div class="modal-panel" style="max-width: 520px">
+      <div class="modal-panel" style="max-width: 540px">
         <div class="card-title">
-          <span>排轴快捷键与拖拽操作说明</span>
+          <span>排轴快捷键与鼠标操作说明</span>
           <button type="button" class="btn btn-sm" @click="showShortcutModal = false">关闭</button>
         </div>
         <table class="data-table">
           <tbody>
+            <tr><td><strong>轨道右键 / 点角色「+」</strong></td><td>弹出前台动作插入菜单（点空白处或 Esc 关闭）</td></tr>
             <tr><td><strong>鼠标拖拽动作块</strong></td><td>沿时间轴水平移动动作起始时刻（0.1s 对齐）</td></tr>
             <tr><td><strong>← / →</strong>（+ Shift）</td><td>移动时间游标 ±0.1s（按住 Shift ±0.5s）</td></tr>
             <tr><td><strong>Q / E</strong>（+ Shift）</td><td>微调选中动作时刻 ±0.1s（按住 Shift ±0.5s）</td></tr>
             <tr><td><strong>W / A / S / D</strong></td><td>跨轨道 / 按时间快速切换选中的动作块</td></tr>
-            <tr><td><strong>1 / 2 / 3 / 4</strong></td><td>切换左侧动作库目标角色</td></tr>
             <tr><td><strong>Delete / Backspace</strong></td><td>删除当前选中的动作</td></tr>
             <tr><td><strong>Ctrl / Cmd + Backspace</strong></td><td>前移紧缩（消除时间轴空隙）</td></tr>
-            <tr><td><strong>Ctrl / Cmd + C / V</strong></td><td>复制 / 在当前游标处粘贴选中动作</td></tr>
+            <tr><td><strong>Ctrl / Cmd + C / V</strong></td><td>复制 / 粘贴动作（若选中页面文本则优先复制文本）</td></tr>
             <tr><td><strong>Ctrl / Cmd + Z / Y</strong></td><td>撤销 / 重做排轴操作</td></tr>
             <tr><td><strong>?</strong></td><td>打开 / 关闭本快捷键面板</td></tr>
           </tbody>
@@ -972,20 +1089,17 @@ function handleAddCompare() {
   gap: 14px;
 }
 
-/* Combat-faithful HUD */
+/* Top Centered Boss Bar HUD */
 .hud-combat {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
   border-top: 3px solid var(--accent);
 }
 .boss-hud-stage {
   display: grid;
-  grid-template-columns: 1fr minmax(360px, 1.8fr) 1fr;
+  grid-template-columns: 1fr minmax(380px, 1.9fr) 1fr;
   gap: 12px;
   align-items: center;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1120px) {
   .boss-hud-stage {
     grid-template-columns: 1fr;
   }
@@ -1018,8 +1132,6 @@ function handleAddCompare() {
   flex-wrap: wrap;
   gap: 6px;
 }
-
-/* Centered Boss Bar */
 .boss-bar-center {
   display: flex;
   flex-direction: column;
@@ -1046,34 +1158,36 @@ function handleAddCompare() {
 }
 .boss-hp-frame {
   position: relative;
-  height: 16px;
+  height: 18px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.16);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
 }
 .boss-hp-fill {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  bottom: 0;
   background: linear-gradient(90deg, #b91c1c, #dc2626 65%, #ef4444);
-  opacity: 0.85;
+  transition: width 0.15s ease;
 }
 .boss-hp-label {
   position: relative;
   z-index: 2;
   display: block;
   text-align: center;
-  font-size: 10px;
-  line-height: 15px;
+  font-size: 10.5px;
+  line-height: 17px;
   color: #fff;
-  font-weight: 600;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 .boss-stun-track {
   position: relative;
   height: 15px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.16);
+  background: rgba(15, 23, 42, 0.14);
   overflow: hidden;
 }
 .boss-stun-fill {
@@ -1163,49 +1277,115 @@ function handleAddCompare() {
   color: var(--accent);
 }
 
-/* 4-Char Squad Status Strip */
-.squad-status-grid {
+/* Spacious 2-Column Workspace */
+.timeline-workspace-2col {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 14px;
+  align-items: start;
 }
-@media (max-width: 960px) {
-  .squad-status-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1180px) {
+  .timeline-workspace-2col {
+    grid-template-columns: 1fr;
   }
 }
-.squad-status-card {
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cursor-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.tracks-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+.tracks-canvas {
+  min-width: 100%;
+}
+.ruler-row {
+  display: flex;
+  height: 32px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.track-row {
+  display: flex;
+  height: 108px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.track-row:last-child {
+  border-bottom: none;
+}
+.track-row.is-foreground-row .track-lane {
+  background: rgba(37, 99, 235, 0.035);
+}
+
+/* Frozen Left Column (Aligned 1:1 with Character Rows!) */
+.track-label {
+  position: sticky;
+  left: 0;
+  z-index: 25;
+  width: 248px;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-strong);
+  box-shadow: 3px 0 8px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box;
+}
+.ruler-corner {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.char-status-cell {
+  height: 108px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.char-status-cell.foreground {
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+}
+.cs-top {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  text-align: left;
-  cursor: pointer;
 }
-.squad-status-card.foreground {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-  background: var(--accent-soft);
-}
-.squad-status-card.selected {
-  outline: 2px solid var(--border-strong);
-}
-.sq-av-wrap {
+.cs-av-wrap {
   position: relative;
   flex-shrink: 0;
 }
-.sq-avatar {
+.cs-av {
   width: 36px;
   height: 36px;
   border-radius: 999px;
   object-fit: cover;
   border: 1px solid var(--border-strong);
 }
-.sq-key {
+.cs-slot-num {
   position: absolute;
   bottom: -2px;
   right: -2px;
@@ -1220,54 +1400,196 @@ function handleAddCompare() {
   align-items: center;
   justify-content: center;
 }
-.sq-info {
+.cs-name-col {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
-.sq-head {
+.cs-name-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 4px;
-  font-size: 12px;
+  font-size: 12.5px;
 }
-.sq-icons {
-  display: flex;
-  align-items: center;
-  gap: 3px;
+.cs-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.sq-mini-icon {
+.cs-mini-ic {
   width: 15px;
   height: 15px;
   object-fit: contain;
   border-radius: 3px;
   background: rgba(15, 23, 42, 0.78);
   padding: 1px;
+  flex-shrink: 0;
 }
-.sq-gauge-row {
+.cs-sub-row {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: 10.5px;
+  margin-top: 2px;
 }
-.sq-gauge-lbl {
-  width: 34px;
+.cs-add-btn {
+  padding: 2px 8px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.cs-gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+}
+.cs-gauge-lbl {
+  width: 38px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
 }
-.sq-gauge-num {
+.cs-gauge-num {
   width: 44px;
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
 
-/* Team Reactor Bar directly below the 4 Characters */
+.ruler-area {
+  position: relative;
+  flex: 1;
+  height: 32px;
+  cursor: pointer;
+}
+.ruler-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--border-strong);
+  padding-left: 4px;
+  font-size: 10px;
+  line-height: 32px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.track-lane {
+  position: relative;
+  flex: 1;
+  height: 108px;
+  cursor: context-menu;
+}
+
+/* NTE-style Single Merged Buff Line */
+.sp-buff-line {
+  position: absolute;
+  z-index: 6;
+  height: 10px;
+  border-radius: 999px;
+  cursor: help;
+  background:
+    radial-gradient(circle, var(--buff-color) 0 3px, transparent 3.5px) left 1px center / 8px 8px no-repeat,
+    radial-gradient(circle, var(--buff-color) 0 3px, transparent 3.5px) right 1px center / 8px 8px no-repeat;
+  transition: filter 0.12s ease;
+}
+.sp-buff-line::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--buff-color);
+  opacity: 0.88;
+  box-shadow: 0 0 6px var(--buff-color);
+}
+.sp-buff-line:hover {
+  z-index: 20;
+  filter: brightness(1.2);
+}
+
+/* Action Bars inside Fixed 108px Track */
+.action-bar {
+  position: absolute;
+  height: 52px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #fff;
+  cursor: grab;
+  overflow: hidden;
+  white-space: nowrap;
+  z-index: 8;
+  user-select: none;
+}
+.action-bar:active,
+.action-bar.dragging {
+  cursor: grabbing;
+  opacity: 0.88;
+  z-index: 20;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
+}
+.action-bar.selected {
+  outline: 2px solid var(--text-primary);
+  z-index: 12;
+}
+.action-bar.stunnedHit {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.bar-skill-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.bar-text-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.25;
+}
+.bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-dmg {
+  font-size: 9.5px;
+  opacity: 0.86;
+  font-weight: 500;
+}
+.bar-BasicAttack { background: #3b6ca8; }
+.bar-ChargeAttack { background: #5a54b5; }
+.bar-SelfSkill { background: #0f8a6c; }
+.bar-ChainSkill { background: #d47a1f; }
+.bar-Ultimate { background: #c53445; }
+.bar-Execution { background: #a86b08; }
+.bar-AssistantAttack { background: #6b7280; }
+.bar-res-dot {
+  font-size: 11px;
+  margin-left: auto;
+}
+.cursor-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #e11d48;
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Team Reactor Bar directly below the 4 Aligned Character Tracks */
 .reactor-bar-row {
+  margin-top: 10px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1350,54 +1672,30 @@ function handleAddCompare() {
   font-size: 11px;
   color: var(--text-secondary);
 }
-.hud-buff-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding-top: 6px;
-  border-top: 1px dashed var(--border-subtle);
-  font-size: 12px;
-}
 
-/* Main 3-Column Editor */
-.timeline-workspace {
-  display: grid;
-  grid-template-columns: 295px minmax(0, 1fr) 295px;
-  gap: 14px;
-  align-items: start;
-}
-@media (max-width: 1280px) {
-  .timeline-workspace {
-    grid-template-columns: 1fr;
-  }
-}
-.char-picker-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.char-tab-btn {
+/* NTE-Style Right-Click Floating Insert Popover */
+.insert-popover {
+  position: fixed;
+  z-index: 110;
+  width: 320px;
+  max-height: 430px;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.28);
+}
+.ip-header {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  font-size: 12px;
-  cursor: pointer;
 }
-.char-tab-btn.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  font-weight: 700;
-}
-.tab-av {
-  width: 20px;
-  height: 20px;
+.ip-av {
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   object-fit: cover;
 }
@@ -1405,28 +1703,26 @@ function handleAddCompare() {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-secondary);
-  margin-bottom: 10px;
   cursor: pointer;
 }
-.action-list {
+.ip-action-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-height: 490px;
+  gap: 6px;
   overflow-y: auto;
+  max-height: 330px;
 }
 .action-btn {
   width: 100%;
   text-align: left;
-  padding: 7px 9px;
-  border-radius: 9px;
+  padding: 6px 8px;
+  border-radius: 8px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: var(--bg-subtle);
   color: var(--text-primary);
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease;
 }
 .action-btn:hover:not(:disabled) {
   border-color: var(--accent);
@@ -1434,10 +1730,10 @@ function handleAddCompare() {
 }
 .action-btn.followup {
   border-color: var(--gold);
-  background: rgba(217, 119, 6, 0.08);
+  background: rgba(217, 119, 6, 0.1);
 }
 .action-btn.locked {
-  opacity: 0.52;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 .action-btn-row {
@@ -1446,9 +1742,9 @@ function handleAddCompare() {
   gap: 8px;
 }
 .action-icon-wrap {
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
   background: rgba(15, 23, 42, 0.85);
   display: flex;
   align-items: center;
@@ -1457,8 +1753,8 @@ function handleAddCompare() {
   flex-shrink: 0;
 }
 .action-icon {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
 }
 .action-icon-fallback {
@@ -1482,206 +1778,20 @@ function handleAddCompare() {
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   color: var(--text-secondary);
 }
 .action-btn-meta {
   display: flex;
   gap: 7px;
-  margin-top: 3px;
-  font-size: 11px;
+  margin-top: 2px;
+  font-size: 10.5px;
 }
 .lock-reason {
-  margin-top: 3px;
-  font-size: 11px;
+  margin-top: 2px;
+  font-size: 10.5px;
   color: var(--danger);
-}
-
-/* Tracks & NTE-style Buff Lines */
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.toolbar-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.cursor-scrubber {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  font-size: 12px;
-}
-.tracks-scroll {
-  overflow-x: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background: var(--bg-subtle);
-}
-.tracks-canvas {
-  min-width: 100%;
-}
-.ruler-row,
-.track-row {
-  display: flex;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.track-row:last-child {
-  border-bottom: none;
-}
-.track-label {
-  width: 136px;
-  flex-shrink: 0;
-  padding: 8px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--bg-surface);
-  border-right: 1px solid var(--border-subtle);
-  font-size: 12px;
-  cursor: pointer;
-}
-.track-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  object-fit: cover;
-}
-.track-elem-icon {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  background: rgba(15, 23, 42, 0.78);
-  padding: 1px;
-}
-.track-char-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.ruler-area {
-  position: relative;
-  flex: 1;
-  height: 28px;
-  cursor: pointer;
-}
-.ruler-mark {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-left: 1px dashed var(--border-strong);
-  padding-left: 4px;
-  font-size: 10px;
-  line-height: 28px;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-.track-lane {
-  position: relative;
-  flex: 1;
-  cursor: pointer;
-}
-
-/* NTE-style Buff Line (.shaft-buff-trigger-line aesthetic) */
-.sp-buff-line {
-  position: absolute;
-  z-index: 6;
-  height: 10px;
-  border-radius: 999px;
-  cursor: help;
-  background:
-    radial-gradient(circle, var(--buff-color) 0 3px, transparent 3.5px) left 1px center / 8px 8px no-repeat,
-    radial-gradient(circle, var(--buff-color) 0 3px, transparent 3.5px) right 1px center / 8px 8px no-repeat;
-  transition: filter 0.12s ease;
-}
-.sp-buff-line::before {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  top: 4px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--buff-color);
-  opacity: 0.85;
-  box-shadow: 0 0 6px var(--buff-color);
-}
-.sp-buff-line:hover {
-  z-index: 25;
-  filter: brightness(1.2);
-}
-
-.action-bar {
-  position: absolute;
-  height: 36px;
-  border-radius: 7px;
-  border: 1px solid rgba(0, 0, 0, 0.14);
-  padding: 0 6px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #fff;
-  cursor: grab;
-  overflow: hidden;
-  white-space: nowrap;
-  z-index: 8;
-  user-select: none;
-}
-.action-bar:active,
-.action-bar.dragging {
-  cursor: grabbing;
-  opacity: 0.88;
-  z-index: 20;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
-}
-.action-bar.selected {
-  outline: 2px solid var(--text-primary);
-  z-index: 12;
-}
-.action-bar.stunnedHit {
-  box-shadow: 0 0 0 2px var(--gold);
-}
-.bar-skill-icon {
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
-  flex-shrink: 0;
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.28);
-}
-.bar-BasicAttack { background: #3b6ca8; }
-.bar-ChargeAttack { background: #5a54b5; }
-.bar-SelfSkill { background: #0f8a6c; }
-.bar-ChainSkill { background: #d47a1f; }
-.bar-Ultimate { background: #c53445; }
-.bar-Execution { background: #a86b08; }
-.bar-AssistantAttack { background: #6b7280; }
-.bar-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bar-res-dot {
-  font-size: 11px;
-  margin-left: auto;
-}
-.cursor-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: #e11d48;
-  pointer-events: none;
-  z-index: 15;
 }
 
 /* Floating Buff Tooltip */
@@ -1695,13 +1805,27 @@ function handleAddCompare() {
   padding: 8px 10px;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
   font-size: 12px;
-  max-width: 260px;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.buff-tt-time {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.buff-tt-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .buff-tt-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 3px;
 }
 .buff-tt-dot {
   width: 8px;
@@ -1710,7 +1834,8 @@ function handleAddCompare() {
 }
 .buff-tt-row {
   font-size: 11px;
-  line-height: 1.45;
+  line-height: 1.4;
+  color: var(--text-secondary);
 }
 
 .warn-box {
@@ -1771,6 +1896,26 @@ function handleAddCompare() {
   background: rgba(183, 121, 31, 0.14);
   color: var(--gold);
   font-weight: 600;
+  font-size: 12px;
+}
+.ins-buff-box {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.ins-buff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ins-buff-item {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--success);
+}
+.ins-buff-head {
+  display: flex;
+  justify-content: space-between;
   font-size: 12px;
 }
 </style>

@@ -1,6 +1,7 @@
 import {
   ACTIONS_BY_CHAR,
   ACTION_MAP,
+  CATALYST_MAP,
   CHARACTER_MAP,
   REACTOR_MAX,
   REACTOR_PIP_COST,
@@ -242,18 +243,18 @@ export function generateDefaultStrategiesForTeam(
     cancelPolicy: 'finish_action',
     note: `${chName(mainDps)} 绝技就绪释放避免溢能`,
   })
-  // Chain quickswap when reactor >= 1 pip
-  if (supports.length > 0) {
+  // Chain quickswap when reactor >= 1 pip for ALL teammates (so every support triggers catalysts & buffs!)
+  for (const sup of supports) {
     stunRules.push({
-      id: `r_chain_sub`,
+      id: `r_chain_sup_${sup.slot}`,
       priority: p++,
       enabled: true,
       phase: 'normal',
-      slot: subDps.slot,
+      slot: sup.slot,
       conditions: [{ type: 'reactor_pips_at_least', value: 1 }, { type: 'skill_cd_ready' }],
-      comboId: pickCombo(subDps, '_combo_quickswap'),
+      comboId: pickCombo(sup, '_combo_quickswap'),
       cancelPolicy: 'finish_action',
-      note: `反应釜满 1 格且战技就绪时切 ${chName(subDps)} 奇袭破韧`,
+      note: `反应釜满 1 格且战技就绪时切 ${chName(sup)} 奇袭触发催化剂并打技能`,
     })
   }
   stunRules.push({
@@ -449,9 +450,15 @@ export function simulateStrategy(
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
   const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
+  const teamElements = new Set<string>()
   for (const m of team) {
     const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) : null
-    if (ch && m.slot >= 0 && m.slot < 4) slotUltMax[m.slot] = ch.ultMax
+    if (ch && m.slot >= 0 && m.slot < 4) {
+      slotUltMax[m.slot] = ch.ultMax
+      // 假想实验开局全队 4 人绝技满能
+      slotUlt[m.slot] = enemy.initialFullUlt ? ch.ultMax : 0
+      teamElements.add(ch.element)
+    }
   }
 
   let reactorEnergy = clamp(formulaConfig.initialReactorEnergy ?? 0, 0, REACTOR_MAX)
@@ -579,9 +586,25 @@ export function simulateStrategy(
 
       // Update lightweight scheduler state
       if (act.reactorCost > 0) reactorEnergy = Math.max(0, reactorEnergy - act.reactorCost)
+      if (act.skillType === 'ChainSkill') {
+        const curBuild = team.find((m) => m.slot === pickedRule.slot)
+        for (const catId of curBuild?.catalystIds ?? []) {
+          const cat = CATALYST_MAP.get(catId)
+          if (cat && (cat.element === '通用' || teamElements.has(cat.element)) && cat.effects.reactorRefundPct) {
+            reactorEnergy = clamp(reactorEnergy + REACTOR_PIP_COST * cat.effects.reactorRefundPct, 0, REACTOR_MAX)
+          }
+        }
+      }
       if (act.ultCost > 0) slotUlt[pickedRule.slot] = 0
       if (act.cooldownTicks > 0) slotCooldowns[pickedRule.slot][act.skillType] = curTick + act.cooldownTicks
-      if (act.skillType === 'Execution') executedInCurrentStun = true
+      if (act.skillType === 'Execution') {
+        executedInCurrentStun = true
+        // Preserve full post-execution stun vulnerability window (matching timeline.ts)
+        enemyStunnedUntilTick = Math.max(
+          enemyStunnedUntilTick,
+          curTick + dur + Math.round(enemy.stunDurationSec * 10),
+        )
+      }
 
       reactorEnergy = clamp(reactorEnergy + act.reactorGain, 0, REACTOR_MAX)
       const computed = members.get(pickedRule.slot)
@@ -607,7 +630,7 @@ export function simulateStrategy(
       if (!isStunned && act.stunGain > 0 && computed) {
         enemyStun = Math.min(enemy.maxStun, enemyStun + act.stunGain * (1 + computed.stats.breakBoost / 500))
         if (enemyStun >= enemy.maxStun) {
-          enemyStunnedUntilTick = curTick + Math.round(enemy.stunDurationSec * 10)
+          enemyStunnedUntilTick = curTick + dur + Math.round(enemy.stunDurationSec * 10)
           executedInCurrentStun = false
         }
       }

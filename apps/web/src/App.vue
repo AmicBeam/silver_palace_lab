@@ -14,11 +14,11 @@ import PublishPlazaModal from './components/PublishPlazaModal.vue'
 const store = useLabStore()
 
 const navItems: Array<{ id: NavPage; label: string }> = [
+  { id: 'compare', label: '阵容对比' },
+  { id: 'optimizer', label: '仓库与寻优' },
   { id: 'build', label: '配装工作台' },
   { id: 'timeline', label: '排轴时间轴' },
   { id: 'plaza', label: '轴广场' },
-  { id: 'compare', label: '阵容对比' },
-  { id: 'optimizer', label: '我的仓库与寻优' },
   { id: 'catalog', label: '图鉴与连招' },
 ]
 

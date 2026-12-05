@@ -187,11 +187,34 @@ export interface ActionDef {
   sourceIds: string[]
 }
 
+export interface CatalystDef {
+  id: string
+  name: string
+  element: ElementType | '通用'
+  tags: string[]
+  durationSec: number
+  desc: string
+  effects: {
+    allDmg?: number
+    atkPct?: number
+    critRate?: number
+    ampRate?: number
+    defIgnore?: number
+    allResPen?: number
+    reactorRefundPct?: number
+    reactorGainOnHit?: number
+    reactorGainOnResonance?: number
+    resonanceRateBonus?: number
+    blockStunAndResonance?: boolean
+  }
+}
+
 export interface EnemyDef {
   id: string
   name: string
   category: string
   level: number
+  maxHp?: number
   baseDef: number
   def: number
   tenacity: number
@@ -203,6 +226,7 @@ export interface EnemyDef {
   critRes: number
   resistances: Record<ElementType, number>
   envTeamAtkPct: number
+  initialFullUlt?: boolean
   note: string
 }
 
@@ -239,6 +263,7 @@ export interface TeamMemberBuild {
   suitPieceCount: 0 | 2 | 4
   revelationId: string | null
   revelationStudyLevels: [number, number, number]
+  catalystIds?: string[]
   substats: SubstatAllocation
   enableTalents: boolean
 }
