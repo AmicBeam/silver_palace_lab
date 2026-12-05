@@ -606,17 +606,18 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     def label(action_id, name, short, **fields):
         by_id[action_id].update(name=name, shortName=short, **fields)
 
-    def hit_stats(ids):
+    def hit_stats(ids, *, hitstop_ids=None):
         hits = [damage_rows[key] for key in ids]
         return {
             "hitCount": len(hits),
             "sourceIds": list(ids),
             "scalesLv1To20": [round(sum(levels), 5) for levels in zip(*(row["Lev_DamageScales"] for row in hits))],
             "baseValidHitTimeSec": round(sum(row["ValidHitTime"] for row in hits), 3),
-            "hitstopSec": round(sum(hitstop.get(key, 0) for key in ids), 3),
+            # Simultaneous pellets and repeated traces keep the existing action-level timing estimate.
+            "hitstopSec": round(sum(hitstop.get(key, 0) for key in (ids if hitstop_ids is None else hitstop_ids)), 3),
             "reactorGain": round(sum(row["LightBleed_EnergyAmount"] for row in hits), 3),
             "ultGain": round(sum(row["HitPermanentLiquid"] for row in hits), 3),
-            "resonanceGain": round(sum(row["BloodDamageElement"][0] for row in hits), 1),
+            "resonanceGain": round(sum((row["BloodDamageElement"] or [0])[0] for row in hits), 1),
             "stunGain": sum(row["Stun_Hit"] for row in hits),
         }
 
@@ -666,20 +667,35 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     label("1001_10011091_BasicAttack", "极限闪反追击", "闪反追击", inputKey="Shift+LMB",
           weaponResources=[resource("secondary", delta=1, tick=6)])
 
+    # Alf_ShotGunStrafe State2 has six baseline pellet groups. Two more require TaskEnableID 100403.
     label("1004_10044001_SelfSkill", "战技 E", "E", comboSource="dt_command",
+          **hit_stats(["1004400101"] * 6, hitstop_ids=["1004400101"]),
           weaponResources=[resource("primary", minimum=1, delta=-1)])
+    # Alf_SelfAttackNew State2 fires one main hit and six pellets. States 1 and 5 are alternate entries.
     label("1004_10044004_ChargeAttack", "战技派生 E", "E2", isComboStarter=False,
-          **hit_stats(["1004103115", "1004103105"]),
+          **hit_stats(["1004103115"] + ["1004103105"] * 6,
+                      hitstop_ids=["1004103115", "1004103105"]),
           requiredPrevSkillIds=["10044001"], weaponResources=[resource("primary", minimum=1, delta=-1, tick=2)])
-    label("1004_10042001_ChargeAttack", "派生重击", "重击", foregroundReleaseTicks=8,
-          **hit_stats(["1004400401"]), isComboStarter=False, requiredPrevSkillIds=["10044004"])
     alf_heavy = by_id["1004_10042001_ChargeAttack"]
-    save({**alf_heavy, **hit_stats(["1004400401", "1004400402", "1004400412"]),
-          "id": "1004_10042001_full_ChargeAttack", "name": "满弹强化重击", "shortName": "满弹重击",
-          "isComboStarter": True, "requiredPrevSkillIds": [],
-          "weaponResources": [resource("primary", minimum=6, fill=0, tick=10)]})
+    # Alf_SelfAttack State1 transitions to the seven-group State2 shot when the slide connects and ammo > 0.
+    save({**alf_heavy, **hit_stats(["1004400401", "1004400412"] + ["1004400402"] * 6,
+                                 hitstop_ids=["1004400401", "1004400412", "1004400402"]),
+          "id": "1004_10042001_full_ChargeAttack", "skillId": "10042001", "name": "蓄力重击", "shortName": "蓄力重击",
+          "inputKey": "长按 LMB", "isComboStarter": True, "requiredPrevSkillIds": [], "foregroundReleaseTicks": 8,
+          "weaponResources": [resource("primary", minimum=1, fill=0, tick=10)]})
+    # DT_Command_Alf routes Shift/RMB to Alf_Attack5. Default State3 consumes one round and fires seven groups.
+    # Keep the existing rotation ID for the follow-up used after E2.
+    label(alf_heavy["id"], "侧闪派生重击", "派生重击", skillId="10048001",
+          **hit_stats(["1004103117"] + ["1004103107"] * 6, hitstop_ids=["1004103117", "1004103107"]),
+          inputKey="RMB / Shift", comboSource="dt_command", isComboStarter=False, foregroundReleaseTicks=8,
+          requiredPrevSkillIds=["10041031", "10044004", "10042001", "10041001", "10041003", "10045001", "10045002"],
+          weaponResources=[resource("primary", minimum=2, delta=-1, tick=5)])
     label("1004_10042011_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("primary", fill=6)])
-    label("1004_10044002_Ultimate", "绝技 Q", "Q", weaponResources=[resource("primary", fill=6)])
+    # Alf_UltimateNewNew scans every 0.21s in [3.0, 5.15). The 0.22s same-target protection skips every other scan.
+    label("1004_10044002_Ultimate", "绝技 Q", "Q", cinematicPauseSec=3.3333333,
+          **hit_stats(["1004400201"] + ["1004400202"] * 6,
+                      hitstop_ids=["1004400201", "1004400202"]),
+          weaponResources=[resource("primary", fill=6)])
     alf_a3 = by_id["1004_10041031_BasicAttack"]
     label(alf_a3["id"], "普攻 A3 · 霰弹", "A3", **hit_stats(["1004103101"] + ["1004103103"] * 6),
           weaponResources=[resource("primary", minimum=1, delta=-1, tick=5)])
@@ -691,8 +707,11 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
           "foregroundReleaseTicks": 8, "isComboStarter": True, "requiredPrevSkillIds": [],
           "weaponResources": [resource("primary", maximum=0, delta=3)]})
 
+    # Rosy_SuperFocusReady State6 uses the last damage row in two separate attacks.
+    rosy_skill_hits = [f"150420030{i}" for i in range(1, 7)]
+    by_id["1504_15041005_Ultimate"]["cinematicPauseSec"] = 4.05
     label("1504_15042002_ChargeAttack", "战技 E", "E", inputKey="长按 E", cooldownTicks=0,
-          **hit_stats([f"150420030{i}" for i in range(1, 7)]),
+          **hit_stats(rosy_skill_hits + ["1504200306"], hitstop_ids=rosy_skill_hits),
           weaponResources=[resource("primary", minimum=6, fill=0), resource("secondary", fill=8, tick=20)])
     label("1504_15042003_SelfSkill", "化解反击重击", "化解重击", inputKey="Shift+LMB",
           comboSource="dt_command", isComboStarter=True, requiredPrevSkillIds=[],
@@ -738,7 +757,10 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     label(open_ult["id"], "绝技 Q · 淬火", "淬火", **{**no_hits, "reactorGain": CHAR_META[1501]["ultReactorRefund"]},
           ashleyMode="normal",
           weaponResources=[resource("primary", fill=12)])
-    save({**open_ult, **hit_stats(["1501300102", "1501300103", "1501300104"]),
+    # Ashley_Ultimate2 scans every 0.15s in [0, 0.6667) and [1.75, 2.3333), with no target protection.
+    # Count from window entry and assume the target stays in the attack area for the full trace.
+    save({**open_ult, **hit_stats(["1501300102"] * 5 + ["1501300103"] * 4 + ["1501300104"],
+                                hitstop_ids=["1501300102", "1501300103", "1501300104"]),
           "id": "1501_15013002_Ultimate", "skillId": "15013002", "name": "共燃于烬",
           "shortName": "共燃于烬", "ultCost": 0, "cooldownTicks": 0, "durationTicks": 36,
           "ashleyMode": "flare", "weaponResources": [resource("primary", minimum=0.1, fill=0)]})
@@ -754,17 +776,16 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     template = by_id["1501_15011111_BasicAttack"]
     template.update(ashleyMode="flare", weaponResources=[resource("secondary", delta=10, tick=4)], durationTicks=6)
     # DT_Command_Ashley_FlareMode and the matching runtime A2–A4 combos.
-    for index, duration, heat, predecessors in (
-        (2, 7, 12, ["15011111", "15014201"]),
-        (3, 10, 20, ["15011121"]),
-        (4, 15, 44, ["15011131", "15014202"]),
+    for index, duration, heat, hit_count, hitstop_count, predecessors in (
+        (2, 7, 12, 7, 2, ["15011111", "15014201"]),
+        (3, 10, 20, 5, 4, ["15011121"]),
+        (4, 15, 44, 7, 3, ["15011131", "15014202"]),
     ):
         skill_id = f"150111{index}1"
         action_id = f"1501_{skill_id}_BasicAttack"
-        # Rows 01–0N belong to the normal flare-mode hit sequence. Later rows are inserted by other branches.
-        hit_count = {2: 2, 3: 4, 4: 3}[index]
+        # Ashley_FlareAttack2–4 State1 baseline groups, excluding explicitly gated attacks.
         hit_ids = [f"{skill_id}{hit:02d}" for hit in range(1, hit_count + 1)]
-        save({**template, **hit_stats(hit_ids), "id": action_id, "skillId": skill_id,
+        save({**template, **hit_stats(hit_ids, hitstop_ids=hit_ids[:hitstop_count]), "id": action_id, "skillId": skill_id,
               "name": f"爆发普攻{index}", "shortName": f"爆发A{index}",
               "weaponResources": [resource("secondary", delta=heat, tick=duration)],
               "durationTicks": duration, "isComboStarter": False, "requiredPrevSkillIds": predecessors})

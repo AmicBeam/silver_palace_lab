@@ -9,12 +9,12 @@ let dismissTimer: ReturnType<typeof setTimeout> | undefined
 
 onUnmounted(() => clearTimeout(dismissTimer))
 
-async function savePlan(asCopy = false) {
+async function savePlan() {
   saving.value = true
   clearTimeout(dismissTimer)
   status.value = ''
   try {
-    await store.saveCurrentPlan(store.planTitle.value, store.planNote.value, asCopy)
+    await store.saveCurrentPlan(store.planTitle.value, store.planNote.value)
     status.value = '已保存到本地'
   } catch (error) {
     status.value = error instanceof Error ? error.message : '保存失败'
@@ -31,7 +31,6 @@ async function savePlan(asCopy = false) {
     <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
     <div class="save-actions">
       <button type="button" class="btn btn-sm" :disabled="saving" @click="savePlan()">保存到本地</button>
-      <button v-if="store.activePlanId.value" type="button" class="btn btn-sm" :disabled="saving" @click="savePlan(true)">另存</button>
     </div>
     <button type="button" class="btn btn-sm btn-primary" :disabled="saving || !store.steps.value.length" @click="store.openWorkspacePublish">
       {{ store.getPlanPublication(store.activePlanId.value) ? '更新到广场' : '上传到广场' }}

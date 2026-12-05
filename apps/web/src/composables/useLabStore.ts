@@ -648,13 +648,13 @@ export function useLabStore() {
     await storage.saveBox(box)
   }
 
-  function snapshotWorkspace(title: string, note: string, asCopy = false): SavedRotationPlan {
+  function snapshotWorkspace(title: string, note: string): SavedRotationPlan {
     const newId = () => {
       const suffix = crypto.getRandomValues(new Uint32Array(2)).join('-')
       return `plan_${Date.now()}_${suffix}`
     }
     return {
-      id: (!asCopy && activePlanId.value) || newId(),
+      id: activePlanId.value || newId(),
       title: title.trim() || '未命名排轴方案',
       note: note.trim(),
       enemyId: enemyId.value,
@@ -667,9 +667,9 @@ export function useLabStore() {
     }
   }
 
-  async function saveCurrentPlan(title: string, note = '', asCopy = false) {
+  async function saveCurrentPlan(title: string, note = '') {
     const version = workspaceVersion
-    const plan = snapshotWorkspace(title, note, asCopy)
+    const plan = snapshotWorkspace(title, note)
     await storage.savePlan(plan)
     savedPlans.value = await storage.loadPlans()
     if (workspaceVersion === version) {

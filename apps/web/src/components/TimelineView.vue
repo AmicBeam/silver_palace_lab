@@ -5,13 +5,18 @@ import {
   CHARACTER_MAP,
   ELEMENT_ICON_MAP,
   getAllowedForegroundActionsAtTick,
+  getChargeDurationTicks,
 } from '@sp-lab/engine'
-import type { ActiveBuffInfo, ElementType, TimelineBuffSpan } from '@sp-lab/engine'
+import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 
 const store = useLabStore()
+
+function chargeTicks(event: TimelineEventResult) {
+  return getChargeDurationTicks(ACTION_MAP.get(event.actionId), event.durationTicks)
+}
 
 function weaponGauges(charId: string, slot: number) {
   const resource = CHARACTER_MAP.get(charId)?.weaponResource
@@ -645,7 +650,7 @@ function openStrategyModal() {
                 🔒 处决锁条中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（处决期间眩晕条暂停计时）
               </template>
               <template v-else-if="store.cursorHud.value.enemyStunRecovering">
-                回韧中 · 敌人仍处于虚弱
+                回韧中 · 剩余 {{ store.cursorHud.value.enemyStunRecoveryRemainSec.toFixed(1) }}s · 敌人仍处于虚弱
               </template>
               <template v-else-if="store.cursorHud.value.enemyStunned">
                 ⚡ 晕眩中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s
@@ -906,17 +911,21 @@ function openStrategyModal() {
                       selected: store.selectedStepId.value === ev.stepId,
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
+                      'charge-action': chargeTicks(ev) > 0,
                     },
                   ]"
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.startTick) * pxPerTick}px`,
                     top: '36px',
                     width: `${Math.max(34, ev.durationTicks * pxPerTick - 2)}px`,
+                    '--charge-width': `${(chargeTicks(ev) / ev.durationTicks) * 100}%`,
                   }"
-                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s) · 伤害 ${ev.damage.toLocaleString()} · 左键选中/拖拽，右键插入`"
+                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · 伤害 ${ev.damage.toLocaleString()}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.startTick)"
                   @click.stop
                 >
+                  <span v-if="ACTION_MAP.get(ev.actionId)?.cinematicPauseSec" class="cinematic-mask"
+                    title="开场演出时停 · 演出结束后继续计时" />
                   <img
                     v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
                     :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
@@ -989,7 +998,7 @@ function openStrategyModal() {
           </div>
         </div>
 
-        <!-- Warnings & Saved Plans -->
+        <!-- Warnings -->
         <div v-if="store.timelineResult.value.warnings.length" class="warn-box">
           <strong>排轴校验提醒（{{ store.timelineResult.value.warnings.length }}）</strong>
           <ul>
@@ -999,21 +1008,6 @@ function openStrategyModal() {
           </ul>
         </div>
 
-        <div v-if="store.savedPlans.value.length" class="saved-box">
-          <div class="muted" style="font-weight: 600; margin-bottom: 6px">本地已保存方案（IndexedDB）</div>
-          <div class="saved-list">
-            <div v-for="p in store.savedPlans.value" :key="p.id" class="saved-item">
-              <div>
-                <strong>{{ p.title }}</strong>
-                <span class="muted"> · {{ p.dps.toLocaleString() }} DPS · {{ p.steps.length }} 步</span>
-              </div>
-              <div style="display: flex; gap: 6px">
-                <button type="button" class="btn btn-sm" @click="store.loadSavedPlan(p)">载入</button>
-                <button type="button" class="btn btn-sm btn-danger" @click="store.deleteSavedPlan(p.id)">删</button>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- Right Column: Action Inspector (Real-time 4-layer breakdown + Active Buffs eaten by clicked action!) -->
@@ -1758,6 +1752,32 @@ function openStrategyModal() {
 .action-bar.stunnedHit {
   box-shadow: 0 0 0 2px var(--gold);
 }
+.charge-action::after {
+  position: absolute;
+  inset: 0 auto 0 var(--charge-width);
+  width: 2px;
+  background: #fff1b8;
+  content: '';
+  pointer-events: none;
+}
+.charge-action::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--charge-width);
+  border-block: 3px solid #facc65;
+  border-left: 3px solid #facc65;
+  border-radius: 7px 0 0 7px;
+  background: repeating-linear-gradient(135deg, transparent 0 5px, #11182738 5px 8px);
+  content: '';
+  pointer-events: none;
+}
+.cinematic-mask {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7px;
+  background: repeating-linear-gradient(135deg, #242037 0 3px, #f4d8ff 3px 5px);
+  z-index: 1;
+}
 .bar-skill-icon {
   width: 22px;
   height: 22px;
@@ -2065,25 +2085,6 @@ function openStrategyModal() {
 .warn-box ul {
   margin: 6px 0 0 18px;
   padding: 0;
-}
-.saved-box {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
-}
-.saved-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.saved-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  font-size: 12px;
 }
 .inspector-body {
   display: flex;

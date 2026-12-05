@@ -1,6 +1,7 @@
 import { ACTIONS_BY_CHAR, ACTION_MAP, REACTOR_PIP_COST } from './catalog'
 import {
   getAllowedForegroundActionsFromTimeline,
+  getChargeDurationTicks,
   getHudStateAtTick,
   prepareInsertionTick,
   simulateTimeline,
@@ -80,8 +81,9 @@ export function searchTeamRotations(
       const options: MoveOption[] = []
       for (const member of members) {
         const switches = Boolean(last && last.slot !== member.slot)
-        const release = switches && previous?.foregroundReleaseTicks !== undefined && last
-          ? last.startTick + Math.min(previous.foregroundReleaseTicks, last.durationTicks)
+        const charge = last && getChargeDurationTicks(previous, last.durationTicks)
+        const release = switches && last && (charge || previous?.foregroundReleaseTicks !== undefined)
+          ? last.startTick + (charge || Math.min(previous?.foregroundReleaseTicks ?? 0, last.durationTicks))
           : last?.endTick ?? 0
         const start = prepareInsertionTick(steps, config, member.slot, release + wait)
         const hud = getHudStateAtTick(timeline, start)!

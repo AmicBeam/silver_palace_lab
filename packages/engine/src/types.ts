@@ -214,6 +214,8 @@ export interface ActionDef {
   inputKey: string
   ashleyMode?: 'normal' | 'flare'
   weaponResources?: WeaponResourceChange[]
+  chargeTicks?: number
+  cinematicPauseSec?: number
   foregroundReleaseTicks?: number
   comboSource: 'dt_command' | 'heuristic'
   iconUrl: string
@@ -400,6 +402,7 @@ export interface CursorHudState {
   enemyExecutionUsed: boolean
   enemyStunLockEndTick: number
   enemyStunRemainSec: number
+  enemyStunRecoveryRemainSec: number
   /** Estimated direct-hit vulnerability for the active member (100 at neutral). */
   enemyVulnerabilityPct: number
   enemyResonance: Record<ElementType, number>

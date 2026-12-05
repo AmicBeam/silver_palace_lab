@@ -40,9 +40,9 @@ const guides: Record<string, CharacterComboGuide[]> = {
   '1004': [
     {
       name: '双 E 接派生重击',
-      condition: '至少 2 发专属弹药',
-      description: '两次 E 各消耗 1 发。第二次 E 后可长按左键接重击，用重击的可切人时机转交前台。',
-      steps: [['E', '霰弹起手'], ['E', '霰弹派生'], ['长按左键', '派生重击']],
+      condition: '至少 4 发备用弹药',
+      description: '两次 E 各消耗 1 发。再按 Shift 或右键接侧闪派生，消耗 1 发。',
+      steps: [['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '派生重击']],
     },
     {
       name: '霰弹派生接侧闪射击',
@@ -53,8 +53,8 @@ const guides: Record<string, CharacterComboGuide[]> = {
     {
       name: '绝技补满后开下一轮',
       condition: '绝技就绪',
-      description: '绝技会补满 6 发。可以续打双 E 接重击，也可用满弹强化重击一次打空。',
-      steps: [['Q', '绝技与补弹'], ['E', '霰弹起手'], ['E', '霰弹派生'], ['长按左键', '派生重击']],
+      description: '绝技会补满 6 发，可以接双 E 和派生重击。',
+      steps: [['Q', '绝技与补弹'], ['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '派生重击']],
     },
     {
       name: '空仓普攻转头槌',
@@ -186,9 +186,15 @@ const guides: Record<string, CharacterComboGuide[]> = {
   ],
   '1504': [
     {
-      name: 'E 派生接 Q',
-      condition: '长按 E 需 6 片花瓣，接 Q 还需绝技就绪',
-      description: '长按 E 消耗花瓣并产生燃烧能量，赶在能量衰减前接强化射击。绝技就绪时可接 Q；视频也展示了先切队友再切回开 Q。',
+      name: 'E 接强化射击',
+      condition: '至少 6 片花瓣',
+      description: '长按 E 转化花瓣，趁燃烧能量未耗尽接强化射击。开火后可切给队友。',
+      steps: [['长按 E', '消耗花瓣'], ['长按左键', '强化射击']],
+    },
+    {
+      name: '强化射击后接绝技',
+      condition: '绝技就绪',
+      description: '强化射击后可以直接开 Q，也可以先切队友，再切回施放。',
       steps: [['长按 E', '消耗花瓣'], ['长按左键', '强化射击'], ['Q', '绝技']],
     },
     {

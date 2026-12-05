@@ -85,7 +85,8 @@ const publicCards = computed(() => publicRotations.value.map((item) => toCard(it
 const sourceCards = computed(() => {
   if (activeSource.value === 'local') return localCards.value
   if (activeSource.value === 'plaza') return publicCards.value
-  return [...publicCards.value, ...localCards.value]
+  const ownPublicIds = new Set(localPlans.value.map((item) => store.getPlanPublication(item.id)?.id))
+  return [...publicCards.value.filter((item) => !ownPublicIds.has(item.id)), ...localCards.value]
 })
 const items = computed(() => filterAndSortPlazaItems(sourceCards.value, {
   charIds: selectedCharIds.value,

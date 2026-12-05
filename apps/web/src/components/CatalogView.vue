@@ -195,7 +195,7 @@ async function setOverride(actionId: string, secStr: string) {
           </select>
         </label>
         <span class="muted">
-          口径：按战斗计时器实际流逝时间记时长（无 0 秒遮罩）。可直接修改「实测覆写(s)」即时生效并本地缓存。
+          以战斗计时为准。绝技开场演出的时停另作标记，可按实测调整动作时长。
         </span>
       </div>
       <div style="overflow-x: auto">

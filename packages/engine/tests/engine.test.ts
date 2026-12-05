@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import videoReference from '../../../apps/plaza-seeds/burning-video.json'
 import {
+  ACTION_MAP,
   ACTIONS_BY_CHAR,
   CATALYSTS,
   GEAR_MAP,
@@ -18,6 +19,7 @@ import {
   computeDefenseRatio,
   computeTeamInvestmentCost,
   computeTeamStats,
+  compactRotationSteps,
   createDefaultFormulaConfig,
   createDefaultMemberBuild,
   createDefaultTeam,
@@ -25,6 +27,7 @@ import {
   createZeroElemMap,
   evaluateTeamStrategies,
   getAllowedForegroundActionsAtTick,
+  getChargeDurationTicks,
   getCharacterComboGuides,
   getDefaultEnemy,
   getEffectiveDurationTicks,
@@ -627,6 +630,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getHudStateAtTick(result, stunEnd + 5)).toMatchObject({
       enemyStunned: true,
       enemyStunRecovering: true,
+      enemyStunRecoveryRemainSec: 0.5,
       enemyExecutionAvailable: false,
       enemyStun: Math.round(enemy.maxStun / 2),
     })
@@ -634,6 +638,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getHudStateAtTick(result, stunEnd + 10)).toMatchObject({
       enemyStunned: false,
       enemyStunRemainSec: 0,
+      enemyStunRecoveryRemainSec: 0,
       enemyVulnerabilityPct: 100,
     })
     const building = simulateTimeline(team, [{ id: 'hit', slot: 0, actionId: breaker.id, startTick: 0 }], {
@@ -641,6 +646,33 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }, config)
     expect(getHudStateAtTick(building, 0)?.enemyVulnerabilityPct).toBeGreaterThan(100)
     expect(getHudStateAtTick(building, 0)?.enemyStunned).toBe(false)
+  })
+
+  it.each([
+    ['1004_10044001_SelfSkill', 6, 114],
+    ['1004_10044004_ChargeAttack', 7, 96],
+    ['1004_10042001_full_ChargeAttack', 8, 416],
+    ['1004_10042001_ChargeAttack', 7, 179],
+    ['1004_10044002_Ultimate', 7, 412],
+    ['1501_15011121_BasicAttack', 7, 56],
+    ['1501_15013002_Ultimate', 10, 500],
+  ])('counts all baseline hit groups and repeated traces for %s', (id, hitCount, stunGain) => {
+    expect(ACTION_MAP.get(id)).toMatchObject({ hitCount, stunGain })
+  })
+
+  it('can compact a switch after charge release while keeping the original lane clear', () => {
+    const action = ACTION_MAP.get('1501_15012001_ChargeAttack')!
+    const config = createDefaultFormulaConfig()
+    const duration = getEffectiveDurationTicks(action, config)
+    const charge = getChargeDurationTicks(action, duration)
+    const steps = [
+      { id: 'charge', slot: 1, startTick: 10, actionId: action.id },
+      { id: 'switch', slot: 0, startTick: 30, actionId: '1001_10011011_BasicAttack', durationTicksOverride: 2 },
+      { id: 'return', slot: 1, startTick: 40, actionId: action.id },
+    ]
+    expect(action.name.startsWith('蓄力')).toBe(true)
+    expect(charge).toBeGreaterThan(0)
+    expect(compactRotationSteps(steps, config).map((s) => s.startTick)).toEqual([0, charge + 2, duration])
   })
 
   it('finds a legal rotation that matches or beats the simulated reference on the same settings', () => {
@@ -667,7 +699,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       event.activeBuffs.some(({ id }) => id === openingBuff.id))).toBe(true)
     expect(baseline.buffSpans.some(({ id, summary }) => id.startsWith('red_shoes_') && summary.includes('14%'))).toBe(true)
     expect(baseline.buffSpans.map(({ sourceName }) => sourceName)).toEqual(expect.arrayContaining([
-      '血洗礼之谜', '石中流火之谜', '求知欲之谜', '镜中你我之谜', '城市的螺丝', '火与烬', '红舞鞋',
+      '血洗礼之谜', '石中流火之谜', '求知欲之谜', '镜中你我之谜', '火与烬', '红舞鞋',
     ]))
     const openSkill = baseline.events.find(({ actionId }) => actionId === '1504_15042002_ChargeAttack')!
     expect(openSkill.activeBuffs.some(({ sourceName }) => sourceName === '血洗礼之谜')).toBe(false)
@@ -705,6 +737,15 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getAllowedForegroundActionsAtTick(team, shots, enemy, config, 0, 70)
       .find(({ action }) => action.id === shots[0].actionId)?.allowed).toBe(false)
 
+    const alfCombo = simulateTimeline(team, [
+      { id: 'alf-e', slot: 2, actionId: '1004_10044001_SelfSkill', startTick: 0 },
+      { id: 'alf-e2', slot: 2, actionId: '1004_10044004_ChargeAttack', startTick: 10 },
+      { id: 'alf-heavy', slot: 2, actionId: '1004_10042001_ChargeAttack', startTick: 22 },
+    ], enemy, config)
+    expect(alfCombo.warnings).toEqual([])
+    expect(Math.floor(getHudStateAtTick(alfCombo, 26)!.slotResource[2])).toBe(4)
+    expect(Math.floor(getHudStateAtTick(alfCombo, 27)!.slotResource[2])).toBe(3)
+
     const timeline = simulateTimeline(team, [
       { id: 'alf-e', slot: 2, actionId: '1004_10044001_SelfSkill', startTick: 0 },
       { id: 'alf-e2', slot: 2, actionId: '1004_10044004_ChargeAttack', startTick: 10 },
@@ -723,8 +764,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('lists character-specific inputs and counts limited and standard character costs separately', () => {
     expect(CHARACTERS.every((character) => getCharacterComboGuides(character.id).length > 0)).toBe(true)
-    expect(getCharacterComboGuides('1004')[0].steps.map(([input]) => input)).toEqual(['E', 'E', '长按左键'])
-    expect(getCharacterComboGuides('1504')[0].steps.at(-1)).toEqual(['Q', '绝技'])
+    expect(getCharacterComboGuides('1004')[0].steps.map(([input]) => input)).toEqual(['E', 'E', 'Shift / 右键'])
+    expect(getCharacterComboGuides('1504')[0].steps.at(-1)).toEqual(['长按左键', '强化射击'])
+    expect(getCharacterComboGuides('1504')[1].steps.at(-1)).toEqual(['Q', '绝技'])
 
     const team = ['1501', '1504', '1502', '1503'].map((id, slot) => ({
       ...createDefaultMemberBuild(slot, id), constellation: 0, motiveId: null,

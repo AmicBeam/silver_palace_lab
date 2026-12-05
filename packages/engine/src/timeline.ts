@@ -82,6 +82,10 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
   return Math.max(2, action.durationTicks + hitstopTicks)
 }
 
+export function getChargeDurationTicks(action: ActionDef | undefined, durationTicks: number): number {
+  return Math.min(action?.chargeTicks ?? 0, Math.max(0, durationTicks - 1))
+}
+
 function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): number {
   let category: keyof TeamMemberBuild['skillLevels'] = 'basic'
   if (action.skillType === 'SelfSkill') category = 'skill'
@@ -571,6 +575,7 @@ export function simulateTimeline(
       enemyExecutionUsed: executedInCurrentStun,
       enemyStunLockEndTick: stunLockEndTick,
       enemyStunRemainSec: Number((remainTicks / 10).toFixed(1)),
+      enemyStunRecoveryRemainSec: isRecovering ? (enemyStunRecoveryEndTick - tick) / 10 : 0,
       enemyVulnerabilityPct: 100 * (1 + fullVulnerability * (isStunned ? 1 : enemyStun / enemy.maxStun)),
       enemyResonance: { ...enemyResonance },
       enemyResonanceThreshold: enemy.resonanceThreshold,
@@ -928,6 +933,7 @@ export function getHudStateAtTick(result: TimelineResult, tick: number): CursorH
     enemyStunRecovering: isRecovering,
     enemyExecutionAvailable: isStunned && !isRecovering && !best.enemyExecutionUsed,
     enemyStunRemainSec: remainTicks / 10,
+    enemyStunRecoveryRemainSec: isRecovering ? (best.enemyStunRecoveryEndTick - cursorTick) / 10 : 0,
     enemyVulnerabilityPct: stunExpired ? 100 : best.enemyVulnerabilityPct,
     slotResource: advanceWeaponResource(best.slotResource, best.slotResourceRates.primary, best.slotResourceMax, elapsed),
     slotSecondaryResource: advanceWeaponResource(best.slotSecondaryResource, best.slotResourceRates.secondary, best.slotSecondaryResourceMax, elapsed),
@@ -1157,6 +1163,10 @@ function isAtomicForegroundLock(action?: ActionDef | null): boolean {
   return Boolean(action && (action.skillType === 'Ultimate' || action.skillType === 'Execution'))
 }
 
+function getForegroundLockTicks(action: ActionDef | undefined, durationTicks: number): number {
+  return isAtomicForegroundLock(action) ? durationTicks : getChargeDurationTicks(action, durationTicks)
+}
+
 /**
  * Snap insertion tick out of any same-slot action or active atomic Ultimate/Execution lock
  * (adapted from NTE prepareInsertionTick, excluding NTE-only 0s time-stop / ring-entry).
@@ -1175,9 +1185,8 @@ export function prepareInsertionTick(
       const act = ACTION_MAP.get(s.actionId)
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
       const start = Math.max(0, Math.round(s.startTick))
-      const end = start + dur
-      const blocks = s.slot === slot || isAtomicForegroundLock(act)
-      if (blocks && start < tick && tick < end) {
+      const end = start + (s.slot === slot ? dur : getForegroundLockTicks(act, dur))
+      if (start < tick && tick < end) {
         tick = end
         pushed = true
       }
@@ -1248,8 +1257,9 @@ export function normalizeRotationSteps(
       slotBlockingEnd.set(step.slot, end)
       prevSlot = step.slot
       prevStartTick = start
-      if (isAtomicForegroundLock(act)) {
-        foregroundLocks.push(end)
+      const lockTicks = getForegroundLockTicks(act, dur)
+      if (lockTicks > 0) {
+        foregroundLocks.push(start + lockTicks)
       }
     }
   }
@@ -1314,12 +1324,17 @@ export function compactRotationSteps(
   formulaConfig: FormulaConfig,
 ): RotationStep[] {
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
+  const slotEnds = new Map<number, number>()
   let tick = 0
-  return sorted.map((step) => {
+  return sorted.map((step, index) => {
     const act = ACTION_MAP.get(step.actionId)
     const dur = act ? getEffectiveDurationTicks(act, formulaConfig, step.durationTicksOverride) : 10
+    tick = Math.max(tick, slotEnds.get(step.slot) ?? 0)
     const next = { ...step, startTick: tick }
-    tick += dur
+    slotEnds.set(step.slot, tick + dur)
+    const charge = getChargeDurationTicks(act, dur)
+    const switches = sorted[index + 1]?.slot !== step.slot
+    tick += charge && switches ? charge + MIN_FOREGROUND_SWITCH_GAP_TICKS : dur
     return next
   })
 }
