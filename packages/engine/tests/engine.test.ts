@@ -758,6 +758,19 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(baseline.dps).toBe(videoReference.dps)
     expect(baseline.warnings).toEqual([])
     expect(baseline.stunCount).toBe(1)
+    const alfCharges = baseline.events.filter(({ actionId }) => actionId === '1004_10042001_full_ChargeAttack')
+    expect(alfCharges).toHaveLength(2)
+    const ammoClearTick = ACTION_MAP.get(alfCharges[0].actionId)!.weaponResources!
+      .find(({ track, set }) => track === 'primary' && set === 0)!.tick!
+    for (const charge of alfCharges) {
+      expect(charge.stunAfter).toBeGreaterThan(charge.stunBefore)
+      expect(getHudStateAtTick(baseline, charge.startTick + ammoClearTick)?.slotResource[charge.slot]).toBe(0)
+    }
+    const rosyUlt = baseline.events.find(({ actionId }) => actionId === '1504_15041005_Ultimate')!
+    expect(rosyUlt.startTick).toBeGreaterThanOrEqual(alfCharges[0].startTick + ammoClearTick)
+    expect(rosyUlt.startTick).toBeLessThan(alfCharges[0].endTick)
+    const ashleyEntrance = baseline.events.find(({ characterId }) => characterId === '1501')!
+    expect(ashleyEntrance.startTick).toBeGreaterThanOrEqual(alfCharges[1].endTick)
     const openingBuff = baseline.buffSpans.find(({ id }) => id === 'rosy_floral_rhythm_crit')!
     const openingShot = baseline.events.find(({ actionId }) => actionId === '1504_15044002_SelfSkill')!
     expect(openingBuff.startTick).toBe(openingShot.endTick)
@@ -833,7 +846,10 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('lists character-specific inputs and counts limited and standard character costs separately', () => {
     expect(CHARACTERS.every((character) => getCharacterComboGuides(character.id).length > 0)).toBe(true)
-    expect(getCharacterComboGuides('1004')[0].steps.map(([input]) => input)).toEqual(['E', 'E', 'Shift / 右键'])
+    expect(getCharacterComboGuides('1004')[0]).toMatchObject({
+      name: 'EE 派生重击',
+      steps: [['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '派生射击'], ['长按左键', '蓄力重击']],
+    })
     expect(getCharacterComboGuides('1504')[0].steps.at(-1)).toEqual(['长按左键', '强化射击'])
     expect(getCharacterComboGuides('1504')[1].steps.at(-1)).toEqual(['Q', '绝技'])
 

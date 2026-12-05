@@ -26,6 +26,13 @@ const detective: CharacterComboGuide[] = [
   },
 ]
 
+const alfEeFinisher: CharacterComboGuide['steps'] = [
+  ['E', '霰弹起手'],
+  ['E', '霰弹派生'],
+  ['Shift / 右键', '派生射击'],
+  ['长按左键', '蓄力重击'],
+]
+
 const guides: Record<string, CharacterComboGuide[]> = {
   '1001': detective,
   '1002': detective,
@@ -39,22 +46,16 @@ const guides: Record<string, CharacterComboGuide[]> = {
   ],
   '1004': [
     {
-      name: '双 E 接派生重击',
+      name: 'EE 派生重击',
       condition: '至少 4 发备用弹药',
-      description: '两次 E 各消耗 1 发。再按 Shift 或右键接侧闪派生，消耗 1 发。',
-      steps: [['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '派生重击']],
-    },
-    {
-      name: '霰弹派生接侧闪射击',
-      condition: '还留有弹药，且在派生窗口内',
-      description: '霰弹普攻第三段、E 或派生重击后，解包指令都允许用 Shift 或右键进入侧闪派生射击。',
-      steps: [['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '侧闪派生射击']],
+      description: '两次 E 和派生射击各消耗 1 发。接长按左键蓄力清空剩余弹药，出手后可以切人。',
+      steps: alfEeFinisher,
     },
     {
       name: '绝技补满后开下一轮',
       condition: '绝技就绪',
-      description: '绝技会补满 6 发，可以接双 E 和派生重击。',
-      steps: [['Q', '绝技与补弹'], ['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '派生重击']],
+      description: '绝技补满 6 发，喷火结束后接 EE 派生重击。',
+      steps: [['Q', '绝技与补弹'], ...alfEeFinisher],
     },
     {
       name: '空仓普攻转头槌',
