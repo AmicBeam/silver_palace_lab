@@ -643,7 +643,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getHudStateAtTick(building, 0)?.enemyStunned).toBe(false)
   })
 
-  it('finds a legal rotation that meets the video benchmark with the same team, equipment, enemy and time', () => {
+  it('finds a legal rotation that matches or beats the simulated reference on the same settings', () => {
     const team = videoReference.team as TeamMemberBuild[]
     for (const member of team) {
       expect(member.level).toBe(60)

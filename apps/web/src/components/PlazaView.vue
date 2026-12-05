@@ -106,7 +106,8 @@ const detailPresentation = computed(() => {
   const enemy = ENEMY_MAP.get(item.enemyId) ?? getDefaultEnemy()
   const sim = simulateTimeline(item.team, item.steps, enemy, store.formulaConfig.value, Math.round(item.totalSeconds * 10))
   const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
-  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps) }
+  const firstStun = sim.snapshots.find((state) => state.enemyStunStartTick >= 0)
+  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps), firstStun }
 })
 
 let plazaRequest = 0
@@ -466,6 +467,18 @@ onMounted(loadPlaza)
           <button type="button" class="btn btn-sm" aria-label="关闭详情" autofocus @click="detailDialog?.close()">关闭</button>
         </header>
         <p v-if="selected.description" class="detail-description">{{ selected.description }}</p>
+        <section v-if="selected.videoTiming" class="video-timing" aria-label="录像与模拟时间">
+          <strong>录像战斗计时</strong>
+          <div v-for="(cycle, index) in selected.videoTiming.stunCycles" :key="cycle.startSec">
+            第 {{ index + 1 }} 次晕眩约 {{ cycle.startSec }} 秒 · 易伤 {{ cycle.vulnerability }} ·
+            <template v-if="cycle.recoveryComplete">约 {{ cycle.lastObservedSec }} 秒回韧结束</template>
+            <template v-else>约 {{ cycle.lastObservedSec }} 秒仍在回韧，随后首领血条消失</template>
+          </div>
+          <div v-if="detailPresentation?.firstStun" class="muted">
+            本轴模拟首次晕眩 {{ (detailPresentation.firstStun.enemyStunStartTick / 10).toFixed(1) }} 秒 ·
+            首轮回韧结束 {{ (detailPresentation.firstStun.enemyStunRecoveryEndTick / 10).toFixed(1) }} 秒
+          </div>
+        </section>
         <dl class="detail-stats">
           <div><dt>期望 DPS</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
           <div><dt>总伤害</dt><dd>{{ selected.totalDamage.toLocaleString() }}</dd></div>
@@ -865,6 +878,15 @@ onMounted(loadPlaza)
 }
 .detail-description {
   margin: 12px 0 0;
+}
+.video-timing {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 12px;
 }
 .detail-stats {
   display: grid;

@@ -40,6 +40,9 @@ export interface PlazaRotationItem {
   isCuratedSeed?: boolean
   isOwner?: boolean
   sourcePlanId?: string
+  videoTiming?: {
+    stunCycles: Array<{ startSec: number; lastObservedSec: number; recoveryComplete: boolean; vulnerability: string }>
+  }
 }
 
 export interface PublishPlazaPayload {

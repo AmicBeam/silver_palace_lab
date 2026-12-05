@@ -1,12 +1,12 @@
 {
   "id": "seed_cbt2_burning_video",
   "title": "二测燃烧队 v2.75 · 视频参考轴",
-  "description": "按片头字幕首推配装。雾宁用莫戈街惨案与火与烬，厄什栗用灰姑娘与火与烬，阿芙用怒海白影与城市的螺丝，红蔷薇用红舞鞋与比银河更早的光。动机按字幕，角色与装备均按 Lv.60，行装为五星，启示按研读 3/3/3。红蔷薇用暴伤附记补足字幕的 150% 套装门槛。以强化射击开全队暴伤，按视频手法延伸至首轮回韧结束。",
+  "description": "手法模拟参考。录像按战斗倒计时约 38 秒、94 秒两次进入晕眩。当前模拟约 108.4 秒首次晕眩、119.4 秒结束首轮回韧。配装按片头字幕首推，角色、动机、行装和启示均为 Lv.60，行装五星，启示研读 3/3/3，红蔷薇用暴伤附记达成套装门槛。",
   "authorName": "视频手法整理",
   "tags": [
     "燃烧队",
     "二分法测试",
-    "视频参考"
+    "手法模拟"
   ],
   "enemyId": "boss_cinderella_9001",
   "enemyName": "“灰姑娘”车厢中心（凝结弱点）",
@@ -693,5 +693,21 @@
   "likeCount": 0,
   "importCount": 0,
   "publishedAt": "2026-12-06T02:00:00+08:00",
-  "isCuratedSeed": true
+  "isCuratedSeed": true,
+  "videoTiming": {
+    "stunCycles": [
+      {
+        "startSec": 38,
+        "lastObservedSec": 50.5,
+        "recoveryComplete": true,
+        "vulnerability": "139%–141%"
+      },
+      {
+        "startSec": 94,
+        "lastObservedSec": 106.6,
+        "recoveryComplete": false,
+        "vulnerability": "150%"
+      }
+    ]
+  }
 }

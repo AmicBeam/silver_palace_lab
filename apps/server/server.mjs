@@ -174,6 +174,7 @@ function rowToDto(row, ownerHash = null) {
     isCuratedSeed: row.id.startsWith('seed_'),
     isOwner,
     ...(isOwner ? { sourcePlanId: row.source_plan_id } : {}),
+    ...(row.id === burningVideo.id ? { videoTiming: burningVideo.videoTiming } : {}),
   }
 }
 
