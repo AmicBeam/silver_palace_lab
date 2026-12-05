@@ -56,7 +56,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_plaza_gold ON plaza_rotations(gold_cost);
 `)
 
-function insertPlazaRotation(body, id, publishedAt) {
+function insertPlazaRotation(body, id, publishedAt, refreshSeed = false) {
   const dedupeSource = JSON.stringify({
     enemyId: body.enemyId,
     team: body.team.map((m) => ({
@@ -79,7 +79,14 @@ function insertPlazaRotation(body, id, publishedAt) {
       resonance_damage, stun_window_damage, total_seconds, stun_count,
       resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
-    ON CONFLICT DO NOTHING
+    ${refreshSeed ? `ON CONFLICT(id) DO UPDATE SET
+      title = excluded.title, description = excluded.description,
+      team_json = excluded.team_json, steps_json = excluded.steps_json,
+      dps = excluded.dps, total_damage = excluded.total_damage, direct_damage = excluded.direct_damage,
+      resonance_damage = excluded.resonance_damage, stun_window_damage = excluded.stun_window_damage,
+      total_seconds = excluded.total_seconds, stun_count = excluded.stun_count,
+      resonance_count = excluded.resonance_count, slot_share_json = excluded.slot_share_json`
+      : 'ON CONFLICT DO NOTHING'}
   `)
   const { changes } = stmt.run(
     id,
@@ -112,7 +119,7 @@ function insertPlazaRotation(body, id, publishedAt) {
 }
 
 const burningVideo = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/burning-video.json', import.meta.url), 'utf8'))
-insertPlazaRotation(burningVideo, burningVideo.id, burningVideo.publishedAt)
+insertPlazaRotation(burningVideo, burningVideo.id, burningVideo.publishedAt, true)
 
 function rowToDto(row) {
   return {

@@ -45,8 +45,8 @@
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "ammo_energy",
-      "name": "子弹 / 重力势能",
-      "max": 100,
+      "name": "重力势能",
+      "max": 20,
       "initial": 0,
       "regenPerSec": 0,
       "secondaryName": "子弹",
@@ -132,8 +132,8 @@
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "ammo_energy",
-      "name": "子弹 / 重力势能",
-      "max": 100,
+      "name": "重力势能",
+      "max": 20,
       "initial": 0,
       "regenPerSec": 0,
       "secondaryName": "子弹",
@@ -305,7 +305,7 @@
       "name": "专属弹药",
       "max": 6,
       "initial": 6,
-      "regenPerSec": 0
+      "regenPerSec": 0.2
     },
     "constellations": [
       {
@@ -894,6 +894,7 @@
     "ultMax": 130,
     "ultReactorRefund": 5,
     "normalReactorRefund": 0,
+    "banner": "limited",
     "weaponResource": {
       "mode": "decay_timer",
       "name": "淬火状态",
@@ -902,7 +903,12 @@
       "regenPerSec": -1.0,
       "secondaryName": "机枪热量",
       "secondaryMax": 120,
-      "secondaryInitial": 120
+      "secondaryInitial": 0,
+      "auxiliaryName": "机枪弹药",
+      "auxiliaryMax": 80,
+      "auxiliaryInitial": 80,
+      "auxiliaryRegenPerSec": 1,
+      "auxiliaryBackstageRegenPerSec": 4
     },
     "constellations": [
       {
@@ -981,6 +987,7 @@
     "ultMax": 100,
     "ultReactorRefund": 0,
     "normalReactorRefund": 0,
+    "banner": "standard",
     "weaponResource": {
       "mode": "hit_clock_shield",
       "name": "战意",
@@ -1065,6 +1072,7 @@
     "ultMax": 130,
     "ultReactorRefund": 0,
     "normalReactorRefund": 0,
+    "banner": "standard",
     "weaponResource": {
       "mode": "dual_clock_state",
       "name": "怒意",
@@ -1149,6 +1157,7 @@
     "ultMax": 100,
     "ultReactorRefund": 0,
     "normalReactorRefund": 0,
+    "banner": "limited",
     "weaponResource": {
       "mode": "decay_count",
       "name": "玫瑰花瓣",
@@ -1157,7 +1166,8 @@
       "regenPerSec": 0,
       "secondaryName": "燃烧能量",
       "secondaryMax": 8,
-      "secondaryInitial": 0
+      "secondaryInitial": 0,
+      "secondaryRegenPerSec": -1
     },
     "constellations": [
       {
@@ -1236,6 +1246,7 @@
     "ultMax": 100,
     "ultReactorRefund": 5,
     "normalReactorRefund": 0,
+    "banner": "standard",
     "weaponResource": {
       "mode": "fast_clock",
       "name": "甜度",

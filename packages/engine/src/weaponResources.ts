@@ -1,0 +1,91 @@
+import { CHARACTER_MAP } from './catalog'
+import { clamp } from './fixed'
+import type { ActionDef, TeamMemberBuild, WeaponResourceChange, WeaponResourceTrack } from './types'
+
+const tracks = ['primary', 'secondary', 'auxiliary'] as const
+
+export function weaponResourceWarning(
+  action: ActionDef,
+  values: Record<WeaponResourceTrack, number>,
+): string | undefined {
+  const isQuenched = values.primary > 1e-8
+  if (action.ashleyMode === 'flare' && !isQuenched) return '需处于淬火状态'
+  if (action.ashleyMode === 'normal' && isQuenched) return '淬火状态下须使用对应动作'
+
+  const definition = CHARACTER_MAP.get(action.characterId)?.weaponResource
+  const names = { primary: definition?.name, secondary: definition?.secondaryName, auxiliary: definition?.auxiliaryName }
+  for (const { track, min, max } of action.weaponResources ?? []) {
+    const value = values[track]
+    const current = track === 'primary' && definition?.mode === 'ammo' ? Math.floor(value + 1e-8) : value
+    const name = names[track] ?? '武器资源'
+    if (min !== undefined && current + 1e-8 < min) return `${name}不足（${Number(current.toFixed(1))}/${min}）`
+    if (max !== undefined && current > max + 1e-8) return `需${name}降至 ${max}`
+  }
+}
+
+export function createWeaponResources(team: TeamMemberBuild[]) {
+  const values = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
+  const maxima = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
+  const rates = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
+  const auxiliaryForeground = [0, 0, 0, 0]
+  const auxiliaryBackstage = [0, 0, 0, 0]
+  for (const member of team) {
+    const resource = CHARACTER_MAP.get(member.characterId ?? '')?.weaponResource
+    if (!resource || member.slot < 0 || member.slot > 3) continue
+    const { slot } = member
+    values.primary[slot] = resource.initial
+    values.secondary[slot] = resource.secondaryInitial ?? 0
+    values.auxiliary[slot] = resource.auxiliaryInitial ?? 0
+    maxima.primary[slot] = resource.max
+    maxima.secondary[slot] = resource.secondaryMax ?? 0
+    maxima.auxiliary[slot] = resource.auxiliaryMax ?? 0
+    rates.primary[slot] = resource.regenPerSec
+    rates.secondary[slot] = resource.secondaryRegenPerSec ?? 0
+    auxiliaryForeground[slot] = resource.auxiliaryRegenPerSec ?? 0
+    auxiliaryBackstage[slot] = resource.auxiliaryBackstageRegenPerSec ?? auxiliaryForeground[slot]
+    if (member.characterId === '1501' && member.constellation >= 3) values.secondary[slot] = maxima.secondary[slot]
+  }
+
+  let tick = 0
+  const pending: { tick: number; slot: number; change: WeaponResourceChange }[] = []
+
+  function advance(toTick: number) {
+    const elapsed = (toTick - tick) / 10
+    if (elapsed <= 0) return
+    for (const track of tracks) {
+      values[track] = advanceWeaponResource(values[track], rates[track], maxima[track], elapsed)
+    }
+    tick = toTick
+  }
+
+  function advanceThrough(toTick: number, snapshot?: (tick: number) => void) {
+    while (pending.length && pending[0].tick <= toTick) {
+      const next = pending.shift()!
+      advance(next.tick)
+      const { track, delta = 0, set } = next.change
+      values[track][next.slot] = clamp(set ?? values[track][next.slot] + delta, 0, maxima[track][next.slot])
+      snapshot?.(next.tick)
+    }
+    advance(toTick)
+  }
+
+  function apply(action: ActionDef, slot: number, start: number, duration: number) {
+    for (const change of action.weaponResources ?? []) {
+      if (change.delta === undefined && change.set === undefined) continue
+      pending.push({ tick: start + Math.min(duration, change.tick ?? 0), slot, change })
+    }
+    pending.sort((a, b) => a.tick - b.tick)
+    advanceThrough(start)
+  }
+
+  function setActiveSlot(activeSlot: number) {
+    rates.auxiliary = auxiliaryBackstage.map((rate, slot) => slot === activeSlot ? auxiliaryForeground[slot] : rate)
+  }
+
+  setActiveSlot(team.find((member) => member.characterId)?.slot ?? 0)
+  return { values, maxima, rates, apply, advanceThrough, setActiveSlot }
+}
+
+export function advanceWeaponResource(values: number[], rates: number[], maxima: number[], elapsed: number): number[] {
+  return values.map((value, slot) => clamp(value + rates[slot] * elapsed, 0, maxima[slot]))
+}

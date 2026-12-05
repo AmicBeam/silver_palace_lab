@@ -1,7 +1,7 @@
 {
   "id": "seed_cbt2_burning_video",
   "title": "二测燃烧队 v2.75 · 视频参考轴",
-  "description": "根据投稿手法整理：红蔷薇强化脱手，阿芙双 E 接派生重击，厄什栗扫射接绝技、强化重击和处决，雾宁补反应釜。配装为实验室预设，动作时点为模拟估算。",
+  "description": "按视频重新整理至首轮回韧结束。红蔷薇强化脱手，阿芙双 E 接重击，厄什栗扫射、淬火连段接共燃于烬，雾宁接射击和重力势能。配装为实验室预设，破韧前按同一手法补足循环。",
   "authorName": "视频手法整理",
   "tags": [
     "燃烧队",
@@ -173,631 +173,595 @@
       "id": "fire_1",
       "slot": 3,
       "actionId": "1504_15042002_ChargeAttack",
-      "startTick": 0,
-      "matchedRuleLabel": "红蔷薇战技"
+      "startTick": 0
     },
     {
       "id": "fire_2",
       "slot": 3,
-      "actionId": "1504_15042003_SelfSkill",
-      "startTick": 22,
-      "matchedRuleLabel": "红蔷薇强化脱手"
+      "actionId": "1504_15044002_SelfSkill",
+      "startTick": 23
     },
     {
       "id": "fire_3",
       "slot": 2,
       "actionId": "1004_10044001_SelfSkill",
-      "startTick": 46,
-      "matchedRuleLabel": "阿芙战技"
+      "startTick": 47
     },
     {
       "id": "fire_4",
       "slot": 2,
       "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 54,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "startTick": 55
     },
     {
       "id": "fire_5",
       "slot": 2,
       "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 66,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "startTick": 66
     },
     {
       "id": "fire_6",
       "slot": 3,
       "actionId": "1504_15041005_Ultimate",
-      "startTick": 74,
-      "matchedRuleLabel": "切回红蔷薇开绝技"
+      "startTick": 74
     },
     {
       "id": "fire_7",
       "slot": 2,
       "actionId": "1004_10044002_Ultimate",
-      "startTick": 95,
-      "matchedRuleLabel": "切回阿芙开绝技"
+      "startTick": 95
     },
     {
       "id": "fire_8",
       "slot": 2,
       "actionId": "1004_10044001_SelfSkill",
-      "startTick": 116,
-      "matchedRuleLabel": "阿芙战技"
+      "startTick": 116
     },
     {
       "id": "fire_9",
       "slot": 2,
       "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 124,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "startTick": 124
     },
     {
       "id": "fire_10",
       "slot": 2,
       "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 136,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "startTick": 135
     },
     {
       "id": "fire_11",
       "slot": 1,
       "actionId": "1501_15014002_SelfSkill",
-      "startTick": 144,
-      "matchedRuleLabel": "厄什栗机枪扫射"
+      "startTick": 143
     },
     {
       "id": "fire_12",
       "slot": 1,
       "actionId": "1501_15013001_Ultimate",
-      "startTick": 170,
-      "matchedRuleLabel": "扫射后进入淬火"
+      "startTick": 174
     },
     {
       "id": "fire_13",
       "slot": 1,
       "actionId": "1501_15014102_ChargeAttack",
-      "startTick": 194,
-      "matchedRuleLabel": "厄什栗消耗热能打强化重击"
+      "startTick": 194
     },
     {
       "id": "fire_14",
       "slot": 1,
       "actionId": "1501_15011111_BasicAttack",
-      "startTick": 212,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "startTick": 212
     },
     {
       "id": "fire_15",
       "slot": 1,
       "actionId": "1501_15011121_BasicAttack",
-      "startTick": 220,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "startTick": 220
     },
     {
       "id": "fire_16",
       "slot": 1,
       "actionId": "1501_15011131_BasicAttack",
-      "startTick": 228,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "startTick": 228
     },
     {
       "id": "fire_17",
       "slot": 1,
       "actionId": "1501_15011141_BasicAttack",
-      "startTick": 240,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "startTick": 240
     },
     {
       "id": "fire_18",
       "slot": 1,
       "actionId": "1501_15014102_ChargeAttack",
-      "startTick": 256,
-      "matchedRuleLabel": "厄什栗消耗热能打强化重击"
+      "startTick": 256
     },
     {
       "id": "fire_19",
       "slot": 1,
       "actionId": "1501_15011111_BasicAttack",
-      "startTick": 274,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "startTick": 274
     },
     {
       "id": "fire_20",
       "slot": 1,
       "actionId": "1501_15011121_BasicAttack",
-      "startTick": 282,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "startTick": 282
     },
     {
       "id": "fire_21",
-      "slot": 0,
-      "actionId": "1001_10014001_SelfSkill",
-      "startTick": 290,
-      "matchedRuleLabel": "侦探战技补反应釜"
+      "slot": 1,
+      "actionId": "1501_15013002_Ultimate",
+      "startTick": 290
     },
     {
       "id": "fire_22",
       "slot": 0,
-      "actionId": "1001_10011011_BasicAttack",
-      "startTick": 314,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "actionId": "1001_10011051_BasicAttack",
+      "startTick": 330
     },
     {
       "id": "fire_23",
       "slot": 0,
-      "actionId": "1001_10011021_BasicAttack",
-      "startTick": 319,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "actionId": "1001_10011061_SelfSkill",
+      "startTick": 338
     },
     {
       "id": "fire_24",
       "slot": 0,
-      "actionId": "1001_10011031_BasicAttack",
-      "startTick": 326,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 346
     },
     {
       "id": "fire_25",
       "slot": 0,
-      "actionId": "1001_10011041_BasicAttack",
-      "startTick": 333,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 365
     },
     {
       "id": "fire_26",
       "slot": 0,
-      "actionId": "1001_10013001_Ultimate",
-      "startTick": 345,
-      "matchedRuleLabel": "侦探绝技补充资源"
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 376
     },
     {
       "id": "fire_27",
-      "slot": 3,
-      "actionId": "1504_15042101_ChainSkill",
-      "startTick": 365,
-      "matchedRuleLabel": "反应釜够一格时切红蔷薇"
+      "slot": 0,
+      "actionId": "1001_10011021_BasicAttack",
+      "startTick": 381
     },
     {
       "id": "fire_28",
-      "slot": 3,
-      "actionId": "1504_15042002_ChargeAttack",
-      "startTick": 377,
-      "matchedRuleLabel": "红蔷薇战技"
+      "slot": 0,
+      "actionId": "1001_10011031_BasicAttack",
+      "startTick": 388
     },
     {
       "id": "fire_29",
-      "slot": 3,
-      "actionId": "1504_15042003_SelfSkill",
-      "startTick": 399,
-      "matchedRuleLabel": "红蔷薇强化脱手"
+      "slot": 0,
+      "actionId": "1001_10011041_BasicAttack",
+      "startTick": 395
     },
     {
       "id": "fire_30",
-      "slot": 2,
-      "actionId": "1004_10044001_SelfSkill",
-      "startTick": 423,
-      "matchedRuleLabel": "阿芙战技"
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 407
     },
     {
       "id": "fire_31",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 431,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 426
     },
     {
       "id": "fire_32",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 443,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 437
     },
     {
       "id": "fire_33",
-      "slot": 2,
-      "actionId": "1004_10041011_BasicAttack",
-      "startTick": 467,
-      "matchedRuleLabel": "阿芙普攻接头槌"
+      "slot": 0,
+      "actionId": "1001_10011021_BasicAttack",
+      "startTick": 442
     },
     {
       "id": "fire_34",
-      "slot": 2,
-      "actionId": "1004_10041021_BasicAttack",
-      "startTick": 472,
-      "matchedRuleLabel": "阿芙普攻接头槌"
+      "slot": 0,
+      "actionId": "1001_10011031_BasicAttack",
+      "startTick": 449
     },
     {
       "id": "fire_35",
-      "slot": 2,
-      "actionId": "1004_10041031_BasicAttack",
-      "startTick": 480,
-      "matchedRuleLabel": "阿芙普攻接头槌"
+      "slot": 0,
+      "actionId": "1001_10011041_BasicAttack",
+      "startTick": 456
     },
     {
       "id": "fire_36",
-      "slot": 2,
-      "actionId": "1004_10044001_SelfSkill",
-      "startTick": 495,
-      "matchedRuleLabel": "阿芙战技"
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 468
     },
     {
       "id": "fire_37",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 503,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "slot": 0,
+      "actionId": "1001_10013001_Ultimate",
+      "startTick": 487
     },
     {
       "id": "fire_38",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 515,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "slot": 3,
+      "actionId": "1504_15042101_ChainSkill",
+      "startTick": 507
     },
     {
       "id": "fire_39",
-      "slot": 1,
-      "actionId": "1501_15014002_SelfSkill",
-      "startTick": 523,
-      "matchedRuleLabel": "厄什栗机枪扫射"
+      "slot": 3,
+      "actionId": "1504_15042002_ChargeAttack",
+      "startTick": 519
     },
     {
       "id": "fire_40",
-      "slot": 1,
-      "actionId": "1501_15014102_ChargeAttack",
-      "startTick": 549,
-      "matchedRuleLabel": "厄什栗消耗热能打强化重击"
+      "slot": 3,
+      "actionId": "1504_15044002_SelfSkill",
+      "startTick": 542
     },
     {
       "id": "fire_41",
-      "slot": 1,
-      "actionId": "1501_15011011_BasicAttack",
-      "startTick": 567,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 566
     },
     {
       "id": "fire_42",
-      "slot": 1,
-      "actionId": "1501_15011021_BasicAttack",
-      "startTick": 572,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 2,
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 574
     },
     {
       "id": "fire_43",
-      "slot": 1,
-      "actionId": "1501_15011031_BasicAttack",
-      "startTick": 580,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 2,
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 585
     },
     {
       "id": "fire_44",
-      "slot": 1,
-      "actionId": "1501_15011041_BasicAttack",
-      "startTick": 586,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 2,
+      "actionId": "1004_10041011_BasicAttack",
+      "startTick": 607
     },
     {
       "id": "fire_45",
-      "slot": 1,
-      "actionId": "1501_15011051_BasicAttack",
-      "startTick": 591,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 2,
+      "actionId": "1004_10041021_BasicAttack",
+      "startTick": 612
     },
     {
       "id": "fire_46",
-      "slot": 0,
-      "actionId": "1001_10014001_SelfSkill",
-      "startTick": 602,
-      "matchedRuleLabel": "侦探战技补反应釜"
+      "slot": 2,
+      "actionId": "1004_10041031_BasicAttack",
+      "startTick": 620
     },
     {
       "id": "fire_47",
-      "slot": 0,
-      "actionId": "1001_10011011_BasicAttack",
-      "startTick": 626,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 636
     },
     {
       "id": "fire_48",
-      "slot": 0,
-      "actionId": "1001_10011021_BasicAttack",
-      "startTick": 631,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 2,
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 644
     },
     {
       "id": "fire_49",
-      "slot": 0,
-      "actionId": "1001_10011031_BasicAttack",
-      "startTick": 638,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 2,
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 655
     },
     {
       "id": "fire_50",
-      "slot": 0,
-      "actionId": "1001_10011041_BasicAttack",
-      "startTick": 645,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 2,
+      "actionId": "1004_10041011_BasicAttack",
+      "startTick": 677
     },
     {
       "id": "fire_51",
-      "slot": 3,
-      "actionId": "1504_15042101_ChainSkill",
-      "startTick": 657,
-      "matchedRuleLabel": "反应釜够一格时切红蔷薇"
+      "slot": 2,
+      "actionId": "1004_10041021_BasicAttack",
+      "startTick": 682
     },
     {
       "id": "fire_52",
-      "slot": 3,
-      "actionId": "1504_15042002_ChargeAttack",
-      "startTick": 669,
-      "matchedRuleLabel": "红蔷薇战技"
+      "slot": 2,
+      "actionId": "1004_10041031_BasicAttack",
+      "startTick": 690
     },
     {
       "id": "fire_53",
-      "slot": 3,
-      "actionId": "1504_15042003_SelfSkill",
-      "startTick": 691,
-      "matchedRuleLabel": "红蔷薇强化脱手"
+      "slot": 1,
+      "actionId": "1501_15014002_SelfSkill",
+      "startTick": 706
     },
     {
       "id": "fire_54",
-      "slot": 2,
-      "actionId": "1004_10044001_SelfSkill",
-      "startTick": 715,
-      "matchedRuleLabel": "阿芙战技"
+      "slot": 0,
+      "actionId": "1001_10017001_ChainSkill",
+      "startTick": 737
     },
     {
       "id": "fire_55",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 723,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "slot": 0,
+      "actionId": "1001_10014001_SelfSkill",
+      "startTick": 755
     },
     {
       "id": "fire_56",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 735,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "slot": 0,
+      "actionId": "1001_10011051_BasicAttack",
+      "startTick": 779
     },
     {
       "id": "fire_57",
-      "slot": 3,
-      "actionId": "1504_15041005_Ultimate",
-      "startTick": 743,
-      "matchedRuleLabel": "切回红蔷薇开绝技"
+      "slot": 0,
+      "actionId": "1001_10011061_SelfSkill",
+      "startTick": 787
     },
     {
       "id": "fire_58",
-      "slot": 1,
-      "actionId": "1501_15015001_Execution",
-      "startTick": 764,
-      "matchedRuleLabel": "厄什栗负责处决"
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 795
     },
     {
       "id": "fire_59",
-      "slot": 2,
-      "actionId": "1004_10041011_BasicAttack",
-      "startTick": 790,
-      "matchedRuleLabel": "阿芙普攻接头槌"
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 814
     },
     {
       "id": "fire_60",
-      "slot": 2,
-      "actionId": "1004_10041021_BasicAttack",
-      "startTick": 795,
-      "matchedRuleLabel": "阿芙普攻接头槌"
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 825
     },
     {
       "id": "fire_61",
-      "slot": 2,
-      "actionId": "1004_10041031_BasicAttack",
-      "startTick": 803,
-      "matchedRuleLabel": "阿芙普攻接头槌"
+      "slot": 0,
+      "actionId": "1001_10011021_BasicAttack",
+      "startTick": 830
     },
     {
       "id": "fire_62",
-      "slot": 2,
-      "actionId": "1004_10044001_SelfSkill",
-      "startTick": 818,
-      "matchedRuleLabel": "阿芙战技"
+      "slot": 0,
+      "actionId": "1001_10011031_BasicAttack",
+      "startTick": 837
     },
     {
       "id": "fire_63",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 826,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "slot": 0,
+      "actionId": "1001_10011041_BasicAttack",
+      "startTick": 844
     },
     {
       "id": "fire_64",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 838,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 856
     },
     {
       "id": "fire_65",
-      "slot": 1,
-      "actionId": "1501_15014002_SelfSkill",
-      "startTick": 846,
-      "matchedRuleLabel": "厄什栗机枪扫射"
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 875
     },
     {
       "id": "fire_66",
-      "slot": 1,
-      "actionId": "1501_15014102_ChargeAttack",
-      "startTick": 872,
-      "matchedRuleLabel": "厄什栗消耗热能打强化重击"
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 886
     },
     {
       "id": "fire_67",
-      "slot": 1,
-      "actionId": "1501_15011011_BasicAttack",
-      "startTick": 890,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 0,
+      "actionId": "1001_10011021_BasicAttack",
+      "startTick": 891
     },
     {
       "id": "fire_68",
-      "slot": 1,
-      "actionId": "1501_15011021_BasicAttack",
-      "startTick": 895,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 0,
+      "actionId": "1001_10011031_BasicAttack",
+      "startTick": 898
     },
     {
       "id": "fire_69",
-      "slot": 1,
-      "actionId": "1501_15011031_BasicAttack",
-      "startTick": 903,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 0,
+      "actionId": "1001_10011041_BasicAttack",
+      "startTick": 905
     },
     {
       "id": "fire_70",
-      "slot": 1,
-      "actionId": "1501_15011041_BasicAttack",
-      "startTick": 909,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 917
     },
     {
       "id": "fire_71",
-      "slot": 1,
-      "actionId": "1501_15011051_BasicAttack",
-      "startTick": 914,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 3,
+      "actionId": "1504_15042101_ChainSkill",
+      "startTick": 936
     },
     {
       "id": "fire_72",
-      "slot": 0,
-      "actionId": "1001_10014001_SelfSkill",
-      "startTick": 925,
-      "matchedRuleLabel": "侦探战技补反应釜"
+      "slot": 3,
+      "actionId": "1504_15042002_ChargeAttack",
+      "startTick": 948
     },
     {
       "id": "fire_73",
-      "slot": 0,
-      "actionId": "1001_10011011_BasicAttack",
-      "startTick": 949,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 3,
+      "actionId": "1504_15044002_SelfSkill",
+      "startTick": 971
     },
     {
       "id": "fire_74",
-      "slot": 0,
-      "actionId": "1001_10011021_BasicAttack",
-      "startTick": 954,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 995
     },
     {
       "id": "fire_75",
-      "slot": 0,
-      "actionId": "1001_10011031_BasicAttack",
-      "startTick": 961,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 2,
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 1003
     },
     {
       "id": "fire_76",
-      "slot": 0,
-      "actionId": "1001_10011041_BasicAttack",
-      "startTick": 968,
-      "matchedRuleLabel": "侦探普攻衔接"
+      "slot": 2,
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 1014
     },
     {
       "id": "fire_77",
-      "slot": 0,
-      "actionId": "1001_10013001_Ultimate",
-      "startTick": 980,
-      "matchedRuleLabel": "侦探绝技补充资源"
+      "slot": 2,
+      "actionId": "1004_10041011_BasicAttack",
+      "startTick": 1036
     },
     {
       "id": "fire_78",
-      "slot": 3,
-      "actionId": "1504_15042101_ChainSkill",
-      "startTick": 1000,
-      "matchedRuleLabel": "反应釜够一格时切红蔷薇"
+      "slot": 2,
+      "actionId": "1004_10041021_BasicAttack",
+      "startTick": 1041
     },
     {
       "id": "fire_79",
-      "slot": 3,
-      "actionId": "1504_15042002_ChargeAttack",
-      "startTick": 1012,
-      "matchedRuleLabel": "红蔷薇战技"
+      "slot": 2,
+      "actionId": "1004_10041031_BasicAttack",
+      "startTick": 1049
     },
     {
       "id": "fire_80",
-      "slot": 3,
-      "actionId": "1504_15042003_SelfSkill",
-      "startTick": 1034,
-      "matchedRuleLabel": "红蔷薇强化脱手"
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 1065
     },
     {
       "id": "fire_81",
       "slot": 2,
-      "actionId": "1004_10044001_SelfSkill",
-      "startTick": 1058,
-      "matchedRuleLabel": "阿芙战技"
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 1073
     },
     {
       "id": "fire_82",
       "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 1066,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 1084
     },
     {
       "id": "fire_83",
       "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 1078,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "actionId": "1004_10041011_BasicAttack",
+      "startTick": 1106
     },
     {
       "id": "fire_84",
       "slot": 2,
-      "actionId": "1004_10044002_Ultimate",
-      "startTick": 1102,
-      "matchedRuleLabel": "切回阿芙开绝技"
+      "actionId": "1004_10041021_BasicAttack",
+      "startTick": 1111
     },
     {
       "id": "fire_85",
       "slot": 2,
-      "actionId": "1004_10044001_SelfSkill",
-      "startTick": 1123,
-      "matchedRuleLabel": "阿芙战技"
+      "actionId": "1004_10041031_BasicAttack",
+      "startTick": 1119
     },
     {
       "id": "fire_86",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 1131,
-      "matchedRuleLabel": "阿芙第二段战技"
+      "slot": 1,
+      "actionId": "1501_15014002_SelfSkill",
+      "startTick": 1135
     },
     {
       "id": "fire_87",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 1143,
-      "matchedRuleLabel": "阿芙派生重击脱手"
+      "slot": 0,
+      "actionId": "1001_10011051_BasicAttack",
+      "startTick": 1166
     },
     {
       "id": "fire_88",
-      "slot": 1,
-      "actionId": "1501_15014002_SelfSkill",
-      "startTick": 1151,
-      "matchedRuleLabel": "厄什栗机枪扫射"
+      "slot": 0,
+      "actionId": "1001_10011061_SelfSkill",
+      "startTick": 1174
     },
     {
       "id": "fire_89",
-      "slot": 1,
-      "actionId": "1501_15014102_ChargeAttack",
-      "startTick": 1177,
-      "matchedRuleLabel": "厄什栗消耗热能打强化重击"
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 1182
     },
     {
       "id": "fire_90",
-      "slot": 1,
-      "actionId": "1501_15011011_BasicAttack",
-      "startTick": 1195,
-      "matchedRuleLabel": "厄什栗普攻连段"
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 1201
+    },
+    {
+      "id": "fire_91",
+      "slot": 0,
+      "actionId": "1001_10014001_SelfSkill",
+      "startTick": 1212
+    },
+    {
+      "id": "fire_92",
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 1236
+    },
+    {
+      "id": "fire_93",
+      "slot": 0,
+      "actionId": "1001_10011021_BasicAttack",
+      "startTick": 1241
+    },
+    {
+      "id": "fire_94",
+      "slot": 0,
+      "actionId": "1001_10011031_BasicAttack",
+      "startTick": 1248
+    },
+    {
+      "id": "fire_95",
+      "slot": 0,
+      "actionId": "1001_10011041_BasicAttack",
+      "startTick": 1255
+    },
+    {
+      "id": "fire_96",
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 1267
+    },
+    {
+      "id": "fire_97",
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 1286
+    },
+    {
+      "id": "fire_98",
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 1297
+    },
+    {
+      "id": "fire_99",
+      "slot": 0,
+      "actionId": "1001_10011021_BasicAttack",
+      "startTick": 1302
     }
   ],
   "charIds": [
@@ -813,19 +777,19 @@
   "phaseTransition": false,
   "goldCost": 7,
   "maxConstellation": 0,
-  "dps": 5788,
-  "totalDamage": 694528,
-  "directDamage": 399242,
-  "resonanceDamage": 295286,
-  "stunWindowDamage": 116856,
-  "totalSeconds": 120,
+  "dps": 6364,
+  "totalDamage": 834314,
+  "directDamage": 445524,
+  "resonanceDamage": 388790,
+  "stunWindowDamage": 154784,
+  "totalSeconds": 131.1,
   "stunCount": 1,
   "resonanceCount": 12,
   "slotShare": {
-    "0": 33.9,
-    "1": 39.6,
-    "2": 19.8,
-    "3": 6.7
+    "0": 62.5,
+    "1": 27.2,
+    "2": 8.2,
+    "3": 2.1
   },
   "likeCount": 0,
   "importCount": 0,

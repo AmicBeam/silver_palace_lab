@@ -35,11 +35,11 @@ CHAR_IDS = [
 CHAR_META: dict[int, dict[str, Any]] = {
     1001: {
         "code": "Munin", "displayName": "侦探（女）", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "ammo_energy", "name": "子弹 / 重力势能", "max": 100, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
+        "resource": {"mode": "ammo_energy", "name": "重力势能", "max": 20, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
     },
     1002: {
         "code": "Hugin", "displayName": "侦探（男）", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "ammo_energy", "name": "子弹 / 重力势能", "max": 100, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
+        "resource": {"mode": "ammo_energy", "name": "重力势能", "max": 20, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
     },
     1003: {
         "code": "Firtho", "displayName": "法索", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 5,
@@ -47,7 +47,7 @@ CHAR_META: dict[int, dict[str, Any]] = {
     },
     1004: {
         "code": "Alf", "displayName": "阿芙", "ultMax": 130, "ultReactorRefund": 10, "normalReactorRefund": 0,
-        "resource": {"mode": "ammo", "name": "专属弹药", "max": 6, "initial": 6, "regenPerSec": 0},
+        "resource": {"mode": "ammo", "name": "专属弹药", "max": 6, "initial": 6, "regenPerSec": 0.2},
     },
     1005: {
         "code": "Grimm", "displayName": "格林", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
@@ -74,23 +74,23 @@ CHAR_META: dict[int, dict[str, Any]] = {
         "resource": {"mode": "channel_build", "name": "学术热忱", "max": 300, "initial": 0, "regenPerSec": 0},
     },
     1501: {
-        "code": "Ashley", "displayName": "厄什栗", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "decay_timer", "name": "淬火状态", "max": 12, "initial": 0, "regenPerSec": -1.0, "secondaryName": "机枪热量", "secondaryMax": 120, "secondaryInitial": 120},
+        "code": "Ashley", "displayName": "厄什栗", "banner": "limited", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
+        "resource": {"mode": "decay_timer", "name": "淬火状态", "max": 12, "initial": 0, "regenPerSec": -1.0, "secondaryName": "机枪热量", "secondaryMax": 120, "secondaryInitial": 0, "auxiliaryName": "机枪弹药", "auxiliaryMax": 80, "auxiliaryInitial": 80, "auxiliaryRegenPerSec": 1, "auxiliaryBackstageRegenPerSec": 4},
     },
     1502: {
-        "code": "Gratia", "displayName": "库拉蒂", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
+        "code": "Gratia", "displayName": "库拉蒂", "banner": "standard", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
         "resource": {"mode": "hit_clock_shield", "name": "战意", "max": 100, "initial": 0, "regenPerSec": 5.0},
     },
     1503: {
-        "code": "Rex", "displayName": "雷可司", "ultMax": 130, "ultReactorRefund": 0, "normalReactorRefund": 0,
+        "code": "Rex", "displayName": "雷可司", "banner": "standard", "ultMax": 130, "ultReactorRefund": 0, "normalReactorRefund": 0,
         "resource": {"mode": "dual_clock_state", "name": "怒意", "max": 60, "initial": 60, "regenPerSec": 1.0},
     },
     1504: {
-        "code": "Rosy", "displayName": "红蔷薇", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
-        "resource": {"mode": "decay_count", "name": "玫瑰花瓣", "max": 6, "initial": 6, "regenPerSec": 0, "secondaryName": "燃烧能量", "secondaryMax": 8, "secondaryInitial": 0},
+        "code": "Rosy", "displayName": "红蔷薇", "banner": "limited", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
+        "resource": {"mode": "decay_count", "name": "玫瑰花瓣", "max": 6, "initial": 6, "regenPerSec": 0, "secondaryName": "燃烧能量", "secondaryMax": 8, "secondaryInitial": 0, "secondaryRegenPerSec": -1},
     },
     1505: {
-        "code": "Cynthia", "displayName": "馨西亚二世", "ultMax": 100, "ultReactorRefund": 5, "normalReactorRefund": 0,
+        "code": "Cynthia", "displayName": "馨西亚二世", "banner": "standard", "ultMax": 100, "ultReactorRefund": 5, "normalReactorRefund": 0,
         "resource": {"mode": "fast_clock", "name": "甜度", "max": 100, "initial": 100, "regenPerSec": 6.0},
     },
 }
@@ -317,6 +317,7 @@ def parse_character(cid: int) -> dict[str, Any]:
         "ultMax": meta["ultMax"],
         "ultReactorRefund": meta["ultReactorRefund"],
         "normalReactorRefund": meta["normalReactorRefund"],
+        **({"banner": meta["banner"]} if "banner" in meta else {}),
         "weaponResource": meta["resource"],
         "constellations": constellations,
     }
@@ -538,20 +539,122 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
         else:
             actions.append(action)
 
-    # The Alf and Rosy runtime timelines split the key presses from the damage groups.
-    label("1004_10044001_SelfSkill", "战技 E", "E", comboSource="dt_command")
-    label("1004_10044004_ChargeAttack", "战技派生 E", "E2", isComboStarter=False,
-          requiredPrevSkillIds=["10044001"])
-    label("1004_10042001_ChargeAttack", "派生重击", "重击", foregroundReleaseTicks=8)
-    label("1504_15042002_ChargeAttack", "战技 E", "E", cooldownTicks=60)
-    label("1504_15042003_SelfSkill", "强化重击", "强化", inputKey="长按 LMB",
-          comboSource="dt_command", isComboStarter=False, requiredPrevSkillIds=["15042002"],
-          cooldownTicks=0, durationTicks=40, foregroundReleaseTicks=24)
+    def resource(track, *, delta=None, fill=None, minimum=None, maximum=None, tick=None):
+        return {key: value for key, value in dict(track=track, delta=delta, set=fill, min=minimum, max=maximum, tick=tick).items()
+                if value is not None}
 
+    no_hits = dict(hitCount=0, sourceIds=[], scalesLv1To20=[0] * 20, baseValidHitTimeSec=0,
+                   hitstopSec=0, reactorGain=0, ultGain=0, resonanceGain=0, stunGain=0)
+
+    for prefix, shot_ids, melee_id, prev_ids in (
+        ("1001", ["10011051_BasicAttack", "10011061_SelfSkill", "10011071_SelfSkill"],
+         "10011081_SelfSkill", [[], ["10011051"], ["10011061", "10011081", "10011091"]]),
+        ("1002", ["10021061_SelfSkill", "10021071_SelfSkill", "10021081_SelfSkill"],
+         "10021051_BasicAttack", [[], ["10021061"], ["10021071", "10021051", "10021091"]]),
+    ):
+        for index, (shot_id, predecessors) in enumerate(zip(shot_ids, prev_ids), 1):
+            hit_prefix = f"{prefix}10{index + 5}1"
+            ids = [hit_prefix + "01"]
+            if prefix == "1001" and index == 3:
+                ids.append(hit_prefix + "02")
+            label(f"{prefix}_{shot_id}", f"左轮射击 {index}", f"射击{index}", **hit_stats(ids),
+                  inputKey="E", isComboStarter=not predecessors, requiredPrevSkillIds=predecessors,
+                  skillType="SelfSkill", cooldownTicks=0, durationTicks=8 if index < 3 else 10,
+                  comboSource="dt_command", weaponResources=[
+                      resource("secondary", minimum=1, delta=-1), resource("primary", delta=index * 2, tick=2),
+                  ])
+        label(f"{prefix}_{melee_id}", "普攻 A5", "A5", **hit_stats(
+            [f"{prefix}105101"] if prefix == "1001" else [f"{prefix}10510{i}" for i in (1, 2, 3)]),
+              inputKey="LMB", skillType="BasicAttack", cooldownTicks=0, durationTicks=16,
+              weaponResources=[resource("secondary", delta=1, tick=6 if prefix == "1001" else 8)])
+        for suffix, tick in (("1031_BasicAttack", 3), ("2102_ChargeAttack", 12)):
+            by_id[f"{prefix}_{prefix}{suffix}"]["weaponResources"] = [resource("secondary", delta=1, tick=tick)]
+        by_id[f"{prefix}_{prefix}7001_ChainSkill"]["weaponResources"] = [
+            resource("primary", delta=24, tick=10),
+        ]
+        label(f"{prefix}_{prefix}4001_SelfSkill", "厄鸦杀手", "厄鸦杀手",
+              **hit_stats([f"{prefix}400101", f"{prefix}400102"]),
+              inputKey="长按 E", cooldownTicks=0, comboSource="dt_command",
+              weaponResources=[resource("primary", minimum=20, fill=0)])
+    label("1001_10011091_BasicAttack", "极限闪反追击", "闪反追击", inputKey="Shift+LMB",
+          weaponResources=[resource("secondary", delta=1, tick=6)])
+
+    label("1004_10044001_SelfSkill", "战技 E", "E", comboSource="dt_command",
+          weaponResources=[resource("primary", minimum=1, delta=-1)])
+    label("1004_10044004_ChargeAttack", "战技派生 E", "E2", isComboStarter=False,
+          **hit_stats(["1004103115", "1004103105"]),
+          requiredPrevSkillIds=["10044001"], weaponResources=[resource("primary", minimum=1, delta=-1, tick=2)])
+    label("1004_10042001_ChargeAttack", "派生重击", "重击", foregroundReleaseTicks=8,
+          **hit_stats(["1004400401"]), isComboStarter=False, requiredPrevSkillIds=["10044004"])
+    alf_heavy = by_id["1004_10042001_ChargeAttack"]
+    save({**alf_heavy, **hit_stats(["1004400401", "1004400402", "1004400412"]),
+          "id": "1004_10042001_full_ChargeAttack", "name": "满弹强化重击", "shortName": "满弹重击",
+          "isComboStarter": True, "requiredPrevSkillIds": [],
+          "weaponResources": [resource("primary", minimum=6, fill=0, tick=10)]})
+    label("1004_10042011_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("primary", fill=6)])
+    label("1004_10044002_Ultimate", "绝技 Q", "Q", weaponResources=[resource("primary", fill=6)])
+    alf_a3 = by_id["1004_10041031_BasicAttack"]
+    label(alf_a3["id"], "普攻 A3 · 霰弹", "A3", **hit_stats(["1004103101"] + ["1004103103"] * 6),
+          weaponResources=[resource("primary", minimum=1, delta=-1, tick=5)])
+    label("1004_10041031_SelfSkill", "普攻 A3 · 头槌", "头槌", **hit_stats(["1004103102"]),
+          skillId="10041032", skillType="BasicAttack", durationTicks=9, cooldownTicks=0,
+          weaponResources=[resource("primary", maximum=0, delta=3)])
+    save({**alf_heavy, **no_hits, "id": "1004_10041033_SelfSkill", "skillId": "10041033",
+          "name": "装填", "shortName": "装填", "inputKey": "E", "skillType": "SelfSkill",
+          "foregroundReleaseTicks": 8, "isComboStarter": True, "requiredPrevSkillIds": [],
+          "weaponResources": [resource("primary", maximum=0, delta=3)]})
+
+    label("1504_15042002_ChargeAttack", "战技 E", "E", inputKey="长按 E", cooldownTicks=0,
+          **hit_stats([f"150420030{i}" for i in range(1, 7)]),
+          weaponResources=[resource("primary", minimum=6, fill=0), resource("secondary", fill=8, tick=20)])
+    label("1504_15042003_SelfSkill", "化解反击重击", "化解重击", inputKey="Shift+LMB",
+          comboSource="dt_command", isComboStarter=True, requiredPrevSkillIds=[],
+          **hit_stats(["1504200205"]), cooldownTicks=0, durationTicks=12,
+          weaponResources=[resource("primary", fill=6)])
+    label("1504_15044002_SelfSkill", "强化射击", "强化射击", inputKey="长按 LMB", durationTicks=26,
+          foregroundReleaseTicks=24, comboSource="dt_command", isComboStarter=False,
+          requiredPrevSkillIds=["15042002"], **hit_stats([f"150440010{i}" for i in range(1, 10)] + ["1504400201"]),
+          weaponResources=[resource("secondary", minimum=1, fill=0)])
+    label("1504_15044001_SelfSkill", "瞄准射击", "瞄准射击", inputKey="RMB+LMB",
+          durationTicks=6, **hit_stats(["1504400101"]), weaponResources=[resource("primary", delta=2, tick=3)])
+    label("1504_15042001_ChargeAttack", "蓄力攻击 Z1", "Z1",
+          weaponResources=[resource("primary", delta=1)])
+    label("1504_15042101_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("primary", fill=6)])
+    label("1504_15041031_BasicAttack", "A3", "A3", weaponResources=[resource("primary", delta=1, tick=4)])
+    label("1504_15041051_BasicAttack", "A5", "A5", weaponResources=[resource("primary", delta=2, tick=6)])
+
+    # Ashley_SelfSkill State2 is a five-shot tap. State6 is a held burst.
+    sweep = by_id["1501_15014001_SelfSkill"]
+    save({**sweep, **hit_stats(["1501400101"] * 5), "id": "1501_15014101_SelfSkill",
+          "skillId": "15014101", "name": "机枪点射", "shortName": "点射", "inputKey": "E",
+          "comboSource": "dt_command", "ashleyMode": "normal", "durationTicks": 10, "cooldownTicks": 0,
+          "weaponResources": [resource("auxiliary", minimum=20)] +
+            [resource(track, delta=delta, tick=tick) for tick in (0, 2, 4, 6, 7)
+             for track, delta in (("auxiliary", -4), ("secondary", 4.5))]})
     label("1501_15014002_SelfSkill", "机枪扫射", "扫射", comboSource="dt_command",
-          ashleyMode="normal", durationTicks=24, ashleyHeatChange=90)
-    label("1501_15014001_SelfSkill", "扫射起手", "扫射起手", ashleyMode="normal")
-    label("1501_15014201_SelfSkill", "淬火战技", "淬火E", ashleyMode="flare")
+          **hit_stats(["1501400101"] * 34), skillId="15014101", inputKey="长按 E",
+          ashleyMode="normal", durationTicks=24, cooldownTicks=0,
+          weaponResources=[resource("auxiliary", minimum=72)] +
+            [resource(track, delta=delta, tick=tick) for tick in range(24)
+             for track, delta in (("auxiliary", -3), ("secondary", 6.75))])
+    label("1501_15014001_SelfSkill", "机枪点射·首发", "首发", ashleyMode="normal", inputKey="RMB+LMB",
+          weaponResources=[resource("auxiliary", minimum=4, delta=-4), resource("secondary", delta=4.5)])
+    save({**sweep, **hit_stats(["1501400201"]), "id": "1501_15014103_SelfSkill",
+          "skillId": "15014103", "name": "战技装填", "shortName": "装填", "inputKey": "E",
+          "cooldownTicks": 0, "comboSource": "dt_command", "ashleyMode": "normal",
+          "isComboStarter": False, "requiredPrevSkillIds": ["15011041"],
+          "weaponResources": [resource("auxiliary", delta=25)]})
+    label("1501_15014201_SelfSkill", "淬火战技", "淬火E", ashleyMode="flare",
+          weaponResources=[resource("secondary", delta=20, tick=8)])
+    label("1501_15014003_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("secondary", delta=30)])
+    open_ult = by_id["1501_15013001_Ultimate"]
+    label(open_ult["id"], "绝技 Q · 淬火", "淬火", **{**no_hits, "reactorGain": CHAR_META[1501]["ultReactorRefund"]},
+          ashleyMode="normal",
+          weaponResources=[resource("primary", fill=12)])
+    save({**open_ult, **hit_stats(["1501300102", "1501300103", "1501300104"]),
+          "id": "1501_15013002_Ultimate", "skillId": "15013002", "name": "共燃于烬",
+          "shortName": "共燃于烬", "ultCost": 0, "cooldownTicks": 0, "durationTicks": 36,
+          "ashleyMode": "flare", "weaponResources": [resource("primary", minimum=0.1, fill=0)]})
     for action in actions:
         if action["characterId"] == "1501" and action["skillId"].startswith("150110"):
             action["ashleyMode"] = "normal"
@@ -560,9 +663,9 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     heavy.update(**hit_stats(["1501200101"]), durationTicks=9)
     save({**heavy, **hit_stats(["1501200103", "1501200104"]), "id": "1501_15014102_ChargeAttack",
           "skillId": "15014102", "name": "强化重击", "shortName": "强化重击", "durationTicks": 16,
-          "ashleyHeatChange": -60})
+          "weaponResources": [resource("secondary", minimum=60, delta=-60)]})
     template = by_id["1501_15011111_BasicAttack"]
-    template.update(ashleyMode="flare", ashleyHeatChange=10, durationTicks=6)
+    template.update(ashleyMode="flare", weaponResources=[resource("secondary", delta=10, tick=4)], durationTicks=6)
     # DT_Command_Ashley_FlareMode and the matching runtime A2–A4 combos.
     for index, duration, heat, predecessors in (
         (2, 7, 12, ["15011111", "15014201"]),
@@ -575,7 +678,8 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
         hit_count = {2: 2, 3: 4, 4: 3}[index]
         hit_ids = [f"{skill_id}{hit:02d}" for hit in range(1, hit_count + 1)]
         save({**template, **hit_stats(hit_ids), "id": action_id, "skillId": skill_id,
-              "name": f"爆发普攻{index}", "shortName": f"爆发A{index}", "ashleyHeatChange": heat,
+              "name": f"爆发普攻{index}", "shortName": f"爆发A{index}",
+              "weaponResources": [resource("secondary", delta=heat, tick=duration)],
               "durationTicks": duration, "isComboStarter": False, "requiredPrevSkillIds": predecessors})
 
 
@@ -1116,6 +1220,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
             "stunRecoveryPerSec": 1334,
+            "stunVulnerabilityBonus": 0.41,
             "resonanceThreshold": 1500,
             "abnormalRes": 0.50,
             "critRes": 0.0,

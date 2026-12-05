@@ -11,6 +11,7 @@ import { computeTeamStats } from './stats'
 import { getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { getEffectiveDurationTicks, simulateTimeline } from './timeline'
+import { createWeaponResources, weaponResourceWarning } from './weaponResources'
 import type {
   ActionDef,
   CharacterComboDef,
@@ -34,8 +35,7 @@ function findActionByRef(charId: string, ref: ComboStepRef): ActionDef | null {
 }
 
 /**
- * Built-in readable Combo Library for every character (all 15 playable heroes).
- * Combos are inspectable & selectable in the UI Strategy Table.
+ * Fallback action sequences for the rule-based scheduler.
  */
 export function getCombosForCharacter(characterId: string): CharacterComboDef[] {
   const ch = CHARACTER_MAP.get(characterId)
@@ -448,6 +448,13 @@ export function simulateStrategy(
   const { members } = computeTeamStats(team, enemy)
   const motiveCharge = prepareMotiveChargeBonuses(team)
   const targetTicks = Math.max(50, Math.round(strategy.targetDurationSec * 10))
+  const weapon = createWeaponResources(team)
+  const resourceBlocked = (action: ActionDef, slot: number) =>
+    Boolean(weaponResourceWarning(action, {
+      primary: weapon.values.primary[slot],
+      secondary: weapon.values.secondary[slot],
+      auxiliary: weapon.values.auxiliary[slot],
+    }))
 
   // Lightweight mirror state for fast deterministic scheduling decisions
   const slotUlt = [0, 0, 0, 0]
@@ -522,6 +529,7 @@ export function simulateStrategy(
   let safetyGuard = 0
   while (curTick < targetTicks && safetyGuard < 500) {
     safetyGuard += 1
+    weapon.advanceThrough(curTick)
     if (enemyStunnedUntilTick >= 0 && curTick >= getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)) {
       enemyStunnedUntilTick = -1
       enemyStun = 0
@@ -539,6 +547,7 @@ export function simulateStrategy(
       const acts = resolveRuleActions(rule)
       if (!acts.length) continue
       const first = acts[0]
+      if (resourceBlocked(first, rule.slot)) continue
 
       // Prevent picking ChainSkill if already on-field with same char (unless only 1 char) or lacking reactor
       if (first.skillType === 'ChainSkill') {
@@ -549,7 +558,7 @@ export function simulateStrategy(
         const isStunned = enemyStunnedUntilTick >= 0 && curTick < enemyStunnedUntilTick
         if (!isStunned || executedInCurrentStun) continue
       }
-      if (first.skillType === 'Ultimate' && (slotUlt[rule.slot] + 0.5 < slotUltMax[rule.slot] || curTick < (slotCooldowns[rule.slot].Ultimate ?? 0))) {
+      if (first.ultCost > 0 && (slotUlt[rule.slot] + 0.5 < slotUltMax[rule.slot] || curTick < (slotCooldowns[rule.slot].Ultimate ?? 0))) {
         continue
       }
       if (first.skillType === 'SelfSkill' && curTick < (slotCooldowns[rule.slot].SelfSkill ?? 0)) {
@@ -568,16 +577,19 @@ export function simulateStrategy(
 
     ruleHits[pickedRule.id] = (ruleHits[pickedRule.id] ?? 0) + 1
     activeSlot = pickedRule.slot
+    weapon.setActiveSlot(activeSlot)
 
     for (const act of pickedActions) {
       if (curTick >= targetTicks) break
+      weapon.advanceThrough(curTick)
+      if (resourceBlocked(act, pickedRule.slot)) break
       if (enemyStunnedUntilTick >= 0 && curTick >= getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)) {
         enemyStunnedUntilTick = -1
         enemyStun = 0
         executedInCurrentStun = false
       }
       const isStunned = curTick < getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)
-      if (act.skillType === 'Ultimate' && slotUlt[pickedRule.slot] + 0.5 < slotUltMax[pickedRule.slot]) continue
+      if (act.ultCost > 0 && slotUlt[pickedRule.slot] + 0.5 < slotUltMax[pickedRule.slot]) continue
       if (act.skillType === 'ChainSkill' && reactorEnergy + 0.2 < REACTOR_PIP_COST) continue
       if (act.skillType === 'Execution' && (curTick >= enemyStunnedUntilTick || executedInCurrentStun)) continue
       if (act.cooldownTicks > 0 && curTick < (slotCooldowns[pickedRule.slot][act.skillType] ?? 0)) continue
@@ -598,6 +610,7 @@ export function simulateStrategy(
       })
 
       // Update lightweight scheduler state
+      weapon.apply(act, pickedRule.slot, curTick, dur)
       if (act.reactorCost > 0) reactorEnergy = Math.max(0, reactorEnergy - act.reactorCost)
       if (act.skillType === 'ChainSkill') {
         const curBuild = team.find((m) => m.slot === pickedRule.slot)

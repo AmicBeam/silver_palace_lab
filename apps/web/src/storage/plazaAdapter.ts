@@ -217,7 +217,12 @@ function loadLocalItems(): PlazaRotationItem[] {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length > 0) {
-        if (parsed.some((item) => item.id === burningVideo.id)) return parsed
+        const index = parsed.findIndex((item) => item.id === burningVideo.id)
+        if (index >= 0) {
+          const { likeCount, importCount } = parsed[index]
+          parsed[index] = { ...burningVideo, likeCount, importCount }
+          return parsed
+        }
         const withReference = [burningVideo, ...parsed]
         saveLocalItems(withReference)
         return withReference
@@ -266,7 +271,7 @@ function normCharId(id: string): string {
   return id === '1002' ? '1001' : id
 }
 
-function filterAndSortLocal(items: PlazaRotationItem[], filter: PlazaQueryFilter): PlazaRotationItem[] {
+export function filterAndSortPlazaItems<T extends PlazaRotationItem>(items: T[], filter: PlazaQueryFilter): T[] {
   let list = [...items]
   if (filter.charIds?.length) {
     list = list.filter((it) => {
@@ -324,8 +329,12 @@ export async function fetchPlazaRotations(
   } catch {
     // Fallback cleanly to local browser Plaza when static-only
   }
-  const local = loadLocalItems()
-  return { items: filterAndSortLocal(local, filter), backendMode: 'local' }
+  const seeds = loadLocalItems().filter((item) => item.isCuratedSeed)
+  return { items: filterAndSortPlazaItems(seeds, filter), backendMode: 'local' }
+}
+
+export function getLocalPlazaRotations(): PlazaRotationItem[] {
+  return loadLocalItems().filter((item) => !item.isCuratedSeed)
 }
 
 export async function publishToPlaza(

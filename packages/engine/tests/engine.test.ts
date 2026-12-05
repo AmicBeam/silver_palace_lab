@@ -22,6 +22,7 @@ import {
   createZeroElemMap,
   evaluateTeamStrategies,
   getAllowedForegroundActionsAtTick,
+  getCharacterComboGuides,
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
@@ -323,7 +324,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const allowedKeys = allowedAtZero.map((i) => i.action.inputKey)
     expect(new Set(allowedKeys).size).toBe(allowedKeys.length)
     const eAction = allowedAtZero.find((i) => i.action.inputKey === 'E')
-    expect(eAction?.action.name).toBe('战技 E')
+    expect(eAction?.action.name).toBe('左轮射击 1')
+    expect(itemsAtZero.find((i) => i.action.name === '厄鸦杀手')?.reason).toContain('重力势能不足')
     const lmbAction = allowedAtZero.find((i) => i.action.inputKey === 'LMB')
     expect(lmbAction?.action.name).toBe('普攻 A1')
     const ult = itemsAtZero.find((i) => i.action.skillType === 'Ultimate')
@@ -403,11 +405,11 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('enforces single execution per stun window and preserves post-execution stun vulnerability', () => {
     const team = createDefaultTeam()
-    const enemy = { ...getDefaultEnemy(), maxStun: 500, stunDurationSec: 5.0 }
+    const enemy = { ...getDefaultEnemy(), maxStun: 200, stunDurationSec: 5.0 }
     const config = createDefaultFormulaConfig()
     const skill0 = getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0).find(
-      (i) => i.action.stunGain >= 200,
-    ) ?? getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0)[0]
+      (i) => i.allowed && i.action.skillType === 'Ultimate',
+    )!
     const execAction = getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0).find(
       (i) => i.action.skillType === 'Execution',
     )!
@@ -415,8 +417,6 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     // Break stun cleanly and keep only steps up to the breaking hit
     const breakSteps = [
       { id: 'b1', slot: 0, actionId: skill0.action.id, startTick: 0 },
-      { id: 'b2', slot: 0, actionId: skill0.action.id, startTick: 20 },
-      { id: 'b3', slot: 0, actionId: skill0.action.id, startTick: 40 },
     ]
     const simBreak = simulateTimeline(team, breakSteps, enemy, config)
     const stunEv = simBreak.events.find((e) => e.stunAfter >= enemy.maxStun)!
@@ -653,13 +653,65 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const team = videoReference.charIds.map((id, slot) => createDefaultMemberBuild(slot, id))
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
     const config = createDefaultFormulaConfig()
-    const baseline = simulateTimeline(team, videoReference.steps, enemy, config, 1200)
+    const horizon = Math.round(videoReference.totalSeconds * 10)
+    const baseline = simulateTimeline(team, videoReference.steps, enemy, config, horizon)
     expect(baseline.dps).toBe(videoReference.dps)
-    const results = searchTeamRotations(team, enemy, config, 120)
+    expect(baseline.warnings).toEqual([])
+    expect(baseline.stunCount).toBe(1)
+    expect(baseline.events.some((ev) => ev.actionId === '1501_15013002_Ultimate' && ev.damage > 0)).toBe(true)
+    expect(getHudStateAtTick(baseline, horizon - 1)).toMatchObject({ enemyStunRecovering: true, enemyVulnerabilityPct: 141 })
+    expect(getHudStateAtTick(baseline, horizon)).toMatchObject({ enemyStunned: false, enemyVulnerabilityPct: 100 })
+    const results = searchTeamRotations(team, enemy, config, videoReference.totalSeconds)
     expect(results[0].timeline.totalDamage).toBeGreaterThanOrEqual(baseline.totalDamage)
     expect(results[0].steps.map((step) => step.actionId)).not.toEqual(videoReference.steps.map((step) => step.actionId))
-    expect(results.every((result) => result.timeline.totalTicks === 1200 && !result.timeline.warnings.length)).toBe(true)
+    expect(results.every((result) => result.timeline.totalTicks === horizon && !result.timeline.warnings.length)).toBe(true)
   }, 15000)
+
+  it('blocks dry shots, applies timed weapon resources, and separates Ashley’s two ultimate casts', () => {
+    const enemy = ENEMY_MAP.get(videoReference.enemyId)!
+    const config = createDefaultFormulaConfig()
+    const team = videoReference.charIds.map((id, slot) => createDefaultMemberBuild(slot, id))
+    const shots = Array.from({ length: 7 }, (_, n) => ({
+      id: `shot-${n}`, slot: 0, actionId: '1001_10011051_BasicAttack', startTick: n * 10,
+    }))
+    const shotSimulation = simulateTimeline(team, shots, enemy, config)
+    expect(getHudStateAtTick(shotSimulation, 0)?.slotSecondaryResource[0]).toBe(5)
+    expect(getHudStateAtTick(shotSimulation, 1)?.slotResource[0]).toBe(0)
+    expect(getHudStateAtTick(shotSimulation, 2)?.slotResource[0]).toBe(2)
+    expect(getHudStateAtTick(shotSimulation, 60)?.slotSecondaryResource[0]).toBe(0)
+    expect(shotSimulation.events.at(-1)).toMatchObject({ damage: 0, weaponResourceBlocked: true, warnings: ['子弹不足（0/1）'] })
+    expect(getAllowedForegroundActionsAtTick(team, shots, enemy, config, 0, 70)
+      .find(({ action }) => action.id === shots[0].actionId)?.allowed).toBe(false)
+
+    const timeline = simulateTimeline(team, [
+      { id: 'alf-e', slot: 2, actionId: '1004_10044001_SelfSkill', startTick: 0 },
+      { id: 'alf-e2', slot: 2, actionId: '1004_10044004_ChargeAttack', startTick: 10 },
+      { id: 'alf-q', slot: 2, actionId: '1004_10044002_Ultimate', startTick: 22 },
+      { id: 'ashley-q', slot: 1, actionId: '1501_15013001_Ultimate', startTick: 50 },
+      { id: 'ashley-q2', slot: 1, actionId: '1501_15013002_Ultimate', startTick: 90 },
+    ], enemy, config)
+    expect(Math.floor(getHudStateAtTick(timeline, 11)!.slotResource[2])).toBe(5)
+    expect(Math.floor(getHudStateAtTick(timeline, 12)!.slotResource[2])).toBe(4)
+    expect(getHudStateAtTick(timeline, 22)?.slotResource[2]).toBe(6)
+    expect(getHudStateAtTick(timeline, 70)?.slotResource[1]).toBe(10)
+    expect(getHudStateAtTick(timeline, 90)?.slotResource[1]).toBe(0)
+    expect(timeline.events.at(-1)).toMatchObject({ ultBefore: 0, ultAfter: 0, warnings: [] })
+    expect(timeline.events.at(-1)?.damage).toBeGreaterThan(0)
+  })
+
+  it('lists character-specific inputs and counts limited and standard character costs separately', () => {
+    expect(CHARACTERS.every((character) => getCharacterComboGuides(character.id).length > 0)).toBe(true)
+    expect(getCharacterComboGuides('1004')[0].steps.map(([input]) => input)).toEqual(['E', 'E', '长按左键'])
+    expect(getCharacterComboGuides('1504')[0].steps.at(-1)).toEqual(['Q', '绝技'])
+
+    const team = ['1501', '1504', '1502', '1503'].map((id, slot) => ({
+      ...createDefaultMemberBuild(slot, id), constellation: 0, motiveId: null,
+    }))
+    team[1].constellation = 1
+    team[2].constellation = 2
+    expect(computeTeamInvestmentCost(team)).toMatchObject({ goldCost: 7, limitedGold: 3, standardGold: 4 })
+    expect(CHARACTER_MAP.get('1505')?.banner).toBe('standard')
+  })
 
   it('ends a stun cycle at the first recovery boundary, preserving the idle tail and execution lock', () => {
     const team = createDefaultTeam()

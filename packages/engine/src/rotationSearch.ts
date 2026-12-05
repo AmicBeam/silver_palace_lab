@@ -39,15 +39,20 @@ export function searchTeamRotations(
   const actionDamage = new Map<string, number>()
   const buildsSecondaryResource = new Set<string>()
   const followUpDamage = new Map<string, number>()
+  const modeFollowUpDamage = new Map<number, number>()
   let typicalDps = 1
   for (const member of members) {
     const actions = ACTIONS_BY_CHAR.get(member.characterId!) ?? []
     for (const action of actions) {
-      const sample = simulateTimeline(team, [{ id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }], enemy, config)
+      const sample = simulateTimeline(team, [{ id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }], enemy, config, 0, true)
       const key = `${member.slot}:${action.id}`
       actionDamage.set(key, sample.totalDamage)
+      if (action.ashleyMode === 'flare') {
+        modeFollowUpDamage.set(member.slot, Math.max(modeFollowUpDamage.get(member.slot) ?? 0, sample.totalDamage))
+      }
       const initial = opening.snapshots[0].slotSecondaryResource[member.slot]
-      if ((sample.snapshots.at(-1)?.slotSecondaryResource[member.slot] ?? initial) > initial) {
+      if ((sample.snapshots.at(-1)?.slotSecondaryResource[member.slot] ?? initial) > initial ||
+          action.weaponResources?.some((change) => (change.delta ?? 0) > 0 || (change.set ?? 0) > 0)) {
         buildsSecondaryResource.add(key)
       }
       if (action.skillType === 'SelfSkill' || action.skillType === 'BasicAttack') {
@@ -89,11 +94,17 @@ export function searchTeamRotations(
           const reactorValue = policy.reactorWeight * Math.min(hud.reactorMax - hud.reactorEnergy, action.reactorGain) / REACTOR_PIP_COST
           const executeValue = action.skillType === 'Execution' ? 1.5 : 0
           const continuation = Math.min(typicalDps, followUpDamage.get(`${member.slot}:${action.skillId}`) ?? 0) * 0.12
-          const modeChange = buildsSecondaryResource.has(`${member.slot}:${action.id}`) ? 0.08 : 0
+          const resourceGain = buildsSecondaryResource.has(`${member.slot}:${action.id}`) ? 0.08 : 0
+          const entersMode = action.ashleyMode === 'normal' && action.ultCost > 0 &&
+            action.weaponResources?.some((change) => change.track === 'primary' && (change.set ?? 0) > 0)
+          const modeChange = entersMode ? Math.min(typicalDps * 2, modeFollowUpDamage.get(member.slot) ?? 0) : 0
+          const spendsExpiringMode = action.ashleyMode === 'flare' && action.skillType === 'Ultimate' &&
+            hud.slotResource[member.slot] <= 2.5
           const swapValue = switches && (action.reactorCost > 0 || release < (last?.endTick ?? 0)) ? policy.switchWeight : 0
           const durationSec = (start + item.durationTicks - (last?.startTick ?? 0)) / 10
-          const extra = continuation + typicalDps * (breakValue + reactorValue + executeValue + modeChange + swapValue)
-          const score = (direct * (hud.enemyStunned ? 1.5 : 1) + extra) / (0.3 + durationSec)
+          const extra = continuation + modeChange + typicalDps *
+            (breakValue + reactorValue + executeValue + resourceGain + swapValue + (spendsExpiringMode ? 0.6 : 0))
+          const score = (direct * (hud.enemyStunned ? hud.enemyVulnerabilityPct / 100 : 1) + extra) / (0.3 + durationSec)
           options.push({ ...item, slot: member.slot, start, score })
         }
       }
@@ -107,7 +118,8 @@ export function searchTeamRotations(
         const event = result.events.at(-1)
         if (!event || event.warnings.length) continue
         const elapsed = (event.endTick - (last?.startTick ?? 0)) / 10 + 0.3
-        const preview = (actionDamage.get(`${step.slot}:${step.actionId}`) ?? 0) * (event.isStunnedHit ? 1.5 : 1)
+        const vulnerability = getHudStateAtTick(timeline, event.startTick)?.enemyVulnerabilityPct ?? 100
+        const preview = (actionDamage.get(`${step.slot}:${step.actionId}`) ?? 0) * (event.isStunnedHit ? vulnerability / 100 : 1)
         const score = option.score + (event.damage - preview) / elapsed
         if (!best || score > best.score) best = { step, result, score }
       }

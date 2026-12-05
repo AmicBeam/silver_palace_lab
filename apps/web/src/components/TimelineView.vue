@@ -12,6 +12,17 @@ import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 
 const store = useLabStore()
+
+function weaponGauges(charId: string, slot: number) {
+  const resource = CHARACTER_MAP.get(charId)?.weaponResource
+  const hud = store.cursorHud.value
+  if (!resource || !hud) return []
+  return [
+    { name: resource.name, value: resource.mode === 'ammo' ? Math.floor(hud.slotResource[slot] + 1e-8) : hud.slotResource[slot], max: hud.slotResourceMax[slot] },
+    { name: resource.secondaryName, value: hud.slotSecondaryResource[slot], max: hud.slotSecondaryResourceMax[slot] },
+    { name: resource.auxiliaryName, value: hud.slotAuxiliaryResource[slot], max: hud.slotAuxiliaryResourceMax[slot] },
+  ].filter((gauge) => gauge.name && gauge.max > 0)
+}
 const insertSlot = ref(0)
 const showUnavailableActions = ref(false)
 const showShortcutModal = ref(false)
@@ -233,14 +244,15 @@ const bossBarMetrics = computed(() => {
 // Compute NTE-style SINGLE merged horizontal buff line per character slot
 // Shows ONLY buffs PROVIDED by this character (sourceSlot === slot), not duplicated across teammates!
 function getMergedBuffSegmentsForSlot(slot: number): MergedBuffSegment[] {
+  const axisEnd = store.timelineResult.value.totalTicks
   const spans = (store.timelineResult.value.buffSpans ?? []).filter(
-    (b) => b.sourceSlot === slot,
+    (b) => b.sourceSlot === slot && b.startTick < axisEnd,
   )
   if (!spans.length) return []
   const points = new Set<number>()
   for (const sp of spans) {
     points.add(sp.startTick)
-    points.add(sp.endTick)
+    points.add(Math.min(sp.endTick, axisEnd))
   }
   const sortedPts = Array.from(points).sort((a, b) => a - b)
   const segments: MergedBuffSegment[] = []
@@ -844,19 +856,19 @@ function openStrategyModal() {
                   </div>
 
                   <!-- Live Weapon Resource Gauge -->
-                  <div class="cs-gauge-row">
-                    <span class="cs-gauge-lbl">{{ CHARACTER_MAP.get(m.characterId)!.weaponResource.name.slice(0, 4) }}</span>
+                  <div v-for="gauge in weaponGauges(m.characterId, m.slot)" :key="gauge.name" class="cs-gauge-row">
+                    <span class="cs-gauge-lbl">{{ gauge.name }}</span>
                     <div class="progress-track" style="flex: 1; height: 5px">
                       <div
                         class="progress-fill"
                         :style="{
-                          width: `${Math.min(100, ((store.cursorHud.value.slotResource[m.slot] ?? 0) / (store.cursorHud.value.slotResourceMax[m.slot] || 100)) * 100)}%`,
+                          width: `${gauge.value / gauge.max * 100}%`,
                           background: '#0891b2',
                         }"
                       />
                     </div>
                     <span class="cs-gauge-num">
-                      {{ Math.round(store.cursorHud.value.slotResource[m.slot] ?? 0) }}/{{ store.cursorHud.value.slotResourceMax[m.slot] }}
+                      {{ Number(gauge.value.toFixed(1)) }}/{{ gauge.max }}
                     </span>
                   </div>
                 </template>
@@ -877,7 +889,7 @@ function openStrategyModal() {
                   :style="{
                     left: `${seg.startTick * pxPerTick}px`,
                     top: '14px',
-                    width: `${Math.max(14, (seg.endTick - seg.startTick) * pxPerTick)}px`,
+                    width: `${(seg.endTick - seg.startTick) * pxPerTick}px`,
                     '--buff-color': seg.color,
                   }"
                   @mouseenter="onBuffEnter($event, seg)"
@@ -1591,7 +1603,7 @@ function openStrategyModal() {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
+  gap: 2px;
   cursor: pointer;
 }
 .char-status-cell.foreground {
@@ -1672,13 +1684,15 @@ function openStrategyModal() {
   font-size: 10.5px;
 }
 .cs-gauge-lbl {
-  width: 38px;
+  width: 55px;
+  flex-shrink: 0;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
 }
 .cs-gauge-num {
-  width: 44px;
+  width: 48px;
+  flex-shrink: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);

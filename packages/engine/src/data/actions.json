@@ -226,6 +226,13 @@
       "1001103101",
       "1001103102",
       "1001103103"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1,
+        "tick": 3
+      }
     ]
   },
   {
@@ -293,6 +300,214 @@
     "characterId": "1001",
     "name": "左轮射击 1",
     "shortName": "射击1",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "重力",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.2626,
+      0.2837,
+      0.3063,
+      0.3309,
+      0.3573,
+      0.3859,
+      0.4168,
+      0.4501,
+      0.4861,
+      0.525,
+      0.567,
+      0.6124,
+      0.6614,
+      0.7143,
+      0.7714,
+      0.8332,
+      0.8998,
+      0.9718,
+      1.0495,
+      1.1335
+    ],
+    "durationTicks": 8,
+    "baseValidHitTimeSec": 0.367,
+    "hitstopSec": 0.03,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 1.467,
+    "ultGain": 0.733,
+    "resonanceGain": 75,
+    "stunGain": 13,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
+    "sourceIds": [
+      "1001106101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": -1,
+        "min": 1
+      },
+      {
+        "track": "primary",
+        "delta": 2,
+        "tick": 2
+      }
+    ]
+  },
+  {
+    "id": "1001_10011061_SelfSkill",
+    "skillId": "10011061",
+    "characterId": "1001",
+    "name": "左轮射击 2",
+    "shortName": "射击2",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "重力",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.4656,
+      0.5028,
+      0.5431,
+      0.5865,
+      0.6334,
+      0.6841,
+      0.7389,
+      0.7979,
+      0.8618,
+      0.9307,
+      1.0052,
+      1.0856,
+      1.1725,
+      1.2662,
+      1.3675,
+      1.477,
+      1.5951,
+      1.7227,
+      1.8605,
+      2.0094
+    ],
+    "durationTicks": 8,
+    "baseValidHitTimeSec": 0.65,
+    "hitstopSec": 0.03,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.6,
+    "ultGain": 1.3,
+    "resonanceGain": 133,
+    "stunGain": 23,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011051"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
+    "sourceIds": [
+      "1001107101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": -1,
+        "min": 1
+      },
+      {
+        "track": "primary",
+        "delta": 4,
+        "tick": 2
+      }
+    ]
+  },
+  {
+    "id": "1001_10011071_SelfSkill",
+    "skillId": "10011071",
+    "characterId": "1001",
+    "name": "左轮射击 3",
+    "shortName": "射击3",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "重力",
+    "isAssistantAttack": false,
+    "hitCount": 2,
+    "scalesLv1To20": [
+      0.7164,
+      0.7736,
+      0.8354,
+      0.9024,
+      0.9746,
+      1.0524,
+      1.1366,
+      1.2276,
+      1.3258,
+      1.4318,
+      1.5464,
+      1.6702,
+      1.8038,
+      1.948,
+      2.104,
+      2.2722,
+      2.454,
+      2.6504,
+      2.8624,
+      3.0914
+    ],
+    "durationTicks": 10,
+    "baseValidHitTimeSec": 1.0,
+    "hitstopSec": 0.12,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 4.0,
+    "ultGain": 2.0,
+    "resonanceGain": 204,
+    "stunGain": 36,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10011061",
+      "10011081",
+      "10011091"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
+    "sourceIds": [
+      "1001108101",
+      "1001108102"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": -1,
+        "min": 1
+      },
+      {
+        "track": "primary",
+        "delta": 6,
+        "tick": 2
+      }
+    ]
+  },
+  {
+    "id": "1001_10011081_SelfSkill",
+    "skillId": "10011081",
+    "characterId": "1001",
+    "name": "普攻 A5",
+    "shortName": "A5",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -330,179 +545,8 @@
     "cooldownTicks": 0,
     "reactorGain": 6.4,
     "ultGain": 3.2,
-    "resonanceGain": 327.0,
-    "stunGain": 57.0,
-    "requiresStunned": false,
-    "isComboStarter": true,
-    "requiredPrevSkillIds": [],
-    "inputKey": "RMB",
-    "comboSource": "dt_command",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
-    "sourceIds": [
-      "1001105101"
-    ]
-  },
-  {
-    "id": "1001_10011061_SelfSkill",
-    "skillId": "10011061",
-    "characterId": "1001",
-    "name": "左轮射击 2",
-    "shortName": "射击2",
-    "skillType": "SelfSkill",
-    "pipeline": "normal_direct",
-    "element": "重力",
-    "isAssistantAttack": false,
-    "hitCount": 1,
-    "scalesLv1To20": [
-      0.2626,
-      0.2837,
-      0.3063,
-      0.3309,
-      0.3573,
-      0.3859,
-      0.4168,
-      0.4501,
-      0.4861,
-      0.525,
-      0.567,
-      0.6124,
-      0.6614,
-      0.7143,
-      0.7714,
-      0.8332,
-      0.8998,
-      0.9718,
-      1.0495,
-      1.1335
-    ],
-    "durationTicks": 8,
-    "baseValidHitTimeSec": 0.367,
-    "hitstopSec": 0.03,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 1.467,
-    "ultGain": 0.733,
-    "resonanceGain": 75.0,
-    "stunGain": 13.0,
-    "requiresStunned": false,
-    "isComboStarter": false,
-    "requiredPrevSkillIds": [
-      "10011051"
-    ],
-    "inputKey": "RMB",
-    "comboSource": "dt_command",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
-    "sourceIds": [
-      "1001106101"
-    ]
-  },
-  {
-    "id": "1001_10011071_SelfSkill",
-    "skillId": "10011071",
-    "characterId": "1001",
-    "name": "左轮射击 3",
-    "shortName": "射击3",
-    "skillType": "SelfSkill",
-    "pipeline": "normal_direct",
-    "element": "重力",
-    "isAssistantAttack": false,
-    "hitCount": 1,
-    "scalesLv1To20": [
-      0.4656,
-      0.5028,
-      0.5431,
-      0.5865,
-      0.6334,
-      0.6841,
-      0.7389,
-      0.7979,
-      0.8618,
-      0.9307,
-      1.0052,
-      1.0856,
-      1.1725,
-      1.2662,
-      1.3675,
-      1.477,
-      1.5951,
-      1.7227,
-      1.8605,
-      2.0094
-    ],
-    "durationTicks": 8,
-    "baseValidHitTimeSec": 0.65,
-    "hitstopSec": 0.03,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 2.6,
-    "ultGain": 1.3,
-    "resonanceGain": 133.0,
-    "stunGain": 23.0,
-    "requiresStunned": false,
-    "isComboStarter": false,
-    "requiredPrevSkillIds": [
-      "10011061",
-      "10011081",
-      "10011091"
-    ],
-    "inputKey": "RMB",
-    "comboSource": "dt_command",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
-    "sourceIds": [
-      "1001107101"
-    ]
-  },
-  {
-    "id": "1001_10011081_SelfSkill",
-    "skillId": "10011081",
-    "characterId": "1001",
-    "name": "普攻 A5",
-    "shortName": "A5",
-    "skillType": "SelfSkill",
-    "pipeline": "normal_direct",
-    "element": "重力",
-    "isAssistantAttack": false,
-    "hitCount": 2,
-    "scalesLv1To20": [
-      0.7164,
-      0.7736,
-      0.8354,
-      0.9024,
-      0.9746,
-      1.0524,
-      1.1366,
-      1.2276,
-      1.3258,
-      1.4318,
-      1.5464,
-      1.6702,
-      1.8038,
-      1.948,
-      2.104,
-      2.2722,
-      2.454,
-      2.6504,
-      2.8624,
-      3.0914
-    ],
-    "durationTicks": 10,
-    "baseValidHitTimeSec": 1.0,
-    "hitstopSec": 0.12,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 4.0,
-    "ultGain": 2.0,
-    "resonanceGain": 204.0,
-    "stunGain": 36.0,
+    "resonanceGain": 327,
+    "stunGain": 57,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -513,16 +557,22 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
-      "1001108101",
-      "1001108102"
+      "1001105101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1,
+        "tick": 6
+      }
     ]
   },
   {
     "id": "1001_10011091_BasicAttack",
     "skillId": "10011091",
     "characterId": "1001",
-    "name": "普攻 A7",
-    "shortName": "A7",
+    "name": "极限闪反追击",
+    "shortName": "闪反追击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -565,11 +615,18 @@
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "LMB",
+    "inputKey": "Shift+LMB",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1001109101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1,
+        "tick": 6
+      }
     ]
   },
   {
@@ -683,6 +740,13 @@
       "1001210201",
       "1001210202",
       "1001210203"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1,
+        "tick": 12
+      }
     ]
   },
   {
@@ -745,34 +809,34 @@
     "id": "1001_10014001_SelfSkill",
     "skillId": "10014001",
     "characterId": "1001",
-    "name": "战技 E",
-    "shortName": "E",
+    "name": "厄鸦杀手",
+    "shortName": "厄鸦杀手",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
     "isAssistantAttack": false,
-    "hitCount": 5,
+    "hitCount": 2,
     "scalesLv1To20": [
-      4.1508,
-      4.4051,
-      4.6761,
-      4.9185,
-      5.1805,
-      5.4633,
-      5.7688,
-      6.0986,
-      6.4549,
-      6.8398,
-      7.2554,
-      7.7041,
-      8.189,
-      8.7125,
-      9.2779,
-      9.8887,
-      10.548,
-      11.2602,
-      12.0295,
-      12.8603
+      2.4647,
+      2.6897,
+      2.929,
+      3.1373,
+      3.3624,
+      3.6053,
+      3.8678,
+      4.1511,
+      4.4572,
+      4.7879,
+      5.1449,
+      5.5304,
+      5.947,
+      6.3967,
+      6.8825,
+      7.4072,
+      7.9736,
+      8.5855,
+      9.2464,
+      9.9601
     ],
     "durationTicks": 20,
     "baseValidHitTimeSec": 2.0,
@@ -781,23 +845,27 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 18.063,
-    "ultGain": 33.032,
-    "resonanceGain": 636.0,
-    "stunGain": 660.0,
+    "cooldownTicks": 0,
+    "reactorGain": 9.031,
+    "ultGain": 16.516,
+    "resonanceGain": 636,
+    "stunGain": 330,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "E",
-    "comboSource": "heuristic",
+    "inputKey": "长按 E",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1001400101",
-      "1001400102",
-      "1001400103",
-      "1001400104",
-      "1001400105"
+      "1001400102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 0,
+        "min": 20
+      }
     ]
   },
   {
@@ -970,6 +1038,13 @@
       "1001700101",
       "1001700102",
       "1001700109"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 24,
+        "tick": 10
+      }
     ]
   },
   {
@@ -1308,6 +1383,13 @@
     "sourceIds": [
       "1002103101",
       "1002103102"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1,
+        "tick": 3
+      }
     ]
   },
   {
@@ -1373,8 +1455,8 @@
     "id": "1002_10021051_BasicAttack",
     "skillId": "10021051",
     "characterId": "1002",
-    "name": "左轮射击 1",
-    "shortName": "射击1",
+    "name": "普攻 A5",
+    "shortName": "A5",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1402,7 +1484,7 @@
       6.2017,
       6.6979
     ],
-    "durationTicks": 22,
+    "durationTicks": 16,
     "baseValidHitTimeSec": 2.167,
     "hitstopSec": 0.25,
     "durationSource": "unpacked_estimate",
@@ -1412,29 +1494,36 @@
     "cooldownTicks": 0,
     "reactorGain": 8.667,
     "ultGain": 4.333,
-    "resonanceGain": 443.0,
-    "stunGain": 77.0,
+    "resonanceGain": 443,
+    "stunGain": 77,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [
       "10021041",
       "10021071"
     ],
-    "inputKey": "RMB",
+    "inputKey": "LMB",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
       "1002105101",
       "1002105102",
       "1002105103"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1,
+        "tick": 8
+      }
     ]
   },
   {
     "id": "1002_10021061_SelfSkill",
     "skillId": "10021061",
     "characterId": "1002",
-    "name": "左轮射击 2",
-    "shortName": "射击2",
+    "name": "左轮射击 1",
+    "shortName": "射击1",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1469,27 +1558,39 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "reactorGain": 1.2,
     "ultGain": 0.6,
-    "resonanceGain": 62.0,
-    "stunGain": 11.0,
+    "resonanceGain": 62,
+    "stunGain": 11,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "RMB",
+    "inputKey": "E",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002106101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": -1,
+        "min": 1
+      },
+      {
+        "track": "primary",
+        "delta": 2,
+        "tick": 2
+      }
     ]
   },
   {
     "id": "1002_10021071_SelfSkill",
     "skillId": "10021071",
     "characterId": "1002",
-    "name": "左轮射击 3",
-    "shortName": "射击3",
+    "name": "左轮射击 2",
+    "shortName": "射击2",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1524,29 +1625,41 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "reactorGain": 2.0,
     "ultGain": 1.0,
-    "resonanceGain": 102.0,
-    "stunGain": 18.0,
+    "resonanceGain": 102,
+    "stunGain": 18,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
       "10021061"
     ],
-    "inputKey": "RMB",
+    "inputKey": "E",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002107101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": -1,
+        "min": 1
+      },
+      {
+        "track": "primary",
+        "delta": 4,
+        "tick": 2
+      }
     ]
   },
   {
     "id": "1002_10021081_SelfSkill",
     "skillId": "10021081",
     "characterId": "1002",
-    "name": "射击派生 E3",
-    "shortName": "E3",
+    "name": "左轮射击 3",
+    "shortName": "射击3",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1574,29 +1687,42 @@
       2.6715,
       2.8852
     ],
-    "durationTicks": 9,
+    "durationTicks": 10,
     "baseValidHitTimeSec": 0.933,
     "hitstopSec": 0.1,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "reactorGain": 3.733,
     "ultGain": 1.867,
-    "resonanceGain": 191.0,
-    "stunGain": 33.0,
+    "resonanceGain": 191,
+    "stunGain": 33,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
+      "10021071",
       "10021051",
-      "10021071"
+      "10021091"
     ],
     "inputKey": "E",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002108101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": -1,
+        "min": 1
+      },
+      {
+        "track": "primary",
+        "delta": 6,
+        "tick": 2
+      }
     ]
   },
   {
@@ -1710,6 +1836,13 @@
       "1002210201",
       "1002210202",
       "1002210203"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1,
+        "tick": 12
+      }
     ]
   },
   {
@@ -1772,34 +1905,34 @@
     "id": "1002_10024001_SelfSkill",
     "skillId": "10024001",
     "characterId": "1002",
-    "name": "战技 E",
-    "shortName": "E",
+    "name": "厄鸦杀手",
+    "shortName": "厄鸦杀手",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
     "isAssistantAttack": false,
-    "hitCount": 5,
+    "hitCount": 2,
     "scalesLv1To20": [
-      4.7139,
-      5.0696,
-      5.4426,
-      5.6938,
-      5.9651,
-      6.258,
-      6.5746,
-      6.9161,
-      7.2852,
-      7.6839,
-      8.1143,
-      8.5792,
-      9.0815,
-      9.6236,
-      10.2094,
-      10.8419,
-      11.5248,
-      12.2627,
-      13.0594,
-      13.9201
+      3.0146,
+      3.34,
+      3.6802,
+      3.896,
+      4.1291,
+      4.3807,
+      4.6527,
+      4.9461,
+      5.2632,
+      5.6057,
+      5.9755,
+      6.3749,
+      6.8064,
+      7.2721,
+      7.7754,
+      8.3188,
+      8.9055,
+      9.5394,
+      10.2239,
+      10.9633
     ],
     "durationTicks": 20,
     "baseValidHitTimeSec": 2.0,
@@ -1808,23 +1941,27 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 19.372,
-    "ultGain": 33.686,
-    "resonanceGain": 659.0,
-    "stunGain": 746.0,
+    "cooldownTicks": 0,
+    "reactorGain": 10.34,
+    "ultGain": 17.17,
+    "resonanceGain": 659,
+    "stunGain": 416,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "E",
-    "comboSource": "heuristic",
+    "inputKey": "长按 E",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
     "sourceIds": [
       "1002400101",
-      "1002400102",
-      "1002400103",
-      "1002400104",
-      "1002400105"
+      "1002400102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 0,
+        "min": 20
+      }
     ]
   },
   {
@@ -1995,6 +2132,13 @@
       "1002700101",
       "1002700102",
       "1002700109"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 24,
+        "tick": 10
+      }
     ]
   },
   {
@@ -2608,47 +2752,47 @@
     "id": "1004_10041031_BasicAttack",
     "skillId": "10041031",
     "characterId": "1004",
-    "name": "普攻 A3",
+    "name": "普攻 A3 · 霰弹",
     "shortName": "A3",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 5,
+    "hitCount": 7,
     "scalesLv1To20": [
-      0.431,
-      0.4655,
-      0.5026,
-      0.5429,
-      0.5863,
-      0.6331,
-      0.6838,
-      0.7387,
-      0.7976,
-      0.8615,
-      0.9304,
-      1.0048,
-      1.0853,
-      1.1719,
-      1.2657,
-      1.3671,
-      1.4764,
-      1.5946,
-      1.722,
-      1.8597
+      0.3945,
+      0.4262,
+      0.46,
+      0.4966,
+      0.5365,
+      0.5793,
+      0.6255,
+      0.6759,
+      0.7297,
+      0.7883,
+      0.8511,
+      0.9193,
+      0.9931,
+      1.0724,
+      1.158,
+      1.251,
+      1.351,
+      1.4593,
+      1.5758,
+      1.702
     ],
     "durationTicks": 9,
-    "baseValidHitTimeSec": 0.877,
-    "hitstopSec": 0.55,
+    "baseValidHitTimeSec": 0.867,
+    "hitstopSec": 0.7,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 2.553,
-    "ultGain": 1.827,
-    "resonanceGain": 179.0,
-    "stunGain": 82.0,
+    "reactorGain": 3.467,
+    "ultGain": 1.734,
+    "resonanceGain": 207,
+    "stunGain": 90,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -2659,57 +2803,67 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
       "1004103101",
-      "1004103102",
       "1004103103",
-      "1004103106",
-      "1004103116"
+      "1004103103",
+      "1004103103",
+      "1004103103",
+      "1004103103",
+      "1004103103"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": -1,
+        "min": 1,
+        "tick": 5
+      }
     ]
   },
   {
     "id": "1004_10041031_SelfSkill",
-    "skillId": "10041031",
+    "skillId": "10041032",
     "characterId": "1004",
-    "name": "普攻 A3·1",
-    "shortName": "A3·1",
-    "skillType": "SelfSkill",
+    "name": "普攻 A3 · 头槌",
+    "shortName": "头槌",
+    "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 5,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0.8971,
-      0.9687,
-      1.0463,
-      1.1299,
-      1.2203,
-      1.3178,
-      1.4234,
-      1.5373,
-      1.6602,
-      1.793,
-      1.9364,
-      2.0914,
-      2.2586,
-      2.4393,
-      2.6344,
-      2.8452,
-      3.0729,
-      3.3187,
-      3.5842,
-      3.871
+      0.13,
+      0.1404,
+      0.1516,
+      0.1638,
+      0.1769,
+      0.191,
+      0.2063,
+      0.2228,
+      0.2406,
+      0.2599,
+      0.2807,
+      0.3031,
+      0.3274,
+      0.3535,
+      0.3818,
+      0.4124,
+      0.4454,
+      0.481,
+      0.5195,
+      0.561
     ],
-    "durationTicks": 20,
-    "baseValidHitTimeSec": 2.046,
-    "hitstopSec": 0.45,
+    "durationTicks": 9,
+    "baseValidHitTimeSec": 0.4,
+    "hitstopSec": 0.25,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 8.183,
-    "ultGain": 4.092,
-    "resonanceGain": 470.0,
-    "stunGain": 346.0,
+    "cooldownTicks": 0,
+    "reactorGain": 1.6,
+    "ultGain": 0.8,
+    "resonanceGain": 67,
+    "stunGain": 40,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -2719,11 +2873,14 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
     "sourceIds": [
-      "1004103104",
-      "1004103105",
-      "1004103107",
-      "1004103115",
-      "1004103117"
+      "1004103102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 3,
+        "max": 0
+      }
     ]
   },
   {
@@ -2736,51 +2893,51 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 3,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0.6149,
-      0.6642,
-      0.7173,
-      0.7747,
-      0.8367,
-      0.9036,
-      0.976,
-      1.0539,
-      1.1383,
-      1.2294,
-      1.3278,
-      1.4339,
-      1.5486,
-      1.6726,
-      1.8063,
-      1.951,
-      2.107,
-      2.2755,
-      2.4575,
-      2.6542
+      0.3,
+      0.324,
+      0.3499,
+      0.3779,
+      0.4082,
+      0.4408,
+      0.4761,
+      0.5141,
+      0.5553,
+      0.5997,
+      0.6477,
+      0.6995,
+      0.7555,
+      0.8159,
+      0.8812,
+      0.9517,
+      1.0278,
+      1.11,
+      1.1988,
+      1.2947
     ],
     "durationTicks": 21,
-    "baseValidHitTimeSec": 2.1,
-    "hitstopSec": 0.25,
+    "baseValidHitTimeSec": 0.5,
+    "hitstopSec": 0.1,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 8.4,
-    "ultGain": 4.2,
-    "resonanceGain": 317.0,
-    "stunGain": 211.0,
+    "reactorGain": 2.0,
+    "ultGain": 1.0,
+    "resonanceGain": 154,
+    "stunGain": 50,
     "requiresStunned": false,
-    "isComboStarter": true,
-    "requiredPrevSkillIds": [],
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10044004"
+    ],
     "inputKey": "长按 LMB",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
-      "1004200101",
-      "1004200102",
-      "1004200103"
+      "1004400401"
     ],
     "foregroundReleaseTicks": 8
   },
@@ -2837,6 +2994,12 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Entry01.png",
     "sourceIds": [
       "1004201101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 6
+      }
     ]
   },
   {
@@ -2947,6 +3110,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
     "sourceIds": [
       "1004400101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": -1,
+        "min": 1
+      }
     ]
   },
   {
@@ -3003,6 +3173,12 @@
     "sourceIds": [
       "1004400201",
       "1004400202"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 6
+      }
     ]
   },
   {
@@ -3015,41 +3191,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 3,
+    "hitCount": 2,
     "scalesLv1To20": [
-      0.4093,
-      0.442,
-      0.4774,
-      0.5156,
-      0.5569,
-      0.6014,
-      0.6496,
-      0.7015,
-      0.7576,
-      0.8182,
-      0.8837,
-      0.9544,
-      1.0307,
-      1.1132,
-      1.2023,
-      1.2984,
-      1.4023,
-      1.5145,
-      1.6356,
-      1.7664
+      0.1117,
+      0.1206,
+      0.1303,
+      0.1407,
+      0.1519,
+      0.164,
+      0.1772,
+      0.1914,
+      0.2067,
+      0.2232,
+      0.241,
+      0.2604,
+      0.2811,
+      0.3036,
+      0.3279,
+      0.3541,
+      0.3825,
+      0.4131,
+      0.4461,
+      0.4819
     ],
     "durationTicks": 10,
-    "baseValidHitTimeSec": 0.986,
-    "hitstopSec": 0.2,
+    "baseValidHitTimeSec": 0.133,
+    "hitstopSec": 0.1,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 3.943,
-    "ultGain": 1.972,
-    "resonanceGain": 264.0,
-    "stunGain": 151.0,
+    "reactorGain": 0.532,
+    "ultGain": 0.266,
+    "resonanceGain": 59,
+    "stunGain": 26,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -3059,9 +3235,16 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
     "sourceIds": [
-      "1004400401",
-      "1004400402",
-      "1004400412"
+      "1004103115",
+      "1004103105"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": -1,
+        "min": 1,
+        "tick": 2
+      }
     ]
   },
   {
@@ -8531,7 +8714,13 @@
       "1501111104"
     ],
     "ashleyMode": "flare",
-    "ashleyHeatChange": 10
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 10,
+        "tick": 4
+      }
+    ]
   },
   {
     "id": "1501_15012001_ChargeAttack",
@@ -8592,67 +8781,68 @@
     "id": "1501_15013001_Ultimate",
     "skillId": "15013001",
     "characterId": "1501",
-    "name": "绝技 Q",
-    "shortName": "Q",
+    "name": "绝技 Q · 淬火",
+    "shortName": "淬火",
     "skillType": "Ultimate",
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 5,
+    "hitCount": 0,
     "scalesLv1To20": [
-      1.1252,
-      1.2152,
-      1.3127,
-      1.4175,
-      1.531,
-      1.6535,
-      1.7858,
-      1.9287,
-      2.0828,
-      2.2496,
-      2.4295,
-      2.6237,
-      2.8339,
-      3.0604,
-      3.3053,
-      3.5696,
-      3.8552,
-      4.1637,
-      4.4969,
-      4.8565
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
     ],
     "durationTicks": 20,
-    "baseValidHitTimeSec": 0.8,
-    "hitstopSec": 0.37,
+    "baseValidHitTimeSec": 0,
+    "hitstopSec": 0,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
     "cooldownTicks": 150,
-    "reactorGain": 7.509,
-    "ultGain": 0.0,
-    "resonanceGain": 389.0,
-    "stunGain": 150.0,
+    "reactorGain": 5,
+    "ultGain": 0,
+    "resonanceGain": 0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
     "inputKey": "Q",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png",
-    "sourceIds": [
-      "1501300101",
-      "1501300102",
-      "1501300103",
-      "1501300104",
-      "1501300199"
+    "sourceIds": [],
+    "ashleyMode": "normal",
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 12
+      }
     ]
   },
   {
     "id": "1501_15014001_SelfSkill",
     "skillId": "15014001",
     "characterId": "1501",
-    "name": "扫射起手",
-    "shortName": "扫射起手",
+    "name": "机枪点射·首发",
+    "shortName": "首发",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -8695,17 +8885,28 @@
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "E",
+    "inputKey": "RMB+LMB",
     "comboSource": "heuristic",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501400101"
     ],
-    "ashleyMode": "normal"
+    "ashleyMode": "normal",
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": -4,
+        "min": 4
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5
+      }
+    ]
   },
   {
     "id": "1501_15014002_SelfSkill",
-    "skillId": "15014002",
+    "skillId": "15014101",
     "characterId": "1501",
     "name": "机枪扫射",
     "shortName": "扫射",
@@ -8713,52 +8914,330 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 1,
+    "hitCount": 34,
     "scalesLv1To20": [
-      0.2551,
-      0.2755,
-      0.2975,
-      0.3213,
-      0.347,
-      0.3748,
-      0.4048,
-      0.4372,
-      0.4721,
-      0.5099,
-      0.5507,
-      0.5948,
-      0.6424,
-      0.6937,
-      0.7492,
-      0.8092,
-      0.8739,
-      0.9438,
-      1.0193,
-      1.1009
+      3.4,
+      3.672,
+      3.9644,
+      4.284,
+      4.6274,
+      4.9946,
+      5.3958,
+      5.8276,
+      6.2934,
+      6.7966,
+      7.3406,
+      7.9288,
+      8.5612,
+      9.248,
+      9.9858,
+      10.7848,
+      11.6484,
+      12.58,
+      13.5864,
+      14.6744
     ],
     "durationTicks": 24,
-    "baseValidHitTimeSec": 0.533,
-    "hitstopSec": 0.15,
+    "baseValidHitTimeSec": 3.4,
+    "hitstopSec": 0.68,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 2.133,
-    "ultGain": 1.258,
-    "resonanceGain": 88.0,
-    "stunGain": 14.0,
+    "cooldownTicks": 0,
+    "reactorGain": 0.391,
+    "ultGain": 0.34,
+    "resonanceGain": 1190,
+    "stunGain": 204,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "E",
+    "inputKey": "长按 E",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
-      "1501400201"
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101"
     ],
     "ashleyMode": "normal",
-    "ashleyHeatChange": 90
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "min": 72
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 0
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 0
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 1
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 1
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 2
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 2
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 3
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 3
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 4
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 4
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 5
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 5
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 6
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 7
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 7
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 8
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 9
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 9
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 10
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 10
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 11
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 11
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 12
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 12
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 13
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 13
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 14
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 14
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 15
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 15
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 16
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 16
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 17
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 17
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 18
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 18
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 19
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 19
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 20
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 20
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 21
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 21
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 22
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 22
+      },
+      {
+        "track": "auxiliary",
+        "delta": -3,
+        "tick": 23
+      },
+      {
+        "track": "secondary",
+        "delta": 6.75,
+        "tick": 23
+      }
+    ]
   },
   {
     "id": "1501_15014003_ChainSkill",
@@ -8814,6 +9293,12 @@
     "sourceIds": [
       "1501400301",
       "1501400302"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 30
+      }
     ]
   },
   {
@@ -8925,7 +9410,14 @@
     "sourceIds": [
       "1501420101"
     ],
-    "ashleyMode": "flare"
+    "ashleyMode": "flare",
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 20,
+        "tick": 8
+      }
+    ]
   },
   {
     "id": "1501_15015001_Execution",
@@ -11149,6 +11641,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504103101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 1,
+        "tick": 4
+      }
     ]
   },
   {
@@ -11265,6 +11764,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504105101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 2,
+        "tick": 6
+      }
     ]
   },
   {
@@ -11376,6 +11882,12 @@
     "sourceIds": [
       "1504200101",
       "1504200102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 1
+      }
     ]
   },
   {
@@ -11385,64 +11897,6 @@
     "name": "战技 E",
     "shortName": "E",
     "skillType": "ChargeAttack",
-    "pipeline": "normal_direct",
-    "element": "燃烧",
-    "isAssistantAttack": false,
-    "hitCount": 4,
-    "scalesLv1To20": [
-      0.8532,
-      0.9216,
-      0.9952,
-      1.0748,
-      1.1608,
-      1.254,
-      1.354,
-      1.4624,
-      1.5796,
-      1.706,
-      1.8424,
-      1.9896,
-      2.1488,
-      2.3208,
-      2.5064,
-      2.7068,
-      2.9236,
-      3.1572,
-      3.41,
-      3.6828
-    ],
-    "durationTicks": 21,
-    "baseValidHitTimeSec": 2.133,
-    "hitstopSec": 0.11,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 6.534,
-    "ultGain": 4.267,
-    "resonanceGain": 496.0,
-    "stunGain": 84.0,
-    "requiresStunned": false,
-    "isComboStarter": true,
-    "requiredPrevSkillIds": [],
-    "inputKey": "E",
-    "comboSource": "dt_command",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
-    "sourceIds": [
-      "1504200201",
-      "1504200202",
-      "1504200203",
-      "1504200204"
-    ]
-  },
-  {
-    "id": "1504_15042003_SelfSkill",
-    "skillId": "15042003",
-    "characterId": "1504",
-    "name": "强化重击",
-    "shortName": "强化",
-    "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
@@ -11469,7 +11923,7 @@
       1.6662,
       1.7994
     ],
-    "durationTicks": 40,
+    "durationTicks": 21,
     "baseValidHitTimeSec": 1.986,
     "hitstopSec": 0.15,
     "durationSource": "unpacked_estimate",
@@ -11479,16 +11933,14 @@
     "cooldownTicks": 0,
     "reactorGain": 3.972,
     "ultGain": 3.972,
-    "resonanceGain": 246.0,
-    "stunGain": 54.0,
+    "resonanceGain": 246,
+    "stunGain": 54,
     "requiresStunned": false,
-    "isComboStarter": false,
-    "requiredPrevSkillIds": [
-      "15042002"
-    ],
-    "inputKey": "长按 LMB",
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 E",
     "comboSource": "dt_command",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
       "1504200301",
       "1504200302",
@@ -11497,7 +11949,80 @@
       "1504200305",
       "1504200306"
     ],
-    "foregroundReleaseTicks": 24
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 0,
+        "min": 6
+      },
+      {
+        "track": "secondary",
+        "set": 8,
+        "tick": 20
+      }
+    ]
+  },
+  {
+    "id": "1504_15042003_SelfSkill",
+    "skillId": "15042003",
+    "characterId": "1504",
+    "name": "化解反击重击",
+    "shortName": "化解重击",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.384,
+      0.4608,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376,
+      0.5376
+    ],
+    "durationTicks": 12,
+    "baseValidHitTimeSec": 0.0,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 1.96,
+    "ultGain": 1.28,
+    "resonanceGain": 0,
+    "stunGain": 25,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Shift+LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
+    "sourceIds": [
+      "1504200205"
+    ],
+    "foregroundReleaseTicks": 24,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 6
+      }
+    ]
   },
   {
     "id": "1504_15042101_ChainSkill",
@@ -11553,77 +12078,20 @@
     "sourceIds": [
       "1504210101",
       "1504210102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 6
+      }
     ]
   },
   {
     "id": "1504_15044001_SelfSkill",
     "skillId": "15044001",
     "characterId": "1504",
-    "name": "技能 E",
-    "shortName": "E",
-    "skillType": "SelfSkill",
-    "pipeline": "normal_direct",
-    "element": "燃烧",
-    "isAssistantAttack": false,
-    "hitCount": 9,
-    "scalesLv1To20": [
-      0.5067,
-      0.5472,
-      0.5913,
-      0.6381,
-      0.6894,
-      0.7443,
-      0.8037,
-      0.8685,
-      0.9378,
-      1.0125,
-      1.0935,
-      1.1817,
-      1.2762,
-      1.3779,
-      1.4886,
-      1.6074,
-      1.7361,
-      1.8747,
-      2.025,
-      2.187
-    ],
-    "durationTicks": 8,
-    "baseValidHitTimeSec": 0.27,
-    "hitstopSec": 0.45,
-    "durationSource": "unpacked_estimate",
-    "reactorCost": 0,
-    "ultCost": 0,
-    "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 1.08,
-    "ultGain": 0.54,
-    "resonanceGain": 297.0,
-    "stunGain": 243.0,
-    "requiresStunned": false,
-    "isComboStarter": true,
-    "requiredPrevSkillIds": [],
-    "inputKey": "E",
-    "comboSource": "heuristic",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
-    "sourceIds": [
-      "1504400101",
-      "1504400102",
-      "1504400103",
-      "1504400104",
-      "1504400105",
-      "1504400106",
-      "1504400107",
-      "1504400108",
-      "1504400109"
-    ]
-  },
-  {
-    "id": "1504_15044002_SelfSkill",
-    "skillId": "15044002",
-    "characterId": "1504",
-    "name": "强化射击",
-    "shortName": "强化射击",
+    "name": "瞄准射击",
+    "shortName": "瞄准射击",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -11651,9 +12119,9 @@
       0.225,
       0.243
     ],
-    "durationTicks": 8,
+    "durationTicks": 6,
     "baseValidHitTimeSec": 0.03,
-    "hitstopSec": 0.02,
+    "hitstopSec": 0.05,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
@@ -11661,16 +12129,97 @@
     "cooldownTicks": 60,
     "reactorGain": 0.12,
     "ultGain": 0.06,
-    "resonanceGain": 33.0,
-    "stunGain": 27.0,
+    "resonanceGain": 33,
+    "stunGain": 27,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
+    "inputKey": "RMB+LMB",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
+    "sourceIds": [
+      "1504400101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 2,
+        "tick": 3
+      }
+    ]
+  },
+  {
+    "id": "1504_15044002_SelfSkill",
+    "skillId": "15044002",
+    "characterId": "1504",
+    "name": "强化射击",
+    "shortName": "强化射击",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 10,
+    "scalesLv1To20": [
+      0.563,
+      0.608,
+      0.657,
+      0.709,
+      0.766,
+      0.827,
+      0.893,
+      0.965,
+      1.042,
+      1.125,
+      1.215,
+      1.313,
+      1.418,
+      1.531,
+      1.654,
+      1.786,
+      1.929,
+      2.083,
+      2.25,
+      2.43
+    ],
+    "durationTicks": 26,
+    "baseValidHitTimeSec": 0.3,
+    "hitstopSec": 0.47,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 60,
+    "reactorGain": 1.2,
+    "ultGain": 0.6,
+    "resonanceGain": 330,
+    "stunGain": 270,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15042002"
+    ],
     "inputKey": "长按 LMB",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
     "sourceIds": [
+      "1504400101",
+      "1504400102",
+      "1504400103",
+      "1504400104",
+      "1504400105",
+      "1504400106",
+      "1504400107",
+      "1504400108",
+      "1504400109",
       "1504400201"
+    ],
+    "foregroundReleaseTicks": 24,
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "set": 0,
+        "min": 1
+      }
     ]
   },
   {
@@ -12687,7 +13236,13 @@
       "1501112102"
     ],
     "ashleyMode": "flare",
-    "ashleyHeatChange": 12
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 12,
+        "tick": 7
+      }
+    ]
   },
   {
     "id": "1501_15011131_BasicAttack",
@@ -12749,7 +13304,13 @@
       "1501113104"
     ],
     "ashleyMode": "flare",
-    "ashleyHeatChange": 20
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 20,
+        "tick": 10
+      }
+    ]
   },
   {
     "id": "1501_15011141_BasicAttack",
@@ -12811,7 +13372,13 @@
       "1501114103"
     ],
     "ashleyMode": "flare",
-    "ashleyHeatChange": 44
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 44,
+        "tick": 15
+      }
+    ]
   },
   {
     "id": "1501_15014102_ChargeAttack",
@@ -12868,6 +13435,384 @@
       "1501200103",
       "1501200104"
     ],
-    "ashleyHeatChange": -60
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": -60,
+        "min": 60
+      }
+    ]
+  },
+  {
+    "id": "1004_10042001_full_ChargeAttack",
+    "skillId": "10042001",
+    "characterId": "1004",
+    "name": "满弹强化重击",
+    "shortName": "满弹重击",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      0.4093,
+      0.442,
+      0.4774,
+      0.5156,
+      0.5569,
+      0.6014,
+      0.6496,
+      0.7015,
+      0.7576,
+      0.8182,
+      0.8837,
+      0.9544,
+      1.0307,
+      1.1132,
+      1.2023,
+      1.2984,
+      1.4023,
+      1.5145,
+      1.6356,
+      1.7664
+    ],
+    "durationTicks": 21,
+    "baseValidHitTimeSec": 0.986,
+    "hitstopSec": 0.2,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 3.943,
+    "ultGain": 1.972,
+    "resonanceGain": 264,
+    "stunGain": 151,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
+    "sourceIds": [
+      "1004400401",
+      "1004400402",
+      "1004400412"
+    ],
+    "foregroundReleaseTicks": 8,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 0,
+        "min": 6,
+        "tick": 10
+      }
+    ]
+  },
+  {
+    "id": "1004_10041033_SelfSkill",
+    "skillId": "10041033",
+    "characterId": "1004",
+    "name": "装填",
+    "shortName": "装填",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 0,
+    "scalesLv1To20": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "durationTicks": 21,
+    "baseValidHitTimeSec": 0,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 0,
+    "ultGain": 0,
+    "resonanceGain": 0,
+    "stunGain": 0,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
+    "sourceIds": [],
+    "foregroundReleaseTicks": 8,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 3,
+        "max": 0
+      }
+    ]
+  },
+  {
+    "id": "1501_15014101_SelfSkill",
+    "skillId": "15014101",
+    "characterId": "1501",
+    "name": "机枪点射",
+    "shortName": "点射",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 5,
+    "scalesLv1To20": [
+      0.5,
+      0.54,
+      0.583,
+      0.63,
+      0.6805,
+      0.7345,
+      0.7935,
+      0.857,
+      0.9255,
+      0.9995,
+      1.0795,
+      1.166,
+      1.259,
+      1.36,
+      1.4685,
+      1.586,
+      1.713,
+      1.85,
+      1.998,
+      2.158
+    ],
+    "durationTicks": 10,
+    "baseValidHitTimeSec": 0.5,
+    "hitstopSec": 0.1,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 0.057,
+    "ultGain": 0.05,
+    "resonanceGain": 175,
+    "stunGain": 30,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
+    "sourceIds": [
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101",
+      "1501400101"
+    ],
+    "ashleyMode": "normal",
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "min": 20
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
+        "tick": 0
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 0
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
+        "tick": 2
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 2
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
+        "tick": 4
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 4
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 6
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
+        "tick": 7
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 7
+      }
+    ]
+  },
+  {
+    "id": "1501_15014103_SelfSkill",
+    "skillId": "15014103",
+    "characterId": "1501",
+    "name": "战技装填",
+    "shortName": "装填",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.2551,
+      0.2755,
+      0.2975,
+      0.3213,
+      0.347,
+      0.3748,
+      0.4048,
+      0.4372,
+      0.4721,
+      0.5099,
+      0.5507,
+      0.5948,
+      0.6424,
+      0.6937,
+      0.7492,
+      0.8092,
+      0.8739,
+      0.9438,
+      1.0193,
+      1.1009
+    ],
+    "durationTicks": 8,
+    "baseValidHitTimeSec": 0.533,
+    "hitstopSec": 0.15,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.133,
+    "ultGain": 1.258,
+    "resonanceGain": 88,
+    "stunGain": 14,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011041"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
+    "sourceIds": [
+      "1501400201"
+    ],
+    "ashleyMode": "normal",
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 25
+      }
+    ]
+  },
+  {
+    "id": "1501_15013002_Ultimate",
+    "skillId": "15013002",
+    "characterId": "1501",
+    "name": "共燃于烬",
+    "shortName": "共燃于烬",
+    "skillType": "Ultimate",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      0.9666,
+      1.044,
+      1.1277,
+      1.2177,
+      1.3152,
+      1.4205,
+      1.5342,
+      1.6569,
+      1.7892,
+      1.9326,
+      2.0871,
+      2.2539,
+      2.4345,
+      2.6292,
+      2.8395,
+      3.0666,
+      3.312,
+      3.5769,
+      3.8631,
+      4.1721
+    ],
+    "durationTicks": 36,
+    "baseValidHitTimeSec": 0.8,
+    "hitstopSec": 0.37,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 1.6,
+    "ultGain": 0.0,
+    "resonanceGain": 333,
+    "stunGain": 150,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png",
+    "sourceIds": [
+      "1501300102",
+      "1501300103",
+      "1501300104"
+    ],
+    "ashleyMode": "flare",
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 0,
+        "min": 0.1
+      }
+    ]
   }
 ]

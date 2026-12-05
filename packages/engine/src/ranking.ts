@@ -249,20 +249,21 @@ export function rankLoadoutForSlot(params: {
   }
 }
 
-/**
- * Compute ZZZ Analytics-style team investment cost ("金数"):
- * - Each 5★ character counts (1 + constellation) gold (excluding free Detective 1001/1002 base 0-const = 0 gold, or count 1 for uniform transparency -> let's count standard: 5★ char = 1 + constellation, 5★ motive = refinement).
- */
+/** Count five-star characters and motives, with separate totals for known character banners. */
 export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
   goldCost: number
   maxConstellation: number
   fiveStarCharCount: number
   fiveStarMotiveCount: number
+  limitedGold: number
+  standardGold: number
 } {
   let goldCost = 0
   let maxConstellation = 0
   let fiveStarCharCount = 0
   let fiveStarMotiveCount = 0
+  let limitedGold = 0
+  let standardGold = 0
   for (const m of team) {
     if (!m.characterId) continue
     const ch = CHARACTER_MAP.get(m.characterId)
@@ -270,7 +271,10 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
       maxConstellation = Math.max(maxConstellation, m.constellation)
       if (ch.rarity >= 5) {
         fiveStarCharCount += 1
-        goldCost += 1 + m.constellation
+        const characterGold = 1 + m.constellation
+        goldCost += characterGold
+        if (ch.banner === 'limited') limitedGold += characterGold
+        if (ch.banner === 'standard') standardGold += characterGold
       }
     }
     if (m.motiveId) {
@@ -281,5 +285,5 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
       }
     }
   }
-  return { goldCost, maxConstellation, fiveStarCharCount, fiveStarMotiveCount }
+  return { goldCost, maxConstellation, fiveStarCharCount, fiveStarMotiveCount, limitedGold, standardGold }
 }

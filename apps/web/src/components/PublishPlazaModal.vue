@@ -67,7 +67,7 @@ async function handlePublish() {
     successMsg.value =
       backendMode === 'sqlite'
         ? '已成功发布至共享 SQLite 轴广场！'
-        : '已发布至本地轴广场（启动后端 npm run dev:server 后可同步至共享数据库）'
+        : '已保存，可在轴广场的「本地」查看'
     setTimeout(() => {
       store.publishModalOpen.value = false
       store.activePage.value = 'plaza'

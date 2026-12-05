@@ -281,6 +281,7 @@ export function calculateResonanceBurst(params: {
   teamAvgResonanceBurst: number
   enemy: EnemyDef
   isStunned: boolean
+  bossStunVulnerability?: number
   overflowResonance: number
   useEnhancedAmplitude?: boolean
 }): { effectName: string; breakdown: DamageBreakdown } {
@@ -301,6 +302,7 @@ export function calculateResonanceBurst(params: {
     stats: params.triggerStats,
     enemy: params.enemy,
     isStunned: params.isStunned,
+    bossStunVulnerability: params.bossStunVulnerability,
     useEnhancedAmplitude: params.useEnhancedAmplitude,
   })
   return { effectName: spec.name, breakdown }

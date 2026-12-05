@@ -8,7 +8,7 @@ import {
   MOTIVES,
   REVELATIONS,
   SUITS,
-  getCombosForCharacter,
+  getCharacterComboGuides,
   getEffectiveDurationTicks,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
@@ -36,7 +36,7 @@ const selectedComboChar = computed(
   () => CHARACTER_MAP.get(filterCharId.value || store.activeDetectiveId.value) ?? store.visibleCharacters.value[0],
 )
 const selectedCharCombos = computed(() =>
-  selectedComboChar.value ? getCombosForCharacter(selectedComboChar.value.id) : [],
+  selectedComboChar.value ? getCharacterComboGuides(selectedComboChar.value.id) : [],
 )
 const selectedCharActions = computed(() =>
   selectedComboChar.value ? ACTIONS_BY_CHAR.get(selectedComboChar.value.id) ?? [] : [],
@@ -114,29 +114,37 @@ async function setOverride(actionId: string, secStr: string) {
                 <span class="pill">{{ selectedComboChar.profession }}</span>
               </div>
               <div class="muted" style="font-size: 12px; margin-top: 2px">
-                专属资源：{{ selectedComboChar.weaponResource.name }}（上限 {{ selectedComboChar.weaponResource.max }}）· 绝技上限 {{ selectedComboChar.ultMax }}
+                {{ selectedComboChar.weaponResource.name }} {{ selectedComboChar.weaponResource.max }}
+                <template v-if="selectedComboChar.weaponResource.secondaryName">
+                  · {{ selectedComboChar.weaponResource.secondaryName }} {{ selectedComboChar.weaponResource.secondaryMax }}
+                </template>
+                <template v-if="selectedComboChar.weaponResource.auxiliaryName">
+                  · {{ selectedComboChar.weaponResource.auxiliaryName }} {{ selectedComboChar.weaponResource.auxiliaryMax }}
+                </template>
               </div>
             </div>
           </div>
 
-          <h3 style="margin: 12px 0 8px; font-size: 14px">标准连招模板</h3>
+          <h3 style="margin: 12px 0 8px; font-size: 14px">角色连招</h3>
           <div class="combo-list">
-            <div v-for="cb in selectedCharCombos" :key="cb.id" class="combo-row">
+            <div v-for="cb in selectedCharCombos" :key="cb.name" class="combo-row">
               <div>
                 <strong>{{ cb.name }}</strong>
+                <p class="combo-condition">{{ cb.condition }}</p>
                 <div class="muted" style="font-size: 12px">{{ cb.description }}</div>
               </div>
               <div class="combo-seq">
-                <span v-for="(st, i) in cb.steps" :key="i" class="pill pill-accent">{{ st.label }}</span>
+                <template v-for="([input, action], index) in cb.steps" :key="index">
+                  <span v-if="index" class="muted" aria-hidden="true">→</span>
+                  <span class="combo-step"><kbd>{{ input }}</kbd>{{ action }}</span>
+                </template>
               </div>
             </div>
           </div>
         </div>
 
         <div class="combo-panel">
-          <h3 style="margin: 0 0 8px; font-size: 14px">
-            解包动作连段与派生前置（来源：DT_Command_{{ selectedComboChar.code }}）
-          </h3>
+          <h3 style="margin: 0 0 8px; font-size: 14px">动作与派生条件</h3>
           <table class="data-table">
             <thead>
               <tr>
@@ -154,12 +162,21 @@ async function setOverride(actionId: string, secStr: string) {
                 </td>
                 <td><span class="keycap">{{ a.inputKey }}</span></td>
                 <td>
-                  <span v-if="a.isComboStarter" class="pill pill-success">可独立起手</span>
-                  <span v-else class="pill pill-gold">
+                  <span v-if="!a.isComboStarter && a.requiredPrevSkillIds.length" class="pill pill-gold">
                     接在 {{ resolveSkillNames(selectedComboChar.id, a.requiredPrevSkillIds).join(' / ') }} 之后
                   </span>
+                  <span v-else-if="a.ashleyMode === 'flare'" class="pill pill-gold">淬火状态</span>
+                  <span v-else-if="a.comboSource === 'dt_command' && !a.weaponResources?.some((change) => change.min !== undefined || change.max !== undefined)" class="pill pill-success">可独立起手</span>
+                  <template v-for="(change, index) in a.weaponResources" :key="index">
+                    <span v-if="change.min !== undefined || change.max !== undefined" class="pill">
+                      {{ change.track === 'secondary' ? selectedComboChar.weaponResource.secondaryName
+                        : change.track === 'auxiliary' ? selectedComboChar.weaponResource.auxiliaryName
+                          : selectedComboChar.weaponResource.name }}
+                      {{ change.min !== undefined ? `≥ ${change.min}` : `≤ ${change.max}` }}
+                    </span>
+                  </template>
                 </td>
-                <td class="muted">{{ a.comboSource === 'dt_command' ? '解包指令表' : '通用规则' }}</td>
+                <td class="muted">{{ a.comboSource === 'dt_command' ? '解包指令表' : '待核对' }}</td>
               </tr>
             </tbody>
           </table>
@@ -416,7 +433,31 @@ async function setOverride(actionId: string, secStr: string) {
 .combo-seq {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+.combo-condition {
+  color: var(--accent);
+  font-size: 12px;
+  margin: 4px 0;
+}
+.combo-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  font-size: 11px;
+}
+.combo-step kbd {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
 }
 .mini-ic {
   width: 18px;

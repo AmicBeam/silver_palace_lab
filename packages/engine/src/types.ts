@@ -67,6 +67,24 @@ export interface WeaponResourceDef {
   secondaryName?: string
   secondaryMax?: number
   secondaryInitial?: number
+  secondaryRegenPerSec?: number
+  auxiliaryName?: string
+  auxiliaryMax?: number
+  auxiliaryInitial?: number
+  auxiliaryRegenPerSec?: number
+  auxiliaryBackstageRegenPerSec?: number
+}
+
+export type WeaponResourceTrack = 'primary' | 'secondary' | 'auxiliary'
+
+export interface WeaponResourceChange {
+  track: WeaponResourceTrack
+  min?: number
+  max?: number
+  delta?: number
+  set?: number
+  /** When the resource changes, relative to the beginning of the move. */
+  tick?: number
 }
 
 export interface CharacterDef {
@@ -78,6 +96,7 @@ export interface CharacterDef {
   profession: ProfessionType
   roleTag: string
   rarity: number
+  banner?: 'limited' | 'standard'
   avatarUrl: string
   elementIconUrl: string
   professionIconUrl: string
@@ -183,7 +202,7 @@ export interface ActionDef {
   requiredPrevSkillIds: string[]
   inputKey: string
   ashleyMode?: 'normal' | 'flare'
-  ashleyHeatChange?: number
+  weaponResources?: WeaponResourceChange[]
   foregroundReleaseTicks?: number
   comboSource: 'dt_command' | 'heuristic'
   iconUrl: string
@@ -225,6 +244,7 @@ export interface EnemyDef {
   stunDurationSec: number
   stunRecoverDelaySec: number
   stunRecoveryPerSec?: number
+  stunVulnerabilityBonus?: number
   resonanceThreshold: number
   abnormalRes: number
   critRes: number
@@ -345,6 +365,7 @@ export interface TimelineEventResult {
     damage: number
   }
   warnings: string[]
+  weaponResourceBlocked?: boolean
   matchedRuleId?: string
   matchedRuleLabel?: string
   activeBuffs: ActiveBuffInfo[]
@@ -382,6 +403,10 @@ export interface CursorHudState {
   slotResource: number[]
   slotResourceMax: number[]
   slotSecondaryResource: number[]
+  slotSecondaryResourceMax: number[]
+  slotAuxiliaryResource: number[]
+  slotAuxiliaryResourceMax: number[]
+  slotResourceRates: Record<WeaponResourceTrack, number[]>
   activeBuffs: ActiveBuffInfo[]
 }
 
