@@ -760,6 +760,11 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(calc(explicit).activeSuitId).toBeUndefined()
     expect(calc({ ...member, gearIds: ['71805011', '71805012', '71805013', '71805014'] }).activeSuitId).toBe('1')
     expect(calc({ ...member, gearIds: ['71805011', '71805012', '71805013', '71805024'] }).activeSuitId).toBeUndefined()
+
+    const withoutGear = calc({ ...member, gearIds: [] }).stats
+    const fireAndEmbers = calc({ ...member, suitId: '13', suitPieceCount: 4 }).stats
+    expect(fireAndEmbers.allDmg - withoutGear.allDmg).toBeCloseTo(0.15)
+    expect(fireAndEmbers.elemDmg['重力']).toBe(withoutGear.elemDmg['重力'])
   })
 
   it('applies a single recorded revelation note and respects character-specific skill bonuses', () => {
@@ -768,6 +773,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const config = createDefaultFormulaConfig()
     const stats = (build: typeof member) => computeTeamStats([build], enemy).members.get(0)!.stats
     expect(stats({ ...member, revelationAffixId: '2' }).atkPct - stats(member).atkPct).toBeCloseTo(0.14)
+    const changed = { ...member, revelationId: '72805195' }
+    expect(stats({ ...changed, revelationAffixId: '2' }).atkPct - stats(changed).atkPct).toBeCloseTo(0.14)
     expect(stats({ ...member, revelationId: null, revelationAffixId: '2' }))
       .toEqual(stats({ ...member, revelationId: null }))
 

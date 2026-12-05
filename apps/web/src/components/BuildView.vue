@@ -144,13 +144,6 @@ const revelationAffixOptions = computed<AssetPickerOption[]>(() => [
     .map((affix) => ({ value: affix.id, label: affix.description, rarity: affix.rarity, meta: affix.name })),
 ])
 
-function onRevelationChange(id: string | null) {
-  const member = currentMember.value
-  if (!member || member.revelationId === id) return
-  member.revelationId = id
-  member.revelationAffixId = null
-}
-
 function onCharacterChange(slot: number, nextId: string | null) {
   const member = store.team.value[slot]
   if (!member) return
@@ -171,6 +164,10 @@ function onCharacterChange(slot: number, nextId: string | null) {
 }
 
 const currentGear = computed(() => currentMember.value ? getEquippedGear(currentMember.value) : [])
+const currentSuitId = computed(() => currentComputed.value?.activeSuitId ?? null)
+const showIndividualGear = computed(() =>
+  !currentSuitId.value && (currentMember.value?.gearIds !== undefined || currentGear.value.length > 0),
+)
 function sharedGearValue(key: 'level' | 'rarity', fallback: number): number {
   const [first, ...rest] = currentGear.value
   return first ? rest.every((piece) => piece[key] === first[key]) ? first[key] : 0 : fallback
@@ -190,7 +187,13 @@ const gearOptions = new Map(GEAR_SLOTS.map((slot) => [slot, [
 ]]))
 
 function applyGearSuit(id: string | null, level = currentGearLevel.value || 80, rarity = currentGearRarity.value || 5) {
-  if (currentMember.value) equipGear(currentMember.value, getStandardSuitGear(id, 4, rarity, level))
+  const member = currentMember.value
+  if (!member) return
+  if (!id && !currentSuitId.value) {
+    if (!member.gearIds) equipGear(member, currentGear.value)
+    return
+  }
+  equipGear(member, getStandardSuitGear(id, 4, rarity, level))
 }
 
 function selectGearPiece(slot: GearSlot, id: string | null) {
@@ -747,34 +750,34 @@ function clearAllTeamCatalysts() {
           </div>
 
           <div class="revelation-box">
-            <div class="gear-set-row">
+            <div class="gear-set-row" :class="{ 'gear-set-row--suit': currentSuitId }">
               <div>
                 <span class="field-label">演绎四件套</span>
                 <AssetPicker
-                  :model-value="currentMember.suitId"
+                  :model-value="currentSuitId"
                   :options="suitPickerOptions"
                   placeholder="选择整套行装"
                   @update:model-value="applyGearSuit"
                 />
               </div>
-              <label>
+              <label v-if="currentSuitId">
                 <span class="field-label">整套装等</span>
-                <select class="field-select" :value="currentGearLevel" :disabled="!currentMember.suitId"
-                  @change="applyGearSuit(currentMember.suitId, Number(($event.target as HTMLSelectElement).value))">
+                <select class="field-select" :value="currentGearLevel"
+                  @change="applyGearSuit(currentSuitId, Number(($event.target as HTMLSelectElement).value))">
                   <option v-if="!currentGearLevel" :value="0" disabled>混搭</option>
                   <option v-for="level in GEAR_LEVELS" :key="level" :value="level">Lv.{{ level }}</option>
                 </select>
               </label>
-              <label>
+              <label v-if="currentSuitId">
                 <span class="field-label">整套品质</span>
-                <select class="field-select" :value="currentGearRarity" :disabled="!currentMember.suitId"
-                  @change="applyGearSuit(currentMember.suitId, currentGearLevel || 80, Number(($event.target as HTMLSelectElement).value))">
+                <select class="field-select" :value="currentGearRarity"
+                  @change="applyGearSuit(currentSuitId, currentGearLevel || 80, Number(($event.target as HTMLSelectElement).value))">
                   <option v-if="!currentGearRarity" :value="0" disabled>混搭</option>
                   <option v-for="rarity in GEAR_RARITIES" :key="rarity" :value="rarity">{{ rarity }} 星</option>
                 </select>
               </label>
             </div>
-            <div class="gear-piece-grid">
+            <div v-if="showIndividualGear" class="gear-piece-grid">
               <div v-for="slot in GEAR_SLOTS" :key="slot" class="gear-piece">
                 <span class="field-label">{{ slot }}</span>
                 <AssetPicker
@@ -803,8 +806,7 @@ function clearAllTeamCatalysts() {
             <div>
               <span class="field-label">启示（5 号位）</span>
               <AssetPicker
-                :model-value="currentMember.revelationId"
-                @update:model-value="onRevelationChange"
+                v-model="currentMember.revelationId"
                 :options="revelationPickerOptions"
                 placeholder="选择 5 号位启示"
               />
@@ -825,16 +827,19 @@ function clearAllTeamCatalysts() {
                 <span class="muted">已达研读 Lv.{{ currentMember.revelationStudyLevels[idx] }}</span>
               </label>
             </div>
-            <div v-if="currentRev" style="margin-top: 10px">
-              <span class="field-label">附记（选择已获得的一条）</span>
-              <AssetPicker
-                :model-value="currentMember.revelationAffixId ?? null"
-                :options="revelationAffixOptions"
-                placeholder="选择附记"
-                @update:model-value="currentMember.revelationAffixId = $event"
-              />
-            </div>
             <p v-if="currentRev" class="muted" style="margin: 6px 0 0">{{ currentRev.passiveText }}</p>
+          </div>
+          <div class="revelation-box">
+            <span class="field-label">附记（选择已获得的一条）</span>
+            <AssetPicker
+              :model-value="currentMember.revelationAffixId ?? null"
+              :options="revelationAffixOptions"
+              placeholder="选择附记"
+              @update:model-value="currentMember.revelationAffixId = $event"
+            />
+            <p v-if="!currentRev && currentMember.revelationAffixId" class="muted" style="margin: 6px 0 0">
+              装备启示后，已选附记生效。
+            </p>
           </div>
 
         </template>
@@ -886,6 +891,10 @@ function clearAllTeamCatalysts() {
               {{ (currentComputed.stats.stunDmgBonus * 100).toFixed(0) }}% /
               {{ Math.round(currentComputed.stats.breakBoost) }}
             </strong>
+          </div>
+          <div class="stat-tile" title="包括行装等装备提供的通用伤害加成">
+            <span>通用伤害加成</span>
+            <strong>+{{ (currentComputed.stats.allDmg * 100).toFixed(1) }}%</strong>
           </div>
           <div class="stat-tile">
             <span>{{ currentChar.element }}伤害加成</span>
@@ -1354,9 +1363,11 @@ function clearAllTeamCatalysts() {
 }
 .gear-set-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) repeat(2, minmax(78px, auto));
   gap: 8px;
   align-items: end;
+}
+.gear-set-row--suit {
+  grid-template-columns: minmax(140px, 1fr) repeat(2, minmax(78px, auto));
 }
 .gear-piece {
   min-width: 0;

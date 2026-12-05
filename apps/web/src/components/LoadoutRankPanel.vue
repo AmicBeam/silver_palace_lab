@@ -40,7 +40,6 @@ function equipSuit(id: string) {
 function equipRevelation(id: string) {
   const m = store.team.value[props.slotIndex]
   if (!m) return
-  if (m.revelationId !== id) m.revelationAffixId = null
   m.revelationId = id
   refreshRanking()
 }
@@ -55,10 +54,7 @@ function applyBestAll() {
     m.suitPieceCount = 4
     delete m.gearIds
   }
-  if (best.revelationId && best.revelationId !== m.revelationId) {
-    m.revelationId = best.revelationId
-    m.revelationAffixId = null
-  }
+  if (best.revelationId) m.revelationId = best.revelationId
   refreshRanking()
 }
 

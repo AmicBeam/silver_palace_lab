@@ -160,9 +160,7 @@ export function rankLoadoutForSlot(params: {
 
   // 3. All 30 启示 Revelations ranking
   const revRaw = REVELATIONS.map((r) => {
-    const nextTeam = replaceSlot(team, slot, {
-      revelationId: r.id, revelationAffixId: r.id === member.revelationId ? member.revelationAffixId : null,
-    })
+    const nextTeam = replaceSlot(team, slot, { revelationId: r.id })
     const sim = simulateTimeline(nextTeam, steps, enemy, formulaConfig)
     return {
       id: r.id,
@@ -195,7 +193,6 @@ export function rankLoadoutForSlot(params: {
     suitId: bestSuitId,
     suitPieceCount: 4, gearIds: undefined,
     revelationId: bestRevId,
-    revelationAffixId: bestRevId === member.revelationId ? member.revelationAffixId : null,
   })
   const combinedSim = simulateTimeline(combinedTeam, steps, enemy, formulaConfig)
   const combinedDeltaPct = Number((((combinedSim.dps - baselineDps) / baselineDps) * 100).toFixed(1))
