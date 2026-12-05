@@ -9,6 +9,7 @@ import OptimizerView from './components/OptimizerView.vue'
 import CatalogView from './components/CatalogView.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import PublishPlazaModal from './components/PublishPlazaModal.vue'
+import WorkspacePlanBar from './components/WorkspacePlanBar.vue'
 
 const store = useLabStore()
 
@@ -59,6 +60,7 @@ onMounted(() => {
     </header>
 
     <main class="main-container">
+      <WorkspacePlanBar v-if="store.activePage.value === 'build' || store.activePage.value === 'timeline'" />
       <BuildView v-if="store.activePage.value === 'build'" />
       <TimelineView v-else-if="store.activePage.value === 'timeline'" />
       <PlazaView v-else-if="store.activePage.value === 'plaza'" />

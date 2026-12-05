@@ -363,14 +363,14 @@ export async function publishToPlaza(
   const local = loadLocalItems()
   const sig = JSON.stringify({
     enemyId: payload.enemyId,
-    team: payload.team.map((m) => [m.characterId, m.motiveId, m.suitId, m.revelationId, m.constellation]),
+    team: payload.team.map((m) => [m.characterId, m.motiveId, m.suitId, m.revelationId, m.constellation, ...(m.gearIds ? [[...m.gearIds].sort()] : []), ...(m.revelationAffixId ? [{ affix: m.revelationAffixId }] : [])]),
     steps: payload.steps.map((s) => [s.slot, s.actionId, s.startTick]),
   })
   const dup = local.find(
     (it) =>
       JSON.stringify({
         enemyId: it.enemyId,
-        team: it.team.map((m) => [m.characterId, m.motiveId, m.suitId, m.revelationId, m.constellation]),
+        team: it.team.map((m) => [m.characterId, m.motiveId, m.suitId, m.revelationId, m.constellation, ...(m.gearIds ? [[...m.gearIds].sort()] : []), ...(m.revelationAffixId ? [{ affix: m.revelationAffixId }] : [])]),
         steps: it.steps.map((s) => [s.slot, s.actionId, s.startTick]),
       }) === sig,
   )

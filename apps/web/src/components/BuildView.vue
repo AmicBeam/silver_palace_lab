@@ -11,14 +11,22 @@ import {
   REACTOR_CATALYST_COSTS,
   REVELATIONS,
   REVELATION_MAP,
-  SUBSTAT_UNIT_VALUES,
+  REVELATION_AFFIXES,
+  GEAR_MAP,
+  GEAR_LEVELS,
+  GEAR_PIECES,
+  GEAR_RARITIES,
+  GEAR_SLOTS,
+  equipGear,
+  formatGearAttribute,
+  getEquippedGear,
+  getStandardSuitGear,
   SUITS,
   computeMemberCatalystPower,
   computeTeamCatalystPower,
-  createPresetSubstats,
   pickBestMotiveForProfession,
 } from '@sp-lab/engine'
-import type { CatalystDef, SubstatAllocation } from '@sp-lab/engine'
+import type { CatalystDef, GearSlot } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import AssetPicker, { type AssetPickerOption } from './AssetPicker.vue'
 import LoadoutRankPanel from './LoadoutRankPanel.vue'
@@ -123,11 +131,25 @@ const revelationPickerOptions = computed<AssetPickerOption[]>(() => [
     value: r.id,
     label: r.name,
     iconUrl: r.iconUrl,
-    tag: `主：${r.mainStat.label}`,
+    tag: `Lv.${r.level} · ${r.mainStat.label}`,
     sublabel: r.substats.map((s) => s.label).join(' / '),
     meta: r.passiveText,
   })),
 ])
+
+const revelationAffixOptions = computed<AssetPickerOption[]>(() => [
+  { value: null, label: '未附记' },
+  ...REVELATION_AFFIXES
+    .filter((affix) => !affix.characterId || affix.characterId === currentMember.value?.characterId)
+    .map((affix) => ({ value: affix.id, label: affix.description, rarity: affix.rarity, meta: affix.name })),
+])
+
+function onRevelationChange(id: string | null) {
+  const member = currentMember.value
+  if (!member || member.revelationId === id) return
+  member.revelationId = id
+  member.revelationAffixId = null
+}
 
 function onCharacterChange(slot: number, nextId: string | null) {
   const member = store.team.value[slot]
@@ -136,6 +158,7 @@ function onCharacterChange(slot: number, nextId: string | null) {
     member.characterId = null
     return
   }
+  if (member.characterId !== nextId) member.revelationAffixId = null
   member.characterId = nextId
   const ch = CHARACTER_MAP.get(nextId)
   if (ch) {
@@ -147,9 +170,34 @@ function onCharacterChange(slot: number, nextId: string | null) {
   }
 }
 
-function applySubstatTier(tier: 'starter' | 'standard' | 'endgame') {
+const currentGear = computed(() => currentMember.value ? getEquippedGear(currentMember.value) : [])
+function sharedGearValue(key: 'level' | 'rarity', fallback: number): number {
+  const [first, ...rest] = currentGear.value
+  return first ? rest.every((piece) => piece[key] === first[key]) ? first[key] : 0 : fallback
+}
+const currentGearLevel = computed(() => sharedGearValue('level', 80))
+const currentGearRarity = computed(() => sharedGearValue('rarity', 5))
+const gearOptions = new Map(GEAR_SLOTS.map((slot) => [slot, [
+  { value: null, label: '未装备' },
+  ...GEAR_PIECES.filter((item) => item.slot === slot)
+    .sort((a, b) => b.level - a.level || b.rarity - a.rarity)
+    .map((item) => ({
+      value: item.id,
+      label: item.name,
+      sublabel: `Lv.${item.level} · ${item.rarity}★`,
+      meta: [...item.main, ...item.sub].map((attribute) => formatGearAttribute(attribute).label).join(' / '),
+    })),
+]]))
+
+function applyGearSuit(id: string | null, level = currentGearLevel.value || 80, rarity = currentGearRarity.value || 5) {
+  if (currentMember.value) equipGear(currentMember.value, getStandardSuitGear(id, 4, rarity, level))
+}
+
+function selectGearPiece(slot: GearSlot, id: string | null) {
   if (!currentMember.value) return
-  currentMember.value.substats = createPresetSubstats(tier)
+  const preserved = currentGear.value.filter((item) => item.slot !== slot)
+  const piece = id ? GEAR_MAP.get(id) : undefined
+  equipGear(currentMember.value, piece?.slot === slot ? [...preserved, piece] : preserved)
 }
 
 function takeSnapshot() {
@@ -164,8 +212,6 @@ const snapshotRatioPct = computed(() => {
   if (!store.baselineSnapshot.value || store.baselineSnapshot.value.dps <= 0) return null
   return ((store.timelineResult.value.dps / store.baselineSnapshot.value.dps) * 100).toFixed(1)
 })
-
-const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>
 
 const teamElementSet = computed(() => new Set(store.teamStats.value.distinctElements))
 
@@ -700,24 +746,50 @@ function clearAllTeamCatalysts() {
             </label>
           </div>
 
-          <!-- 演绎 Suit (Visual picker) -->
-          <div class="form-row-picker">
-            <div>
-              <span class="field-label">演绎套装（头部 / 项链 / 副武器 / 饰品）</span>
-              <AssetPicker
-                v-model="currentMember.suitId"
-                :options="suitPickerOptions"
-                placeholder="选择演绎套装"
-              />
+          <div class="revelation-box">
+            <div class="gear-set-row">
+              <div>
+                <span class="field-label">演绎四件套</span>
+                <AssetPicker
+                  :model-value="currentMember.suitId"
+                  :options="suitPickerOptions"
+                  placeholder="选择整套行装"
+                  @update:model-value="applyGearSuit"
+                />
+              </div>
+              <label>
+                <span class="field-label">整套装等</span>
+                <select class="field-select" :value="currentGearLevel" :disabled="!currentMember.suitId"
+                  @change="applyGearSuit(currentMember.suitId, Number(($event.target as HTMLSelectElement).value))">
+                  <option v-if="!currentGearLevel" :value="0" disabled>混搭</option>
+                  <option v-for="level in GEAR_LEVELS" :key="level" :value="level">Lv.{{ level }}</option>
+                </select>
+              </label>
+              <label>
+                <span class="field-label">整套品质</span>
+                <select class="field-select" :value="currentGearRarity" :disabled="!currentMember.suitId"
+                  @change="applyGearSuit(currentMember.suitId, currentGearLevel || 80, Number(($event.target as HTMLSelectElement).value))">
+                  <option v-if="!currentGearRarity" :value="0" disabled>混搭</option>
+                  <option v-for="rarity in GEAR_RARITIES" :key="rarity" :value="rarity">{{ rarity }} 星</option>
+                </select>
+              </label>
             </div>
-            <label>
-              <span class="field-label">件数</span>
-              <select v-model.number="currentMember.suitPieceCount" class="field-select">
-                <option :value="4">4 件套（含主属性白值）</option>
-                <option :value="2">2 件套</option>
-                <option :value="0">不装配</option>
-              </select>
-            </label>
+            <div class="gear-piece-grid">
+              <div v-for="slot in GEAR_SLOTS" :key="slot" class="gear-piece">
+                <span class="field-label">{{ slot }}</span>
+                <AssetPicker
+                  :model-value="currentGear.find((item) => item.slot === slot)?.id ?? null"
+                  :options="gearOptions.get(slot) ?? []"
+                  placeholder="选择具体行装"
+                  @update:model-value="selectGearPiece(slot, $event)"
+                />
+                <div v-for="item in currentGear.filter((piece) => piece.slot === slot)" :key="item.id" class="gear-attributes">
+                  <span v-for="stat in [...item.main, ...item.sub].map(formatGearAttribute)" :key="stat.label">
+                    {{ stat.label }} {{ stat.valueText }}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
           <div v-if="currentComputed?.suitThresholdDesc" class="threshold-box">
             <span>4 件套阈值：{{ currentComputed.suitThresholdDesc }}</span>
@@ -729,9 +801,10 @@ function clearAllTeamCatalysts() {
           <!-- 启示 (5th slot) visual picker + 3 independent study levels -->
           <div class="revelation-box">
             <div>
-              <span class="field-label">启示（5 号位 · 三条副属性独立研读 0–5 级）</span>
+              <span class="field-label">启示（5 号位）</span>
               <AssetPicker
-                v-model="currentMember.revelationId"
+                :model-value="currentMember.revelationId"
+                @update:model-value="onRevelationChange"
                 :options="revelationPickerOptions"
                 placeholder="选择 5 号位启示"
               />
@@ -749,35 +822,21 @@ function clearAllTeamCatalysts() {
                   step="1"
                   style="width: 100%"
                 />
-                <span class="muted">研读 Lv.{{ currentMember.revelationStudyLevels[idx] }}</span>
+                <span class="muted">已达研读 Lv.{{ currentMember.revelationStudyLevels[idx] }}</span>
               </label>
+            </div>
+            <div v-if="currentRev" style="margin-top: 10px">
+              <span class="field-label">附记（选择已获得的一条）</span>
+              <AssetPicker
+                :model-value="currentMember.revelationAffixId ?? null"
+                :options="revelationAffixOptions"
+                placeholder="选择附记"
+                @update:model-value="currentMember.revelationAffixId = $event"
+              />
             </div>
             <p v-if="currentRev" class="muted" style="margin: 6px 0 0">{{ currentRev.passiveText }}</p>
           </div>
 
-          <!-- Substat rolls -->
-          <div>
-            <div class="substat-header">
-              <span class="field-label">演绎有效副词条数</span>
-              <div style="display: flex; gap: 6px">
-                <button type="button" class="btn btn-sm" @click="applySubstatTier('starter')">开荒预设</button>
-                <button type="button" class="btn btn-sm" @click="applySubstatTier('standard')">常规毕业</button>
-                <button type="button" class="btn btn-sm" @click="applySubstatTier('endgame')">极限词条</button>
-              </div>
-            </div>
-            <div class="substat-grid">
-              <label v-for="key in substatKeys" :key="key" class="substat-cell">
-                <span>{{ SUBSTAT_UNIT_VALUES[key].label }}</span>
-                <input
-                  v-model.number="currentMember.substats[key]"
-                  type="number"
-                  min="0"
-                  max="30"
-                  class="field-input"
-                />
-              </label>
-            </div>
-          </div>
         </template>
       </div>
     </section>
@@ -1287,23 +1346,28 @@ function clearAllTeamCatalysts() {
 .cat-status.warn {
   color: var(--danger);
 }
-.substat-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.substat-grid {
+.gear-piece-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
   gap: 8px;
+  margin-top: 10px;
 }
-.substat-cell {
+.gear-set-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) repeat(2, minmax(78px, auto));
+  gap: 8px;
+  align-items: end;
+}
+.gear-piece {
+  min-width: 0;
+}
+.gear-attributes {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--text-secondary);
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
 }
 .snapshot-bar {
   margin-top: 10px;

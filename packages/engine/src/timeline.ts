@@ -9,10 +9,12 @@ import {
   REACTOR_PIP_COST,
   TEAM_STAMINA_MAX,
   TEAM_STAMINA_REGEN_PER_SEC,
+  getRevelationAffix,
 } from './catalog'
 import { calculateHitDamage, calculateResonanceBurst, getStunVulnerabilityBonus } from './damage'
 import { clamp, trunc4 } from './fixed'
 import { computeTeamStats, createZeroElemMap } from './stats'
+import type { ComputedMemberStats } from './stats'
 import { getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
@@ -51,6 +53,8 @@ interface RuntimeBuff {
     atkPct?: number
     critRate?: number
     critDmg?: number
+    basicDmg?: number
+    stunDmgBonus?: number
     allDmg?: number
     ultDmg?: number
     defIgnore?: number
@@ -75,10 +79,13 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
 }
 
 function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): number {
-  let lv = build.skillLevels.basic
-  if (action.skillType === 'SelfSkill') lv = build.skillLevels.skill
-  else if (action.skillType === 'Ultimate') lv = build.skillLevels.ultimate
-  else if (action.skillType === 'ChainSkill') lv = build.skillLevels.chain
+  let category: keyof TeamMemberBuild['skillLevels'] = 'basic'
+  if (action.skillType === 'SelfSkill') category = 'skill'
+  else if (action.skillType === 'Ultimate') category = 'ultimate'
+  else if (action.skillType === 'ChainSkill') category = 'chain'
+  const isSkill = ['BasicAttack', 'ChargeAttack', 'SelfSkill', 'Ultimate', 'ChainSkill'].includes(action.skillType)
+  const bonus = isSkill ? getRevelationAffix(build)?.skillLevels[category] ?? 0 : 0
+  const lv = build.skillLevels[category] + bonus
   const idx = Math.max(0, Math.min(action.scalesLv1To20.length - 1, lv - 1))
   return action.scalesLv1To20[idx] ?? action.scalesLv1To20[0] ?? 1.0
 }
@@ -87,17 +94,20 @@ function triggerBuiltinBuffs(
   buffs: RuntimeBuff[],
   buffSpans: TimelineBuffSpan[],
   tick: number,
+  actionEndTick: number,
   slot: number,
   build: TeamMemberBuild,
   action: ActionDef,
   teamElements: Set<ElementType>,
+  computed: ComputedMemberStats,
 ): { reactorRefund: number } {
   const ch = CHARACTER_MAP.get(build.characterId ?? '')
   if (!ch) return { reactorRefund: 0 }
   let reactorRefund = 0
 
   const upsert = (b: RuntimeBuff) => {
-    const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot)
+    const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot && x.endTick >= b.startTick)
+    if (idx >= 0 && b.startTick > tick) b.startTick = buffs[idx].startTick
     if (idx >= 0) buffs[idx] = b
     else buffs.push(b)
     // Merge overlapping/adjacent buff spans cleanly for NTE-style timeline buff lines
@@ -120,6 +130,22 @@ function triggerBuiltinBuffs(
         color: pickBuffColor(`${b.id}_${b.sourceSlot}`),
       })
     }
+  }
+
+  if (computed.suitThresholdMet && computed.activeSuitId === '13' && action.ultCost > 0) {
+    upsert({
+      id: 'fire_and_embers', name: '火与烬', sourceSlot: slot, sourceName: ch.name,
+      targetSlot: slot, startTick: tick, endTick: tick + 160, effects: { basicDmg: 0.15 },
+      summary: '普攻伤害+15% · 16秒',
+    })
+  }
+  if (computed.suitThresholdMet && computed.activeSuitId === '6' &&
+      action.skillType === 'ChargeAttack' && action.inputKey === '长按 LMB') {
+    upsert({
+      id: 'city_screws', name: '城市的螺丝', sourceSlot: slot, sourceName: ch.name,
+      targetSlot: slot, startTick: tick, endTick: tick + 140, effects: { stunDmgBonus: 0.25 },
+      summary: '晕眩效率伤害加深+25% · 14秒',
+    })
   }
 
   // Character Ult / Chain / Execution built-in buffs verified from zh.json & wiki
@@ -306,6 +332,36 @@ function triggerBuiltinBuffs(
     }
   }
 
+  const isRosyEnhancedShot = ch.id === '1504' && action.skillId === '15044002'
+  const isRosyConstellationBuff = ch.id === '1504' && build.constellation >= 5 && action.skillId === '15042002'
+  if (isRosyEnhancedShot || isRosyConstellationBuff) {
+    const start = isRosyEnhancedShot ? actionEndTick : tick
+    const critDmg = build.constellation >= 5 ? 0.63 : 0.50
+    upsert({
+      id: 'rosy_floral_rhythm_crit',
+      name: '红蔷薇·明快节律',
+      sourceSlot: slot,
+      sourceName: ch.name,
+      targetSlot: 'team',
+      startTick: start,
+      endTick: start + 400,
+      effects: { critDmg },
+      summary: `全队暴击伤害+${Math.round(critDmg * 100)}% · 40秒`,
+    })
+  }
+
+  if (build.revelationId === '72805255' && action.skillType === 'Ultimate' && action.hitCount > 0) {
+    const stackIds = ['red_shoes_1', 'red_shoes_2', 'red_shoes_3']
+    const stackExpiry = (id: string) => buffs.find((b) =>
+      b.id === id && b.sourceSlot === slot && b.endTick > actionEndTick)?.endTick ?? 0
+    const next = stackIds.reduce((earliest, id) => stackExpiry(id) < stackExpiry(earliest) ? id : earliest)
+    upsert({
+      id: next, name: '红舞鞋·猩红舞步', sourceSlot: slot, sourceName: ch.name,
+      targetSlot: 'team', startTick: actionEndTick, endTick: actionEndTick + 400,
+      effects: { critDmg: 0.14 }, summary: '每层全队暴击伤害+14% · 40秒',
+    })
+  }
+
   if (action.skillType === 'SelfSkill') {
     if ((ch.id === '1001' || ch.id === '1002') && action.inputKey === '长按 E') {
       upsert({
@@ -411,6 +467,8 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
     if (b.effects.atkPct) s.atkPct += b.effects.atkPct
     if (b.effects.critRate) s.critRate += b.effects.critRate
     if (b.effects.critDmg) s.critDmg += b.effects.critDmg
+    if (b.effects.basicDmg) s.basicDmg += b.effects.basicDmg
+    if (b.effects.stunDmgBonus) s.stunDmgBonus += b.effects.stunDmgBonus
     if (b.effects.allDmg) s.allDmg += b.effects.allDmg
     if (b.effects.ultDmg) s.ultDmg += b.effects.ultDmg
     if (b.effects.defIgnore) s.defIgnore += b.effects.defIgnore
@@ -525,7 +583,10 @@ export function simulateTimeline(
     const isRecovering = isStunned && tick >= enemyStunEndTick
     const isStunLocked = isStunned && tick < stunLockEndTick
     const remainTicks = isStunned ? Math.max(0, enemyStunEndTick - Math.max(tick, stunLockEndTick)) : 0
-    const foregroundStats = members.get(activeSlot)?.stats
+    const baseForegroundStats = members.get(activeSlot)?.stats
+    const foregroundStats = baseForegroundStats && buffs.some((b) => b.effects.stunDmgBonus)
+      ? buildRuntimeStats(baseForegroundStats, buffs, activeSlot, tick).stats
+      : baseForegroundStats
     const fullVulnerability = foregroundStats ? getStunVulnerabilityBonus(foregroundStats, true) : 0
     const activeBuffInfos: ActiveBuffInfo[] = buffs
       .filter((b) => tick >= b.startTick && tick < b.endTick)
@@ -689,7 +750,7 @@ export function simulateTimeline(
     }
 
     // Trigger action start buffs & equipped reactor catalysts
-    const { reactorRefund } = triggerBuiltinBuffs(buffs, buffSpans, startTick, step.slot, build, action, teamElementSet)
+    const { reactorRefund } = triggerBuiltinBuffs(buffs, buffSpans, startTick, endTick, step.slot, build, action, teamElementSet, computed)
     if (reactorRefund > 0) {
       reactorEnergy = clamp(reactorEnergy + reactorRefund, 0, REACTOR_MAX)
     }

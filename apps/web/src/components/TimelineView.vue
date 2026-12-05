@@ -27,7 +27,6 @@ const insertSlot = ref(0)
 const showUnavailableActions = ref(false)
 const showShortcutModal = ref(false)
 const exportModalOpen = ref(false)
-const saveTitle = ref('假想实验排轴方案')
 const DEFAULT_PX_PER_TICK = 9 // 0.1s = 9px => 1s = 90px
 const MIN_PX_PER_TICK = 3
 const MAX_PX_PER_TICK = 22
@@ -582,10 +581,6 @@ function exportCsv() {
   URL.revokeObjectURL(url)
 }
 
-async function handleSavePlan() {
-  await store.saveCurrentPlan(saveTitle.value)
-}
-
 function openStrategyModal() {
   store.strategyModalOpen.value = true
   void store.runAllStrategies()
@@ -695,9 +690,6 @@ function openStrategyModal() {
           <button type="button" class="btn btn-sm btn-primary" @click="openStrategyModal">
             ⚡ 智能排轴
           </button>
-          <button type="button" class="btn btn-sm" @click="store.publishModalOpen.value = true">
-            🌐 发布至广场
-          </button>
           <button type="button" class="btn btn-sm" @click="exportModalOpen = true">
             🖼️ 导出长图
           </button>
@@ -745,8 +737,6 @@ function openStrategyModal() {
             <button type="button" class="btn btn-sm" @click="store.clearSteps()">清空轴</button>
           </div>
           <div class="toolbar-group">
-            <input v-model="saveTitle" class="field-input" style="width: 145px" placeholder="方案标题" />
-            <button type="button" class="btn btn-sm btn-primary" @click="handleSavePlan">本地保存</button>
             <button type="button" class="btn btn-sm" @click="exportCsv">导出 CSV</button>
           </div>
         </div>

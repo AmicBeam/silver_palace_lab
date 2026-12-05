@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   ACTION_MAP, CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REVELATION_MAP, SUIT_MAP,
-  computeTeamInvestmentCost, getDefaultEnemy, simulateTimeline,
+  computeTeamInvestmentCost, getDefaultEnemy, getEquippedGear, getRevelationAffix, simulateTimeline,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
@@ -426,8 +426,9 @@ onMounted(loadPlaza)
                 <strong>{{ resolveDisplayChar(member.characterId)?.name }}</strong>
                 <span class="muted">本性 {{ member.constellation }} · 伤害占比 {{ selected.slotShare[member.slot] ?? 0 }}%</span>
                 <span>{{ member.motiveId ? MOTIVE_MAP.get(member.motiveId)?.name : '无动机' }}<template v-if="member.motiveId"> · {{ member.motiveRefinement }} 阶</template></span>
-                <span v-if="member.suitId">{{ SUIT_MAP.get(member.suitId)?.name }} · {{ member.suitPieceCount }} 件</span>
+                <span v-for="item in getEquippedGear(member)" :key="item.id">{{ item.name }} · Lv.{{ item.level }} · {{ item.rarity }}★</span>
                 <span v-if="member.revelationId">{{ REVELATION_MAP.get(member.revelationId)?.name }}</span>
+                <span v-if="getRevelationAffix(member)">{{ getRevelationAffix(member)?.description }}</span>
               </div>
             </article>
           </div>

@@ -67,6 +67,8 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false) {
       mr: m.motiveRefinement,
       su: m.suitId,
       rv: m.revelationId,
+      ...(Array.isArray(m.gearIds) ? { ge: [...m.gearIds].sort() } : {}),
+      ...(m.revelationAffixId ? { ra: m.revelationAffixId } : {}),
     })),
     steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null]),
   })
@@ -82,6 +84,7 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false) {
     ${refreshSeed ? `ON CONFLICT(id) DO UPDATE SET
       title = excluded.title, description = excluded.description,
       team_json = excluded.team_json, steps_json = excluded.steps_json,
+      gold_cost = excluded.gold_cost, max_constellation = excluded.max_constellation,
       dps = excluded.dps, total_damage = excluded.total_damage, direct_damage = excluded.direct_damage,
       resonance_damage = excluded.resonance_damage, stun_window_damage = excluded.stun_window_damage,
       total_seconds = excluded.total_seconds, stun_count = excluded.stun_count,

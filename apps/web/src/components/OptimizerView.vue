@@ -2,12 +2,18 @@
 import { computed, ref } from 'vue'
 import {
   CHARACTER_MAP,
+  GEAR_MAP,
+  GEAR_LEVELS,
+  GEAR_PIECES,
+  GEAR_RARITIES,
+  resolveOwnedGear,
   MOTIVES,
   MOTIVE_MAP,
   REVELATIONS,
   SUITS,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import AssetPicker from './AssetPicker.vue'
 
 const store = useLabStore()
 const expandedCandidateIdx = ref<number | null>(0)
@@ -17,6 +23,33 @@ const showRevSuitDetails = ref(false)
 const importText = ref('')
 const showImport = ref(false)
 const statusTip = ref('')
+
+const gearToAdd = ref<string | null>(null)
+const gearPickerOptions = [...GEAR_PIECES]
+  .sort((a, b) => b.level - a.level || b.rarity - a.rarity)
+  .map((piece) => ({
+    value: piece.id,
+    label: piece.name,
+    sublabel: `${piece.slot} · Lv.${piece.level} · ${piece.rarity}★`,
+    meta: piece.id,
+  }))
+const inventoryGear = computed(() => store.activeBox.value.exactGears.flatMap((entry) => {
+  const piece = resolveOwnedGear(entry)
+  return piece ? [{ uid: entry.uid, piece }] : []
+}))
+
+async function addOwnedGear() {
+  const gearId = gearToAdd.value
+  if (!gearId || !GEAR_MAP.has(gearId)) return
+  store.activeBox.value.exactGears.push({ uid: `gear_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, gearId })
+  gearToAdd.value = null
+  await store.persistActiveBox()
+}
+
+async function removeOwnedGear(uid: string) {
+  store.activeBox.value.exactGears = store.activeBox.value.exactGears.filter((item) => item.uid !== uid)
+  await store.persistActiveBox()
+}
 
 const ownedCharMap = computed(
   () => new Map(store.activeBox.value.characters.map((c) => [c.characterId, c])),
@@ -197,17 +230,41 @@ async function importBoxJson() {
           />
         </label>
         <label>
-          <span class="muted">副词条估测档位</span>
+          <span class="muted">行装录入方式</span>
+          <select v-model="store.activeBox.value.mode" class="field-select" @change="store.persistActiveBox()">
+            <option value="quick">按套装</option>
+            <option value="exact">按单件</option>
+          </select>
+        </label>
+        <label v-if="store.activeBox.value.mode === 'quick'">
+          <span class="muted">演绎品质</span>
           <select
-            v-model="store.activeBox.value.quickSubstatTier"
+            v-model.number="store.activeBox.value.quickGearRarity"
             class="field-select"
             @change="store.persistActiveBox()"
           >
-            <option value="starter">开荒词条</option>
-            <option value="standard">常规毕业</option>
-            <option value="endgame">极限词条</option>
+            <option v-for="rarity in GEAR_RARITIES" :key="rarity" :value="rarity">{{ rarity }} 星</option>
           </select>
         </label>
+        <label v-if="store.activeBox.value.mode === 'quick'">
+          <span class="muted">演绎装等</span>
+          <select v-model.number="store.activeBox.value.quickGearLevel" class="field-select" @change="store.persistActiveBox()">
+            <option v-for="level in GEAR_LEVELS" :key="level" :value="level">Lv.{{ level }}</option>
+          </select>
+        </label>
+      </div>
+
+      <div v-if="store.activeBox.value.mode === 'exact'" class="rev-suit-details">
+        <div class="box-mode-row">
+          <AssetPicker v-model="gearToAdd" :options="gearPickerOptions" placeholder="选择一件已拥有的行装" />
+          <button type="button" class="btn btn-sm" :disabled="!gearToAdd" @click="addOwnedGear">加入仓库</button>
+        </div>
+        <div class="tag-wrap">
+          <button v-for="{ uid, piece } in inventoryGear" :key="uid" type="button" class="btn btn-sm"
+            :title="`移除 ${piece.name}`" @click="removeOwnedGear(uid)">
+            {{ piece.name }} · Lv.{{ piece.level }} · {{ piece.rarity }}★ ×
+          </button>
+        </div>
       </div>
 
       <!-- Owned Characters -->
@@ -356,8 +413,8 @@ async function importBoxJson() {
         <div>
           <strong style="font-size: 12px">3. 启示 & 演绎套装（默认全部拥有）</strong>
           <div class="muted" style="font-size: 11px">
-            启示 {{ store.activeBox.value.revelations.length }}/{{ REVELATIONS.length }} · 演绎套装
-            {{ store.activeBox.value.availableSuitIds.length }}/{{ SUITS.length }}
+            启示 {{ store.activeBox.value.revelations.length }}/{{ REVELATIONS.length }}
+            <span v-if="store.activeBox.value.mode === 'quick'"> · 演绎套装 {{ store.activeBox.value.availableSuitIds.length }}/{{ SUITS.length }}</span>
           </div>
         </div>
         <div style="display: flex; gap: 6px">
@@ -383,8 +440,8 @@ async function importBoxJson() {
             {{ r.name }}
           </button>
         </div>
-        <div class="muted" style="margin-bottom: 6px">演绎套装（点击取消/勾选）：</div>
-        <div class="tag-wrap">
+        <div v-if="store.activeBox.value.mode === 'quick'" class="muted" style="margin-bottom: 6px">演绎套装</div>
+        <div v-if="store.activeBox.value.mode === 'quick'" class="tag-wrap">
           <button
             v-for="s in SUITS"
             :key="s.id"

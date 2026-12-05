@@ -3,7 +3,6 @@ import {
   MOTIVES,
   MOTIVE_MAP,
   REVELATIONS,
-  SUBSTAT_UNIT_VALUES,
   SUITS,
 } from './catalog'
 import { computeTeamStats } from './stats'
@@ -12,7 +11,6 @@ import type {
   EnemyDef,
   FormulaConfig,
   RotationStep,
-  SubstatAllocation,
   TeamMemberBuild,
 } from './types'
 
@@ -59,14 +57,6 @@ export interface RevelationRankItem {
   passiveText: string
 }
 
-export interface SubstatRankItem {
-  key: keyof SubstatAllocation
-  label: string
-  dpsGain: number
-  pctGain: number
-  normalized: number
-}
-
 export interface CharacterLoadoutRankingResult {
   slot: number
   characterId: string
@@ -75,7 +65,6 @@ export interface CharacterLoadoutRankingResult {
   motives: MotiveRankItem[]
   suits: SuitRankItem[]
   revelations: RevelationRankItem[]
-  substats: SubstatRankItem[]
   bestLoadout: {
     motiveId: string | null
     suitId: string | null
@@ -144,7 +133,7 @@ export function rankLoadoutForSlot(params: {
 
   // 2. All 13 演绎 Suits ranking (4pc)
   const suitRaw = SUITS.map((s) => {
-    const nextTeam = replaceSlot(team, slot, { suitId: s.id, suitPieceCount: 4 })
+    const nextTeam = replaceSlot(team, slot, { suitId: s.id, suitPieceCount: 4, gearIds: undefined })
     const statsRes = computeTeamStats(nextTeam, enemy)
     const computed = statsRes.members.get(slot)
     const sim = simulateTimeline(nextTeam, steps, enemy, formulaConfig)
@@ -171,7 +160,9 @@ export function rankLoadoutForSlot(params: {
 
   // 3. All 30 启示 Revelations ranking
   const revRaw = REVELATIONS.map((r) => {
-    const nextTeam = replaceSlot(team, slot, { revelationId: r.id })
+    const nextTeam = replaceSlot(team, slot, {
+      revelationId: r.id, revelationAffixId: r.id === member.revelationId ? member.revelationAffixId : null,
+    })
     const sim = simulateTimeline(nextTeam, steps, enemy, formulaConfig)
     return {
       id: r.id,
@@ -195,28 +186,6 @@ export function rankLoadoutForSlot(params: {
   }))
 
   // 4. All 13 Substat rolls (+3 effective rolls marginal gain)
-  const subRaw = (Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>).map((key) => {
-    const nextTeam = replaceSlot(team, slot, {
-      substats: { ...member.substats, [key]: (member.substats[key] ?? 0) + 3 },
-    })
-    const sim = simulateTimeline(nextTeam, steps, enemy, formulaConfig)
-    const gain = Math.max(0, sim.dps - baselineDps)
-    return {
-      key,
-      label: SUBSTAT_UNIT_VALUES[key].label,
-      dpsGain: gain,
-      pctGain: Number(((gain / baselineDps) * 100).toFixed(2)),
-      normalized: 0,
-    }
-  })
-  const maxSubGain = Math.max(0, ...subRaw.map((x) => x.dpsGain))
-  const substats: SubstatRankItem[] = subRaw
-    .map((x) => ({
-      ...x,
-      normalized: maxSubGain > 0 ? Number(((x.dpsGain / maxSubGain) * 100).toFixed(1)) : 0,
-    }))
-    .sort((a, b) => b.dpsGain - a.dpsGain)
-
   // 5. Combined Best Loadout simulation
   const bestMotiveId = motives[0]?.id ?? member.motiveId
   const bestSuitId = suits[0]?.id ?? member.suitId
@@ -224,8 +193,9 @@ export function rankLoadoutForSlot(params: {
   const combinedTeam = replaceSlot(team, slot, {
     motiveId: bestMotiveId,
     suitId: bestSuitId,
-    suitPieceCount: 4,
+    suitPieceCount: 4, gearIds: undefined,
     revelationId: bestRevId,
+    revelationAffixId: bestRevId === member.revelationId ? member.revelationAffixId : null,
   })
   const combinedSim = simulateTimeline(combinedTeam, steps, enemy, formulaConfig)
   const combinedDeltaPct = Number((((combinedSim.dps - baselineDps) / baselineDps) * 100).toFixed(1))
@@ -238,7 +208,6 @@ export function rankLoadoutForSlot(params: {
     motives,
     suits,
     revelations,
-    substats,
     bestLoadout: {
       motiveId: bestMotiveId,
       suitId: bestSuitId,

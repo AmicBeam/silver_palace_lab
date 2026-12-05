@@ -2,6 +2,7 @@ import charactersRaw from './data/characters.json'
 import motivesRaw from './data/motives.json'
 import suitsRaw from './data/suits.json'
 import revelationsRaw from './data/revelations.json'
+import revelationAffixesRaw from './data/revelation-affixes.json'
 import actionsRaw from './data/actions.json'
 import enemiesRaw from './data/enemies.json'
 import catalystsRaw from './data/catalysts.json'
@@ -15,7 +16,7 @@ import type {
   FormulaConfig,
   MotiveDef,
   RevelationDef,
-  SubstatAllocation,
+  RevelationAffixDef,
   SuitDef,
   TeamMemberBuild,
 } from './types'
@@ -45,6 +46,7 @@ export const CHARACTERS = charactersRaw as unknown as CharacterDef[]
 export const MOTIVES = motivesRaw as unknown as MotiveDef[]
 export const SUITS = suitsRaw as unknown as SuitDef[]
 export const REVELATIONS = revelationsRaw as unknown as RevelationDef[]
+export const REVELATION_AFFIXES = revelationAffixesRaw as unknown as RevelationAffixDef[]
 export const ACTIONS = actionsRaw as unknown as ActionDef[]
 export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
 export const CATALYSTS = catalystsRaw as unknown as CatalystDef[]
@@ -64,6 +66,13 @@ export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) =>
 export const MOTIVE_MAP = new Map<string, MotiveDef>(MOTIVES.map((m) => [m.id, m]))
 export const SUIT_MAP = new Map<string, SuitDef>(SUITS.map((s) => [s.id, s]))
 export const REVELATION_MAP = new Map<string, RevelationDef>(REVELATIONS.map((r) => [r.id, r]))
+export const REVELATION_AFFIX_MAP = new Map(REVELATION_AFFIXES.map((affix) => [affix.id, affix]))
+
+export function getRevelationAffix(member: TeamMemberBuild): RevelationAffixDef | undefined {
+  if (!member.revelationId || !REVELATION_MAP.has(member.revelationId) || !member.revelationAffixId) return
+  const affix = REVELATION_AFFIX_MAP.get(member.revelationAffixId)
+  return affix && (!affix.characterId || affix.characterId === member.characterId) ? affix : undefined
+}
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
 export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]))
 export const CATALYST_MAP = new Map<string, CatalystDef>(CATALYSTS.map((c) => [c.id, c]))
@@ -171,50 +180,6 @@ export const REACTOR_PIP_COST = 66.6667
 export const TEAM_STAMINA_MAX = 100
 export const TEAM_STAMINA_REGEN_PER_SEC = 10
 
-export const SUBSTAT_UNIT_VALUES: Record<keyof SubstatAllocation, { label: string; perRoll: number; isPercent: boolean }> = {
-  critRate: { label: '暴击率', perRoll: 0.03, isPercent: true },
-  critDmg: { label: '暴击伤害', perRoll: 0.06, isPercent: true },
-  atkPct: { label: '攻击力%', perRoll: 0.045, isPercent: true },
-  flatAtk: { label: '固定攻击', perRoll: 48, isPercent: false },
-  hpPct: { label: '生命值%', perRoll: 0.045, isPercent: true },
-  defPct: { label: '防御力%', perRoll: 0.05, isPercent: true },
-  elemDmg: { label: '属性伤害%', perRoll: 0.045, isPercent: true },
-  allDmg: { label: '通用增伤%', perRoll: 0.035, isPercent: true },
-  ampRate: { label: '振幅系数', perRoll: 0.035, isPercent: true },
-  ampMult: { label: '振幅倍率', perRoll: 0.07, isPercent: true },
-  ultChargeEff: { label: '绝技准备效率', perRoll: 0.05, isPercent: true },
-  stunDmgBonus: { label: '晕眩伤害加深', perRoll: 0.05, isPercent: true },
-  breakBoost: { label: '击破增势', perRoll: 8, isPercent: false },
-}
-
-export function createEmptySubstats(): SubstatAllocation {
-  return {
-    critRate: 0,
-    critDmg: 0,
-    atkPct: 0,
-    flatAtk: 0,
-    hpPct: 0,
-    defPct: 0,
-    elemDmg: 0,
-    allDmg: 0,
-    ampRate: 0,
-    ampMult: 0,
-    ultChargeEff: 0,
-    stunDmgBonus: 0,
-    breakBoost: 0,
-  }
-}
-
-export function createPresetSubstats(tier: 'starter' | 'standard' | 'endgame'): SubstatAllocation {
-  if (tier === 'starter') {
-    return { ...createEmptySubstats(), critRate: 2, critDmg: 4, atkPct: 4, elemDmg: 2, ultChargeEff: 2 }
-  }
-  if (tier === 'endgame') {
-    return { ...createEmptySubstats(), critRate: 4, critDmg: 10, atkPct: 8, elemDmg: 6, ampRate: 4, ampMult: 4, ultChargeEff: 4 }
-  }
-  return { ...createEmptySubstats(), critRate: 3, critDmg: 7, atkPct: 6, elemDmg: 4, ampRate: 2, ampMult: 2, ultChargeEff: 2 }
-}
-
 export function createDefaultFormulaConfig(): FormulaConfig {
   return {
     // 《白银之城数据机制导论》(2026/12/06) §4.2.3: 同/异元素后台统一分摊 50%，且不吃前台与后台双方「绝技准备效率」
@@ -233,7 +198,6 @@ export function pickBestMotiveForProfession(profession: string): MotiveDef | nul
 export function createDefaultMemberBuild(slot: number, characterId: string | null): TeamMemberBuild {
   const ch = characterId ? CHARACTER_MAP.get(characterId) : null
   const motive = ch ? pickBestMotiveForProfession(ch.profession) : null
-  const substats = createPresetSubstats('standard')
 
   // Compute baseline critRate from character + talents + motive to pick a non-overflowing Revelation
   let preRevCrit = 0.05
@@ -270,16 +234,6 @@ export function createDefaultMemberBuild(slot: number, characterId: string | nul
       null
   }
 
-  // Cap default critRate substat rolls so default builds stay cleanly below 95% critRate
-  const totalBaseCrit = preRevCrit + (rev ? revCritBonus(rev) : 0)
-  const maxExtraCrit = Math.max(0, 0.92 - totalBaseCrit)
-  const allowedRolls = Math.max(0, Math.floor(maxExtraCrit / SUBSTAT_UNIT_VALUES.critRate.perRoll))
-  if (substats.critRate > allowedRolls) {
-    const shifted = substats.critRate - allowedRolls
-    substats.critRate = allowedRolls
-    substats.critDmg += shifted
-  }
-
   return {
     slot,
     characterId,
@@ -292,7 +246,6 @@ export function createDefaultMemberBuild(slot: number, characterId: string | nul
     suitPieceCount: 4,
     revelationId: rev?.id ?? null,
     revelationStudyLevels: studyLevels,
-    substats,
     catalystIds: [],
     enableTalents: true,
   }

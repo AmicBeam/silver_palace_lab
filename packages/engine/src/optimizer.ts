@@ -8,13 +8,12 @@ import {
   REVELATION_MAP,
   SUITS,
   SUIT_MAP,
-  createEmptySubstats,
-  createPresetSubstats,
   getDefaultEnemy,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
 import { searchTeamRotations } from './rotationSearch'
 import { simulateTimeline } from './timeline'
+import { equipGear, getStandardSuitGear, resolveOwnedGear } from './gear'
 import type {
   EnemyDef,
   OptimizerCandidate,
@@ -23,9 +22,7 @@ import type {
   OptimizerUpgradeHint,
   OwnedCharacterItem,
   PlayerBoxSnapshot,
-  SubstatAllocation,
   StrategySimulationResult,
-  OwnedSuitGearItem,
   TeamMemberBuild,
 } from './types'
 
@@ -52,7 +49,8 @@ export function createStarterPlayerBox(): PlayerBoxSnapshot {
     importSource: 'manual',
     mode: 'quick',
     updatedAt: new Date().toISOString(),
-    quickSubstatTier: 'standard',
+    quickGearRarity: 5,
+    quickGearLevel: 80,
     characters: starterCharIds.map((id) => ({
       characterId: id,
       level: 80,
@@ -73,7 +71,10 @@ export function createStarterPlayerBox(): PlayerBoxSnapshot {
 
 /** Upgrade older v1 cached boxes so all 3-star motives, all revelations, and all suits are owned by default. */
 export function ensureDefaultBoxOwnership(box: PlayerBoxSnapshot): PlayerBoxSnapshot {
-  if ((box.schemaVersion ?? 1) >= 2) return box
+  if ((box.schemaVersion ?? 1) >= 2) {
+    if (box.quickGearRarity != null && box.quickGearLevel != null) return box
+    return { ...box, quickGearRarity: box.quickGearRarity ?? 5, quickGearLevel: box.quickGearLevel ?? 80 }
+  }
   const existingMotiveIds = new Set(box.motives.map((m) => m.motiveId))
   const missing3Stars = MOTIVES.filter((m) => m.rarity <= 3 && !existingMotiveIds.has(m.id)).map((m) => ({
     uid: `m_3s_${m.id}`,
@@ -91,6 +92,8 @@ export function ensureDefaultBoxOwnership(box: PlayerBoxSnapshot): PlayerBoxSnap
   return {
     ...box,
     schemaVersion: 2,
+    quickGearRarity: box.quickGearRarity ?? 5,
+    quickGearLevel: box.quickGearLevel ?? 80,
     motives: [...box.motives, ...missing3Stars],
     revelations: [...box.revelations, ...missingRevs],
     availableSuitIds: Array.from(suitSet),
@@ -193,55 +196,20 @@ function assignBestGearFromBox(
     const chosenRev = candidateRevs[0] ?? null
     if (chosenRev) usedRevUids.add(chosenRev.uid)
 
-    // 3. Pick suit & substats (quick vs exact mode)
-    let suitId: string | null = box.mode === 'quick' ? box.availableSuitIds[0] ?? null : null
-    let suitPieceCount: 0 | 2 | 4 = suitId ? 4 : 0
-    let substats: SubstatAllocation = box.mode === 'quick' ? createPresetSubstats(box.quickSubstatTier) : createEmptySubstats()
-    let suitUids: string[] = []
-
+    let chosenSuit: string | null = null
+    let ownedPieces: ReturnType<typeof availableExactGear> = []
     if (box.mode === 'exact') {
-      // Group unused exact gears by suitId, pick suit with >=4 slots available or highest quality
-      const avail = box.exactGears.filter((g) => !(enforceUniqueGear && usedGearUids.has(g.uid)))
-      const bySuit = new Map<string, typeof avail>()
-      for (const g of avail) {
-        const list = bySuit.get(g.suitId) ?? []
-        list.push(g)
-        bySuit.set(g.suitId, list)
-      }
-      let bestPieces: typeof avail = []
-      let bestSuit: string | null = suitId
-      for (const [sid, list] of bySuit.entries()) {
-        const uniqueBySlot = new Map<string, (typeof avail)[0]>()
-        for (const item of list) {
-          if (!uniqueBySlot.has(item.slot)) uniqueBySlot.set(item.slot, item)
-        }
-        const picked = Array.from(uniqueBySlot.values())
-        if (picked.length > bestPieces.length) {
-          bestPieces = picked
-          bestSuit = sid
-        }
-      }
-      if (bestPieces.length >= 2) {
-        suitId = bestSuit
-        suitPieceCount = bestPieces.length >= 4 ? 4 : 2
-        const equipped = bestPieces.slice(0, suitPieceCount)
-        suitUids = equipped.map((piece) => piece.uid)
-        substats = sumGearSubstats(equipped)
-        for (const piece of equipped) {
-          usedGearUids.add(piece.uid)
-        }
-      }
-    } else if (box.availableSuitIds.length > 0) {
-      // Smart quick suit selection: prefer ATK/crit/dmg suits for DPS, Ult/Amp suits for supports
+      const inventory = availableExactGear(box, enforceUniqueGear ? usedGearUids : new Set())
+      const fullSuit = exactSuitOptions(inventory).find((pieces) => pieces.length === 4) ?? []
+      ownedPieces = bestPiecePerSlot([...fullSuit, ...inventory])
+      for (const piece of ownedPieces) usedGearUids.add(piece.uid)
+    } else {
       const isDps = ch.profession === '英雄' || ch.profession === '凶手'
-      const preferred = box.availableSuitIds.find((sid) => {
-        const s = SUIT_MAP.get(sid)
-        if (!s) return false
-        return isDps
-          ? Boolean(s.twoPieceBonuses.atkPct || s.twoPieceBonuses.critRate || s.twoPieceBonuses.allDmg)
-          : Boolean(s.twoPieceBonuses.ultChargeEff || s.twoPieceBonuses.ampMult)
-      })
-      suitId = preferred ?? box.availableSuitIds[0]
+      chosenSuit = box.availableSuitIds.find((sid) => {
+        const mods = SUIT_MAP.get(sid)?.fourPieceBonuses
+        if (!mods) return false
+        return isDps ? Boolean(mods.atkPct || mods.critRate || mods.allDmg) : Boolean(mods.ultChargeEff || mods.ampMult)
+      }) ?? box.availableSuitIds[0] ?? null
     }
 
     const build: TeamMemberBuild = {
@@ -257,25 +225,45 @@ function assignBestGearFromBox(
       },
       motiveId: chosenMotive?.motiveId ?? null,
       motiveRefinement: chosenMotive?.refinement ?? 1,
-      suitId,
-      suitPieceCount,
+      suitId: null,
+      suitPieceCount: 0,
       revelationId: chosenRev?.revelationId ?? null,
       revelationStudyLevels: chosenRev ? [...chosenRev.studyLevels] as [number, number, number] : [0, 0, 0],
-      substats,
+      revelationAffixId: chosenRev?.affixId ?? null,
       enableTalents: true,
     }
-    return { build, motiveUid: chosenMotive?.uid, revelationUid: chosenRev?.uid, suitUids }
+    equipGear(build, box.mode === 'exact'
+      ? ownedPieces.map((entry) => entry.piece)
+      : getStandardSuitGear(chosenSuit, 4, box.quickGearRarity ?? 5, box.quickGearLevel ?? 80))
+    return { build, motiveUid: chosenMotive?.uid, revelationUid: chosenRev?.uid, suitUids: ownedPieces.map(({ uid }) => uid) }
   })
 }
 
-function sumGearSubstats(pieces: OwnedSuitGearItem[]): SubstatAllocation {
-  const substats = createEmptySubstats()
-  for (const piece of pieces) {
-    for (const [key, value] of Object.entries(piece.substats)) {
-      if (typeof value === 'number') substats[key as keyof SubstatAllocation] += value
-    }
+function availableExactGear(box: PlayerBoxSnapshot, used: ReadonlySet<string>) {
+  return box.exactGears.flatMap((item) => {
+    const piece = resolveOwnedGear(item)
+    return piece && !used.has(item.uid) ? [{ uid: item.uid, piece }] : []
+  }).sort((a, b) => b.piece.rarity - a.piece.rarity || b.piece.level - a.piece.level)
+}
+
+type ExactGear = ReturnType<typeof availableExactGear>[number]
+
+function bestPiecePerSlot(inventory: ExactGear[]): ExactGear[] {
+  const slots = new Map<string, ExactGear>()
+  for (const entry of inventory) {
+    if (!slots.has(entry.piece.slot)) slots.set(entry.piece.slot, entry)
   }
-  return substats
+  return [...slots.values()]
+}
+
+function exactSuitOptions(inventory: ExactGear[]): ExactGear[][] {
+  const suits = new Map<string, ExactGear[]>()
+  for (const entry of inventory) {
+    const group = suits.get(entry.piece.suitId) ?? []
+    group.push(entry)
+    suits.set(entry.piece.suitId, group)
+  }
+  return [...suits.values()].map(bestPiecePerSlot)
 }
 
 /** Replay owned gear swaps on a legal rotation before replanning for the winning loadout. */
@@ -308,36 +296,40 @@ function improveGearFromBox(
     for (const revelation of box.revelations) {
       if (revelation.uid === equipped[index].revelationUid || !REVELATION_MAP.has(revelation.revelationId)) continue
       if (!available(revelation.uid, others.map((entry) => entry.revelationUid))) continue
-      offer({ revelationId: revelation.revelationId, revelationStudyLevels: revelation.studyLevels }, { revelationUid: revelation.uid })
+      offer({
+        revelationId: revelation.revelationId, revelationStudyLevels: revelation.studyLevels,
+        revelationAffixId: revelation.affixId ?? null,
+      }, { revelationUid: revelation.uid })
+    }
+    const offerGear = (pieces: ReturnType<typeof getStandardSuitGear>, suitUids: string[]) => {
+      const next = { ...equipped[index].build }
+      equipGear(next, pieces)
+      offer(next, { suitUids })
     }
     if (box.mode === 'quick') {
       for (const suitId of box.availableSuitIds) {
-        if (suitId === equipped[index].build.suitId || !SUIT_MAP.has(suitId)) continue
-        offer({ suitId, suitPieceCount: 4 }, {})
+        if (suitId !== equipped[index].build.suitId) {
+          offerGear(getStandardSuitGear(suitId, 4, box.quickGearRarity ?? 5, box.quickGearLevel ?? 80), [])
+        }
       }
       continue
     }
 
-    const used = others.flatMap((entry) => entry.suitUids)
-    const groups = new Map<string, OwnedSuitGearItem[]>()
-    for (const piece of box.exactGears) {
-      if (!available(piece.uid, used) || !SUIT_MAP.has(piece.suitId)) continue
-      const group = groups.get(piece.suitId) ?? []
-      group.push(piece)
-      groups.set(piece.suitId, group)
+    const used = enforceUniqueGear ? new Set(others.flatMap((entry) => entry.suitUids)) : new Set<string>()
+    const inventory = availableExactGear(box, used)
+    for (const group of exactSuitOptions(inventory)) {
+      const selected = bestPiecePerSlot([...group, ...inventory])
+      offerGear(selected.map(({ piece }) => piece), selected.map(({ uid }) => uid))
     }
-    for (const [suitId, pieces] of groups) {
-      const slotScore = (piece: OwnedSuitGearItem) => Object.values(piece.substats).reduce((sum, rolls) => sum + rolls, 0)
-      const distinct = new Map<string, OwnedSuitGearItem>()
-      for (const piece of [...pieces].sort((a, b) => slotScore(b) - slotScore(a))) {
-        if (!distinct.has(piece.slot)) distinct.set(piece.slot, piece)
-      }
-      for (const count of [2, 4] as const) {
-        if (distinct.size < count) continue
-        for (const selected of combinations([...distinct.values()], count)) {
-          offer({ suitId, suitPieceCount: count, substats: sumGearSubstats(selected) }, { suitUids: selected.map((piece) => piece.uid) })
-        }
-      }
+    const byUid = new Map(inventory.map((entry) => [entry.uid, entry]))
+    const testedGear = new Set<string>()
+    for (const alternative of inventory) {
+      if (testedGear.has(alternative.piece.id)) continue
+      testedGear.add(alternative.piece.id)
+      const retained = equipped[index].suitUids.flatMap((uid) => byUid.get(uid) ?? [])
+        .filter(({ piece }) => piece.slot !== alternative.piece.slot)
+      const selected = [alternative, ...retained]
+      offerGear(selected.map(({ piece }) => piece), selected.map(({ uid }) => uid))
     }
   }
   return equipped

@@ -8,7 +8,7 @@ const props = defineProps<{
 }>()
 
 const store = useLabStore()
-const rankTab = ref<'motives' | 'suits' | 'revelations' | 'substats'>('motives')
+const rankTab = ref<'motives' | 'suits' | 'revelations'>('motives')
 const loading = ref(false)
 const result = ref<CharacterLoadoutRankingResult | null>(null)
 
@@ -33,12 +33,14 @@ function equipSuit(id: string) {
   if (!m) return
   m.suitId = id
   m.suitPieceCount = 4
+  delete m.gearIds
   refreshRanking()
 }
 
 function equipRevelation(id: string) {
   const m = store.team.value[props.slotIndex]
   if (!m) return
+  if (m.revelationId !== id) m.revelationAffixId = null
   m.revelationId = id
   refreshRanking()
 }
@@ -51,8 +53,12 @@ function applyBestAll() {
   if (best.suitId) {
     m.suitId = best.suitId
     m.suitPieceCount = 4
+    delete m.gearIds
   }
-  if (best.revelationId) m.revelationId = best.revelationId
+  if (best.revelationId && best.revelationId !== m.revelationId) {
+    m.revelationId = best.revelationId
+    m.revelationAffixId = null
+  }
   refreshRanking()
 }
 
@@ -92,14 +98,6 @@ watch(
           @click="rankTab = 'revelations'"
         >
           启示排行（{{ result?.revelations.length ?? 0 }}）
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :class="{ 'btn-primary': rankTab === 'substats' }"
-          @click="rankTab = 'substats'"
-        >
-          副词条收益排行（13）
         </button>
       </div>
 
@@ -279,36 +277,6 @@ watch(
       </table>
     </div>
 
-    <!-- 4. Substats Marginal Ranking -->
-    <div v-else-if="result && rankTab === 'substats'" class="rank-table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>副词条</th>
-            <th>追加 +3 词条 DPS 增量</th>
-            <th>提升幅度</th>
-            <th>相对权重（最高 = 100%）</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(row, idx) in result.substats" :key="row.key">
-            <td><strong>#{{ idx + 1 }}</strong></td>
-            <td><strong>{{ row.label }}</strong></td>
-            <td>+{{ row.dpsGain.toLocaleString() }}</td>
-            <td class="pos">+{{ row.pctGain.toFixed(2) }}%</td>
-            <td style="width: 42%">
-              <div class="bar-cell">
-                <div class="progress-track" style="flex: 1">
-                  <div class="progress-fill" :style="{ width: `${row.normalized}%`, background: idx === 0 ? 'var(--gold)' : 'var(--accent)' }" />
-                </div>
-                <span class="pct-val">{{ row.normalized }}%</span>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
   </div>
 </template>
 

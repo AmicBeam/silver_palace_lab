@@ -56,6 +56,7 @@ export interface StatMap {
   elemDmg: Record<ElementType, number>
   resonanceBurst: number
   dropletEff: number
+  healBonus?: number
 }
 
 export interface WeaponResourceDef {
@@ -152,7 +153,7 @@ export interface SuitDef {
   name: string
   iconUrl: string
   effectText: string
-  twoPieceBonuses: Record<string, number>
+  fourPieceBonuses: Record<string, number>
   threshold: SuitThreshold | null
 }
 
@@ -171,6 +172,16 @@ export interface RevelationDef {
   substats: RevelationSubstat[]
   passiveText: string
   passiveBonuses: Record<string, number>
+}
+
+export interface RevelationAffixDef {
+  id: string
+  name: string
+  description: string
+  rarity: number
+  characterId: string | null
+  attributes: Record<string, number>
+  skillLevels: Partial<TeamMemberBuild['skillLevels']>
 }
 
 export interface ActionDef {
@@ -283,11 +294,14 @@ export interface TeamMemberBuild {
   motiveId: string | null
   motiveRefinement: number
   suitId: string | null
-  suitPieceCount: 0 | 2 | 4
+  suitPieceCount: number
   revelationId: string | null
+  revelationAffixId?: string | null
   revelationStudyLevels: [number, number, number]
   catalystIds?: string[]
-  substats: SubstatAllocation
+  gearIds?: string[]
+  /** Legacy saved builds carried manual rolls. */
+  substats?: Partial<SubstatAllocation>
   enableTalents: boolean
 }
 
@@ -522,14 +536,16 @@ export interface OwnedRevelationItem {
   uid: string
   revelationId: string
   studyLevels: [number, number, number]
+  affixId?: string | null
 }
 
 export interface OwnedSuitGearItem {
   uid: string
-  suitId: string
-  slot: GearSlot
-  qualityTier: 'starter' | 'standard' | 'endgame'
-  substats: Partial<SubstatAllocation>
+  gearId?: string
+  suitId?: string
+  slot?: GearSlot
+  qualityTier?: 'starter' | 'standard' | 'endgame'
+  substats?: Partial<SubstatAllocation>
 }
 
 export interface PlayerBoxSnapshot {
@@ -539,7 +555,9 @@ export interface PlayerBoxSnapshot {
   importSource: 'manual' | 'json' | 'future_api'
   mode: 'quick' | 'exact'
   updatedAt: string
-  quickSubstatTier: 'starter' | 'standard' | 'endgame'
+  quickGearRarity?: number
+  quickGearLevel?: number
+  quickSubstatTier?: 'starter' | 'standard' | 'endgame'
   characters: OwnedCharacterItem[]
   motives: OwnedMotiveItem[]
   revelations: OwnedRevelationItem[]

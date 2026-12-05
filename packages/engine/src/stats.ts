@@ -5,11 +5,12 @@ import {
   PHASE_TRANSITION_FINAL_DMG,
   RESONANCE_SPECS,
   REVELATION_MAP,
-  SUBSTAT_UNIT_VALUES,
   SUIT_MAP,
+  getRevelationAffix,
 } from './catalog'
 import { trunc4 } from './fixed'
-import type { ElementType, EnemyDef, StatMap, SubstatAllocation, TeamMemberBuild } from './types'
+import { getEquippedGear } from './gear'
+import type { ElementType, EnemyDef, StatMap, TeamMemberBuild } from './types'
 
 /**
  * Exact Lv.1~80 growth ratio lookup matching 《白银之城数据机制导论》§1.3.
@@ -69,6 +70,7 @@ export interface ComputedMemberStats {
     atk: number
     def: number
   }
+  activeSuitId?: string
   suitThresholdMet: boolean
   suitThresholdDesc: string | null
   activeSources: string[]
@@ -123,6 +125,12 @@ function applyStatBonus(stats: StatMap, key: string, value: number, charElement:
       break
     case 'allDmg':
       stats.allDmg += value
+      break
+    case 'basicDmg':
+      stats.basicDmg += value
+      break
+    case 'healBonus':
+      stats.healBonus = (stats.healBonus ?? 0) + value
       break
     case 'elemDmg':
       stats.elemDmg[charElement] += value
@@ -251,22 +259,21 @@ export function computeTeamStats(
       }
     }
 
-    // 3. Standard Lv.80 5-star 演绎 4-slot fixed main stats (Guide §1.3: 17640*10%=1764 HP, 3255*10%=325.5 ATK, 2480*10%=248 DEF)
-    if (member.suitPieceCount >= 2) {
-      stats.flatHp += 1764.0
-      stats.flatAtk += 325.5
-      if (member.suitPieceCount >= 4) {
-        stats.flatDef += 248.0
+    const gear = getEquippedGear(member)
+    for (const piece of gear) {
+      for (const { key, value } of [...piece.main, ...piece.sub]) {
+        applyStatBonus(stats, key, value, ch.element)
       }
     }
-
-    // 4. 演绎 Suit 2-piece passive
-    const suit = member.suitId ? SUIT_MAP.get(member.suitId) : null
-    if (suit && member.suitPieceCount >= 2) {
-      for (const [k, v] of Object.entries(suit.twoPieceBonuses)) {
+    const activeSuitId = gear.length === 4 && gear.every((piece) => piece.suitId === gear[0].suitId)
+      ? gear[0].suitId
+      : undefined
+    const suit = activeSuitId ? SUIT_MAP.get(activeSuitId) : undefined
+    if (suit) {
+      for (const [k, v] of Object.entries(suit.fourPieceBonuses)) {
         applyStatBonus(stats, k, v, ch.element)
       }
-      activeSources.push(`演绎·${suit.name}(${member.suitPieceCount}件)`)
+      activeSources.push(`演绎·${suit.name}(4件)`)
     }
 
     // 5. 启示 (5th slot) main stat + 3 independent study levels (0~5) + passive
@@ -281,13 +288,12 @@ export function computeTeamStats(
         applyStatBonus(stats, k, v, ch.element)
       }
       activeSources.push(`启示·${rev.name}`)
-    }
-
-    // 6. Substat rolls
-    for (const key of Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>) {
-      const rolls = member.substats[key] ?? 0
-      if (rolls > 0) {
-        applyStatBonus(stats, key, rolls * SUBSTAT_UNIT_VALUES[key].perRoll, ch.element)
+      const affix = getRevelationAffix(member)
+      if (affix) {
+        for (const [key, value] of Object.entries(affix.attributes)) {
+          applyStatBonus(stats, key, value, ch.element)
+        }
+        activeSources.push(`附记·${affix.description}`)
       }
     }
 
@@ -306,15 +312,22 @@ export function computeTeamStats(
     // Check 4-piece suit threshold
     let suitThresholdMet = false
     let suitThresholdDesc: string | null = null
-    if (suit && member.suitPieceCount >= 4 && suit.threshold) {
+    if (suit?.threshold) {
       suitThresholdDesc = suit.threshold.desc
       const currentVal = (stats as unknown as Record<string, number>)[suit.threshold.stat] ?? 0
-      suitThresholdMet = currentVal >= suit.threshold.minValue
+      suitThresholdMet = currentVal > suit.threshold.minValue
       // Apply self conditional bonus if suit 11 (狩猎与被猎: 绝技准备效率>150% -> ATK +12%)
       if (suitThresholdMet && suit.id === '11') {
         stats.atkPct += 0.12
         activeSources.push('套装阈值达成·攻击+12%')
       }
+    }
+
+    if (rev?.id === '72605105') {
+      stats.allDmg += Math.min(0.30, Math.max(0, stats.breakBoost - 180) * 0.0015)
+    }
+    if (rev?.id === '72805175') {
+      stats.atkPct += Math.max(0, stats.critRate - 1) * 0.8
     }
 
     // Final exact 10^-4 aggregation matching Guide §1.3 Case 1 & §7.2 Case 2:
@@ -335,6 +348,7 @@ export function computeTeamStats(
         atk: Math.floor(stats.atk),
         def: Math.floor(stats.def),
       },
+      activeSuitId,
       suitThresholdMet,
       suitThresholdDesc,
       activeSources,
@@ -343,13 +357,15 @@ export function computeTeamStats(
 
   // Second pass: team-wide threshold auras (e.g., suit 1 天授君权: if ampMult >= 150%, teammates ampMult +18%)
   for (const [ownerSlot, info] of members.entries()) {
-    const build = validMembers.find((m) => m.slot === ownerSlot)
-    if (build?.suitId === '1' && build.suitPieceCount >= 4 && info.suitThresholdMet) {
-      for (const [targetSlot, targetInfo] of members.entries()) {
-        if (targetSlot !== ownerSlot) {
-          targetInfo.stats.ampMult += 0.18
-          targetInfo.activeSources.push(`队友天授君权·振幅倍率+18%`)
-        }
+    if (!info.suitThresholdMet) continue
+    for (const [targetSlot, targetInfo] of members.entries()) {
+      if (targetSlot === ownerSlot) continue
+      if (info.activeSuitId === '1') {
+        targetInfo.stats.ampMult += 0.18
+        targetInfo.activeSources.push('队友天授君权·振幅倍率+18%')
+      } else if (info.activeSuitId === '4') {
+        targetInfo.stats.critDmg += 0.18
+        targetInfo.activeSources.push('队友比银河更早的光·暴击伤害+18%')
       }
     }
   }

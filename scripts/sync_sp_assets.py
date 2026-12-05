@@ -438,7 +438,7 @@ def parse_suit(sid: int) -> dict[str, Any]:
     icon_url = f"{WIKI_BASE}{m_icon.group(0)}" if m_icon else ""
     # Parse threshold condition if any (e.g. "振幅倍率高于150%")
     threshold = None
-    m_th = re.search(r"当角色(振幅倍率|绝技准备效率|晕眩效率伤害加深|暴击率|攻击力)高于(\d+(?:\.\d+)?)%", effect_text)
+    m_th = re.search(r"当角色(振幅倍率|绝技准备效率|晕眩效率伤害加深|暴击率|暴击伤害|攻击力)高于(\d+(?:\.\d+)?)%", effect_text)
     if m_th:
         stat_k = STAT_LABEL_MAP.get(m_th.group(1), "")
         if not stat_k and m_th.group(1) == "绝技准备效率":
@@ -448,17 +448,24 @@ def parse_suit(sid: int) -> dict[str, Any]:
             "minValue": float(m_th.group(2)) / 100.0,
             "desc": m_th.group(0),
         }
+    four_piece_bonuses = parse_stat_bonuses_from_text(effect_text)
+    break_bonus = re.search(r"使装备角色击破增势增加(\d+)点", effect_text)
+    break_threshold = re.search(r"当角色击破增势高于(\d+)点", effect_text)
+    if break_bonus:
+        four_piece_bonuses["breakBoost"] = float(break_bonus.group(1))
+    if break_threshold:
+        threshold = {"stat": "breakBoost", "minValue": float(break_threshold.group(1)), "desc": break_threshold.group(0)}
     return {
         "id": str(sid),
         "name": name or f"套装#{sid}",
         "iconUrl": icon_url,
         "effectText": effect_text,
-        "twoPieceBonuses": parse_stat_bonuses_from_text(effect_text),
+        "fourPieceBonuses": four_piece_bonuses,
         "threshold": threshold,
     }
 
 
-def parse_revelation(rid: str) -> dict[str, Any]:
+def parse_revelation(rid: str, raw: dict[str, Any]) -> dict[str, Any]:
     page = fetch_url(f"{WIKI_BASE}/equipment/main/{rid}/")
     lines = clean_lines(page)
     name = ""
@@ -500,6 +507,18 @@ def parse_revelation(rid: str) -> dict[str, Any]:
                 if vals
             ]
 
+    if raw.get("MainAttributeType1") == "ATK_Pursue_BreakDEF":
+        main_stat["value"] = raw["MainAttributeValue1"]
+    passive_bonuses = parse_stat_bonuses_from_text(passive_text)
+    raw_passive_key = {
+        "ATK_BasicAttackDamage_Add_Rate": "basicDmg",
+        "ATK_GravityDamage_Add_Rate": "elemDmg_重力",
+        "ATK_Pursue_BreakDEF": "breakBoost",
+    }.get(raw.get("AffixAttributeType"))
+    if raw_passive_key:
+        passive_bonuses.pop("allDmg", None)
+        divisor = 1 if raw_passive_key == "breakBoost" else 10_000
+        passive_bonuses[raw_passive_key] = raw["AffixAttributeValue"] / divisor
     return {
         "id": rid,
         "name": name or f"启示#{rid}",
@@ -508,8 +527,76 @@ def parse_revelation(rid: str) -> dict[str, Any]:
         "mainStat": main_stat,
         "substats": substats,
         "passiveText": passive_text,
-        "passiveBonuses": parse_stat_bonuses_from_text(passive_text),
+        "passiveBonuses": passive_bonuses,
     }
+
+
+def build_gear_data(items, groups, scales, equipment_index):
+    names = dict(re.findall(
+        r'href="/equipment/sub/(\d+)/"[^>]*>.*?<span class="name">([^<]+)</span>',
+        equipment_index,
+        re.S,
+    ))
+    stat_keys = {
+        "MAXHP_Add": "flatHp", "ATK_Add": "flatAtk", "DEF_Add": "flatDef",
+        "MAXHP_Multi": "hpPct", "ATK_Multi": "atkPct", "ATK_Damage_Add_Rate": "allDmg",
+        "ATK_CriticalChance": "critRate", "ATK_CriticalDamage": "critDmg",
+        "ATK_Abn_CriticalChance": "ampRate", "ATK_Abn_CriticalDamage": "ampMult",
+        "Liquid_AbsorbRate": "ultChargeEff", "ATK_NonBreakDamage": "stunDmgBonus", "ATK_Pursue_BreakDEF": "breakBoost",
+    }
+    group_names = {}
+    for row in items:
+        name = names.get(str(row["ID"]))
+        if name:
+            group_names[row["AttributeGroupID"]] = html.unescape(name)
+    normalized_groups = {}
+    for group in groups:
+        attributes = {}
+        for category, suffix in (("Main", "Value"), ("Sub", "BaseValue")):
+            scale_ids = group[f"{category}AttributeScaleID"]
+            attributes[category.lower()] = [
+                [stat_keys[group[f"{category}AttributeType{index}"]], group[f"{category}Attribute{suffix}{index}"], scale_id]
+                for index, scale_id in enumerate(scale_ids, 1)
+                if group.get(f"{category}AttributeType{index}")
+            ]
+        key = group["ID"]
+        normalized_groups[key] = {"name": group_names.get(key, ""), **attributes}
+    return {
+        "groups": normalized_groups,
+        "scales": {f'{x["ScaleID"]}:{x["Rare"]}:{x["EquipmentLevel"]}': x["AttributeScale"] for x in scales},
+        "items": [[str(x["ID"]), x["AttributeGroupID"], x["Slot"], str(x["SuitID"]), x["EquipmentLevel"], int(str(x["ID"])[4])]
+                  for x in items],
+    }
+
+
+def build_revelation_affixes(rows, names, localization):
+    raw_attrs = {
+        "MAXHP_Multi": "hpPct", "ATK_Multi": "atkPct", "ATK_CriticalChance": "critRate",
+        "ATK_CriticalDamage": "critDmg", "ATK_Abn_CriticalChance": "ampRate", "ATK_Abn_CriticalDamage": "ampMult",
+        "ATK_Pursue_BreakDEF": "breakBoost", "ATK_NonBreakDamage": "stunDmgBonus", "ATK_Heal_Add_Rate": "healBonus",
+        **{f"ATK_{key}Damage_Add_Rate": f"elemDmg_{element}" for key, element in zip(
+            ["Fire", "Ice", "Thunder", "Gravity", "Radiation", "Silver", "BlackIron"],
+            ["燃烧", "凝结", "电激", "重力", "辐射", "纯化", "腐化"],
+        )},
+    }
+    skill_types = {1: "basic", 2: "skill", 3: "ultimate", 4: "chain"}
+    labels = {row["ID"]: row["TransInfo"] for row in localization}
+    text_ids = {row["ID"]: row for row in names}
+    return [
+        {
+            "id": str(row["ID"]),
+            "name": labels[text_ids[row["ID"]]["Name"]],
+            "description": labels[text_ids[row["ID"]]["Desc"]],
+            "rarity": row["Rare"],
+            "characterId": str(row["SuitableCharacterID"]) if row["SuitableCharacterID"] else None,
+            "attributes": {
+                raw_attrs[key]: value if key == "ATK_Pursue_BreakDEF" else value / 10000
+                for key, value in zip(row.get("AttributeType", []), row.get("AttributeValue", []))
+            },
+            "skillLevels": {skill_types[key]: value for key, value in zip(row.get("SkillType", []), row.get("SkillLevel", []))},
+        }
+        for row in rows
+    ]
 
 
 def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict, hitstop: dict) -> None:
@@ -1268,9 +1355,24 @@ def main() -> None:
     print("3/5 Syncing 13 equipment suits & 30 revelations...")
     eq_index = fetch_url(f"{WIKI_BASE}/equipment/")
     rev_ids = sorted(set(re.findall(r'href="/equipment/main/(\d+)/"', eq_index)))
+    revelation_config = {
+        str(row["ID"]): row for row in gh_fetch_json("TableData/Binary/Client/p/mainequipmenttable.json")
+    }
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         suits = list(ex.map(parse_suit, range(1, 14)))
-        revelations = list(ex.map(parse_revelation, rev_ids))
+        revelations = list(ex.map(parse_revelation, rev_ids, (revelation_config.get(rid, {}) for rid in rev_ids)))
+        gear_tables = list(ex.map(gh_fetch_json, [
+            "TableData/Binary/Client/p/subequipmenttable.json",
+            "TableData/Binary/Client/p/subequipmentattrgrouptable.json",
+            "TableData/Binary/Client/p/subequipmentattrscaletable.json",
+        ]))
+        affix_tables = list(ex.map(gh_fetch_json, [
+            "TableData/Binary/Client/p/mainequipmentenchanttable.json",
+            "TableData/Binary/Client/c/mainequipmentenchanttable.json",
+            "TableData/Binary/Client/c/zh.json",
+        ]))
+    gear = build_gear_data(*gear_tables, eq_index)
+    revelation_affixes = build_revelation_affixes(*affix_tables)
 
     print("4/5 Building real actions from SilverPalaceAssets (DT_DamageInfo + DT_AttackEffect)...")
     actions = build_actions_from_assets(characters)
@@ -1300,12 +1402,15 @@ def main() -> None:
         ("characters.json", characters),
         ("motives.json", motives),
         ("suits.json", suits),
+        ("gear.json", gear),
         ("revelations.json", revelations),
+        ("revelation-affixes.json", revelation_affixes),
         ("actions.json", actions),
         ("enemies.json", enemies),
         ("meta.json", meta),
     ]:
-        (OUT_DIR / fname).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        options = {"separators": (",", ":")} if fname == "gear.json" else {"indent": 2}
+        (OUT_DIR / fname).write_text(json.dumps(payload, ensure_ascii=False, **options) + "\n", encoding="utf-8")
 
     print(f"Done in {time.time() - t0:.1f}s! Counts: {meta['counts']}")
 

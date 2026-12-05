@@ -5,7 +5,6 @@ import {
   CHARACTERS,
   CHARACTER_MAP,
   ENEMY_MAP,
-  SUBSTAT_UNIT_VALUES,
   compactRotationSteps,
   computeTeamInvestmentCost,
   computeTeamStats,
@@ -34,7 +33,6 @@ import type {
   PlayerBoxSnapshot,
   RotationStep,
   StrategySimulationResult,
-  SubstatAllocation,
   TeamMemberBuild,
   TimelineResult,
 } from '@sp-lab/engine'
@@ -95,6 +93,8 @@ const detectiveGender = ref<'female' | 'male'>(
 const settingsOpen = ref(false)
 const strategyModalOpen = ref(false)
 const publishModalOpen = ref(false)
+const planTitle = ref('')
+const planNote = ref('')
 const plazaRefreshVersion = ref(0)
 const clipboardStep = ref<RotationStep | null>(null)
 
@@ -487,6 +487,8 @@ export function useLabStore() {
   async function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline') {
     const wantDet = activeDetectiveId.value
     const otherDet = hiddenDetectiveId.value
+    planTitle.value = item.title
+    planNote.value = item.description
     enemyId.value = item.enemyId
     const importedTeam: TeamMemberBuild[] = JSON.parse(JSON.stringify(item.team))
     for (const m of importedTeam) {
@@ -585,29 +587,6 @@ export function useLabStore() {
     activePage.value = goTo
   }
 
-  function computeSlotSubstatWeights(slot: number): Array<{
-    key: keyof SubstatAllocation
-    label: string
-    dpsGain: number
-    normalized: number
-  }> {
-    const baseDps = timelineResult.value.dps
-    if (baseDps <= 0) return []
-    const items: Array<{ key: keyof SubstatAllocation; label: string; dpsGain: number; normalized: number }> = []
-    for (const key of Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>) {
-      const cloned = team.value.map((m) =>
-        m.slot === slot ? { ...m, substats: { ...m.substats, [key]: (m.substats[key] ?? 0) + 3 } } : m,
-      )
-      const sim = simulateTimeline(cloned, steps.value, enemy.value, formulaConfig.value)
-      const gain = Math.max(0, sim.dps - baseDps)
-      items.push({ key, label: SUBSTAT_UNIT_VALUES[key].label, dpsGain: gain, normalized: 0 })
-    }
-    const maxGain = Math.max(...items.map((i) => i.dpsGain), 0)
-    return items
-      .map((i) => ({ ...i, normalized: maxGain > 0 ? Number(((i.dpsGain / maxGain) * 100).toFixed(1)) : 0 }))
-      .sort((a, b) => b.dpsGain - a.dpsGain)
-  }
-
   async function persistActiveBox() {
     const box = activeBox.value
     if (!box) return
@@ -633,6 +612,8 @@ export function useLabStore() {
   }
 
   function loadSavedPlan(plan: SavedRotationPlan) {
+    planTitle.value = plan.title
+    planNote.value = plan.note
     enemyId.value = plan.enemyId
     team.value = JSON.parse(JSON.stringify(plan.team))
     pushUndo()
@@ -700,6 +681,8 @@ export function useLabStore() {
     settingsOpen,
     strategyModalOpen,
     publishModalOpen,
+    planTitle,
+    planNote,
     plazaRefreshVersion,
     clipboardStep,
     runLoadoutRankingForSlot,
@@ -752,7 +735,6 @@ export function useLabStore() {
     optimizerResult,
     runBoxOptimizer,
     loadCandidateIntoWorkspace,
-    computeSlotSubstatWeights,
     persistFormulaConfig,
     initFromIndexedDb,
     CHARACTER_MAP,

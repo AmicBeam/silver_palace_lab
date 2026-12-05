@@ -3,6 +3,8 @@ import videoReference from '../../../apps/plaza-seeds/burning-video.json'
 import {
   ACTIONS_BY_CHAR,
   CATALYSTS,
+  GEAR_MAP,
+  getEquippedGear,
   CHARACTERS,
   CHARACTER_MAP,
   ENEMY_MAP,
@@ -34,7 +36,7 @@ import {
   simulateTimeline,
   trunc4,
 } from '../src/index'
-import type { EnemyDef, StatMap } from '../src/types'
+import type { EnemyDef, StatMap, TeamMemberBuild } from '../src/types'
 
 function makeBaseStats(overrides: Partial<StatMap> = {}): StatMap {
   return {
@@ -379,7 +381,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }
   })
 
-  it('ranks single-character motives, suits, revelations and substats accurately', () => {
+  it('ranks single-character motives, suits and revelations accurately', () => {
     const team = createDefaultTeam()
     const enemy = getDefaultEnemy()
     const config = createDefaultFormulaConfig()
@@ -396,7 +398,6 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(rank!.motives.length).toBeGreaterThanOrEqual(4)
     expect(rank!.suits.length).toBe(13)
     expect(rank!.revelations.length).toBe(30)
-    expect(rank!.substats.length).toBe(13)
     expect(rank!.motives[0].dps).toBeGreaterThanOrEqual(rank!.motives[rank!.motives.length - 1].dps)
     expect(rank!.bestLoadout.combinedDps).toBeGreaterThan(0)
 
@@ -547,33 +548,22 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('Golden Case 4 (§4.2.3 p.26, 2026/12/06): off-field ult share is 50% unscaled with zero efficiency isolation', () => {
     const team = createDefaultTeam()
-    // Build clean 2-member test team with controlled ultChargeEff:
-    // Slot 0 (foreground): +40% ultChargeEff => 140%; Slot 1 (off-field): +30% ultChargeEff => 130%
-    for (const m of team) {
-      m.motiveId = null
-      m.suitId = null
-      m.revelationIds = [null, null, null]
-      m.catalystIds = []
-      m.enableTalents = false
-      m.substats = {
-        critRate: 0,
-        critDmg: 0,
-        atkPct: 0,
-        atkFlat: 0,
-        hpPct: 0,
-        defPct: 0,
-        elemDmg: 0,
-        ampRate: 0,
-        ampMult: 0,
-        ultChargeEff: 0,
-        breakBoost: 0,
-      }
+    for (const member of team) {
+      member.motiveId = null
+      member.suitId = null
+      member.revelationId = null
+      member.catalystIds = []
+      member.enableTalents = false
+      member.gearIds = []
     }
-    // 1 roll of ultChargeEff = +5%, so 8 rolls = +40% (1.40x) and 6 rolls = +30% (1.30x)
-    team[0].substats.ultChargeEff = 8
-    team[1].substats.ultChargeEff = 6
-
-    const enemy = ENEMY_MAP.get('standard_boss_80')! // starts at 0 Ult so gains do not cap
+    team[0].gearIds = ['71805013', '71805014']
+    team[1].gearIds = ['71805064']
+    const enemy = ENEMY_MAP.get('standard_boss_80')!
+    const stats = computeTeamStats(team, enemy).members
+    const foregroundEfficiency = stats.get(0)!.stats.ultChargeEff
+    const offFieldEfficiency = stats.get(1)!.stats.ultChargeEff
+    expect(foregroundEfficiency).toBeCloseTo(1.375)
+    expect(offFieldEfficiency).toBeCloseTo(1.10)
     const config = createDefaultFormulaConfig()
     const fgAction = (ACTIONS_BY_CHAR.get(team[0].characterId!) ?? []).find(
       (a) => a.skillType === 'BasicAttack' && a.ultGain > 0,
@@ -589,13 +579,13 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const res = simulateTimeline(team, steps, enemy, config)
     const endHud = getHudStateAtTick(res, res.totalTicks)!
     // HUD snapshots round ult to 1 decimal place; over 10 hits:
-    // Foreground attacker gets 10 * E_base * 140%
-    expect(endHud.slotUlt[0]).toBeCloseTo(Number((10 * fgAction.ultGain * 1.4).toFixed(1)), 5)
-    // Off-field teammate gets 10 * E_base * 50% (strictly NOT * 1.4 and NOT * 1.3!)
+    // Foreground attacker gets 10 * E_base * the foreground efficiency
+    expect(endHud.slotUlt[0]).toBeCloseTo(Number((10 * fgAction.ultGain * foregroundEfficiency).toFixed(1)), 5)
+    // Off-field teammates receive half the unscaled base gain.
     const expectedOffField = Number((10 * fgAction.ultGain * 0.5).toFixed(1))
     expect(endHud.slotUlt[1]).toBeCloseTo(expectedOffField, 5)
-    expect(endHud.slotUlt[1]).not.toBeCloseTo(Number((10 * fgAction.ultGain * 0.5 * 1.3).toFixed(1)), 1)
-    expect(endHud.slotUlt[1]).not.toBeCloseTo(Number((10 * fgAction.ultGain * 0.5 * 1.4).toFixed(1)), 1)
+    expect(endHud.slotUlt[1]).not.toBeCloseTo(Number((10 * fgAction.ultGain * 0.5 * offFieldEfficiency).toFixed(1)), 1)
+    expect(endHud.slotUlt[1]).not.toBeCloseTo(Number((10 * fgAction.ultGain * 0.5 * foregroundEfficiency).toFixed(1)), 1)
     // Verify other surviving off-field teammates also receive exact unscaled 50%
     expect(endHud.slotUlt[2]).toBeCloseTo(expectedOffField, 5)
     expect(endHud.slotUlt[3]).toBeCloseTo(expectedOffField, 5)
@@ -603,7 +593,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('tracks direct-hit vulnerability through execution, a foreground switch, and stun expiry', () => {
     const team = createDefaultTeam()
-    team[1].substats.stunDmgBonus += 4
+    team[1].gearIds = ['71805062', '71805064']
     const config = createDefaultFormulaConfig()
     const breaker = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.stunGain > 0)!
     const execution = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.skillType === 'Execution')!
@@ -653,7 +643,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
   })
 
   it('finds a legal rotation that meets the video benchmark with the same team, equipment, enemy and time', () => {
-    const team = videoReference.charIds.map((id, slot) => createDefaultMemberBuild(slot, id))
+    const team = videoReference.team as TeamMemberBuild[]
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
     const config = createDefaultFormulaConfig()
     const horizon = Math.round(videoReference.totalSeconds * 10)
@@ -661,9 +651,20 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(baseline.dps).toBe(videoReference.dps)
     expect(baseline.warnings).toEqual([])
     expect(baseline.stunCount).toBe(1)
+    const openingBuff = baseline.buffSpans.find(({ id }) => id === 'rosy_floral_rhythm_crit')!
+    const openingShot = baseline.events.find(({ actionId }) => actionId === '1504_15044002_SelfSkill')!
+    expect(openingBuff.startTick).toBe(openingShot.endTick)
+    expect(openingBuff.endTick - openingBuff.startTick).toBe(400)
+    expect(openingBuff.summary).toContain('50%')
+    expect(openingShot.activeBuffs.some(({ id }) => id === openingBuff.id)).toBe(false)
+    expect(baseline.events.some((event) => event.slot !== openingShot.slot &&
+      event.activeBuffs.some(({ id }) => id === openingBuff.id))).toBe(true)
+    expect(baseline.buffSpans.some(({ id, summary }) => id.startsWith('red_shoes_') && summary.includes('14%'))).toBe(true)
+    const computed = computeTeamStats(team, enemy)
+    expect(computed.members.get(3)?.suitThresholdMet).toBe(true)
     expect(baseline.events.some((ev) => ev.actionId === '1501_15013002_Ultimate' && ev.damage > 0)).toBe(true)
     const recoveryHud = getHudStateAtTick(baseline, horizon - 1)!
-    const foreground = computeTeamStats(team, enemy).members.get(recoveryHud.activeSlot)!
+    const foreground = computed.members.get(recoveryHud.activeSlot)!
     expect(recoveryHud.enemyStunRecovering).toBe(true)
     expect(recoveryHud.enemyVulnerabilityPct).toBeCloseTo(100 * (1 + getStunVulnerabilityBonus(foreground.stats, true)))
     expect(getHudStateAtTick(baseline, horizon)).toMatchObject({ enemyStunned: false, enemyVulnerabilityPct: 100 })
@@ -734,15 +735,53 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
   it('ranks owned suit alternatives by rotation damage instead of list order', () => {
     const box = createStarterPlayerBox()
     box.characters = box.characters.filter((item) => item.characterId === '1001')
-    box.availableSuitIds = ['13', '8']
+    box.availableSuitIds = ['8', '13']
     const config = createDefaultFormulaConfig()
     const enemy = getDefaultEnemy()
     const request = { box, enemyId: enemy.id, targetDurationSec: 30, formulaConfig: config,
       lockedCharacterIds: ['1001'], bannedCharacterIds: [], enforceUniqueGear: true, topK: 1 }
     const [candidate] = optimizeFromPlayerBox(request).candidates
-    expect(candidate.team[0].suitId).toBe('8')
+    expect(candidate.team[0].suitId).toBe('13')
     expect(candidate.timeline.warnings).toEqual([])
   }, 15000)
+
+  it('replays fixed per-piece stats, ignores saved rolls and activates a suit at four pieces', () => {
+    const member = createDefaultMemberBuild(0, '1001')
+    const gear = GEAR_MAP.get('71705011')!
+    expect(gear.name).toBe('君主即是国家')
+    expect(gear.main.find(({ key }) => key === 'flatDef')?.value).toBeCloseTo(114.6552)
+    expect(gear.sub.find(({ key }) => key === 'hpPct')?.value).toBeCloseTo(0.104232)
+
+    const legacy = { ...member, suitId: '1', suitPieceCount: 2, substats: { critRate: 30 } }
+    const explicit = { ...member, gearIds: ['71805011', '71805012'] }
+    expect(getEquippedGear(legacy).map(({ id }) => id)).toEqual(explicit.gearIds)
+    const calc = (build: typeof member) => computeTeamStats([build], getDefaultEnemy()).members.get(0)!
+    expect(calc(legacy).stats).toEqual(calc(explicit).stats)
+    expect(calc(explicit).activeSuitId).toBeUndefined()
+    expect(calc({ ...member, gearIds: ['71805011', '71805012', '71805013', '71805014'] }).activeSuitId).toBe('1')
+    expect(calc({ ...member, gearIds: ['71805011', '71805012', '71805013', '71805024'] }).activeSuitId).toBeUndefined()
+  })
+
+  it('applies a single recorded revelation note and respects character-specific skill bonuses', () => {
+    const member = createDefaultMemberBuild(0, '1001')
+    const enemy = getDefaultEnemy()
+    const config = createDefaultFormulaConfig()
+    const stats = (build: typeof member) => computeTeamStats([build], enemy).members.get(0)!.stats
+    expect(stats({ ...member, revelationAffixId: '2' }).atkPct - stats(member).atkPct).toBeCloseTo(0.14)
+    expect(stats({ ...member, revelationId: null, revelationAffixId: '2' }))
+      .toEqual(stats({ ...member, revelationId: null }))
+
+    const actionId = '1001_10011011_BasicAttack'
+    const steps = [{ id: 'basic', slot: 0, startTick: 0, actionId }]
+    const effectiveScale = (build: typeof member) => simulateTimeline([build], steps, enemy, config).events[0].breakdown.effectiveScale
+    const withNote = { ...member, revelationAffixId: '19' }
+    expect(effectiveScale(withNote)).toBeGreaterThan(effectiveScale(member))
+    expect(effectiveScale(withNote)).toBe(effectiveScale({
+      ...member, skillLevels: { ...member.skillLevels, basic: member.skillLevels.basic + 3 },
+    }))
+    const unrelatedNote = { ...member, revelationAffixId: '29' }
+    expect(effectiveScale(unrelatedNote)).toBe(effectiveScale(member))
+  })
 
   it('applies the coin motive opening bonus to active hits for 40s', () => {
     const team = createDefaultTeam()

@@ -5,12 +5,13 @@ import {
   CHARACTER_MAP,
   MOTIVE_MAP,
   REVELATION_MAP,
-  SUBSTAT_UNIT_VALUES,
+  formatGearAttribute,
+  getEquippedGear,
   SUIT_MAP,
   computeTeamCatalystPower,
   computeTeamInvestmentCost,
 } from '@sp-lab/engine'
-import type { SubstatAllocation, TeamMemberBuild } from '@sp-lab/engine'
+import type { TeamMemberBuild } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 defineProps<{
@@ -43,89 +44,11 @@ const SKILL_COLORS: Record<string, string> = {
   AssistantAttack: '#64748b',
 }
 
-interface RatedSubstat {
-  key: keyof SubstatAllocation
-  label: string
-  rolls: number
-  valueText: string
-  tier: '极品' | '优选' | '可用' | '偏低'
-  tierClass: string
-  color: string
-  weight: number
-}
-
-function evaluateMemberGear(m: TeamMemberBuild) {
-  const priorityWeight: Partial<Record<keyof SubstatAllocation, number>> = {
-    critRate: 1.25,
-    critDmg: 1.25,
-    atkPct: 1.0,
-    elemDmg: 1.15,
-    allDmg: 1.1,
-    ampRate: 1.0,
-    ampMult: 1.0,
-    ultChargeEff: 0.9,
-    stunDmgBonus: 0.85,
-    breakBoost: 0.8,
-    flatAtk: 0.5,
-    hpPct: 0.45,
-    defPct: 0.3,
-  }
-  const rated: RatedSubstat[] = []
-  for (const key of Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>) {
-    const rolls = m.substats[key] ?? 0
-    if (rolls <= 0) continue
-    const spec = SUBSTAT_UNIT_VALUES[key]
-    const w = priorityWeight[key] ?? 0.5
-    const totalVal = rolls * spec.perRoll
-    const valueText = spec.isPercent ? `+${(totalVal * 100).toFixed(1)}%` : `+${Math.round(totalVal)}`
-    let tier: RatedSubstat['tier'] = '可用'
-    let tierClass = 'tier-b'
-    let color = '#2563eb'
-    if (rolls >= 7 && w >= 1.0) {
-      tier = '极品'
-      tierClass = 'tier-s'
-      color = '#d97706'
-    } else if (rolls >= 4 && w >= 0.85) {
-      tier = '优选'
-      tierClass = 'tier-a'
-      color = '#7c3aed'
-    } else if (w < 0.6) {
-      tier = '偏低'
-      tierClass = 'tier-c'
-      color = '#64748b'
-    }
-    rated.push({ key, label: spec.label, rolls, valueText, tier, tierClass, color, weight: w })
-  }
-  rated.sort((a, b) => b.rolls * b.weight - a.rolls * a.weight)
-
-  const effectiveRolls = rated.reduce((acc, s) => acc + s.rolls * s.weight, 0)
-  const score = Math.round(effectiveRolls * 3.8 + (m.suitPieceCount === 4 ? 14 : 0) + (m.revelationId ? 12 : 0))
-  let grade = 'B'
-  let gradeColor = '#64748b'
-  if (score >= 135) {
-    grade = 'ACE'
-    gradeColor = '#dc2626'
-  } else if (score >= 115) {
-    grade = 'SSS'
-    gradeColor = '#d97706'
-  } else if (score >= 95) {
-    grade = 'SS'
-    gradeColor = '#9333ea'
-  } else if (score >= 78) {
-    grade = 'S'
-    gradeColor = '#2563eb'
-  } else if (score >= 60) {
-    grade = 'A'
-    gradeColor = '#059669'
-  }
-  return {
-    rated,
-    topRated: rated.slice(0, 6),
-    effectiveRolls: Number(effectiveRolls.toFixed(1)),
-    score,
-    grade,
-    gradeColor,
-  }
+function getGearSummary(member: TeamMemberBuild) {
+  return getEquippedGear(member).map((piece) => ({
+    ...piece,
+    attributes: piece.sub.map(formatGearAttribute),
+  }))
 }
 
 const invCost = computed(() => computeTeamInvestmentCost(store.team.value))
@@ -139,10 +62,10 @@ const squadCards = computed(() =>
     const suit = m.suitId ? SUIT_MAP.get(m.suitId) ?? null : null
     const rev = m.revelationId ? REVELATION_MAP.get(m.revelationId) ?? null : null
     const catalysts = (m.catalystIds ?? []).map((id) => CATALYST_MAP.get(id)).filter((x): x is NonNullable<typeof x> => Boolean(x))
-    const gearEval = evaluateMemberGear(m)
+    const pieces = getGearSummary(m)
     const share = store.timelineResult.value.slotShare[m.slot] ?? 0
     const pal = SLOT_PALETTE[m.slot % SLOT_PALETTE.length]
-    return { member: m, ch, stats, motive, suit, rev, catalysts, gearEval, share, pal }
+    return { member: m, ch, stats, motive, suit, rev, catalysts, pieces, share, pal }
   }),
 )
 
@@ -444,18 +367,6 @@ async function downloadPng() {
         cy0 + 76,
       )
 
-      // Grade Badge on top-right
-      drawRoundedRect(ctx, cx0 + cardW - 76, cy0 + 14, 62, 54, 10)
-      ctx.fillStyle = c.gearEval.gradeColor
-      ctx.fill()
-      ctx.fillStyle = '#ffffff'
-      ctx.font = `900 18px ${fontFamily}`
-      ctx.textAlign = 'center'
-      ctx.fillText(c.gearEval.grade, cx0 + cardW - 45, cy0 + 39)
-      ctx.font = `600 10px ${fontFamily}`
-      ctx.fillText(`${c.gearEval.score}分`, cx0 + cardW - 45, cy0 + 57)
-      ctx.textAlign = 'left'
-
       // 3 Textured Equipment Slots Row (动机 + 演绎 + 启示)
       const eqY = cy0 + 92
       const eqW = (cardW - 28 - 16) / 3
@@ -470,7 +381,7 @@ async function downloadPng() {
         {
           kind: '演绎',
           name: c.suit?.name ?? '无套装',
-          sub: c.suit ? `${c.member.suitPieceCount}件套` : '—',
+          sub: c.pieces.length ? `${c.pieces.length} 件` : '—',
           url: c.suit?.iconUrl,
           fb: '#0f766e',
         },
@@ -513,33 +424,16 @@ async function downloadPng() {
         : '未装配催化剂'
       ctx.fillText(`⚗️ 反应釜催化剂：${catNames}`, cx0 + 16, catY + 13)
 
-      // Mini-program style Substat Rating Chips (2 rows x 3 cols = top 6 substats)
-      const subY = catY + 24
-      const subW = (cardW - 28 - 12) / 3
-      c.gearEval.topRated.forEach((st, si) => {
-        const sc = si % 3
-        const sr = Math.floor(si / 3)
-        const sx = cx0 + 14 + sc * (subW + 6)
-        const sy = subY + sr * 46
-        drawRoundedRect(ctx, sx, sy, subW, 40, 7)
-        ctx.fillStyle = subtle
-        ctx.fill()
-
+      c.pieces.forEach((piece, index) => {
+        const x = cx0 + 16
+        const y = catY + 34 + index * 19
+        const title = `${piece.slot}  ${piece.name}  Lv.${piece.level} · ${piece.rarity}★`
         ctx.fillStyle = textMain
-        ctx.font = `700 11.5px ${fontFamily}`
-        ctx.fillText(st.label, sx + 8, sy + 16)
+        ctx.font = `700 11px ${fontFamily}`
+        ctx.fillText(title, x, y, cardW / 2 - 20)
         ctx.fillStyle = textMuted
-        ctx.font = `600 10.5px ${fontFamily}`
-        ctx.fillText(`${st.valueText} (${st.rolls}条)`, sx + 8, sy + 32)
-
-        drawRoundedRect(ctx, sx + subW - 36, sy + 6, 30, 16, 4)
-        ctx.fillStyle = st.color
-        ctx.fill()
-        ctx.fillStyle = '#ffffff'
-        ctx.font = `700 9.5px ${fontFamily}`
-        ctx.textAlign = 'center'
-        ctx.fillText(st.tier, sx + subW - 21, sy + 17)
-        ctx.textAlign = 'left'
+        ctx.font = `600 10px ${fontFamily}`
+        ctx.fillText(piece.attributes.map((stat) => `${stat.label} ${stat.valueText}`).join(' · '), cx0 + cardW * 0.46, y, cardW * 0.54 - 16)
       })
     })
 
@@ -698,10 +592,7 @@ async function downloadPng() {
                     {{ (c.stats.stats.ampRate * 100).toFixed(0) }}%
                   </div>
                 </div>
-                <div class="pvm-grade" :style="{ background: c.gearEval.gradeColor }">
-                  <strong>{{ c.gearEval.grade }}</strong>
-                  <span>{{ c.gearEval.score }}分</span>
-                </div>
+
               </div>
 
               <!-- 3 Equipment Textures (动机 / 演绎 / 启示) -->
@@ -721,7 +612,7 @@ async function downloadPng() {
                   <div class="pvm-eq-info">
                     <span class="muted">演绎</span>
                     <strong>{{ c.suit?.name ?? '无' }}</strong>
-                    <span class="muted" v-if="c.suit">{{ c.member.suitPieceCount }}件套</span>
+                    <span class="muted" v-if="c.pieces.length">{{ c.pieces.length }} 件</span>
                   </div>
                 </div>
                 <div class="pvm-eq-tile">
@@ -744,14 +635,14 @@ async function downloadPng() {
                 </span>
               </div>
 
-              <!-- Mini-program style Substat Ratings -->
-              <div class="pvm-sub-grid">
-                <div v-for="s in c.gearEval.topRated" :key="s.key" class="pvm-sub-chip">
+              <div v-if="c.pieces.length" class="pvm-sub-grid">
+                <div v-for="piece in c.pieces" :key="piece.id" class="pvm-sub-chip">
                   <div>
-                    <div class="pvm-sub-name">{{ s.label }}</div>
-                    <div class="muted" style="font-size: 10px">{{ s.valueText }} · {{ s.rolls }}条</div>
+                    <div class="pvm-sub-name">{{ piece.name }} · Lv.{{ piece.level }} · {{ piece.rarity }}★</div>
+                    <div class="muted" style="font-size: 10px">
+                      {{ piece.attributes.map((stat) => stat.label + ' ' + stat.valueText).join(' · ') }}
+                    </div>
                   </div>
-                  <span class="sub-tier-tag" :class="s.tierClass">{{ s.tier }}</span>
                 </div>
               </div>
             </template>
@@ -886,24 +777,6 @@ async function downloadPng() {
   padding: 1.5px;
   object-fit: contain;
 }
-.pvm-grade {
-  color: #fff;
-  padding: 4px 10px;
-  border-radius: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 50px;
-  flex-shrink: 0;
-}
-.pvm-grade strong {
-  font-size: 15px;
-  line-height: 1.1;
-}
-.pvm-grade span {
-  font-size: 9.5px;
-  opacity: 0.9;
-}
 .pvm-eq-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -973,26 +846,6 @@ async function downloadPng() {
 .pvm-sub-name {
   font-size: 11px;
   font-weight: 700;
-}
-.sub-tier-tag {
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: 4px;
-  color: #fff;
-  flex-shrink: 0;
-}
-.sub-tier-tag.tier-s {
-  background: #d97706;
-}
-.sub-tier-tag.tier-a {
-  background: #7c3aed;
-}
-.sub-tier-tag.tier-b {
-  background: #2563eb;
-}
-.sub-tier-tag.tier-c {
-  background: #64748b;
 }
 .pv-block {
   padding: 10px 12px;

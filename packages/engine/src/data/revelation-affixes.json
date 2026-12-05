@@ -1,0 +1,2158 @@
+[
+  {
+    "id": "1",
+    "name": "生命值加成",
+    "description": "生命值+14%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "hpPct": 0.14
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "2",
+    "name": "攻击力加成",
+    "description": "攻击力+14%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "atkPct": 0.14
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "3",
+    "name": "暴击率",
+    "description": "暴击率+17.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "critRate": 0.175
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "4",
+    "name": "暴击伤害",
+    "description": "暴击伤害+43.75%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "critDmg": 0.4375
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "5",
+    "name": "振幅系数",
+    "description": "振幅系数+17.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "ampRate": 0.175
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "6",
+    "name": "振幅倍率",
+    "description": "振幅倍率+43.75%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "ampMult": 0.4375
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "7",
+    "name": "击破增势",
+    "description": "击破增势+70",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "breakBoost": 70
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "8",
+    "name": "晕眩效率伤害加深",
+    "description": "晕眩效率伤害加深+22%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "stunDmgBonus": 0.22
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "9",
+    "name": "燃烧伤害加成",
+    "description": "燃烧伤害加成+10.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "elemDmg_燃烧": 0.105
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "10",
+    "name": "凝结伤害加成",
+    "description": "凝结伤害加成+10.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "elemDmg_凝结": 0.105
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "11",
+    "name": "电激伤害加成",
+    "description": "电激伤害加成+10.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "elemDmg_电激": 0.105
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "12",
+    "name": "重力伤害加成",
+    "description": "重力伤害加成+10.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "elemDmg_重力": 0.105
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "13",
+    "name": "辐射伤害加成",
+    "description": "辐射伤害加成+10.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "elemDmg_辐射": 0.105
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "14",
+    "name": "纯化伤害加成",
+    "description": "纯化伤害加成+10.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "elemDmg_纯化": 0.105
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "15",
+    "name": "腐化伤害加成",
+    "description": "腐化伤害加成+10.50%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "elemDmg_腐化": 0.105
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "16",
+    "name": "治疗效果加成",
+    "description": "治疗效果加成+11.20%",
+    "rarity": 4,
+    "characterId": null,
+    "attributes": {
+      "healBonus": 0.112
+    },
+    "skillLevels": {}
+  },
+  {
+    "id": "17",
+    "name": "侦探强化",
+    "description": "侦探普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "18",
+    "name": "侦探强化",
+    "description": "侦探普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "19",
+    "name": "侦探强化",
+    "description": "侦探普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "20",
+    "name": "侦探强化",
+    "description": "侦探技能等级+1",
+    "rarity": 3,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "21",
+    "name": "侦探强化",
+    "description": "侦探技能等级+2",
+    "rarity": 4,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "22",
+    "name": "侦探强化",
+    "description": "侦探技能等级+3",
+    "rarity": 5,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "23",
+    "name": "侦探强化",
+    "description": "侦探绝技等级+1",
+    "rarity": 3,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "24",
+    "name": "侦探强化",
+    "description": "侦探绝技等级+2",
+    "rarity": 4,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "25",
+    "name": "侦探强化",
+    "description": "侦探绝技等级+3",
+    "rarity": 5,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "26",
+    "name": "侦探强化",
+    "description": "侦探奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "27",
+    "name": "侦探强化",
+    "description": "侦探奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "28",
+    "name": "侦探强化",
+    "description": "侦探奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1001",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "29",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "30",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "31",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "32",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂技能等级+1",
+    "rarity": 3,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "33",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂技能等级+2",
+    "rarity": 4,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "34",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂技能等级+3",
+    "rarity": 5,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "35",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂绝技等级+1",
+    "rarity": 3,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "36",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂绝技等级+2",
+    "rarity": 4,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "37",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂绝技等级+3",
+    "rarity": 5,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "38",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "39",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "40",
+    "name": "库拉蒂强化",
+    "description": "库拉蒂奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1502",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "41",
+    "name": "阿芙强化",
+    "description": "阿芙普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "42",
+    "name": "阿芙强化",
+    "description": "阿芙普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "43",
+    "name": "阿芙强化",
+    "description": "阿芙普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "44",
+    "name": "阿芙强化",
+    "description": "阿芙技能等级+1",
+    "rarity": 3,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "45",
+    "name": "阿芙强化",
+    "description": "阿芙技能等级+2",
+    "rarity": 4,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "46",
+    "name": "阿芙强化",
+    "description": "阿芙技能等级+3",
+    "rarity": 5,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "47",
+    "name": "阿芙强化",
+    "description": "阿芙绝技等级+1",
+    "rarity": 3,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "48",
+    "name": "阿芙强化",
+    "description": "阿芙绝技等级+2",
+    "rarity": 4,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "49",
+    "name": "阿芙强化",
+    "description": "阿芙绝技等级+3",
+    "rarity": 5,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "50",
+    "name": "阿芙强化",
+    "description": "阿芙奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "51",
+    "name": "阿芙强化",
+    "description": "阿芙奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "52",
+    "name": "阿芙强化",
+    "description": "阿芙奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1004",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "53",
+    "name": "厄什栗强化",
+    "description": "厄什栗普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "54",
+    "name": "厄什栗强化",
+    "description": "厄什栗普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "55",
+    "name": "厄什栗强化",
+    "description": "厄什栗普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "56",
+    "name": "厄什栗强化",
+    "description": "厄什栗技能等级+1",
+    "rarity": 3,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "57",
+    "name": "厄什栗强化",
+    "description": "厄什栗技能等级+2",
+    "rarity": 4,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "58",
+    "name": "厄什栗强化",
+    "description": "厄什栗技能等级+3",
+    "rarity": 5,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "59",
+    "name": "厄什栗强化",
+    "description": "厄什栗绝技等级+1",
+    "rarity": 3,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "60",
+    "name": "厄什栗强化",
+    "description": "厄什栗绝技等级+2",
+    "rarity": 4,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "61",
+    "name": "厄什栗强化",
+    "description": "厄什栗绝技等级+3",
+    "rarity": 5,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "62",
+    "name": "厄什栗强化",
+    "description": "厄什栗奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "63",
+    "name": "厄什栗强化",
+    "description": "厄什栗奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "64",
+    "name": "厄什栗强化",
+    "description": "厄什栗奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1501",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "65",
+    "name": "法索强化",
+    "description": "法索普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "66",
+    "name": "法索强化",
+    "description": "法索普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "67",
+    "name": "法索强化",
+    "description": "法索普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "68",
+    "name": "法索强化",
+    "description": "法索技能等级+1",
+    "rarity": 3,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "69",
+    "name": "法索强化",
+    "description": "法索技能等级+2",
+    "rarity": 4,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "70",
+    "name": "法索强化",
+    "description": "法索技能等级+3",
+    "rarity": 5,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "71",
+    "name": "法索强化",
+    "description": "法索绝技等级+1",
+    "rarity": 3,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "72",
+    "name": "法索强化",
+    "description": "法索绝技等级+2",
+    "rarity": 4,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "73",
+    "name": "法索强化",
+    "description": "法索绝技等级+3",
+    "rarity": 5,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "74",
+    "name": "法索强化",
+    "description": "法索奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "75",
+    "name": "法索强化",
+    "description": "法索奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "76",
+    "name": "法索强化",
+    "description": "法索奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1003",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "77",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "78",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "79",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "80",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世技能等级+1",
+    "rarity": 3,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "81",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世技能等级+2",
+    "rarity": 4,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "82",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世技能等级+3",
+    "rarity": 5,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "83",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世绝技等级+1",
+    "rarity": 3,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "84",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世绝技等级+2",
+    "rarity": 4,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "85",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世绝技等级+3",
+    "rarity": 5,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "86",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "87",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "88",
+    "name": "馨西亚二世强化",
+    "description": "馨西亚二世奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1505",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "89",
+    "name": "劳伦强化",
+    "description": "劳伦普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "90",
+    "name": "劳伦强化",
+    "description": "劳伦普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "91",
+    "name": "劳伦强化",
+    "description": "劳伦普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "92",
+    "name": "劳伦强化",
+    "description": "劳伦技能等级+1",
+    "rarity": 3,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "93",
+    "name": "劳伦强化",
+    "description": "劳伦技能等级+2",
+    "rarity": 4,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "94",
+    "name": "劳伦强化",
+    "description": "劳伦技能等级+3",
+    "rarity": 5,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "95",
+    "name": "劳伦强化",
+    "description": "劳伦绝技等级+1",
+    "rarity": 3,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "96",
+    "name": "劳伦强化",
+    "description": "劳伦绝技等级+2",
+    "rarity": 4,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "97",
+    "name": "劳伦强化",
+    "description": "劳伦绝技等级+3",
+    "rarity": 5,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "98",
+    "name": "劳伦强化",
+    "description": "劳伦奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "99",
+    "name": "劳伦强化",
+    "description": "劳伦奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "100",
+    "name": "劳伦强化",
+    "description": "劳伦奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1006",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "101",
+    "name": "尔阁强化",
+    "description": "尔阁普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "102",
+    "name": "尔阁强化",
+    "description": "尔阁普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "103",
+    "name": "尔阁强化",
+    "description": "尔阁普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "104",
+    "name": "尔阁强化",
+    "description": "尔阁技能等级+1",
+    "rarity": 3,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "105",
+    "name": "尔阁强化",
+    "description": "尔阁技能等级+2",
+    "rarity": 4,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "106",
+    "name": "尔阁强化",
+    "description": "尔阁技能等级+3",
+    "rarity": 5,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "107",
+    "name": "尔阁强化",
+    "description": "尔阁绝技等级+1",
+    "rarity": 3,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "108",
+    "name": "尔阁强化",
+    "description": "尔阁绝技等级+2",
+    "rarity": 4,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "109",
+    "name": "尔阁强化",
+    "description": "尔阁绝技等级+3",
+    "rarity": 5,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "110",
+    "name": "尔阁强化",
+    "description": "尔阁奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "111",
+    "name": "尔阁强化",
+    "description": "尔阁奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "112",
+    "name": "尔阁强化",
+    "description": "尔阁奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1007",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "113",
+    "name": "雷可司强化",
+    "description": "雷可司普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "114",
+    "name": "雷可司强化",
+    "description": "雷可司普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "115",
+    "name": "雷可司强化",
+    "description": "雷可司普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "116",
+    "name": "雷可司强化",
+    "description": "雷可司技能等级+1",
+    "rarity": 3,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "117",
+    "name": "雷可司强化",
+    "description": "雷可司技能等级+2",
+    "rarity": 4,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "118",
+    "name": "雷可司强化",
+    "description": "雷可司技能等级+3",
+    "rarity": 5,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "119",
+    "name": "雷可司强化",
+    "description": "雷可司绝技等级+1",
+    "rarity": 3,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "120",
+    "name": "雷可司强化",
+    "description": "雷可司绝技等级+2",
+    "rarity": 4,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "121",
+    "name": "雷可司强化",
+    "description": "雷可司绝技等级+3",
+    "rarity": 5,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "122",
+    "name": "雷可司强化",
+    "description": "雷可司奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "123",
+    "name": "雷可司强化",
+    "description": "雷可司奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "124",
+    "name": "雷可司强化",
+    "description": "雷可司奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1503",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "125",
+    "name": "格林强化",
+    "description": "格林普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "126",
+    "name": "格林强化",
+    "description": "格林普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "127",
+    "name": "格林强化",
+    "description": "格林普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "128",
+    "name": "格林强化",
+    "description": "格林技能等级+1",
+    "rarity": 3,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "129",
+    "name": "格林强化",
+    "description": "格林技能等级+2",
+    "rarity": 4,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "130",
+    "name": "格林强化",
+    "description": "格林技能等级+3",
+    "rarity": 5,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "131",
+    "name": "格林强化",
+    "description": "格林绝技等级+1",
+    "rarity": 3,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "132",
+    "name": "格林强化",
+    "description": "格林绝技等级+2",
+    "rarity": 4,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "133",
+    "name": "格林强化",
+    "description": "格林绝技等级+3",
+    "rarity": 5,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "134",
+    "name": "格林强化",
+    "description": "格林奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "135",
+    "name": "格林强化",
+    "description": "格林奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "136",
+    "name": "格林强化",
+    "description": "格林奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1005",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "137",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "138",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "139",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "140",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇技能等级+1",
+    "rarity": 3,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "141",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇技能等级+2",
+    "rarity": 4,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "142",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇技能等级+3",
+    "rarity": 5,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "143",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇绝技等级+1",
+    "rarity": 3,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "144",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇绝技等级+2",
+    "rarity": 4,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "145",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇绝技等级+3",
+    "rarity": 5,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "146",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "147",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "148",
+    "name": "红蔷薇强化",
+    "description": "红蔷薇奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1504",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "149",
+    "name": "侦探强化",
+    "description": "侦探普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "150",
+    "name": "侦探强化",
+    "description": "侦探普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "151",
+    "name": "侦探强化",
+    "description": "侦探普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "152",
+    "name": "侦探强化",
+    "description": "侦探技能等级+1",
+    "rarity": 3,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "153",
+    "name": "侦探强化",
+    "description": "侦探技能等级+2",
+    "rarity": 4,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "154",
+    "name": "侦探强化",
+    "description": "侦探技能等级+3",
+    "rarity": 5,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "155",
+    "name": "侦探强化",
+    "description": "侦探绝技等级+1",
+    "rarity": 3,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "156",
+    "name": "侦探强化",
+    "description": "侦探绝技等级+2",
+    "rarity": 4,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "157",
+    "name": "侦探强化",
+    "description": "侦探绝技等级+3",
+    "rarity": 5,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "158",
+    "name": "侦探强化",
+    "description": "侦探奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "159",
+    "name": "侦探强化",
+    "description": "侦探奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "160",
+    "name": "侦探强化",
+    "description": "侦探奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1002",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "161",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "162",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "163",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "164",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长技能等级+1",
+    "rarity": 3,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "165",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长技能等级+2",
+    "rarity": 4,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "166",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长技能等级+3",
+    "rarity": 5,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "167",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长绝技等级+1",
+    "rarity": 3,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "168",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长绝技等级+2",
+    "rarity": 4,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "169",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长绝技等级+3",
+    "rarity": 5,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "170",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "171",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "172",
+    "name": "咯噔队长强化",
+    "description": "咯噔队长奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1009",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "173",
+    "name": "古科强化",
+    "description": "古科普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "174",
+    "name": "古科强化",
+    "description": "古科普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "175",
+    "name": "古科强化",
+    "description": "古科普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "176",
+    "name": "古科强化",
+    "description": "古科技能等级+1",
+    "rarity": 3,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "177",
+    "name": "古科强化",
+    "description": "古科技能等级+2",
+    "rarity": 4,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "178",
+    "name": "古科强化",
+    "description": "古科技能等级+3",
+    "rarity": 5,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "179",
+    "name": "古科强化",
+    "description": "古科绝技等级+1",
+    "rarity": 3,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "180",
+    "name": "古科强化",
+    "description": "古科绝技等级+2",
+    "rarity": 4,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "181",
+    "name": "古科强化",
+    "description": "古科绝技等级+3",
+    "rarity": 5,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "182",
+    "name": "古科强化",
+    "description": "古科奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "183",
+    "name": "古科强化",
+    "description": "古科奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "184",
+    "name": "古科强化",
+    "description": "古科奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1016",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  },
+  {
+    "id": "185",
+    "name": "边沁强化",
+    "description": "边沁普通攻击等级+1",
+    "rarity": 3,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 1
+    }
+  },
+  {
+    "id": "186",
+    "name": "边沁强化",
+    "description": "边沁普通攻击等级+2",
+    "rarity": 4,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 2
+    }
+  },
+  {
+    "id": "187",
+    "name": "边沁强化",
+    "description": "边沁普通攻击等级+3",
+    "rarity": 5,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "basic": 3
+    }
+  },
+  {
+    "id": "188",
+    "name": "边沁强化",
+    "description": "边沁技能等级+1",
+    "rarity": 3,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 1
+    }
+  },
+  {
+    "id": "189",
+    "name": "边沁强化",
+    "description": "边沁技能等级+2",
+    "rarity": 4,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 2
+    }
+  },
+  {
+    "id": "190",
+    "name": "边沁强化",
+    "description": "边沁技能等级+3",
+    "rarity": 5,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "skill": 3
+    }
+  },
+  {
+    "id": "191",
+    "name": "边沁强化",
+    "description": "边沁绝技等级+1",
+    "rarity": 3,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 1
+    }
+  },
+  {
+    "id": "192",
+    "name": "边沁强化",
+    "description": "边沁绝技等级+2",
+    "rarity": 4,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 2
+    }
+  },
+  {
+    "id": "193",
+    "name": "边沁强化",
+    "description": "边沁绝技等级+3",
+    "rarity": 5,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "ultimate": 3
+    }
+  },
+  {
+    "id": "194",
+    "name": "边沁强化",
+    "description": "边沁奇袭技等级+1",
+    "rarity": 3,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 1
+    }
+  },
+  {
+    "id": "195",
+    "name": "边沁强化",
+    "description": "边沁奇袭技等级+2",
+    "rarity": 4,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 2
+    }
+  },
+  {
+    "id": "196",
+    "name": "边沁强化",
+    "description": "边沁奇袭技等级+3",
+    "rarity": 5,
+    "characterId": "1008",
+    "attributes": {},
+    "skillLevels": {
+      "chain": 3
+    }
+  }
+]

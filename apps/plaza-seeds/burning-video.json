@@ -1,7 +1,7 @@
 {
   "id": "seed_cbt2_burning_video",
   "title": "二测燃烧队 v2.75 · 视频参考轴",
-  "description": "按视频重新整理至首轮回韧结束。红蔷薇强化脱手，阿芙双 E 接重击，厄什栗扫射、淬火连段接共燃于烬，雾宁接射击和重力势能。配装为实验室预设，破韧前按同一手法补足循环。",
+  "description": "按片头字幕首推配装。雾宁用莫戈街惨案与火与烬，厄什栗用灰姑娘与火与烬，阿芙用怒海白影与城市的螺丝，红蔷薇用红舞鞋与比银河更早的光。动机按字幕，行装按 Lv.80 五星，启示按研读 3/3/3。红蔷薇用暴伤附记补足字幕的 150% 套装门槛。以强化射击开全队暴伤，按视频手法延伸至首轮回韧结束。",
   "authorName": "视频手法整理",
   "tags": [
     "燃烧队",
@@ -24,31 +24,22 @@
       },
       "motiveId": "12051001",
       "motiveRefinement": 1,
-      "suitId": "1",
+      "suitId": "13",
       "suitPieceCount": 4,
-      "revelationId": "72405055",
+      "revelationId": "72805195",
       "revelationStudyLevels": [
         3,
         3,
         3
       ],
-      "substats": {
-        "critRate": 3,
-        "critDmg": 7,
-        "atkPct": 6,
-        "flatAtk": 0,
-        "hpPct": 0,
-        "defPct": 0,
-        "elemDmg": 4,
-        "allDmg": 0,
-        "ampRate": 2,
-        "ampMult": 2,
-        "ultChargeEff": 2,
-        "stunDmgBonus": 0,
-        "breakBoost": 0
-      },
       "catalystIds": [],
-      "enableTalents": true
+      "enableTalents": true,
+      "gearIds": [
+        "71805131",
+        "71805132",
+        "71805133",
+        "71805134"
+      ]
     },
     {
       "slot": 1,
@@ -63,31 +54,22 @@
       },
       "motiveId": "12053001",
       "motiveRefinement": 1,
-      "suitId": "1",
+      "suitId": "13",
       "suitPieceCount": 4,
-      "revelationId": "72405055",
+      "revelationId": "72805175",
       "revelationStudyLevels": [
         3,
         3,
         3
       ],
-      "substats": {
-        "critRate": 3,
-        "critDmg": 7,
-        "atkPct": 6,
-        "flatAtk": 0,
-        "hpPct": 0,
-        "defPct": 0,
-        "elemDmg": 4,
-        "allDmg": 0,
-        "ampRate": 2,
-        "ampMult": 2,
-        "ultChargeEff": 2,
-        "stunDmgBonus": 0,
-        "breakBoost": 0
-      },
       "catalystIds": [],
-      "enableTalents": true
+      "enableTalents": true,
+      "gearIds": [
+        "71805131",
+        "71805132",
+        "71805133",
+        "71805134"
+      ]
     },
     {
       "slot": 2,
@@ -100,33 +82,24 @@
         "ultimate": 10,
         "chain": 10
       },
-      "motiveId": "12051001",
+      "motiveId": "12041001",
       "motiveRefinement": 1,
-      "suitId": "1",
+      "suitId": "6",
       "suitPieceCount": 4,
-      "revelationId": "72405055",
+      "revelationId": "72605105",
       "revelationStudyLevels": [
         3,
         3,
         3
       ],
-      "substats": {
-        "critRate": 3,
-        "critDmg": 7,
-        "atkPct": 6,
-        "flatAtk": 0,
-        "hpPct": 0,
-        "defPct": 0,
-        "elemDmg": 4,
-        "allDmg": 0,
-        "ampRate": 2,
-        "ampMult": 2,
-        "ultChargeEff": 2,
-        "stunDmgBonus": 0,
-        "breakBoost": 0
-      },
       "catalystIds": [],
-      "enableTalents": true
+      "enableTalents": true,
+      "gearIds": [
+        "71805061",
+        "71805062",
+        "71805063",
+        "71805064"
+      ]
     },
     {
       "slot": 3,
@@ -141,31 +114,23 @@
       },
       "motiveId": "12055001",
       "motiveRefinement": 1,
-      "suitId": "1",
+      "suitId": "4",
       "suitPieceCount": 4,
-      "revelationId": "72205035",
+      "revelationId": "72805255",
       "revelationStudyLevels": [
         3,
         3,
         3
       ],
-      "substats": {
-        "critRate": 3,
-        "critDmg": 7,
-        "atkPct": 6,
-        "flatAtk": 0,
-        "hpPct": 0,
-        "defPct": 0,
-        "elemDmg": 4,
-        "allDmg": 0,
-        "ampRate": 2,
-        "ampMult": 2,
-        "ultChargeEff": 2,
-        "stunDmgBonus": 0,
-        "breakBoost": 0
-      },
       "catalystIds": [],
-      "enableTalents": true
+      "enableTalents": true,
+      "gearIds": [
+        "71805041",
+        "71805042",
+        "71805043",
+        "71805044"
+      ],
+      "revelationAffixId": "4"
     }
   ],
   "steps": [
@@ -696,72 +661,6 @@
       "slot": 0,
       "actionId": "1001_10011061_SelfSkill",
       "startTick": 1174
-    },
-    {
-      "id": "fire_89",
-      "slot": 0,
-      "actionId": "1001_10011081_SelfSkill",
-      "startTick": 1182
-    },
-    {
-      "id": "fire_90",
-      "slot": 0,
-      "actionId": "1001_10011071_SelfSkill",
-      "startTick": 1201
-    },
-    {
-      "id": "fire_91",
-      "slot": 0,
-      "actionId": "1001_10014001_SelfSkill",
-      "startTick": 1212
-    },
-    {
-      "id": "fire_92",
-      "slot": 0,
-      "actionId": "1001_10011011_BasicAttack",
-      "startTick": 1236
-    },
-    {
-      "id": "fire_93",
-      "slot": 0,
-      "actionId": "1001_10011021_BasicAttack",
-      "startTick": 1241
-    },
-    {
-      "id": "fire_94",
-      "slot": 0,
-      "actionId": "1001_10011031_BasicAttack",
-      "startTick": 1248
-    },
-    {
-      "id": "fire_95",
-      "slot": 0,
-      "actionId": "1001_10011041_BasicAttack",
-      "startTick": 1255
-    },
-    {
-      "id": "fire_96",
-      "slot": 0,
-      "actionId": "1001_10011081_SelfSkill",
-      "startTick": 1267
-    },
-    {
-      "id": "fire_97",
-      "slot": 0,
-      "actionId": "1001_10011071_SelfSkill",
-      "startTick": 1286
-    },
-    {
-      "id": "fire_98",
-      "slot": 0,
-      "actionId": "1001_10011011_BasicAttack",
-      "startTick": 1297
-    },
-    {
-      "id": "fire_99",
-      "slot": 0,
-      "actionId": "1001_10011021_BasicAttack",
-      "startTick": 1302
     }
   ],
   "charIds": [
@@ -775,21 +674,21 @@
     "燃烧"
   ],
   "phaseTransition": false,
-  "goldCost": 7,
+  "goldCost": 6,
   "maxConstellation": 0,
-  "dps": 6398,
-  "totalDamage": 838805,
-  "directDamage": 450015,
-  "resonanceDamage": 388790,
-  "stunWindowDamage": 159275,
-  "totalSeconds": 131.1,
+  "dps": 8584,
+  "totalDamage": 1015501,
+  "directDamage": 883103,
+  "resonanceDamage": 132398,
+  "stunWindowDamage": 143409,
+  "totalSeconds": 118.3,
   "stunCount": 1,
-  "resonanceCount": 12,
+  "resonanceCount": 10,
   "slotShare": {
-    "0": 62.7,
-    "1": 27.1,
-    "2": 8.1,
-    "3": 2.1
+    "0": 46.9,
+    "1": 45.5,
+    "2": 6.2,
+    "3": 1.5
   },
   "likeCount": 0,
   "importCount": 0,

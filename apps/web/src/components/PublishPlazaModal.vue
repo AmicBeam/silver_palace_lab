@@ -5,9 +5,9 @@ import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
 
-const title = ref('')
+const title = store.planTitle
 const authorName = ref('匿名侦探')
-const description = ref('')
+const description = store.planNote
 const selectedTags = ref<string[]>([])
 const submitting = ref(false)
 const errorMsg = ref('')
@@ -66,7 +66,7 @@ async function handlePublish() {
     })
     successMsg.value =
       backendMode === 'sqlite'
-        ? '已成功发布至共享 SQLite 轴广场！'
+        ? '已上传到轴广场'
         : '已保存，可在轴广场的「本地」查看'
     setTimeout(() => {
       store.publishModalOpen.value = false
