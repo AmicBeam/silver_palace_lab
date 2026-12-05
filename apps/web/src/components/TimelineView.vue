@@ -593,16 +593,10 @@ function openStrategyModal() {
     <!-- TOP CENTERED BOSS BAR HUD (Real HP or Cumulative Damage + Break/Stun + Resonance Icons) -->
     <section class="card hud-combat" v-if="store.cursorHud.value">
       <div class="boss-hud-stage">
-        <div class="boss-hud-side boss-hud-left">
-          <div class="timer-pill">
-            <span>⏱ 游标时刻</span>
-            <strong>t = {{ store.cursorHud.value.timeSec.toFixed(1) }}s</strong>
-          </div>
-          <div class="hud-quick-stats">
-            <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
-            <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
-            <span>DPS <strong style="color: var(--accent)">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
-          </div>
+        <div class="hud-quick-stats">
+          <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
+          <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
+          <span>DPS <strong style="color: var(--accent)">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
         </div>
 
         <!-- CENTER: Boss Name + Real HP / Cumulative Damage Red Bar + Break/Stun Bar + Resonance Icons -->
@@ -701,6 +695,19 @@ function openStrategyModal() {
     <!-- MAIN 2-COLUMN WORKSPACE: Wide Timeline (Unified Frozen Character Column + Tracks + Reactor Bar) + Right Action Inspector -->
     <div class="timeline-workspace-2col">
       <section class="card track-panel">
+        <div class="zoom-controls">
+          <span class="muted">游标时刻 <strong>{{ (store.cursorTick.value / 10).toFixed(1) }}s</strong></span>
+          <span class="pill">缩放 {{ zoomPct }}%</span>
+          <button
+            type="button"
+            class="btn btn-sm"
+            :disabled="pxPerTick === DEFAULT_PX_PER_TICK"
+            @click="resetDefaultZoom"
+          >
+            重置缩放
+          </button>
+        </div>
+
         <div class="toolbar">
           <div class="toolbar-group">
             <button type="button" class="btn btn-sm" :disabled="!store.undoStack.value.length" @click="store.undo()">
@@ -738,24 +745,6 @@ function openStrategyModal() {
           </div>
           <div class="toolbar-group">
             <button type="button" class="btn btn-sm" @click="exportCsv">导出 CSV</button>
-          </div>
-        </div>
-
-        <div class="timeline-tip-strip">
-          <span class="muted">
-            轨道任意处右键插入动作 · 拖拽动作块改时刻 · 时间尺 / 横拉条右键拖动缩放（右键双击恢复默认）
-          </span>
-          <div class="zoom-controls">
-            <span class="muted">游标 <strong>{{ (store.cursorTick.value / 10).toFixed(1) }}s</strong></span>
-            <span class="pill">缩放 {{ zoomPct }}%</span>
-            <button
-              type="button"
-              class="btn btn-sm"
-              :disabled="pxPerTick === DEFAULT_PX_PER_TICK"
-              @click="resetDefaultZoom"
-            >
-              重置缩放
-            </button>
           </div>
         </div>
 
@@ -1260,22 +1249,6 @@ function openStrategyModal() {
     grid-template-columns: 1fr;
   }
 }
-.boss-hud-left {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.timer-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  width: fit-content;
-  font-size: 12px;
-}
 .hud-quick-stats {
   display: flex;
   flex-wrap: wrap;
@@ -1499,22 +1472,15 @@ function openStrategyModal() {
   gap: 6px;
   align-items: center;
 }
-.timeline-tip-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  font-size: 12px;
-}
 .zoom-controls {
   display: flex;
+  justify-content: center;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .timeline-scrollbar {
   position: relative;
