@@ -20,14 +20,21 @@ const store = useLabStore()
         </div>
         <div style="display: flex; gap: 8px; align-items: center">
           <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400">
-            <span>模拟时长(s)</span>
+            <span>模拟时长</span>
+            <select v-model="store.strategyDurationMode.value" class="field-select" :disabled="store.strategyRunning.value">
+              <option value="stun_cycle">整套眩晕循环</option>
+              <option value="fixed">固定秒数</option>
+            </select>
             <input
+              v-if="store.strategyDurationMode.value === 'fixed'"
               v-model.number="store.strategyTargetSec.value"
               type="number"
               min="20"
               max="180"
               step="5"
               class="field-input"
+              aria-label="固定秒数"
+              :disabled="store.strategyRunning.value"
               style="width: 68px"
             />
           </label>
@@ -55,6 +62,8 @@ const store = useLabStore()
           </div>
           <p class="muted" style="margin: 4px 0 8px">{{ res.strategy.description }}</p>
           <div class="strat-meta muted">
+            <span>时长 {{ res.timeline.totalSeconds }}s</span>
+            <span v-if="res.stunCycleCompleted === false">搜索上限内未完成首轮回韧</span>
             <span>总伤 {{ res.timeline.totalDamage.toLocaleString() }}</span>
             <span>步数 {{ res.steps.length }}</span>
             <span>破韧 {{ res.timeline.stunCount }} 次</span>

@@ -56,6 +56,64 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_plaza_gold ON plaza_rotations(gold_cost);
 `)
 
+function insertPlazaRotation(body, id, publishedAt) {
+  const dedupeSource = JSON.stringify({
+    enemyId: body.enemyId,
+    team: body.team.map((m) => ({
+      c: m.characterId,
+      lv: m.level,
+      co: m.constellation,
+      mo: m.motiveId,
+      mr: m.motiveRefinement,
+      su: m.suitId,
+      rv: m.revelationId,
+    })),
+    steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null]),
+  })
+  const dedupeHash = crypto.createHash('sha256').update(dedupeSource).digest('hex')
+  const stmt = db.prepare(`
+    INSERT INTO plaza_rotations (
+      id, title, description, author_name, tags_json, enemy_id, enemy_name,
+      team_json, steps_json, char_ids_json, elements_json, phase_transition,
+      gold_cost, max_constellation, dps, total_damage, direct_damage,
+      resonance_damage, stun_window_damage, total_seconds, stun_count,
+      resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+    ON CONFLICT DO NOTHING
+  `)
+  const { changes } = stmt.run(
+    id,
+    String(body.title || '').trim().slice(0, 60),
+    String(body.description || '').trim().slice(0, 280),
+    String(body.authorName || '匿名侦探').trim().slice(0, 24) || '匿名侦探',
+    JSON.stringify(Array.isArray(body.tags) ? body.tags.slice(0, 6) : []),
+    String(body.enemyId || 'thought_exp_max'),
+    String(body.enemyName || '假想实验'),
+    JSON.stringify(body.team),
+    JSON.stringify(body.steps),
+    JSON.stringify(body.charIds || []),
+    JSON.stringify(body.elements || []),
+    body.phaseTransition ? 1 : 0,
+    Number(body.goldCost || 0),
+    Number(body.maxConstellation || 0),
+    Math.round(Number(body.dps || 0)),
+    Math.round(Number(body.totalDamage || 0)),
+    Math.round(Number(body.directDamage || 0)),
+    Math.round(Number(body.resonanceDamage || 0)),
+    Math.round(Number(body.stunWindowDamage || 0)),
+    Number(body.totalSeconds || 0),
+    Math.round(Number(body.stunCount || 0)),
+    Math.round(Number(body.resonanceCount || 0)),
+    JSON.stringify(body.slotShare || {}),
+    dedupeHash,
+    publishedAt,
+  )
+  return changes > 0
+}
+
+const burningVideo = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/burning-video.json', import.meta.url), 'utf8'))
+insertPlazaRotation(burningVideo, burningVideo.id, burningVideo.publishedAt)
+
 function rowToDto(row) {
   return {
     id: row.id,
@@ -84,6 +142,7 @@ function rowToDto(row) {
     likeCount: row.like_count,
     importCount: row.import_count,
     publishedAt: row.published_at,
+    isCuratedSeed: row.id.startsWith('seed_'),
   }
 }
 
@@ -143,6 +202,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/api/plaza/rotations') {
       const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
+      const reference = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(burningVideo.id)
+      if (reference && !rows.some((row) => row.id === reference.id)) rows.push(reference)
       let items = rows.map(rowToDto)
 
       const charIdsParam = (url.searchParams.get('charIds') || '').split(',').map((s) => s.trim()).filter(Boolean)
@@ -195,63 +256,10 @@ const server = http.createServer(async (req, res) => {
       if (!Array.isArray(body.team) || !Array.isArray(body.steps) || body.steps.length === 0) {
         return sendJson(res, 400, { error: '队伍与动作轴不能为空' })
       }
-      const dedupeSource = JSON.stringify({
-        enemyId: body.enemyId,
-        team: body.team.map((m) => ({
-          c: m.characterId,
-          lv: m.level,
-          co: m.constellation,
-          mo: m.motiveId,
-          mr: m.motiveRefinement,
-          su: m.suitId,
-          rv: m.revelationId,
-        })),
-        steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null]),
-      })
-      const dedupeHash = crypto.createHash('sha256').update(dedupeSource).digest('hex')
-      const dup = db.prepare('SELECT id FROM plaza_rotations WHERE dedupe_hash = ?').get(dedupeHash)
-      if (dup) {
+      const id = `plaza_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`
+      if (!insertPlazaRotation(body, id, new Date().toISOString())) {
         return sendJson(res, 409, { error: '广场中已存在相同配装与动作轴的公开快照，请修改后再发布。' })
       }
-
-      const id = `plaza_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`
-      const now = new Date().toISOString()
-      const stmt = db.prepare(`
-        INSERT INTO plaza_rotations (
-          id, title, description, author_name, tags_json, enemy_id, enemy_name,
-          team_json, steps_json, char_ids_json, elements_json, phase_transition,
-          gold_cost, max_constellation, dps, total_damage, direct_damage,
-          resonance_damage, stun_window_damage, total_seconds, stun_count,
-          resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
-      `)
-      stmt.run(
-        id,
-        title,
-        String(body.description || '').trim().slice(0, 280),
-        String(body.authorName || '匿名侦探').trim().slice(0, 24) || '匿名侦探',
-        JSON.stringify(Array.isArray(body.tags) ? body.tags.slice(0, 6) : []),
-        String(body.enemyId || 'thought_exp_max'),
-        String(body.enemyName || '假想实验'),
-        JSON.stringify(body.team),
-        JSON.stringify(body.steps),
-        JSON.stringify(body.charIds || []),
-        JSON.stringify(body.elements || []),
-        body.phaseTransition ? 1 : 0,
-        Number(body.goldCost || 0),
-        Number(body.maxConstellation || 0),
-        Math.round(Number(body.dps || 0)),
-        Math.round(Number(body.totalDamage || 0)),
-        Math.round(Number(body.directDamage || 0)),
-        Math.round(Number(body.resonanceDamage || 0)),
-        Math.round(Number(body.stunWindowDamage || 0)),
-        Number(body.totalSeconds || 0),
-        Math.round(Number(body.stunCount || 0)),
-        Math.round(Number(body.resonanceCount || 0)),
-        JSON.stringify(body.slotShare || {}),
-        dedupeHash,
-        now,
-      )
       const created = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)
       return sendJson(res, 201, { item: rowToDto(created) })
     }

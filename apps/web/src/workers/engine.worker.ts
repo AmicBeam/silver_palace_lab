@@ -1,6 +1,6 @@
 import {
   ENEMY_MAP,
-  evaluateTeamStrategies,
+  searchTeamRotations,
   getDefaultEnemy,
   optimizeFromPlayerBox,
   rankLoadoutForSlot,
@@ -8,6 +8,7 @@ import {
 import type {
   FormulaConfig,
   OptimizerRequest,
+  RotationSearchDuration,
   RotationStep,
   TeamMemberBuild,
 } from '@sp-lab/engine'
@@ -20,7 +21,7 @@ export type WorkerRequest =
         team: TeamMemberBuild[]
         enemyId: string
         formulaConfig: FormulaConfig
-        targetDurationSec: number
+        duration: RotationSearchDuration
       }
     }
   | {
@@ -45,11 +46,11 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   try {
     if (req.type === 'evaluate_strategies') {
       const enemy = ENEMY_MAP.get(req.payload.enemyId) ?? getDefaultEnemy()
-      const result = evaluateTeamStrategies(
+      const result = searchTeamRotations(
         req.payload.team,
         enemy,
         req.payload.formulaConfig,
-        req.payload.targetDurationSec,
+        req.payload.duration,
       )
       self.postMessage({ id: req.id, ok: true, result })
       return

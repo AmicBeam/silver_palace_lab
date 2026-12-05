@@ -1,0 +1,142 @@
+import { ACTIONS_BY_CHAR, ACTION_MAP, REACTOR_PIP_COST } from './catalog'
+import {
+  getAllowedForegroundActionsFromTimeline,
+  getHudStateAtTick,
+  prepareInsertionTick,
+  simulateTimeline,
+} from './timeline'
+import type { InsertableActionItem } from './timeline'
+import type { EnemyDef, FormulaConfig, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy } from './types'
+
+export const STUN_CYCLE_LIMIT_SEC = 180
+
+const policies = [
+  { id: 'damage', name: '综合输出轴', description: '比较连段、增益、切人和资源，优先提升整体输出。', breakWeight: 3, reactorWeight: 0.22, switchWeight: 0 },
+  { id: 'break', name: '破韧爆发轴', description: '加快破韧，优先争取处决和晕眩期爆发。', breakWeight: 12, reactorWeight: 0.30, switchWeight: 0 },
+  { id: 'swap', name: '奇袭速切轴', description: '在反应釜充足时比较奇袭、脱手动作和换人机会。', breakWeight: 5, reactorWeight: 0.44, switchWeight: 0.07 },
+]
+
+export type RotationSearchDuration = number | 'stun_cycle'
+
+interface MoveOption extends InsertableActionItem {
+  slot: number
+  start: number
+  score: number
+}
+
+/** Search every member's currently legal actions against the same engine used by the manual axis. */
+export function searchTeamRotations(
+  team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
+  duration: RotationSearchDuration, compact = false,
+): StrategySimulationResult[] {
+  const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
+  if (!members.length) return []
+
+  const untilRecovery = duration === 'stun_cycle'
+  const seconds = untilRecovery ? STUN_CYCLE_LIMIT_SEC : Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : 60
+  const limit = Math.round(seconds * 10)
+  const opening = simulateTimeline(team, [], enemy, config)
+  const actionDamage = new Map<string, number>()
+  const buildsSecondaryResource = new Set<string>()
+  const followUpDamage = new Map<string, number>()
+  let typicalDps = 1
+  for (const member of members) {
+    const actions = ACTIONS_BY_CHAR.get(member.characterId!) ?? []
+    for (const action of actions) {
+      const sample = simulateTimeline(team, [{ id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }], enemy, config)
+      const key = `${member.slot}:${action.id}`
+      actionDamage.set(key, sample.totalDamage)
+      const initial = opening.snapshots[0].slotSecondaryResource[member.slot]
+      if ((sample.snapshots.at(-1)?.slotSecondaryResource[member.slot] ?? initial) > initial) {
+        buildsSecondaryResource.add(key)
+      }
+      if (action.skillType === 'SelfSkill' || action.skillType === 'BasicAttack') {
+        typicalDps = Math.max(typicalDps, sample.dps)
+      }
+      for (const previousSkill of action.requiredPrevSkillIds) {
+        const key = `${member.slot}:${previousSkill}`
+        followUpDamage.set(key, Math.max(followUpDamage.get(key) ?? 0, sample.totalDamage))
+      }
+    }
+  }
+
+  const results: StrategySimulationResult[] = []
+  for (const policy of compact ? policies.slice(0, 1) : policies) {
+    const steps: RotationStep[] = []
+    let timeline = opening
+    let wait = 0
+    let recoveryEnd = 0
+
+    while (wait < limit && steps.length < limit) {
+      const horizon = recoveryEnd || limit
+      const last = timeline.events.at(-1)
+      const previous = last && ACTION_MAP.get(last.actionId)
+      if ((last?.startTick ?? 0) + wait >= horizon) break
+      const options: MoveOption[] = []
+      for (const member of members) {
+        const switches = Boolean(last && last.slot !== member.slot)
+        const release = switches && previous?.foregroundReleaseTicks !== undefined && last
+          ? last.startTick + Math.min(previous.foregroundReleaseTicks, last.durationTicks)
+          : last?.endTick ?? 0
+        const start = prepareInsertionTick(steps, config, member.slot, release + wait)
+        const hud = getHudStateAtTick(timeline, start)!
+        for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
+          const action = item.action
+          // Reactive counters require an enemy attack, which this rotation search does not schedule.
+          if (!item.allowed || action.inputKey.startsWith('Shift') || start + item.durationTicks > horizon) continue
+          const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
+          const breakValue = hud.enemyStunned ? 0 : policy.breakWeight * action.stunGain / Math.max(1, enemy.maxStun)
+          const reactorValue = policy.reactorWeight * Math.min(hud.reactorMax - hud.reactorEnergy, action.reactorGain) / REACTOR_PIP_COST
+          const executeValue = action.skillType === 'Execution' ? 1.5 : 0
+          const continuation = Math.min(typicalDps, followUpDamage.get(`${member.slot}:${action.skillId}`) ?? 0) * 0.12
+          const modeChange = buildsSecondaryResource.has(`${member.slot}:${action.id}`) ? 0.08 : 0
+          const swapValue = switches && (action.reactorCost > 0 || release < (last?.endTick ?? 0)) ? policy.switchWeight : 0
+          const durationSec = (start + item.durationTicks - (last?.startTick ?? 0)) / 10
+          const extra = continuation + typicalDps * (breakValue + reactorValue + executeValue + modeChange + swapValue)
+          const score = (direct * (hud.enemyStunned ? 1.5 : 1) + extra) / (0.3 + durationSec)
+          options.push({ ...item, slot: member.slot, start, score })
+        }
+      }
+
+      let best: { step: RotationStep; result: typeof timeline; score: number } | undefined
+      for (const option of options.sort((a, b) => b.score - a.score).slice(0, compact ? 2 : 4)) {
+        const step = {
+          id: `search_${steps.length + 1}`, slot: option.slot, actionId: option.action.id, startTick: option.start,
+        }
+        const result = simulateTimeline(team, [...steps, step], enemy, config)
+        const event = result.events.at(-1)
+        if (!event || event.warnings.length) continue
+        const elapsed = (event.endTick - (last?.startTick ?? 0)) / 10 + 0.3
+        const preview = (actionDamage.get(`${step.slot}:${step.actionId}`) ?? 0) * (event.isStunnedHit ? 1.5 : 1)
+        const score = option.score + (event.damage - preview) / elapsed
+        if (!best || score > best.score) best = { step, result, score }
+      }
+      if (!best) {
+        wait += 5
+        if ((last?.endTick ?? 0) + wait >= horizon) break
+        continue
+      }
+      steps.push(best.step)
+      timeline = best.result
+      wait = 0
+      if (untilRecovery && timeline.stunCount) {
+        const stunEnd = timeline.snapshots.reduce((end, snap) => Math.max(end, snap.enemyStunRecoveryEndTick), 0)
+        if (stunEnd) recoveryEnd = Math.min(stunEnd, limit)
+      }
+      if (timeline.totalTicks >= (recoveryEnd || limit)) break
+    }
+
+    if (!steps.length) continue
+    const end = recoveryEnd || limit
+    const completed = untilRecovery && recoveryEnd > 0 && timeline.snapshots.some((snap) => snap.enemyStunRecoveryEndTick === end)
+    const strategy: TeamStrategy = {
+      id: `search_${policy.id}`, name: policy.name, description: policy.description,
+      archetype: 'custom', targetDurationSec: end / 10, rules: [],
+    }
+    results.push({
+      strategy, steps, timeline: simulateTimeline(team, steps, enemy, config, end), ruleHits: {},
+      stunCycleCompleted: untilRecovery ? completed : undefined,
+    })
+  }
+  return results.sort((a, b) => Number(b.stunCycleCompleted ?? false) - Number(a.stunCycleCompleted ?? false) || b.timeline.dps - a.timeline.dps)
+}

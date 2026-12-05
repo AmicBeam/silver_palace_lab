@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import videoReference from '../../../apps/plaza-seeds/burning-video.json'
 import {
   ACTIONS_BY_CHAR,
   CATALYSTS,
@@ -27,6 +28,7 @@ import {
   normalizeRotationSteps,
   optimizeFromPlayerBox,
   rankLoadoutForSlot,
+  searchTeamRotations,
   simulateTimeline,
   trunc4,
 } from '../src/index'
@@ -647,22 +649,42 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getHudStateAtTick(building, 0)?.enemyStunned).toBe(false)
   })
 
-  it('offers the burning-team video sequence with valid release windows and flare attacks', () => {
+  it('finds a legal rotation that meets the video benchmark with the same team, equipment, enemy and time', () => {
+    const team = videoReference.charIds.map((id, slot) => createDefaultMemberBuild(slot, id))
+    const enemy = ENEMY_MAP.get(videoReference.enemyId)!
+    const config = createDefaultFormulaConfig()
+    const baseline = simulateTimeline(team, videoReference.steps, enemy, config, 1200)
+    expect(baseline.dps).toBe(videoReference.dps)
+    const results = searchTeamRotations(team, enemy, config, 120)
+    expect(results[0].timeline.totalDamage).toBeGreaterThanOrEqual(baseline.totalDamage)
+    expect(results[0].steps.map((step) => step.actionId)).not.toEqual(videoReference.steps.map((step) => step.actionId))
+    expect(results.every((result) => result.timeline.totalTicks === 1200 && !result.timeline.warnings.length)).toBe(true)
+  }, 15000)
+
+  it('ends a stun cycle at the first recovery boundary, preserving the idle tail and execution lock', () => {
     const team = createDefaultTeam()
-    team[2] = createDefaultMemberBuild(2, '1004')
-    const enemy = ENEMY_MAP.get('boss_cinderella_9001')!
-    const result = evaluateTeamStrategies(team, enemy, createDefaultFormulaConfig(), 120)
-      .find((candidate) => candidate.strategy.id === 'cbt2_burning_rotation')!
+    const enemy = { ...getDefaultEnemy(), maxStun: 1500 }
+    const result = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle')[0]
+    expect(result.stunCycleCompleted).toBe(true)
+    expect(result.timeline.stunCount).toBe(1)
     expect(result.timeline.warnings).toEqual([])
-    expect(new Set(result.steps.map((step) => step.slot)).size).toBe(4)
-    expect(result.steps.slice(0, 5).map((step) => step.actionId)).toEqual([
-      '1504_15042002_ChargeAttack', '1504_15042003_SelfSkill', '1004_10044001_SelfSkill',
-      '1004_10044004_ChargeAttack', '1004_10042001_ChargeAttack',
-    ])
-    expect(result.steps[2].startTick).toBeLessThan(result.timeline.events[1].endTick)
-    expect(result.steps.some((step) => step.actionId === '1501_15011141_BasicAttack')).toBe(true)
-    expect(result.steps.some((step) => step.actionId === '1501_15015001_Execution')).toBe(true)
+    const { totalTicks } = result.timeline
+    expect(getHudStateAtTick(result.timeline, totalTicks - 1)?.enemyStunRecovering).toBe(true)
+    expect(getHudStateAtTick(result.timeline, totalTicks)?.enemyStunned).toBe(false)
   })
+
+  it('ranks owned suit alternatives by rotation damage instead of list order', () => {
+    const box = createStarterPlayerBox()
+    box.characters = box.characters.filter((item) => item.characterId === '1001')
+    box.availableSuitIds = ['13', '8']
+    const config = createDefaultFormulaConfig()
+    const enemy = getDefaultEnemy()
+    const request = { box, enemyId: enemy.id, targetDurationSec: 30, formulaConfig: config,
+      lockedCharacterIds: ['1001'], bannedCharacterIds: [], enforceUniqueGear: true, topK: 1 }
+    const [candidate] = optimizeFromPlayerBox(request).candidates
+    expect(candidate.team[0].suitId).toBe('8')
+    expect(candidate.timeline.warnings).toEqual([])
+  }, 15000)
 
   it('applies the coin motive opening bonus to active hits for 40s', () => {
     const team = createDefaultTeam()

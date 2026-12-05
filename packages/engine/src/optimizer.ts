@@ -13,7 +13,10 @@ import {
   getDefaultEnemy,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
+import { searchTeamRotations } from './rotationSearch'
+import { simulateTimeline } from './timeline'
 import type {
+  EnemyDef,
   OptimizerCandidate,
   OptimizerRequest,
   OptimizerResult,
@@ -21,6 +24,8 @@ import type {
   OwnedCharacterItem,
   PlayerBoxSnapshot,
   SubstatAllocation,
+  StrategySimulationResult,
+  OwnedSuitGearItem,
   TeamMemberBuild,
 } from './types'
 
@@ -130,11 +135,18 @@ function scoreTeamHeuristic(chars: OwnedCharacterItem[]): number {
   return score
 }
 
+interface AssignedLoadout {
+  build: TeamMemberBuild
+  motiveUid?: string
+  revelationUid?: string
+  suitUids: string[]
+}
+
 function assignBestGearFromBox(
   squad: OwnedCharacterItem[],
   box: PlayerBoxSnapshot,
   enforceUniqueGear: boolean,
-): TeamMemberBuild[] {
+): AssignedLoadout[] {
   const usedMotiveUids = new Set<string>()
   const usedRevUids = new Set<string>()
   const usedGearUids = new Set<string>()
@@ -182,11 +194,12 @@ function assignBestGearFromBox(
     if (chosenRev) usedRevUids.add(chosenRev.uid)
 
     // 3. Pick suit & substats (quick vs exact mode)
-    let suitId: string | null = box.availableSuitIds[0] ?? SUITS[0]?.id ?? null
-    let suitPieceCount: 0 | 2 | 4 = 4
-    let substats: SubstatAllocation = createPresetSubstats(box.quickSubstatTier)
+    let suitId: string | null = box.mode === 'quick' ? box.availableSuitIds[0] ?? null : null
+    let suitPieceCount: 0 | 2 | 4 = suitId ? 4 : 0
+    let substats: SubstatAllocation = box.mode === 'quick' ? createPresetSubstats(box.quickSubstatTier) : createEmptySubstats()
+    let suitUids: string[] = []
 
-    if (box.mode === 'exact' && box.exactGears.length >= 4) {
+    if (box.mode === 'exact') {
       // Group unused exact gears by suitId, pick suit with >=4 slots available or highest quality
       const avail = box.exactGears.filter((g) => !(enforceUniqueGear && usedGearUids.has(g.uid)))
       const bySuit = new Map<string, typeof avail>()
@@ -211,15 +224,11 @@ function assignBestGearFromBox(
       if (bestPieces.length >= 2) {
         suitId = bestSuit
         suitPieceCount = bestPieces.length >= 4 ? 4 : 2
-        substats = createEmptySubstats()
-        for (const piece of bestPieces) {
+        const equipped = bestPieces.slice(0, suitPieceCount)
+        suitUids = equipped.map((piece) => piece.uid)
+        substats = sumGearSubstats(equipped)
+        for (const piece of equipped) {
           usedGearUids.add(piece.uid)
-          for (const [k, v] of Object.entries(piece.substats)) {
-            if (typeof v === 'number') {
-              const key = k as keyof SubstatAllocation
-              substats[key] = (substats[key] ?? 0) + v
-            }
-          }
         }
       }
     } else if (box.availableSuitIds.length > 0) {
@@ -235,7 +244,7 @@ function assignBestGearFromBox(
       suitId = preferred ?? box.availableSuitIds[0]
     }
 
-    return {
+    const build: TeamMemberBuild = {
       slot,
       characterId: owned.characterId,
       level: owned.level,
@@ -255,7 +264,83 @@ function assignBestGearFromBox(
       substats,
       enableTalents: true,
     }
+    return { build, motiveUid: chosenMotive?.uid, revelationUid: chosenRev?.uid, suitUids }
   })
+}
+
+function sumGearSubstats(pieces: OwnedSuitGearItem[]): SubstatAllocation {
+  const substats = createEmptySubstats()
+  for (const piece of pieces) {
+    for (const [key, value] of Object.entries(piece.substats)) {
+      if (typeof value === 'number') substats[key as keyof SubstatAllocation] += value
+    }
+  }
+  return substats
+}
+
+/** Replay owned gear swaps on a legal rotation before replanning for the winning loadout. */
+function improveGearFromBox(
+  initial: AssignedLoadout[], rotation: StrategySimulationResult, enemy: EnemyDef, req: OptimizerRequest,
+): AssignedLoadout[] {
+  const equipped = [...initial]
+  const { box, enforceUniqueGear, formulaConfig } = req
+  let bestDamage = rotation.timeline.totalDamage
+  for (let index = 0; index < equipped.length; index++) {
+    const others = equipped.filter((_, otherIndex) => otherIndex !== index)
+    const char = CHARACTER_MAP.get(equipped[index].build.characterId!)!
+    const available = (id: string, used: Array<string | undefined>) => !enforceUniqueGear || !used.includes(id)
+    const offer = (patch: Partial<TeamMemberBuild>, ownership: Partial<Omit<AssignedLoadout, 'build'>>) => {
+      const current = equipped[index]
+      const build = { ...current.build, ...patch }
+      const team = equipped.map((entry, slot) => slot === index ? build : entry.build)
+      const replay = simulateTimeline(team, rotation.steps, enemy, formulaConfig, rotation.timeline.totalTicks)
+      if (!replay.warnings.length && replay.totalDamage > bestDamage) {
+        equipped[index] = { ...current, ...ownership, build }
+        bestDamage = replay.totalDamage
+      }
+    }
+
+    for (const motive of box.motives) {
+      if (motive.uid === equipped[index].motiveUid || MOTIVE_MAP.get(motive.motiveId)?.profession !== char.profession) continue
+      if (!available(motive.uid, others.map((entry) => entry.motiveUid))) continue
+      offer({ motiveId: motive.motiveId, motiveRefinement: motive.refinement }, { motiveUid: motive.uid })
+    }
+    for (const revelation of box.revelations) {
+      if (revelation.uid === equipped[index].revelationUid || !REVELATION_MAP.has(revelation.revelationId)) continue
+      if (!available(revelation.uid, others.map((entry) => entry.revelationUid))) continue
+      offer({ revelationId: revelation.revelationId, revelationStudyLevels: revelation.studyLevels }, { revelationUid: revelation.uid })
+    }
+    if (box.mode === 'quick') {
+      for (const suitId of box.availableSuitIds) {
+        if (suitId === equipped[index].build.suitId || !SUIT_MAP.has(suitId)) continue
+        offer({ suitId, suitPieceCount: 4 }, {})
+      }
+      continue
+    }
+
+    const used = others.flatMap((entry) => entry.suitUids)
+    const groups = new Map<string, OwnedSuitGearItem[]>()
+    for (const piece of box.exactGears) {
+      if (!available(piece.uid, used) || !SUIT_MAP.has(piece.suitId)) continue
+      const group = groups.get(piece.suitId) ?? []
+      group.push(piece)
+      groups.set(piece.suitId, group)
+    }
+    for (const [suitId, pieces] of groups) {
+      const slotScore = (piece: OwnedSuitGearItem) => Object.values(piece.substats).reduce((sum, rolls) => sum + rolls, 0)
+      const distinct = new Map<string, OwnedSuitGearItem>()
+      for (const piece of [...pieces].sort((a, b) => slotScore(b) - slotScore(a))) {
+        if (!distinct.has(piece.slot)) distinct.set(piece.slot, piece)
+      }
+      for (const count of [2, 4] as const) {
+        if (distinct.size < count) continue
+        for (const selected of combinations([...distinct.values()], count)) {
+          offer({ suitId, suitPieceCount: count, substats: sumGearSubstats(selected) }, { suitUids: selected.map((piece) => piece.uid) })
+        }
+      }
+    }
+  }
+  return equipped
 }
 
 function generateUpgradeHints(
@@ -340,23 +425,41 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
 
   // Stage 2 & Stage 3: Unique gear assignment + Strategy simulation ranking
   let evaluatedStrategies = 0
-  const rankedCandidates: Array<{
-    team: TeamMemberBuild[]
-    sim: ReturnType<typeof evaluateTeamStrategies>[0]
-  }> = []
+  const shortlisted: Array<{ equipped: AssignedLoadout[]; estimatedDps: number }> = []
 
   for (const { sq } of prunedSquads) {
-    const team = assignBestGearFromBox(sq, req.box, req.enforceUniqueGear)
+    const equipped = assignBestGearFromBox(sq, req.box, req.enforceUniqueGear)
+    const team = equipped.map((entry) => entry.build)
     const sims = evaluateTeamStrategies(team, enemy, req.formulaConfig, req.targetDurationSec)
     evaluatedStrategies += sims.length
     if (sims[0]) {
-      rankedCandidates.push({ team, sim: sims[0] })
+      shortlisted.push({ equipped, estimatedDps: sims[0].timeline.dps })
     }
   }
 
-  rankedCandidates.sort((a, b) => b.sim.timeline.dps - a.sim.timeline.dps)
-
   const topK = Math.max(1, Math.min(12, req.topK || 6))
+  shortlisted.sort((a, b) => b.estimatedDps - a.estimatedDps)
+  const rankedCandidates: Array<{ team: TeamMemberBuild[]; sim: StrategySimulationResult }> = []
+  for (const { equipped } of shortlisted.slice(0, topK + 2)) {
+    const team = equipped.map((entry) => entry.build)
+    const [initial] = searchTeamRotations(team, enemy, req.formulaConfig, req.targetDurationSec, true)
+    if (!initial) continue
+    evaluatedStrategies++
+    const recommended = improveGearFromBox(equipped, initial, enemy, req)
+    const recommendedTeam = recommended.map((entry) => entry.build)
+    if (recommended.every((entry, index) => entry === equipped[index])) {
+      rankedCandidates.push({ team, sim: initial })
+      continue
+    }
+    const [replanned] = searchTeamRotations(recommendedTeam, enemy, req.formulaConfig, req.targetDurationSec, true)
+    if (replanned) evaluatedStrategies++
+    const replay = simulateTimeline(recommendedTeam, initial.steps, enemy, req.formulaConfig, initial.timeline.totalTicks)
+    const best = replanned && replanned.timeline.dps > replay.dps
+      ? replanned
+      : { ...initial, timeline: replay }
+    rankedCandidates.push({ team: recommendedTeam, sim: best })
+  }
+  rankedCandidates.sort((a, b) => b.sim.timeline.dps - a.sim.timeline.dps)
   const candidates: OptimizerCandidate[] = rankedCandidates.slice(0, topK).map((entry, idx) => ({
     rank: idx + 1,
     team: entry.team,

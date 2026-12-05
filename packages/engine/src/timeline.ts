@@ -1,4 +1,5 @@
 import {
+  ACTIONS_BY_CHAR,
   ACTION_MAP,
   CATALYST_MAP,
   CHARACTER_MAP,
@@ -441,6 +442,7 @@ export function simulateTimeline(
   steps: RotationStep[],
   enemy: EnemyDef,
   formulaConfig: FormulaConfig,
+  minimumEndTick = 0,
 ): TimelineResult {
   const { members, distinctElements, phaseTransitionActive } = computeTeamStats(team, enemy)
   const motiveCharge = prepareMotiveChargeBonuses(team)
@@ -806,6 +808,11 @@ export function simulateTimeline(
     pendingActionEnds.add(endTick)
   }
   recordActionEndsThrough(lastEndTick)
+  if (minimumEndTick > lastEndTick) {
+    lastEndTick = minimumEndTick
+    advanceTime(lastEndTick)
+    recordSnapshot(lastEndTick)
+  }
 
   const totalDamage = directDamage + resonanceDamage
   const totalSeconds = Math.max(0.1, Number((lastEndTick / 10).toFixed(1)))
@@ -889,13 +896,23 @@ export function getAllowedForegroundActionsAtTick(
   slot: number,
   cursorTick: number,
 ): InsertableActionItem[] {
+  const priorSteps = steps.filter((step) => step.startTick < cursorTick)
+  return getAllowedForegroundActionsFromTimeline(team, simulateTimeline(team, priorSteps, enemy, formulaConfig), enemy, formulaConfig, slot, cursorTick)
+}
+
+/** Reuse a simulated prefix when evaluating several actions at the same decision point. */
+export function getAllowedForegroundActionsFromTimeline(
+  team: TeamMemberBuild[],
+  sim: TimelineResult,
+  enemy: EnemyDef,
+  formulaConfig: FormulaConfig,
+  slot: number,
+  cursorTick: number,
+): InsertableActionItem[] {
   const member = team.find((m) => m.slot === slot)
   if (!member?.characterId) return []
   const charId = member.characterId
 
-  // Simulate prefix up to cursorTick to get exact state & active cooldowns
-  const priorSteps = steps.filter((s) => s.startTick < cursorTick)
-  const sim = simulateTimeline(team, priorSteps, enemy, formulaConfig)
   const hud = getHudStateAtTick(sim, cursorTick)
 
   // Compute cooldown end ticks for this slot from priorSteps
@@ -925,7 +942,7 @@ export function getAllowedForegroundActionsAtTick(
   )
 
   const validTeamCount = team.filter((m) => m.characterId).length
-  const actions = Array.from(ACTION_MAP.values()).filter((a) => a.characterId === charId)
+  const actions = ACTIONS_BY_CHAR.get(charId) ?? []
   const skillIdToName = new Map<string, string>()
   for (const a of actions) {
     if (!skillIdToName.has(a.skillId)) skillIdToName.set(a.skillId, a.name)
@@ -972,7 +989,7 @@ export function getAllowedForegroundActionsAtTick(
       if (reactor + 0.2 < REACTOR_PIP_COST) {
         allowed = false
         reason = `反应釜不足 1 格（${reactor.toFixed(1)}/${REACTOR_PIP_COST.toFixed(1)}）`
-      } else if (validTeamCount > 1 && hud && hud.activeSlot === slot && priorSteps.length > 0) {
+      } else if (validTeamCount > 1 && hud && hud.activeSlot === slot && sim.events.length > 0) {
         allowed = false
         reason = '该角色当前已在前台，需切人触发奇袭技'
       }

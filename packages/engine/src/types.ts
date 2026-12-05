@@ -478,6 +478,7 @@ export interface StrategySimulationResult {
   steps: RotationStep[]
   timeline: TimelineResult
   ruleHits: Record<string, number>
+  stunCycleCompleted?: boolean
 }
 
 export interface OwnedCharacterItem {

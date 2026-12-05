@@ -13,7 +13,6 @@ import {
   createDefaultTeam,
   createStarterPlayerBox,
   ensureDefaultBoxOwnership,
-  evaluateTeamStrategies,
   generateDefaultStrategiesForTeam,
   getDefaultEnemy,
   getEffectiveDurationTicks,
@@ -22,6 +21,7 @@ import {
   optimizeFromPlayerBox,
   prepareInsertionTick,
   rankLoadoutForSlot,
+  searchTeamRotations,
   simulateStrategy,
   simulateTimeline,
 } from '@sp-lab/engine'
@@ -135,8 +135,9 @@ const initialSim = initialStrategies[0]
   : null
 
 const steps = ref<RotationStep[]>(initialSim?.steps ?? [])
-const undoStack = ref<RotationStep[][]>([])
-const redoStack = ref<RotationStep[][]>([])
+const rotationEndTick = ref(0)
+const undoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
+const redoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
 const cursorTick = ref<number>(0)
 const selectedStepId = ref<string | null>(steps.value[0]?.id ?? null)
 
@@ -145,6 +146,7 @@ const baselineSnapshot = ref<{ label: string; dps: number; totalDamage: number }
 
 // Strategy state
 const strategyTargetSec = ref<number>(60)
+const strategyDurationMode = ref<'stun_cycle' | 'fixed'>('stun_cycle')
 const strategyResults = ref<StrategySimulationResult[]>([])
 const strategyRunning = ref<boolean>(false)
 
@@ -170,7 +172,7 @@ export function useLabStore() {
   const teamStats = computed(() => computeTeamStats(team.value, enemy.value))
 
   const timelineResult = computed<TimelineResult>(() =>
-    simulateTimeline(team.value, steps.value, enemy.value, formulaConfig.value),
+    simulateTimeline(team.value, steps.value, enemy.value, formulaConfig.value, rotationEndTick.value),
   )
 
   const cursorHud = computed(() => getHudStateAtTick(timelineResult.value, cursorTick.value))
@@ -254,8 +256,12 @@ export function useLabStore() {
     }
   }
 
+  function snapshotRotation() {
+    return { steps: JSON.parse(JSON.stringify(steps.value)) as RotationStep[], endTick: rotationEndTick.value }
+  }
+
   function pushUndo() {
-    undoStack.value.push(JSON.parse(JSON.stringify(steps.value)))
+    undoStack.value.push(snapshotRotation())
     if (undoStack.value.length > 40) undoStack.value.shift()
     redoStack.value = []
   }
@@ -263,15 +269,17 @@ export function useLabStore() {
   function undo() {
     const prev = undoStack.value.pop()
     if (!prev) return
-    redoStack.value.push(JSON.parse(JSON.stringify(steps.value)))
-    steps.value = prev
+    redoStack.value.push(snapshotRotation())
+    steps.value = prev.steps
+    rotationEndTick.value = prev.endTick
   }
 
   function redo() {
     const next = redoStack.value.pop()
     if (!next) return
-    undoStack.value.push(JSON.parse(JSON.stringify(steps.value)))
-    steps.value = next
+    undoStack.value.push(snapshotRotation())
+    steps.value = next.steps
+    rotationEndTick.value = next.endTick
   }
 
   function undoTeam(): boolean {
@@ -491,6 +499,7 @@ export function useLabStore() {
       ...s,
       actionId: remapDetectiveActionId(s.actionId, otherDet, wantDet),
     }))
+    rotationEndTick.value = Math.round(item.totalSeconds * 10)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -506,6 +515,7 @@ export function useLabStore() {
   function clearSteps() {
     pushUndo()
     steps.value = []
+    rotationEndTick.value = 0
     cursorTick.value = 0
     selectedStepId.value = null
   }
@@ -513,6 +523,8 @@ export function useLabStore() {
   async function runAllStrategies() {
     if (strategyRunning.value) return
     strategyRunning.value = true
+    strategyResults.value = []
+    const duration = strategyDurationMode.value === 'fixed' ? strategyTargetSec.value : 'stun_cycle'
     try {
       const res = await callWorker<StrategySimulationResult[]>(
         'evaluate_strategies',
@@ -520,9 +532,9 @@ export function useLabStore() {
           team: team.value,
           enemyId: enemyId.value,
           formulaConfig: formulaConfig.value,
-          targetDurationSec: strategyTargetSec.value,
+          duration,
         },
-        () => evaluateTeamStrategies(team.value, enemy.value, formulaConfig.value, strategyTargetSec.value),
+        () => searchTeamRotations(team.value, enemy.value, formulaConfig.value, duration),
       )
       strategyResults.value = res
     } finally {
@@ -533,6 +545,7 @@ export function useLabStore() {
   function applyStrategyToManualTimeline(sim: StrategySimulationResult) {
     pushUndo()
     steps.value = JSON.parse(JSON.stringify(sim.steps))
+    rotationEndTick.value = sim.timeline.totalTicks
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     strategyModalOpen.value = false
@@ -566,6 +579,7 @@ export function useLabStore() {
     team.value = JSON.parse(JSON.stringify(cand.team))
     pushUndo()
     steps.value = JSON.parse(JSON.stringify(cand.steps))
+    rotationEndTick.value = cand.timeline.totalTicks
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -609,6 +623,7 @@ export function useLabStore() {
       enemyId: enemyId.value,
       team: JSON.parse(JSON.stringify(team.value)),
       steps: JSON.parse(JSON.stringify(steps.value)),
+      endTick: rotationEndTick.value,
       dps: timelineResult.value.dps,
       totalDamage: timelineResult.value.totalDamage,
       updatedAt: new Date().toISOString(),
@@ -622,6 +637,7 @@ export function useLabStore() {
     team.value = JSON.parse(JSON.stringify(plan.team))
     pushUndo()
     steps.value = JSON.parse(JSON.stringify(plan.steps))
+    rotationEndTick.value = plan.endTick ?? 0
     cursorTick.value = 0
     activePage.value = 'timeline'
   }
@@ -718,6 +734,7 @@ export function useLabStore() {
     compactSteps,
     clearSteps,
     strategyTargetSec,
+    strategyDurationMode,
     strategyResults,
     strategyRunning,
     runAllStrategies,

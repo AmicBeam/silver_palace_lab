@@ -10,7 +10,6 @@ import { clamp } from './fixed'
 import { computeTeamStats } from './stats'
 import { getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
-import { simulateBurningRotation } from './burningRotation'
 import { getEffectiveDurationTicks, simulateTimeline } from './timeline'
 import type {
   ActionDef,
@@ -669,7 +668,5 @@ export function evaluateTeamStrategies(
 ): StrategySimulationResult[] {
   const strategies = generateDefaultStrategiesForTeam(team, targetDurationSec)
   const candidates = strategies.map((strat) => simulateStrategy(team, strat, enemy, formulaConfig))
-  const burning = simulateBurningRotation(team, enemy, formulaConfig, targetDurationSec)
-  if (burning) candidates.push(burning)
   return candidates.sort((a, b) => b.timeline.dps - a.timeline.dps)
 }

@@ -8,6 +8,7 @@ import {
   getDefaultEnemy,
 } from '@sp-lab/engine'
 import type { ElementType, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
+import burningVideoSeed from '../../../plaza-seeds/burning-video.json'
 
 export interface PlazaRotationItem {
   id: string
@@ -78,6 +79,19 @@ export interface PlazaQueryFilter {
 
 const LOCAL_PLAZA_KEY = 'sp-lab-plaza-local-v1'
 const LOCAL_LIKED_KEY = 'sp-lab-plaza-liked-v1'
+const burningVideo: PlazaRotationItem = {
+  ...burningVideoSeed,
+  elements: burningVideoSeed.elements as ElementType[],
+  team: burningVideoSeed.team.map((member) => ({
+    ...member,
+    suitPieceCount: member.suitPieceCount === 4 ? 4 : member.suitPieceCount === 2 ? 2 : 0,
+    revelationStudyLevels: [
+      member.revelationStudyLevels[0] ?? 0,
+      member.revelationStudyLevels[1] ?? 0,
+      member.revelationStudyLevels[2] ?? 0,
+    ],
+  })),
+}
 
 function buildCuratedSeeds(): PlazaRotationItem[] {
   const enemy = getDefaultEnemy()
@@ -194,7 +208,7 @@ function buildCuratedSeeds(): PlazaRotationItem[] {
       isCuratedSeed: true,
     })
   }
-  return out
+  return [burningVideo, ...out]
 }
 
 function loadLocalItems(): PlazaRotationItem[] {
@@ -202,7 +216,12 @@ function loadLocalItems(): PlazaRotationItem[] {
     const raw = localStorage.getItem(LOCAL_PLAZA_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        if (parsed.some((item) => item.id === burningVideo.id)) return parsed
+        const withReference = [burningVideo, ...parsed]
+        saveLocalItems(withReference)
+        return withReference
+      }
     }
   } catch {
     // ignore
