@@ -3446,6 +3446,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005100101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 6,
+        "delta": 2
+      }
     ]
   },
   {
@@ -3501,6 +3508,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005101101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 2
+      }
     ]
   },
   {
@@ -3560,6 +3574,18 @@
     "sourceIds": [
       "1005102101",
       "1005102102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 3,
+        "delta": 2
+      },
+      {
+        "track": "primary",
+        "tick": 6,
+        "delta": 2
+      }
     ]
   },
   {
@@ -3619,6 +3645,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
     "sourceIds": [
       "1005103101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 5,
+        "delta": 6
+      }
     ]
   },
   {
@@ -3678,6 +3711,23 @@
       "1005104101",
       "1005104102",
       "1005104103"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 2
+      },
+      {
+        "track": "primary",
+        "tick": 5,
+        "delta": 2
+      },
+      {
+        "track": "primary",
+        "tick": 7,
+        "delta": 2
+      }
     ]
   },
   {
@@ -3736,6 +3786,13 @@
     "sourceIds": [
       "1005105101",
       "1005105102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 12,
+        "delta": 10
+      }
     ]
   },
   {
@@ -3904,6 +3961,13 @@
     "sourceIds": [
       "1005201201",
       "1005201202"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 14,
+        "delta": 15
+      }
     ]
   },
   {
@@ -4016,6 +4080,13 @@
       "1005400101",
       "1005400102",
       "1005400103"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 40,
+        "set": 0
+      }
     ]
   },
   {
@@ -4235,6 +4306,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006101101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 2,
+        "delta": 5
+      }
     ]
   },
   {
@@ -4293,6 +4371,18 @@
     "sourceIds": [
       "1006102101",
       "1006102102"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 2,
+        "delta": 2
+      },
+      {
+        "track": "secondary",
+        "tick": 4,
+        "delta": 3
+      }
     ]
   },
   {
@@ -4353,6 +4443,23 @@
       "1006103101",
       "1006103102",
       "1006103103"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 2,
+        "delta": 6
+      },
+      {
+        "track": "secondary",
+        "tick": 3,
+        "delta": 6
+      },
+      {
+        "track": "secondary",
+        "tick": 7,
+        "delta": 8
+      }
     ]
   },
   {
@@ -4410,6 +4517,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006104101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 3,
+        "delta": 10.5
+      }
     ]
   },
   {
@@ -4468,6 +4582,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006105101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 6,
+        "delta": 20
+      }
     ]
   },
   {
@@ -4695,7 +4816,7 @@
   },
   {
     "id": "1006_10063011_SelfSkill",
-    "skillId": "10063011",
+    "skillId": "10062002",
     "characterId": "1006",
     "name": "技能 E",
     "shortName": "E",
@@ -4753,6 +4874,13 @@
       "1006301110",
       "1006301111",
       "1006301112"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "min": 80,
+        "set": 0
+      }
     ]
   },
   {
@@ -4813,7 +4941,7 @@
   },
   {
     "id": "1006_10068011_Ultimate",
-    "skillId": "10068011",
+    "skillId": "10063001",
     "characterId": "1006",
     "name": "绝技 Q",
     "shortName": "Q",
@@ -4864,6 +4992,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Ultimate01.png",
     "sourceIds": [
       "1006801101"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 21,
+        "delta": 80
+      }
     ]
   },
   {
@@ -4920,6 +5055,12 @@
     "sourceIds": [
       "1006901101",
       "1006901102"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "set": 80
+      }
     ]
   },
   {
@@ -5765,6 +5906,13 @@
     "sourceIds": [
       "1007400102",
       "1007400199"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 12,
+        "set": 0
+      }
     ]
   },
   {
@@ -6584,6 +6732,17 @@
       "1008400102",
       "1008400103",
       "1008400104"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "min": 40,
+        "delta": -40
+      },
+      {
+        "track": "primary",
+        "delta": 2
+      }
     ]
   },
   {
@@ -6702,6 +6861,17 @@
       "1008400204",
       "1008400205",
       "1008400206"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "min": 40,
+        "delta": -40
+      },
+      {
+        "track": "primary",
+        "delta": 2
+      }
     ]
   },
   {
@@ -6873,6 +7043,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009100101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 2.5
+      }
     ]
   },
   {
@@ -6928,6 +7105,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009101101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 5,
+        "delta": 2.5
+      }
     ]
   },
   {
@@ -6988,6 +7172,18 @@
     "sourceIds": [
       "1009102101",
       "1009102102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 5,
+        "delta": 1.25
+      },
+      {
+        "track": "primary",
+        "tick": 9,
+        "delta": 1.25
+      }
     ]
   },
   {
@@ -7046,6 +7242,18 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009103101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 2.5
+      },
+      {
+        "track": "primary",
+        "tick": 9,
+        "delta": 2.5
+      }
     ]
   },
   {
@@ -7104,6 +7312,18 @@
     "sourceIds": [
       "1009104101",
       "1009104102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 3,
+        "delta": 2.5
+      },
+      {
+        "track": "primary",
+        "tick": 13,
+        "delta": 2.5
+      }
     ]
   },
   {
@@ -7277,7 +7497,7 @@
   },
   {
     "id": "1009_10093011_SelfSkill",
-    "skillId": "10093011",
+    "skillId": "10094001",
     "characterId": "1009",
     "name": "技能 E",
     "shortName": "E",
@@ -7329,11 +7549,28 @@
     "sourceIds": [
       "1009301101",
       "1009301102"
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "min": 60,
+        "set": 0
+      },
+      {
+        "track": "primary",
+        "delta": 10,
+        "tick": 13
+      },
+      {
+        "track": "primary",
+        "delta": 5,
+        "tick": 19
+      }
     ]
   },
   {
     "id": "1009_10094001_Ultimate",
-    "skillId": "10094001",
+    "skillId": "10093001",
     "characterId": "1009",
     "name": "技能 E·1",
     "shortName": "E·1",
@@ -7715,6 +7952,13 @@
     "sourceIds": [
       "1016101101",
       "1016101103"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 3,
+        "delta": 10
+      }
     ]
   },
   {
@@ -7774,6 +8018,18 @@
     "sourceIds": [
       "1016102101",
       "1016102102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 3,
+        "delta": 10
+      },
+      {
+        "track": "primary",
+        "tick": 5,
+        "delta": 10
+      }
     ]
   },
   {
@@ -7832,6 +8088,18 @@
     "sourceIds": [
       "1016103101",
       "1016103102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 5
+      },
+      {
+        "track": "primary",
+        "tick": 8,
+        "delta": 5
+      }
     ]
   },
   {
@@ -7891,6 +8159,18 @@
       "1016104101",
       "1016104102",
       "1016104103"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 3,
+        "delta": 10
+      },
+      {
+        "track": "primary",
+        "tick": 10,
+        "delta": 10
+      }
     ]
   },
   {
@@ -9909,6 +10189,23 @@
       "1502104102",
       "1502104103",
       "1502104104"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 1,
+        "delta": 5
+      },
+      {
+        "track": "primary",
+        "tick": 2,
+        "delta": 5
+      },
+      {
+        "track": "primary",
+        "tick": 3,
+        "delta": 5
+      }
     ]
   },
   {
@@ -9968,6 +10265,23 @@
       "1502105101",
       "1502105102",
       "1502105103"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 3,
+        "delta": 9
+      },
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 6
+      },
+      {
+        "track": "primary",
+        "tick": 12,
+        "delta": 10
+      }
     ]
   },
   {
@@ -10192,6 +10506,13 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Strafe01.png",
     "sourceIds": [
       "1502201101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 100,
+        "set": 0
+      }
     ]
   },
   {
@@ -10931,6 +11252,17 @@
     "sourceIds": [
       "1503200101",
       "1503200102"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 60,
+        "delta": -60
+      },
+      {
+        "track": "secondary",
+        "delta": 20
+      }
     ]
   },
   {
@@ -10989,6 +11321,17 @@
       "1503200202",
       "1503200211",
       "1503200212"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 60,
+        "delta": -60
+      },
+      {
+        "track": "secondary",
+        "delta": 20
+      }
     ]
   },
   {
@@ -11170,6 +11513,12 @@
       "1503300108",
       "1503300109",
       "1503300110"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 120
+      }
     ]
   },
   {
@@ -12997,8 +13346,8 @@
     "id": "1505_15054001_SelfSkill",
     "skillId": "15054001",
     "characterId": "1505",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "蓄力技能 · 一级",
+    "shortName": "蓄力E1",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "纯化",
@@ -13041,7 +13390,7 @@
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "E",
+    "inputKey": "长按 E",
     "comboSource": "heuristic",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.png",
     "sourceIds": [
@@ -13049,6 +13398,13 @@
       "1505400103",
       "1505400104",
       "1505400105"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 20,
+        "delta": -20
+      }
     ]
   },
   {

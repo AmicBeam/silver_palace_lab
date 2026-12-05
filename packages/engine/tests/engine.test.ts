@@ -664,6 +664,43 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ACTION_MAP.get('1004_10044002_Ultimate')?.reactorGain).toBeCloseTo(10 + 0.5101 + 6 * 0.5157, 3)
   })
 
+  it('charges distinct depots for Alf’s boosted heavy, Lorin’s skill and Grimm’s camera', () => {
+    const team = ['1004', '1006', '1005'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const config = createDefaultFormulaConfig()
+    const sim = simulateTimeline(team, [
+      { id: 'camera-dry', slot: 2, actionId: '1005_10054001_SelfSkill', startTick: 0 },
+      { id: 'alf-charged', slot: 0, actionId: '1004_10042001_full_ChargeAttack', startTick: 2 },
+      { id: 'lorin-e', slot: 1, actionId: '1006_10063011_SelfSkill', startTick: 26 },
+      { id: 'lorin-a1', slot: 1, actionId: '1006_10061011_BasicAttack', startTick: 50 },
+      { id: 'camera-ready', slot: 2, actionId: '1005_10054001_SelfSkill', startTick: 101 },
+    ], getDefaultEnemy(), config)
+    expect(sim.events[0].weaponResourceBlocked).toBe(true)
+    expect(getHudStateAtTick(sim, 11)?.slotResource[0]).toBe(6)
+    expect(getHudStateAtTick(sim, 12)?.slotResource[0]).toBe(0)
+    expect(getHudStateAtTick(sim, 26)?.slotSecondaryResource[1]).toBe(0)
+    expect(sim.events[3].activeBuffs.some((buff) => buff.name === '以退为进')).toBe(true)
+    expect(sim.events[4].weaponResourceBlocked).toBeUndefined()
+    expect(getHudStateAtTick(sim, 101)?.slotResource[2]).toBe(0)
+  })
+
+  it('triggers the rose bonus when a burning hit ignites the flowers and applies the quench crit bonus', () => {
+    const team = ['1504', '1004', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    team.forEach((member) => { member.constellation = 0 })
+    const sim = simulateTimeline(team, [
+      { id: 'rosy-q', slot: 0, actionId: '1504_15041005_Ultimate', startTick: 0 },
+      { id: 'alf-fire', slot: 1, actionId: '1004_10044001_SelfSkill', startTick: 30 },
+      { id: 'ashley-q', slot: 2, actionId: '1501_15013001_Ultimate', startTick: 40 },
+      { id: 'ashley-a1', slot: 2, actionId: '1501_15011111_BasicAttack', startTick: 65 },
+    ], ENEMY_MAP.get(videoReference.enemyId)!, createDefaultFormulaConfig())
+    expect(sim.warnings).toEqual([])
+    expect(sim.events[1].activeBuffs.some((buff) => buff.id === 'rosy_flower_burst')).toBe(false)
+    expect(sim.buffSpans.find((buff) => buff.id === 'rosy_flower_burst')).toMatchObject({
+      startTick: 30, endTick: 430, summary: '全队燃烧伤害+15% · 5层 · 40秒',
+    })
+    expect(sim.events[3].activeBuffs.find((buff) => buff.id === 'ashley_ult_quench')?.summary).toContain('暴击率+35%')
+    expect(sim.buffSpans.find((buff) => buff.id === 'alf_passive_霰弹枪')).toBeDefined()
+  })
+
   it('can compact a switch after charge release while keeping the original lane clear', () => {
     const action = ACTION_MAP.get('1501_15012001_ChargeAttack')!
     const config = createDefaultFormulaConfig()

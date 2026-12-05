@@ -53,6 +53,7 @@ export interface RuntimeBuff {
   endTick: number
   effects: {
     atkPct?: number
+    flatAtk?: number
     critRate?: number
     critDmg?: number
     basicDmg?: number
@@ -64,6 +65,7 @@ export interface RuntimeBuff {
     defIgnore?: number
     allResPen?: number
     ampRate?: number
+    ampMult?: number
     elemDmg?: Partial<Record<ElementType, number>>
     resonanceRateBonus?: number
     blockStunAndResonance?: boolean
@@ -98,17 +100,16 @@ function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): 
   return action.scalesLv1To20[idx] ?? action.scalesLv1To20[0] ?? 1.0
 }
 
-function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], b: RuntimeBuff, tick: number) {
+function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], b: RuntimeBuff) {
   const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot && x.endTick >= b.startTick)
-  if (idx >= 0 && b.startTick > tick) b.startTick = buffs[idx].startTick
   if (idx >= 0) buffs[idx] = b
   else buffs.push(b)
   const existingSpan = [...buffSpans].reverse().find((sp) =>
     sp.id === b.id && sp.sourceSlot === b.sourceSlot && sp.endTick >= b.startTick)
-  if (existingSpan) {
+  if (existingSpan?.summary === b.summary) {
     existingSpan.endTick = Math.max(existingSpan.endTick, b.endTick)
-    existingSpan.summary = b.summary
   } else {
+    if (existingSpan) existingSpan.endTick = b.startTick
     buffSpans.push({
       id: b.id, name: b.name, sourceSlot: b.sourceSlot, sourceName: b.sourceName, targetSlot: b.targetSlot,
       startTick: b.startTick, endTick: b.endTick, summary: b.summary, color: pickBuffColor(`${b.id}_${b.sourceSlot}`),
@@ -152,30 +153,31 @@ function triggerBuiltinBuffs(
   // Character Ult / Chain / Execution built-in buffs verified from zh.json & wiki
   if (action.skillType === 'Ultimate') {
     if (ch.id === '1007') {
-      // 尔阁被动：施放绝技后全队攻击力提升（按最大生命换算，近似+22%攻）+ 本性V 凝结伤+15%/40s
+      const flatAtk = Math.min(150, Math.floor(computed.stats.hp / 1000) * 10)
       upsert({
         id: 'argos_ult_atk',
         name: '尔阁·绝技全队攻',
         sourceSlot: slot,
         sourceName: ch.name,
         targetSlot: 'team',
-        startTick: tick,
-        endTick: tick + 400,
-        effects: { atkPct: 0.22, elemDmg: build.constellation >= 5 ? { 凝结: 0.15 } : undefined },
-        summary: build.constellation >= 5 ? '全队攻+22%, 凝结+15%' : '全队攻+22%',
+        startTick: actionEndTick,
+        endTick: actionEndTick + 400,
+        effects: { flatAtk, elemDmg: build.constellation >= 5 ? { 凝结: 0.15 } : undefined },
+        summary: `全队攻击力+${flatAtk}${build.constellation >= 5 ? ' · 凝结伤害+15%' : ''} · 40秒`,
       })
     } else if (ch.id === '1016') {
-      // 古科绝技：全队振幅系数+25%/20s
+      const ampMult = build.constellation >= 1 ? 0.42 : 0
+      const atkPct = build.constellation >= 5 ? 0.20 : 0
       upsert({
         id: 'guna_ult_amp',
         name: '古科·绝技全队振幅',
         sourceSlot: slot,
         sourceName: ch.name,
         targetSlot: 'team',
-        startTick: tick,
-        endTick: tick + 200,
-        effects: { ampRate: 0.25 },
-        summary: '全队振幅系数+25%',
+        startTick: actionEndTick,
+        endTick: actionEndTick + 400,
+        effects: { ampRate: 0.1, ampMult, atkPct },
+        summary: `全队振幅系数+10%${ampMult ? ' · 振幅倍率+42%' : ''}${atkPct ? ' · 攻击力+20%' : ''} · 40秒`,
       })
     } else if (ch.id === '1504' && build.constellation >= 3) {
       // 红蔷薇本性III：绝技后全队忽略防御20%/40s
@@ -189,19 +191,6 @@ function triggerBuiltinBuffs(
         endTick: tick + 400,
         effects: { defIgnore: 0.2 },
         summary: '全队忽略防御+20%',
-      })
-    } else if (ch.id === '1504') {
-      // 红蔷薇基础团队燃烧辅助
-      upsert({
-        id: 'rosy_ult_fire',
-        name: '红蔷薇·玫瑰增伤',
-        sourceSlot: slot,
-        sourceName: ch.name,
-        targetSlot: 'team',
-        startTick: tick,
-        endTick: tick + 200,
-        effects: { elemDmg: { 燃烧: 0.18 } },
-        summary: '全队燃烧伤+18%',
       })
     } else if (ch.id === '1505' && build.constellation >= 3) {
       upsert({
@@ -237,8 +226,8 @@ function triggerBuiltinBuffs(
         targetSlot: slot,
         startTick: tick,
         endTick: tick + 120,
-        effects: { elemDmg: { 燃烧: 0.15 } },
-        summary: '淬火状态 12s · 燃烧伤+15%',
+        effects: { critRate: 0.35, atkPct: build.constellation >= 4 ? 0.5 : 0 },
+        summary: `淬火状态 12秒 · 暴击率+35%${build.constellation >= 4 ? ' · 攻击力+50%' : ''}`,
       })
     } else if (ch.id === '1004' && build.constellation >= 5) {
       upsert({
@@ -358,8 +347,8 @@ function triggerBuiltinBuffs(
         targetSlot: slot,
         startTick: tick,
         endTick: tick + 60,
-        effects: { ultDmg: 0.2, atkPct: build.constellation >= 2 ? 0.26 : 0 },
-        summary: build.constellation >= 2 ? '绝技+20%, 攻+26%' : '绝技伤+20%',
+        effects: { ultDmg: 0.2 },
+        summary: '绝技伤害+20% · 6秒',
       })
     }
   }
@@ -381,6 +370,31 @@ function triggerBuiltinBuffs(
   }
 
   return { reactorRefund }
+}
+
+interface ConstellationActionBuff {
+  level: number
+  skillType: ActionDef['skillType']
+  duration: number
+  target: 'self' | 'team'
+  effects: RuntimeBuff['effects']
+  summary: string
+}
+
+const constellationActionBuffs: Partial<Record<string, ConstellationActionBuff[]>> = {
+  '1004': [{ level: 4, skillType: 'ChainSkill', duration: 160, target: 'self', effects: { stunDmgBonus: 0.07 }, summary: '晕眩效率伤害加深+7%' }],
+  '1005': [
+    { level: 4, skillType: 'ChainSkill', duration: 100, target: 'self', effects: { atkPct: 0.10 }, summary: '攻击力+10%' },
+    { level: 5, skillType: 'Ultimate', duration: 400, target: 'team', effects: { elemDmg: { 电激: 0.15 } }, summary: '全队电激伤害+15%' },
+  ],
+  '1009': [{ level: 4, skillType: 'SelfSkill', duration: 100, target: 'self', effects: { elemDmg: { 辐射: 0.15 } }, summary: '辐射伤害+15%' }],
+  '1016': [{ level: 3, skillType: 'ChainSkill', duration: 400, target: 'team', effects: { allDmg: 0.10 }, summary: '全队伤害+10%' }],
+  '1505': [{ level: 5, skillType: 'ChainSkill', duration: 400, target: 'team', effects: { allDmg: 0.15 }, summary: '全队全属性伤害+15%' }],
+}
+
+const alfAttackMethods: Partial<Record<string, Array<'体术' | '霰弹枪' | '喷火枪'>>> = {
+  '10041001': ['体术'], '10041011': ['体术'], '10041021': ['体术'], '10041031': ['霰弹枪'], '10041032': ['体术'],
+  '10042001': ['体术', '霰弹枪'], '10044001': ['霰弹枪'], '10044004': ['霰弹枪'], '10048001': ['霰弹枪'], '10044002': ['喷火枪'],
 }
 
 interface CatalystRuntimeMods {
@@ -419,6 +433,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
       summary: b.summary,
     })
     if (b.effects.atkPct) s.atkPct += b.effects.atkPct
+    if (b.effects.flatAtk) s.flatAtk += b.effects.flatAtk
     if (b.effects.critRate) s.critRate += b.effects.critRate
     if (b.effects.critDmg) s.critDmg += b.effects.critDmg
     if (b.effects.basicDmg) s.basicDmg += b.effects.basicDmg
@@ -432,6 +447,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
       for (const el of ELEMENTS) s.resPen[el] = (s.resPen[el] ?? 0) + b.effects.allResPen
     }
     if (b.effects.ampRate) s.ampRate += b.effects.ampRate
+    if (b.effects.ampMult) s.ampMult += b.effects.ampMult
     if (b.effects.elemDmg) {
       for (const [el, val] of Object.entries(b.effects.elemDmg)) {
         if (val) s.elemDmg[el as ElementType] += val
@@ -449,7 +465,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
 
 /**
  * 0.1s discrete-event timeline simulator for Silver Palace (4-char standard / 假想实验).
- * - Strictly NO mask/0s time-stop actions; all durations follow battle-timer seconds.
+ * - Actions use battle-timer seconds. Opening cinematics are displayed without adding to this clock.
  * - Produces full CursorHudState snapshots so the central top HUD updates live with the cursor!
  */
 export function simulateTimeline(
@@ -502,9 +518,77 @@ export function simulateTimeline(
   const buffs: RuntimeBuff[] = []
   const buffSpans: TimelineBuffSpan[] = []
   const pendingCheckpoints = new Set<number>()
+  let pendingBuffs: RuntimeBuff[] = []
   const registerBuff = (buff: RuntimeBuff, tick: number) => {
-    upsertRuntimeBuff(buffs, buffSpans, buff, tick)
+    if (buff.startTick > tick) {
+      pendingBuffs.push(buff)
+      pendingCheckpoints.add(buff.startTick)
+      if (buff.effects.stunDmgBonus) pendingCheckpoints.add(buff.endTick)
+      return
+    }
+    upsertRuntimeBuff(buffs, buffSpans, buff)
     if (buff.effects.stunDmgBonus) pendingCheckpoints.add(buff.endTick)
+  }
+  let roses: Array<{ slot: number; ready: number; expires: number; count: number }> = []
+  const resolveRoseBlooms = (tick: number, fireHit = false) => {
+    roses = roses.filter(({ slot, ready, expires, count }) => {
+      if (tick < expires && (!fireHit || tick < ready)) return true
+      const when = Math.min(tick, expires)
+      const prev = buffs.find((buff) => buff.sourceSlot === slot && buff.id === 'rosy_flower_burst' && buff.endTick > when)
+      const stacks = Math.min(5, count + Math.round((prev?.effects.elemDmg?.燃烧 ?? 0) / 0.03))
+      registerBuff({
+        id: 'rosy_flower_burst', name: '玫瑰花朵', sourceSlot: slot, sourceName: '红蔷薇', targetSlot: 'team',
+        startTick: when, endTick: when + 400, effects: { elemDmg: { 燃烧: stacks * 0.03 } },
+        summary: `全队燃烧伤害+${stacks * 3}% · ${stacks}层 · 40秒`,
+      }, when)
+      return false
+    })
+  }
+  const afterCharacterAction = (action: ActionDef, build: TeamMemberBuild, slot: number, startTick: number, endTick: number, hit: boolean) => {
+    const char = CHARACTER_MAP.get(action.characterId)!
+    const add = (id: string, name: string, duration: number, effects: RuntimeBuff['effects'], summary: string, target: number | 'team' = slot) => {
+      registerBuff({ id, name, sourceSlot: slot, sourceName: char.name, targetSlot: target,
+        startTick: endTick, endTick: endTick + duration, effects, summary }, startTick)
+    }
+    for (const rule of constellationActionBuffs[char.id] ?? []) {
+      if (action.skillType === rule.skillType && build.constellation >= rule.level) {
+        add(`${char.id}_constellation_${rule.level}`, `本性 ${rule.level}`, rule.duration, rule.effects,
+          `${rule.summary} · ${rule.duration / 10}秒`, rule.target === 'team' ? 'team' : slot)
+      }
+    }
+    if ((char.id === '1001' || char.id === '1002') && build.constellation >= 2 && hit &&
+        (action.inputKey === 'E' || action.inputKey === '长按 E')) {
+      const prev = buffs.find((buff) => buff.sourceSlot === slot && buff.id === 'detective_skill_atk' && buff.endTick > endTick)
+      const bonus = Math.min(0.26, 0.13 + (prev?.effects.atkPct ?? 0))
+      add('detective_skill_atk', '侦探技能命中', 160, { atkPct: bonus }, `攻击力+${Math.round(bonus * 100)}% · 16秒`)
+    }
+    if (char.id === '1004' && hit) {
+      for (const method of alfAttackMethods[action.skillId] ?? []) {
+        const atkPct = build.constellation >= 3 ? 0.02 : 0
+        add(`alf_passive_${method}`, `阿芙·${method}`, 160, { stunDmgBonus: 0.14, atkPct },
+          `晕眩效率伤害加深+14%${atkPct ? ' · 攻击力+2%' : ''} · 16秒`)
+      }
+    }
+    if (char.id === '1006' && action.skillId === '10062002') {
+      add('lorin_basic_dmg', '以退为进', 50, { basicDmg: 0.40 }, '普攻伤害+40% · 5秒')
+    }
+    if (char.id === '1006' && action.skillId === '10061051' && build.constellation >= 3) {
+      add('lorin_a5_stun', '劳伦·普攻五段', 50, { stunDmgBonus: 0.05 }, '晕眩效率伤害加深+5% · 5秒')
+    }
+    if (char.id === '1501' && action.ultCost > 0 && build.constellation >= 5) {
+      add('ashley_quench_team_atk', '厄什栗·淬火', 600, { atkPct: 0.20 }, '全队攻击力+20% · 60秒', 'team')
+    }
+    if (char.id === '1501' && action.skillType === 'Ultimate' && build.constellation >= 4) {
+      const id = 'ashley_quench_end_skill'
+      const quenchEnd = action.ultCost > 0 ? startTick + 120 : endTick
+      pendingBuffs = pendingBuffs.filter((buff) => buff.id !== id || buff.sourceSlot !== slot)
+      registerBuff({ id, name: '厄什栗·淬火结束', sourceSlot: slot, sourceName: char.name, targetSlot: slot,
+        startTick: quenchEnd, endTick: quenchEnd + 50, effects: { skillDmg: 0.40 }, summary: '技能伤害+40% · 5秒' }, startTick)
+    }
+    if (char.id === '1504' && (action.skillType === 'Ultimate' || action.skillId === '15044002')) {
+      roses.push({ slot, ready: endTick, expires: endTick + 50, count: action.skillType === 'Ultimate' ? 8 : 3 })
+      pendingCheckpoints.add(endTick + 50)
+    }
   }
   const motiveBuffs = createMotiveBuffTracker(team, registerBuff)
   motiveBuffs.onBattleStart(prepareMotiveChargeBonuses(team).opening)
@@ -525,7 +609,14 @@ export function simulateTimeline(
   const snapshots: CursorHudState[] = []
 
   const advanceTime = (toTick: number) => {
-    if (toTick <= prevTick) return
+    if (toTick < prevTick) return
+    const readyBuffs = pendingBuffs.filter((buff) => buff.startTick <= toTick)
+    if (readyBuffs.length) {
+      pendingBuffs = pendingBuffs.filter((buff) => buff.startTick > toTick)
+      for (const buff of readyBuffs.sort((a, b) => a.startTick - b.startTick)) registerBuff(buff, toTick)
+    }
+    if (toTick === prevTick) return
+    resolveRoseBlooms(toTick)
     const dtSec = (toTick - prevTick) / 10
     teamStamina = clamp(teamStamina + dtSec * TEAM_STAMINA_REGEN_PER_SEC, 0, TEAM_STAMINA_MAX)
     if (enemyStunRecoveryEndTick >= 0 && toTick >= enemyStunRecoveryEndTick) {
@@ -712,10 +803,12 @@ export function simulateTimeline(
     }
 
     // Trigger action start buffs & equipped reactor catalysts
-    const { reactorRefund } = triggerBuiltinBuffs(buffs, (buff) => registerBuff(buff, startTick), startTick, endTick, step.slot, build, action, teamElementSet, computed)
-    if (!stepWarnings.length) motiveBuffs.onCast(step.slot, action, startTick)
-    if (reactorRefund > 0) {
-      reactorEnergy = clamp(reactorEnergy + reactorRefund, 0, REACTOR_MAX)
+    if (!stepWarnings.length) {
+      const { reactorRefund } = triggerBuiltinBuffs(buffs, (buff) => registerBuff(buff, startTick), startTick, endTick, step.slot, build, action, teamElementSet, computed)
+      motiveBuffs.onCast(step.slot, action, startTick)
+      if (reactorRefund > 0) {
+        reactorEnergy = clamp(reactorEnergy + reactorRefund, 0, REACTOR_MAX)
+      }
     }
 
     // Compute live runtime stats
@@ -827,6 +920,8 @@ export function simulateTimeline(
     }
 
     if (!stepWarnings.length) {
+      if (hitDamage > 0 && action.element === '燃烧') resolveRoseBlooms(startTick, true)
+      afterCharacterAction(action, build, step.slot, startTick, endTick, hitDamage > 0)
       motiveBuffs.afterCast(step.slot, action, startTick)
       if (hitDamage > 0) motiveBuffs.onHit(step.slot, action, startTick)
       if (triggeredResonance) motiveBuffs.onResonance(step.slot, startTick)

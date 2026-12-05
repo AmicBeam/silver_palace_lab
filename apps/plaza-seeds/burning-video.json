@@ -460,18 +460,18 @@
   "phaseTransition": false,
   "goldCost": 6,
   "maxConstellation": 0,
-  "dps": 7689,
-  "totalDamage": 579750,
-  "directDamage": 510283,
-  "resonanceDamage": 69467,
-  "stunWindowDamage": 75177,
+  "dps": 7459,
+  "totalDamage": 562387,
+  "directDamage": 493415,
+  "resonanceDamage": 68972,
+  "stunWindowDamage": 80707,
   "totalSeconds": 75.4,
   "stunCount": 1,
   "resonanceCount": 8,
   "slotShare": {
-    "0": 23.6,
-    "1": 67.5,
-    "2": 7.7,
+    "0": 24.3,
+    "1": 66.3,
+    "2": 8.1,
     "3": 1.2
   },
   "likeCount": 0,
@@ -496,8 +496,14 @@
     "reactor": {
       "firstPipSec": 16.4,
       "firstCycleChains": [
-        { "timeSec": 18.2, "character": "厄什栗" },
-        { "timeSec": 41, "character": "侦探" }
+        {
+          "timeSec": 18.2,
+          "character": "厄什栗"
+        },
+        {
+          "timeSec": 41,
+          "character": "侦探"
+        }
       ]
     }
   }

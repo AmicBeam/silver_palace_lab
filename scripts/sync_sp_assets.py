@@ -51,23 +51,23 @@ CHAR_META: dict[int, dict[str, Any]] = {
     },
     1005: {
         "code": "Grimm", "displayName": "格林", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
-        "resource": {"mode": "clock_regen", "name": "一手情报", "max": 60, "initial": 0, "regenPerSec": 1.0},
+        "resource": {"mode": "clock_regen", "name": "相机电量", "max": 40, "initial": 0, "regenPerSec": 4.0},
     },
     1006: {
         "code": "Lorin", "displayName": "劳伦", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "hybrid_state", "name": "战斗本能", "max": 6, "initial": 0, "regenPerSec": 0, "secondaryName": "副蓄能", "secondaryMax": 60, "secondaryInitial": 60},
+        "resource": {"mode": "hybrid_state", "name": "战斗本能", "max": 6, "initial": 0, "regenPerSec": 0, "secondaryName": "街头经验", "secondaryMax": 80, "secondaryInitial": 80, "secondaryRegenPerSec": 1.0},
     },
     1007: {
         "code": "Argos", "displayName": "尔阁", "ultMax": 100, "ultReactorRefund": 15, "normalReactorRefund": 0,
-        "resource": {"mode": "state_trigger", "name": "香槟泡沫", "max": 6, "initial": 6, "regenPerSec": 0},
+        "resource": {"mode": "state_trigger", "name": "倾诉欲", "max": 12, "initial": 12, "regenPerSec": 1.0},
     },
     1008: {
         "code": "Bentham", "displayName": "边沁", "ultMax": 130, "ultReactorRefund": 0, "normalReactorRefund": 0,
-        "resource": {"mode": "ammo_clock", "name": "流动资产", "max": 6, "initial": 0, "regenPerSec": 0, "secondaryName": "技能仓", "secondaryMax": 40, "secondaryInitial": 40},
+        "resource": {"mode": "ammo_clock", "name": "流动资产", "max": 6, "initial": 0, "regenPerSec": 0, "secondaryName": "资金", "secondaryMax": 80, "secondaryInitial": 80, "secondaryRegenPerSec": 1.0},
     },
     1009: {
         "code": "Lisa", "displayName": "咯噔队长", "ultMax": 130, "ultReactorRefund": 0, "normalReactorRefund": 0,
-        "resource": {"mode": "clock_pressure", "name": "压力值", "max": 60, "initial": 60, "regenPerSec": 3.0},
+        "resource": {"mode": "clock_pressure", "name": "压力值", "max": 30, "initial": 30, "regenPerSec": 0, "secondaryName": "气泵电量", "secondaryMax": 60, "secondaryInitial": 60, "secondaryRegenPerSec": 10.0},
     },
     1016: {
         "code": "Guna", "displayName": "古科", "ultMax": 100, "ultReactorRefund": 5, "normalReactorRefund": 0,
@@ -79,11 +79,11 @@ CHAR_META: dict[int, dict[str, Any]] = {
     },
     1502: {
         "code": "Gratia", "displayName": "库拉蒂", "banner": "standard", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
-        "resource": {"mode": "hit_clock_shield", "name": "战意", "max": 100, "initial": 0, "regenPerSec": 5.0},
+        "resource": {"mode": "hit_clock_shield", "name": "肌肉记忆", "max": 100, "initial": 100, "regenPerSec": 5.0},
     },
     1503: {
         "code": "Rex", "displayName": "雷可司", "banner": "standard", "ultMax": 130, "ultReactorRefund": 0, "normalReactorRefund": 0,
-        "resource": {"mode": "dual_clock_state", "name": "怒意", "max": 60, "initial": 60, "regenPerSec": 1.0},
+        "resource": {"mode": "dual_clock_state", "name": "怒意", "max": 120, "initial": 120, "regenPerSec": 1.0, "secondaryName": "电能", "secondaryMax": 60, "secondaryInitial": 0},
     },
     1504: {
         "code": "Rosy", "displayName": "红蔷薇", "banner": "limited", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
@@ -91,7 +91,7 @@ CHAR_META: dict[int, dict[str, Any]] = {
     },
     1505: {
         "code": "Cynthia", "displayName": "馨西亚二世", "banner": "standard", "ultMax": 100, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "fast_clock", "name": "甜度", "max": 100, "initial": 100, "regenPerSec": 6.0},
+        "resource": {"mode": "fast_clock", "name": "糖分", "max": 100, "initial": 100, "regenPerSec": 6.0},
     },
 }
 
@@ -792,6 +792,81 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
               "durationTicks": duration, "isComboStarter": False, "requiredPrevSkillIds": predecessors})
 
 
+def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
+    by_id = {action["id"]: action for action in actions}
+
+    def gains(action_id, track, events):
+        by_id[action_id]["weaponResources"] = [dict(track=track, tick=tick, delta=amount) for tick, amount in events]
+
+    def spend(action_id, track, amount, *, drain=False):
+        change = {"set": 0} if drain else {"delta": -amount}
+        by_id[action_id]["weaponResources"] = [dict(track=track, min=amount, **change)]
+
+    # Grimm's camera gains are individual depot events. The held E drains the full charge.
+    for skill, events in (
+        ("10051001", [(6, 2)]), ("10051011", [(4, 2)]), ("10051021", [(3, 2), (6, 2)]),
+        ("10051031", [(5, 6)]), ("10051041", [(4, 2), (5, 2), (7, 2)]), ("10051051", [(12, 10)]),
+    ):
+        gains(f"1005_{skill}_BasicAttack", "primary", events)
+    gains("1005_10052012_ChainSkill", "primary", [(14, 15)])
+    spend("1005_10054001_SelfSkill", "primary", 40, drain=True)
+
+    # Lorin's derived damage prefixes differ from the command skill IDs for E and Q.
+    for skill, events in (
+        ("10061011", [(2, 5)]), ("10061021", [(2, 2), (4, 3)]), ("10061031", [(2, 6), (3, 6), (7, 8)]),
+        ("10061041", [(3, 10.5)]), ("10061051", [(6, 20)]),
+    ):
+        gains(f"1006_{skill}_BasicAttack", "secondary", events)
+    by_id["1006_10063011_SelfSkill"]["skillId"] = "10062002"
+    spend("1006_10063011_SelfSkill", "secondary", 80, drain=True)
+    by_id["1006_10068011_Ultimate"]["skillId"] = "10063001"
+    gains("1006_10068011_Ultimate", "secondary", [(21, 80)])
+    by_id["1006_10069011_ChainSkill"]["weaponResources"] = [dict(track="secondary", set=80)]
+
+    # The Argos skill consumes depot 10072001. The E-tagged primary-skill entry is the command action.
+    spend("1007_10074001_SelfSkill", "primary", 12, drain=True)
+
+    # Bentham's funding cost and asset reward per E are in the skill intro values.
+    for skill in ("10084001", "10084002"):
+        spend(f"1008_{skill}_SelfSkill", "secondary", 40)
+        by_id[f"1008_{skill}_SelfSkill"]["weaponResources"].append(dict(track="primary", delta=2))
+
+    # Lisa's E/Q command IDs are paired to the damage prefix used by the corresponding runtime.
+    by_id["1009_10093011_SelfSkill"]["skillId"] = "10094001"
+    by_id["1009_10094001_Ultimate"]["skillId"] = "10093001"
+    spend("1009_10093011_SelfSkill", "secondary", 60, drain=True)
+    by_id["1009_10093011_SelfSkill"]["weaponResources"] += [
+        dict(track="primary", delta=10, tick=13), dict(track="primary", delta=5, tick=19),
+    ]
+    for skill, events in (
+        ("10091001", [(4, 2.5)]), ("10091011", [(5, 2.5)]), ("10091021", [(5, 1.25), (9, 1.25)]),
+        ("10091031", [(4, 2.5), (9, 2.5)]), ("10091041", [(3, 2.5), (13, 2.5)]),
+    ):
+        gains(f"1009_{skill}_BasicAttack", "primary", events)
+
+    # Guna's four regular attacks add passion to depot 1.
+    for skill, events in (
+        ("10161011", [(3, 10)]), ("10161021", [(3, 10), (5, 10)]),
+        ("10161031", [(4, 5), (8, 5)]), ("10161041", [(3, 10), (10, 10)]),
+    ):
+        gains(f"1016_{skill}_BasicAttack", "primary", events)
+
+    # Gratia's sword hits replenish muscle memory, while the shield skill drains that depot.
+    gains("1502_15021041_BasicAttack", "primary", [(1, 5), (2, 5), (3, 5)])
+    gains("1502_15021051_BasicAttack", "primary", [(3, 9), (4, 6), (12, 10)])
+    spend("1502_15022011_SelfSkill", "primary", 100, drain=True)
+
+    # Rex uses 60 fury per staff skill. Twenty electric depot units are one charge.
+    for skill in ("15032001", "15032002"):
+        spend(f"1503_{skill}_SelfSkill", "primary", 60)
+        by_id[f"1503_{skill}_SelfSkill"]["weaponResources"].append(dict(track="secondary", delta=20))
+    by_id["1503_15033001_Ultimate"]["weaponResources"] = [dict(track="primary", set=120)]
+
+    # The existing Cynthia skill has only the level-one attack row. Its release costs 20 sugar.
+    spend("1505_15054001_SelfSkill", "primary", 20)
+    by_id["1505_15054001_SelfSkill"].update(name="蓄力技能 · 一级", shortName="蓄力E1", inputKey="长按 E")
+
+
 def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any]]:
     print("Fetching DT_DamageInfo.json from SilverPalaceAssets...")
     dmg_raw = gh_fetch_json("LogicRes/Configs/Data/AutoDT/DT_DamageInfo.json")[0]["Rows"]
@@ -1235,6 +1310,7 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
         actions.extend(hero_actions)
 
     apply_burning_team_actions(actions, dmg_raw, ae_map)
+    apply_character_resource_actions(actions)
     return actions
 
 

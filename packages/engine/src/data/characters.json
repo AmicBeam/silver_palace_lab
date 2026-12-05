@@ -386,10 +386,10 @@
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "clock_regen",
-      "name": "一手情报",
-      "max": 60,
+      "name": "相机电量",
+      "max": 40,
       "initial": 0,
-      "regenPerSec": 1.0
+      "regenPerSec": 4.0
     },
     "constellations": [
       {
@@ -474,9 +474,10 @@
       "max": 6,
       "initial": 0,
       "regenPerSec": 0,
-      "secondaryName": "副蓄能",
-      "secondaryMax": 60,
-      "secondaryInitial": 60
+      "secondaryName": "街头经验",
+      "secondaryMax": 80,
+      "secondaryInitial": 80,
+      "secondaryRegenPerSec": 1.0
     },
     "constellations": [
       {
@@ -557,10 +558,10 @@
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "state_trigger",
-      "name": "香槟泡沫",
-      "max": 6,
-      "initial": 6,
-      "regenPerSec": 0
+      "name": "倾诉欲",
+      "max": 12,
+      "initial": 12,
+      "regenPerSec": 1.0
     },
     "constellations": [
       {
@@ -645,9 +646,10 @@
       "max": 6,
       "initial": 0,
       "regenPerSec": 0,
-      "secondaryName": "技能仓",
-      "secondaryMax": 40,
-      "secondaryInitial": 40
+      "secondaryName": "资金",
+      "secondaryMax": 80,
+      "secondaryInitial": 80,
+      "secondaryRegenPerSec": 1.0
     },
     "constellations": [
       {
@@ -729,9 +731,13 @@
     "weaponResource": {
       "mode": "clock_pressure",
       "name": "压力值",
-      "max": 60,
-      "initial": 60,
-      "regenPerSec": 3.0
+      "max": 30,
+      "initial": 30,
+      "regenPerSec": 0,
+      "secondaryName": "气泵电量",
+      "secondaryMax": 60,
+      "secondaryInitial": 60,
+      "secondaryRegenPerSec": 10.0
     },
     "constellations": [
       {
@@ -990,9 +996,9 @@
     "banner": "standard",
     "weaponResource": {
       "mode": "hit_clock_shield",
-      "name": "战意",
+      "name": "肌肉记忆",
       "max": 100,
-      "initial": 0,
+      "initial": 100,
       "regenPerSec": 5.0
     },
     "constellations": [
@@ -1076,9 +1082,12 @@
     "weaponResource": {
       "mode": "dual_clock_state",
       "name": "怒意",
-      "max": 60,
-      "initial": 60,
-      "regenPerSec": 1.0
+      "max": 120,
+      "initial": 120,
+      "regenPerSec": 1.0,
+      "secondaryName": "电能",
+      "secondaryMax": 60,
+      "secondaryInitial": 0
     },
     "constellations": [
       {
@@ -1249,7 +1258,7 @@
     "banner": "standard",
     "weaponResource": {
       "mode": "fast_clock",
-      "name": "甜度",
+      "name": "糖分",
       "max": 100,
       "initial": 100,
       "regenPerSec": 6.0
