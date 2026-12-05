@@ -56,7 +56,19 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_plaza_gold ON plaza_rotations(gold_cost);
 `)
 
-function insertPlazaRotation(body, id, publishedAt, refreshSeed = false) {
+const rotationColumns = new Set(db.prepare('PRAGMA table_info(plaza_rotations)').all().map((column) => column.name))
+for (const column of ['owner_hash', 'source_plan_id']) {
+  if (!rotationColumns.has(column)) db.exec(`ALTER TABLE plaza_rotations ADD COLUMN ${column} TEXT`)
+}
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_plaza_owner_plan ON plaza_rotations(owner_hash, source_plan_id)
+  WHERE owner_hash IS NOT NULL AND source_plan_id IS NOT NULL`)
+
+function requestOwnerHash(req) {
+  const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization ?? '')?.[1]
+  return token ? crypto.createHash('sha256').update(token).digest('hex') : null
+}
+
+function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHash = null, sourcePlanId = null) {
   const dedupeSource = JSON.stringify({
     enemyId: body.enemyId,
     team: body.team.map((m) => ({
@@ -73,22 +85,26 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false) {
     steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null]),
   })
   const dedupeHash = crypto.createHash('sha256').update(dedupeSource).digest('hex')
+  const columns = [
+    'title', 'description', 'author_name', 'tags_json', 'enemy_id', 'enemy_name', 'team_json', 'steps_json',
+    'char_ids_json', 'elements_json', 'phase_transition', 'gold_cost', 'max_constellation',
+    'dps', 'total_damage', 'direct_damage', 'resonance_damage', 'stun_window_damage',
+    'total_seconds', 'stun_count', 'resonance_count', 'slot_share_json', 'published_at', 'dedupe_hash',
+  ]
+  if (!ownerHash) columns.pop()
+  if (ownerHash && db.prepare('SELECT id FROM plaza_rotations WHERE dedupe_hash = ? AND id <> ?').get(dedupeHash, id)) {
+    return false
+  }
   const stmt = db.prepare(`
     INSERT INTO plaza_rotations (
       id, title, description, author_name, tags_json, enemy_id, enemy_name,
       team_json, steps_json, char_ids_json, elements_json, phase_transition,
       gold_cost, max_constellation, dps, total_damage, direct_damage,
       resonance_damage, stun_window_damage, total_seconds, stun_count,
-      resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
-    ${refreshSeed ? `ON CONFLICT(id) DO UPDATE SET
-      title = excluded.title, description = excluded.description,
-      team_json = excluded.team_json, steps_json = excluded.steps_json,
-      gold_cost = excluded.gold_cost, max_constellation = excluded.max_constellation,
-      dps = excluded.dps, total_damage = excluded.total_damage, direct_damage = excluded.direct_damage,
-      resonance_damage = excluded.resonance_damage, stun_window_damage = excluded.stun_window_damage,
-      total_seconds = excluded.total_seconds, stun_count = excluded.stun_count,
-      resonance_count = excluded.resonance_count, slot_share_json = excluded.slot_share_json`
+      resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at, owner_hash, source_plan_id
+    ) VALUES (${Array(24).fill('?').join(', ')}, 0, 0, ?, ?, ?)
+    ${refreshSeed || ownerHash ? `ON CONFLICT(id) DO UPDATE SET
+      ${columns.map((column) => `${column} = excluded.${column}`).join(', ')}`
       : 'ON CONFLICT DO NOTHING'}
   `)
   const { changes } = stmt.run(
@@ -117,6 +133,8 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false) {
     JSON.stringify(body.slotShare || {}),
     dedupeHash,
     publishedAt,
+    ownerHash,
+    sourcePlanId,
   )
   return changes > 0
 }
@@ -124,7 +142,8 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false) {
 const burningVideo = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/burning-video.json', import.meta.url), 'utf8'))
 insertPlazaRotation(burningVideo, burningVideo.id, burningVideo.publishedAt, true)
 
-function rowToDto(row) {
+function rowToDto(row, ownerHash = null) {
+  const isOwner = Boolean(ownerHash && row.owner_hash === ownerHash && row.source_plan_id)
   return {
     id: row.id,
     title: row.title,
@@ -153,6 +172,8 @@ function rowToDto(row) {
     importCount: row.import_count,
     publishedAt: row.published_at,
     isCuratedSeed: row.id.startsWith('seed_'),
+    isOwner,
+    ...(isOwner ? { sourcePlanId: row.source_plan_id } : {}),
   }
 }
 
@@ -160,9 +181,10 @@ function sendJson(res, status, payload) {
   const body = JSON.stringify(payload)
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   })
   res.end(body)
 }
@@ -194,8 +216,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     })
     res.end()
     return
@@ -211,10 +233,16 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/api/plaza/rotations') {
+      const ownerHash = requestOwnerHash(req)
       const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
       const reference = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(burningVideo.id)
       if (reference && !rows.some((row) => row.id === reference.id)) rows.push(reference)
-      let items = rows.map(rowToDto)
+      if (ownerHash) {
+        const listedIds = new Set(rows.map((row) => row.id))
+        const owned = db.prepare('SELECT * FROM plaza_rotations WHERE owner_hash = ?').all(ownerHash)
+        rows.push(...owned.filter((row) => !listedIds.has(row.id)))
+      }
+      let items = rows.map((row) => rowToDto(row, ownerHash))
 
       const charIdsParam = (url.searchParams.get('charIds') || '').split(',').map((s) => s.trim()).filter(Boolean)
       const enemyId = (url.searchParams.get('enemyId') || '').trim()
@@ -260,18 +288,27 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && pathname === '/api/plaza/rotations') {
+      const ownerHash = requestOwnerHash(req)
+      if (!ownerHash) return sendJson(res, 401, { error: '请刷新页面后重新上传。' })
       const body = await readJsonBody(req)
+      if (!body || typeof body !== 'object') return sendJson(res, 400, { error: '排轴内容无效。' })
+      const sourcePlanId = body.sourcePlanId
+      if (typeof sourcePlanId !== 'string' || !/^plan_[a-zA-Z0-9_-]{1,100}$/.test(sourcePlanId)) {
+        return sendJson(res, 400, { error: '缺少本地原轴，请先保存。' })
+      }
       const title = String(body.title || '').trim().slice(0, 60)
       if (!title) return sendJson(res, 400, { error: '请填写轴标题' })
       if (!Array.isArray(body.team) || !Array.isArray(body.steps) || body.steps.length === 0) {
         return sendJson(res, 400, { error: '队伍与动作轴不能为空' })
       }
-      const id = `plaza_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`
-      if (!insertPlazaRotation(body, id, new Date().toISOString())) {
+      const existing = db.prepare('SELECT id FROM plaza_rotations WHERE owner_hash = ? AND source_plan_id = ?')
+        .get(ownerHash, sourcePlanId)
+      const id = existing?.id ?? `plaza_${crypto.randomUUID()}`
+      if (!insertPlazaRotation(body, id, new Date().toISOString(), false, ownerHash, sourcePlanId)) {
         return sendJson(res, 409, { error: '广场中已存在相同配装与动作轴的公开快照，请修改后再发布。' })
       }
       const created = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)
-      return sendJson(res, 201, { item: rowToDto(created) })
+      return sendJson(res, existing ? 200 : 201, { item: rowToDto(created, ownerHash) })
     }
 
     const likeMatch = pathname.match(/^\/api\/plaza\/rotations\/([^/]+)\/like$/)
@@ -292,10 +329,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { item: rowToDto(row) })
     }
 
-    const delMatch = pathname.match(/^\/api\/plaza\/rotations\/([^/]+)$/)
-    if (req.method === 'DELETE' && delMatch) {
+    const delMatch = pathname.match(/^\/api\/plaza\/rotations\/([^/]+)\/unpublish$/)
+    if (req.method === 'POST' && delMatch) {
+      const ownerHash = requestOwnerHash(req)
+      if (!ownerHash) return sendJson(res, 401, { error: '请在发布时使用的浏览器下架。' })
       const id = decodeURIComponent(delMatch[1])
-      db.prepare('DELETE FROM plaza_rotations WHERE id = ?').run(id)
+      const row = db.prepare('SELECT owner_hash FROM plaza_rotations WHERE id = ?').get(id)
+      if (row && row.owner_hash !== ownerHash) return sendJson(res, 403, { error: '只能下架自己上传的排轴。' })
+      db.prepare('DELETE FROM plaza_rotations WHERE id = ? AND owner_hash = ?').run(id, ownerHash)
       return sendJson(res, 200, { ok: true })
     }
 

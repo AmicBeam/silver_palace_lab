@@ -31,6 +31,8 @@ const activeSource = ref<typeof sources[number]['value']>('all')
 const publicRotations = ref<PlazaRotationItem[]>([])
 const localPublications = ref<PlazaRotationItem[]>([])
 const loading = ref(false)
+const managing = ref(false)
+const actionStatus = ref('')
 const likedIds = ref<Set<string>>(getLikedPlazaIds())
 const selected = ref<RotationCard | null>(null)
 const detailDialog = ref<HTMLDialogElement | null>(null)
@@ -73,7 +75,12 @@ const localPlans = computed(() => store.savedPlans.value.map((plan) => {
   }, 'local', plan)
 }))
 
-const localCards = computed(() => [...localPlans.value, ...localPublications.value.map((item) => toCard(item, 'local'))])
+const localCards = computed(() => {
+  const planIds = new Set(localPlans.value.map((item) => item.id))
+  return [...localPlans.value, ...localPublications.value
+    .filter((item) => !item.sourcePlanId || !planIds.has(item.sourcePlanId))
+    .map((item) => toCard(item, 'local'))]
+})
 const publicCards = computed(() => publicRotations.value.map((item) => toCard(item, 'plaza')))
 const sourceCards = computed(() => {
   if (activeSource.value === 'local') return localCards.value
@@ -102,13 +109,20 @@ const detailPresentation = computed(() => {
   return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps) }
 })
 
+let plazaRequest = 0
+
 async function loadPlaza() {
+  const request = ++plazaRequest
   loading.value = true
-  localPublications.value = getLocalPlazaRotations()
   try {
-    publicRotations.value = (await fetchPlazaRotations()).items
+    const result = await fetchPlazaRotations()
+    if (request !== plazaRequest) return
+    const local = getLocalPlazaRotations()
+    localPublications.value = local
+    publicRotations.value = result.items
+    store.rememberPlazaPublications([...result.items, ...local], result.backendMode === 'sqlite')
   } finally {
-    loading.value = false
+    if (request === plazaRequest) loading.value = false
   }
 }
 
@@ -144,6 +158,41 @@ function openOnTimeline(item: RotationCard) {
   else void store.importPlazaRotation(item, 'timeline')
 }
 
+async function removeLocalAxis(item: RotationCard) {
+  const linked = store.getPlanPublication(item.id)
+  const message = `删除本地排轴「${item.title}」？${linked ? '公开快照仍可在广场下架。' : ''}`
+  if (managing.value || !window.confirm(message)) return
+  managing.value = true
+  actionStatus.value = ''
+  try {
+    if (item.plan) await store.deleteSavedPlan(item.plan.id)
+    else await store.unpublishRotation(item.id)
+    detailDialog.value?.close()
+    actionStatus.value = '已删除本地排轴'
+  } catch (error) {
+    actionStatus.value = error instanceof Error ? error.message : '删除失败'
+  } finally {
+    managing.value = false
+  }
+}
+
+async function unpublish(item: PlazaRotationItem) {
+  if (managing.value || !window.confirm(`下架「${item.title}」？本地原轴会保留。`)) return
+  managing.value = true
+  actionStatus.value = ''
+  try {
+    await store.unpublishRotation(item.id)
+    localPublications.value = localPublications.value.filter((entry) => entry.id !== item.id)
+    publicRotations.value = publicRotations.value.filter((entry) => entry.id !== item.id)
+    if (selected.value?.id === item.id) detailDialog.value?.close()
+    actionStatus.value = '已下架'
+  } catch (error) {
+    actionStatus.value = error instanceof Error ? error.message : '下架失败'
+  } finally {
+    managing.value = false
+  }
+}
+
 async function handleLike(item: RotationCard) {
   if (likedIds.value.has(item.id)) return
   const count = await likePlazaRotation(item.id)
@@ -170,9 +219,6 @@ onMounted(loadPlaza)
             @click="activeSource = source.value"
           >{{ source.label }}</button>
         </div>
-        <button type="button" class="btn btn-sm btn-primary pz-publish" @click="store.publishModalOpen.value = true">
-          发布当前排轴
-        </button>
       </div>
 
       <div class="filter-block">
@@ -253,7 +299,7 @@ onMounted(loadPlaza)
         </label>
       </div>
       <div class="plaza-filter-footer">
-        <span class="muted" aria-live="polite">{{ items.length }} 条排轴</span>
+        <span class="muted" aria-live="polite">{{ actionStatus || `${items.length} 条排轴` }}</span>
         <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
       </div>
     </section>
@@ -368,6 +414,30 @@ onMounted(loadPlaza)
             <span v-if="item.source === 'plaza'">导入 {{ item.importCount }} 次</span>
           </div>
           <div class="pz-actions">
+            <template v-if="item.source === 'local'">
+              <button
+                v-if="item.plan"
+                type="button"
+                class="btn btn-sm"
+                :disabled="managing || !item.steps.length"
+                @click="store.openSavedPlanPublish(item.plan)"
+              >{{ store.getPlanPublication(item.id) ? '更新' : '上传' }}</button>
+              <button
+                v-if="store.getPlanPublication(item.id)"
+                type="button"
+                class="btn btn-sm btn-danger"
+                :disabled="managing"
+                @click="unpublish(store.getPlanPublication(item.id)!)"
+              >下架</button>
+              <button type="button" class="btn btn-sm btn-danger" :disabled="managing" @click="removeLocalAxis(item)">删除</button>
+            </template>
+            <button
+              v-else-if="item.isOwner"
+              type="button"
+              class="btn btn-sm btn-danger"
+              :disabled="managing"
+              @click="unpublish(item)"
+            >下架</button>
             <button
               v-if="item.source === 'plaza'"
               type="button"
@@ -410,6 +480,10 @@ onMounted(loadPlaza)
           :action-count="selected.steps.length"
         />
         <footer class="detail-footer">
+          <button v-if="selected.source === 'local'" type="button" class="btn btn-sm btn-danger"
+            :disabled="managing" @click="removeLocalAxis(selected)">删除</button>
+          <button v-else-if="selected.isOwner" type="button" class="btn btn-sm btn-danger"
+            :disabled="managing" @click="unpublish(selected)">下架</button>
           <button type="button" class="btn btn-primary" @click="openOnTimeline(selected)">
             {{ selected.source === 'local' ? '打开时间轴' : '导入排轴' }}
           </button>
@@ -463,9 +537,6 @@ onMounted(loadPlaza)
 .plaza-sources button[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent);
-}
-.pz-publish {
-  justify-self: end;
 }
 .plaza-ranges {
   display: grid;
@@ -815,14 +886,15 @@ onMounted(loadPlaza)
 .detail-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 12px;
 }
 @media (max-width: 600px) {
   .plaza-heading {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
   }
   .plaza-sources {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-area: 2 / 1 / 3 / 2;
     justify-self: center;
   }
   .detail-stats {

@@ -38,6 +38,8 @@ export interface PlazaRotationItem {
   importCount: number
   publishedAt: string
   isCuratedSeed?: boolean
+  isOwner?: boolean
+  sourcePlanId?: string
 }
 
 export interface PublishPlazaPayload {
@@ -79,6 +81,23 @@ export interface PlazaQueryFilter {
 
 const LOCAL_PLAZA_KEY = 'sp-lab-plaza-local-v1'
 const LOCAL_LIKED_KEY = 'sp-lab-plaza-liked-v1'
+const OWNER_KEY = 'sp-lab-plaza-owner-v1'
+
+function ownerHeaders(create = false): Record<string, string> {
+  try {
+    let token = localStorage.getItem(OWNER_KEY) ?? ''
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      if (!create) return {}
+      const bytes = crypto.getRandomValues(new Uint8Array(32))
+      token = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+      localStorage.setItem(OWNER_KEY, token)
+    }
+    return { Authorization: `Bearer ${token}` }
+  } catch {
+    if (create) throw new Error('浏览器无法保存发布凭据。')
+    return {}
+  }
+}
 const burningVideo: PlazaRotationItem = {
   ...burningVideoSeed,
   elements: burningVideoSeed.elements as ElementType[],
@@ -320,6 +339,7 @@ export async function fetchPlazaRotations(
 
   try {
     const resp = await fetch(`/api/plaza/rotations?${qs.toString()}`, {
+      headers: ownerHeaders(),
       signal: AbortSignal.timeout(2500),
     })
     if (resp.ok) {
@@ -334,59 +354,70 @@ export async function fetchPlazaRotations(
 }
 
 export function getLocalPlazaRotations(): PlazaRotationItem[] {
-  return loadLocalItems().filter((item) => !item.isCuratedSeed)
+  return loadLocalItems().filter((item) => !item.isCuratedSeed).map((item) => ({ ...item, isOwner: true }))
+}
+
+function localRotationSignature(payload: PublishPlazaPayload) {
+  return JSON.stringify({
+    enemyId: payload.enemyId,
+    team: payload.team.map((m) => [m.characterId, m.level, m.motiveId, m.motiveRefinement, m.suitId, m.revelationId,
+      m.constellation, m.gearIds ? [...m.gearIds].sort() : null, m.revelationAffixId ?? null]),
+    steps: payload.steps.map((step) => [step.slot, step.actionId, step.startTick, step.durationTicksOverride ?? null]),
+  })
 }
 
 export async function publishToPlaza(
   payload: PublishPlazaPayload,
+  sourcePlanId: string,
 ): Promise<{ item: PlazaRotationItem; backendMode: 'sqlite' | 'local' }> {
-  try {
+  const local = loadLocalItems()
+  const current = local.find((item) => !item.isCuratedSeed && item.sourcePlanId === sourcePlanId)
+  if (!current) {
+    const auth = ownerHeaders(true)
     const resp = await fetch('/api/plaza/rotations', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(3500),
-    })
-    if (resp.status === 409) {
-      const err = await resp.json().catch(() => ({}))
-      throw new Error(err.error || '广场中已存在相同配装与动作轴的快照')
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ ...payload, sourcePlanId }),
+      signal: AbortSignal.timeout(7000),
+    }).catch(() => { throw new Error('未能确认上传结果。本地原轴已保存，可重试上传。') })
+    const data = await resp.json().catch(() => null)
+    if (resp.ok && data?.item?.isOwner) return { item: data.item, backendMode: 'sqlite' }
+    // A static host may return an HTML 404/405. An ambiguous request must never fork the public snapshot.
+    if (data || ![404, 405].includes(resp.status)) {
+      throw new Error(data?.error || '未能确认上传结果。本地原轴已保存，可重试上传。')
     }
-    if (resp.ok) {
-      const data = await resp.json()
-      return { item: data.item, backendMode: 'sqlite' }
-    }
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('已存在')) throw err
-    // Fallback to local Plaza persistence
   }
 
-  const local = loadLocalItems()
-  const sig = JSON.stringify({
-    enemyId: payload.enemyId,
-    team: payload.team.map((m) => [m.characterId, m.motiveId, m.suitId, m.revelationId, m.constellation, ...(m.gearIds ? [[...m.gearIds].sort()] : []), ...(m.revelationAffixId ? [{ affix: m.revelationAffixId }] : [])]),
-    steps: payload.steps.map((s) => [s.slot, s.actionId, s.startTick]),
-  })
-  const dup = local.find(
-    (it) =>
-      JSON.stringify({
-        enemyId: it.enemyId,
-        team: it.team.map((m) => [m.characterId, m.motiveId, m.suitId, m.revelationId, m.constellation, ...(m.gearIds ? [[...m.gearIds].sort()] : []), ...(m.revelationAffixId ? [{ affix: m.revelationAffixId }] : [])]),
-        steps: it.steps.map((s) => [s.slot, s.actionId, s.startTick]),
-      }) === sig,
-  )
-  if (dup) {
+  const signature = localRotationSignature(payload)
+  if (local.some((item) => item.id !== current?.id && localRotationSignature(item) === signature)) {
     throw new Error('广场中已存在相同配装与动作轴的快照，请调整后再发布。')
   }
-
-  const created: PlazaRotationItem = {
+  const item: PlazaRotationItem = {
     ...payload,
-    id: `plaza_local_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-    likeCount: 0,
-    importCount: 0,
+    id: current?.id ?? `plaza_local_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    isOwner: true,
+    sourcePlanId,
+    likeCount: current?.likeCount ?? 0,
+    importCount: current?.importCount ?? 0,
     publishedAt: new Date().toISOString(),
   }
-  saveLocalItems([created, ...local])
-  return { item: created, backendMode: 'local' }
+  localStorage.setItem(LOCAL_PLAZA_KEY, JSON.stringify([item, ...local.filter((entry) => entry.id !== item.id)]))
+  return { item, backendMode: 'local' }
+}
+
+export async function unpublishPlazaRotation(id: string): Promise<void> {
+  const local = loadLocalItems()
+  if (local.some((item) => item.id === id && !item.isCuratedSeed)) {
+    localStorage.setItem(LOCAL_PLAZA_KEY, JSON.stringify(local.filter((item) => item.id !== id)))
+    return
+  }
+  const resp = await fetch(`/api/plaza/rotations/${encodeURIComponent(id)}/unpublish`, {
+    method: 'POST',
+    headers: ownerHeaders(),
+    signal: AbortSignal.timeout(7000),
+  }).catch(() => { throw new Error('未能确认下架结果，可刷新后重试。') })
+  const data = await resp.json().catch(() => null)
+  if (!resp.ok || !data?.ok) throw new Error(data?.error || '下架失败，请稍后重试。')
 }
 
 export async function likePlazaRotation(id: string): Promise<number | null> {

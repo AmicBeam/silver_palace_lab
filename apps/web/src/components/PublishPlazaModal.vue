@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CHARACTER_MAP, computeTeamInvestmentCost } from '@sp-lab/engine'
+import { CHARACTER_MAP, ENEMY_MAP, computeTeamInvestmentCost, getDefaultEnemy, simulateTimeline } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
@@ -12,30 +12,31 @@ const selectedTags = ref<string[]>([])
 const submitting = ref(false)
 const errorMsg = ref('')
 const successMsg = ref('')
+const updating = ref(false)
 
 const PRESET_TAGS = ['三色相变', '低金推荐', '破韧爆发', '奇袭速切', '谐振振幅', '长轴稳定', '高配冲榜']
 
-const invCost = computed(() => computeTeamInvestmentCost(store.team.value))
+const target = store.publishTarget
+const plan = computed(() => target.value?.plan)
+const enemy = computed(() => (plan.value ? ENEMY_MAP.get(plan.value.enemyId) : null) ?? getDefaultEnemy())
+const preview = computed(() => {
+  const current = plan.value
+  return current && simulateTimeline(current.team, current.steps, enemy.value, store.formulaConfig.value, current.endTick)
+})
+const invCost = computed(() => computeTeamInvestmentCost(plan.value?.team ?? []))
 
 watch(
-  () => store.publishModalOpen.value,
-  (isOpen) => {
-    if (!isOpen) return
+  target,
+  (draft) => {
+    if (!draft) return
     errorMsg.value = ''
     successMsg.value = ''
-    title.value = store.planTitle.value
-    description.value = store.planNote.value
-    if (!title.value.trim()) {
-      const names = store.team.value
-        .map((m) => (m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : null))
-        .filter(Boolean)
-        .slice(0, 2)
-        .join('')
-      title.value = `【${store.enemy.value.category}】${names} 4人排轴`
-    }
-    if (store.timelineResult.value.phaseTransitionActive && !selectedTags.value.includes('三色相变')) {
-      selectedTags.value = ['三色相变']
-    }
+    const published = store.getPlanPublication(draft.plan.id)
+    updating.value = Boolean(published)
+    title.value = draft.plan.title
+    description.value = draft.plan.note
+    authorName.value = published?.authorName ?? '匿名侦探'
+    selectedTags.value = [...(published?.tags ?? (preview.value?.phaseTransitionActive ? ['三色相变'] : []))]
   },
 )
 
@@ -48,13 +49,14 @@ function toggleTag(t: string) {
 }
 
 async function handlePublish() {
+  if (!target.value || submitting.value || successMsg.value) return
   errorMsg.value = ''
   successMsg.value = ''
   if (!title.value.trim()) {
     errorMsg.value = '请填写轴标题'
     return
   }
-  if (!store.steps.value.length) {
+  if (!target.value.plan.steps.length) {
     errorMsg.value = '当前时间轴为空，请先编排或生成动作轴'
     return
   }
@@ -71,11 +73,14 @@ async function handlePublish() {
     store.planNote.value = metadata.description
     successMsg.value =
       backendMode === 'sqlite'
-        ? '已上传到轴广场'
-        : '已保存，可在轴广场的「本地」查看'
+        ? updating.value ? '已更新广场快照' : '已上传到轴广场'
+        : '已保存到本地广场'
+    const complete = target.value
     setTimeout(() => {
-      store.publishModalOpen.value = false
-      store.activePage.value = 'plaza'
+      if (target.value === complete) {
+        store.closePublishDialog()
+        store.activePage.value = 'plaza'
+      }
     }, 900)
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : String(err)
@@ -83,25 +88,29 @@ async function handlePublish() {
     submitting.value = false
   }
 }
+
+function closePublish() {
+  if (!submitting.value) store.closePublishDialog()
+}
 </script>
 
 <template>
   <div
-    v-if="store.publishModalOpen.value"
+    v-if="plan && preview"
     class="modal-backdrop"
-    @click.self="store.publishModalOpen.value = false"
+    @click.self="closePublish"
   >
     <div class="modal-panel publish-panel">
       <div class="card-title">
-        <span>🌐 发布当前排轴至轴广场</span>
-        <button type="button" class="btn btn-sm" @click="store.publishModalOpen.value = false">关闭</button>
+        <span>{{ updating ? '更新广场快照' : '上传至轴广场' }}</span>
+        <button type="button" class="btn btn-sm" :disabled="submitting" @click="closePublish">关闭</button>
       </div>
 
       <!-- Immutable Snapshot Summary -->
       <div class="pub-summary">
         <div class="pub-team-row">
           <div
-            v-for="m in store.team.value.filter((x) => x.characterId)"
+            v-for="m in plan.team.filter((x) => x.characterId)"
             :key="m.slot"
             class="pub-char-pill"
           >
@@ -111,11 +120,11 @@ async function handlePublish() {
           </div>
         </div>
         <div class="pub-metrics">
-          <span>期望 DPS <strong style="color: var(--accent)">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
-          <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
-          <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
+          <span>期望 DPS <strong style="color: var(--accent)">{{ preview.dps.toLocaleString() }}</strong></span>
+          <span>总伤 <strong>{{ preview.totalDamage.toLocaleString() }}</strong></span>
+          <span>轴长 <strong>{{ preview.totalSeconds }}s</strong></span>
           <span>成本 <strong>{{ invCost.goldCost }} 金</strong>（最高本性 {{ invCost.maxConstellation }} 阶）</span>
-          <span>目标 <strong>{{ store.enemy.value.name }}</strong></span>
+          <span>目标 <strong>{{ enemy.name }}</strong></span>
         </div>
       </div>
 
@@ -161,14 +170,14 @@ async function handlePublish() {
         <div v-if="successMsg" class="pub-msg pub-ok">{{ successMsg }}</div>
 
         <div class="pub-actions">
-          <span class="muted" style="font-size: 11px">发布时自动保存当前队伍、动机、演绎、启示与时间轴快照并去重校验。</span>
+          <span class="muted" style="font-size: 11px">广场使用本地原轴的公开快照。后续保存可以通过「更新」同步。</span>
           <button
             type="button"
             class="btn btn-primary"
-            :disabled="submitting"
+            :disabled="submitting || !!successMsg"
             @click="handlePublish"
           >
-            {{ submitting ? '发布中...' : '确认发布至轴广场' }}
+            {{ submitting ? '正在提交…' : updating ? '确认更新' : '确认发布至轴广场' }}
           </button>
         </div>
       </div>

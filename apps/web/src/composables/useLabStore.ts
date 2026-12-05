@@ -26,7 +26,6 @@ import {
 } from '@sp-lab/engine'
 import type {
   CharacterLoadoutRankingResult,
-  ElementType,
   FormulaConfig,
   OptimizerRequest,
   OptimizerResult,
@@ -40,6 +39,7 @@ import { storage, type SavedRotationPlan } from '../storage/storageAdapter'
 import {
   publishToPlaza,
   recordPlazaImport,
+  unpublishPlazaRotation,
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 
@@ -92,7 +92,16 @@ const detectiveGender = ref<'female' | 'male'>(
 )
 const settingsOpen = ref(false)
 const strategyModalOpen = ref(false)
-const publishModalOpen = ref(false)
+interface PublishTarget {
+  plan: SavedRotationPlan
+  fromWorkspace: boolean
+}
+
+const publishTarget = ref<PublishTarget | null>(null)
+const publishModalOpen = computed(() => publishTarget.value !== null)
+const activePlanId = ref<string | null>(null)
+let workspaceVersion = 0
+const ownedPublications = ref<PlazaRotationItem[]>([])
 const planTitle = ref('')
 const planNote = ref('')
 const plazaRefreshVersion = ref(0)
@@ -440,33 +449,67 @@ export function useLabStore() {
     )
   }
 
+  function getPlanPublication(planId: string | null) {
+    return planId ? ownedPublications.value.find((item) => item.sourcePlanId === planId) : undefined
+  }
+
+  function rememberPlazaPublications(items: PlazaRotationItem[], sharedLoaded: boolean) {
+    const owned = items.filter((item) => item.isOwner)
+    if (!sharedLoaded) {
+      const known = new Set(owned.map((item) => item.id))
+      owned.push(...ownedPublications.value.filter((item) => !item.id.startsWith('plaza_local_') && !known.has(item.id)))
+    }
+    ownedPublications.value = owned
+  }
+
+  function openSavedPlanPublish(plan: SavedRotationPlan) {
+    if (plan.steps.length) publishTarget.value = { plan, fromWorkspace: false }
+  }
+
+  function openWorkspacePublish() {
+    if (steps.value.length) publishTarget.value = { plan: snapshotWorkspace(planTitle.value, planNote.value), fromWorkspace: true }
+  }
+
+  function closePublishDialog() {
+    publishTarget.value = null
+  }
+
   async function publishCurrentToPlaza(meta: {
     title: string
     description: string
     authorName: string
     tags: string[]
   }): Promise<{ item: PlazaRotationItem; backendMode: 'sqlite' | 'local' }> {
-    const res = timelineResult.value
-    const inv = computeTeamInvestmentCost(team.value)
-    const charIds = team.value.map((m) => m.characterId).filter((id): id is string => Boolean(id))
-    const elements = Array.from(
-      new Set(
-        charIds
-          .map((id) => CHARACTER_MAP.get(id)?.element)
-          .filter((e): e is ElementType => Boolean(e)),
-      ),
-    )
+    const target = publishTarget.value
+    if (!target) throw new Error('请选择要上传的本地排轴。')
+    const plan = { ...target.plan, title: meta.title, note: meta.description }
+    const enemy = ENEMY_MAP.get(plan.enemyId) ?? getDefaultEnemy()
+    const res = simulateTimeline(plan.team, plan.steps, enemy, formulaConfig.value, plan.endTick)
+    plan.dps = res.dps
+    plan.totalDamage = res.totalDamage
+    plan.updatedAt = new Date().toISOString()
+    await storage.savePlan(plan)
+    savedPlans.value = await storage.loadPlans()
+    if (target.fromWorkspace && publishTarget.value === target) {
+      activePlanId.value = plan.id
+      planTitle.value = plan.title
+      planNote.value = plan.note
+    } else if (activePlanId.value === plan.id) {
+      if (planTitle.value === target.plan.title) planTitle.value = plan.title
+      if (planNote.value === target.plan.note) planNote.value = plan.note
+    }
+    target.plan = plan
+
+    const inv = computeTeamInvestmentCost(plan.team)
+    const charIds = plan.team.flatMap((member) => member.characterId ?? [])
     const out = await publishToPlaza({
-      title: meta.title,
-      description: meta.description,
-      authorName: meta.authorName || '匿名侦探',
-      tags: meta.tags,
-      enemyId: enemyId.value,
-      enemyName: enemy.value.name,
-      team: JSON.parse(JSON.stringify(team.value)),
-      steps: JSON.parse(JSON.stringify(steps.value)),
+      ...meta,
+      enemyId: enemy.id,
+      enemyName: enemy.name,
+      team: plan.team,
+      steps: plan.steps,
       charIds,
-      elements,
+      elements: res.distinctElements,
       phaseTransition: res.phaseTransitionActive,
       goldCost: inv.goldCost,
       maxConstellation: inv.maxConstellation,
@@ -479,14 +522,23 @@ export function useLabStore() {
       stunCount: res.stunCount,
       resonanceCount: res.resonanceCount,
       slotShare: { ...res.slotShare },
-    })
+    }, plan.id)
+    ownedPublications.value = [out.item, ...ownedPublications.value.filter((item) => item.id !== out.item.id)]
     plazaRefreshVersion.value += 1
     return out
+  }
+
+  async function unpublishRotation(id: string) {
+    await unpublishPlazaRotation(id)
+    ownedPublications.value = ownedPublications.value.filter((item) => item.id !== id)
+    plazaRefreshVersion.value += 1
   }
 
   async function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline') {
     const wantDet = activeDetectiveId.value
     const otherDet = hiddenDetectiveId.value
+    workspaceVersion += 1
+    activePlanId.value = null
     planTitle.value = item.title
     planNote.value = item.description
     enemyId.value = item.enemyId
@@ -578,6 +630,8 @@ export function useLabStore() {
   function loadCandidateIntoWorkspace(candidateIndex: number, goTo: 'build' | 'timeline' = 'timeline') {
     const cand = optimizerResult.value?.candidates[candidateIndex]
     if (!cand) return
+    workspaceVersion += 1
+    activePlanId.value = null
     team.value = JSON.parse(JSON.stringify(cand.team))
     pushUndo()
     steps.value = JSON.parse(JSON.stringify(cand.steps))
@@ -594,11 +648,15 @@ export function useLabStore() {
     await storage.saveBox(box)
   }
 
-  async function saveCurrentPlan(title: string, note = '') {
-    const plan: SavedRotationPlan = {
-      id: `plan_${Date.now()}`,
+  function snapshotWorkspace(title: string, note: string, asCopy = false): SavedRotationPlan {
+    const newId = () => {
+      const suffix = crypto.getRandomValues(new Uint32Array(2)).join('-')
+      return `plan_${Date.now()}_${suffix}`
+    }
+    return {
+      id: (!asCopy && activePlanId.value) || newId(),
       title: title.trim() || '未命名排轴方案',
-      note,
+      note: note.trim(),
       enemyId: enemyId.value,
       team: JSON.parse(JSON.stringify(team.value)),
       steps: JSON.parse(JSON.stringify(steps.value)),
@@ -607,15 +665,23 @@ export function useLabStore() {
       totalDamage: timelineResult.value.totalDamage,
       updatedAt: new Date().toISOString(),
     }
+  }
+
+  async function saveCurrentPlan(title: string, note = '', asCopy = false) {
+    const version = workspaceVersion
+    const plan = snapshotWorkspace(title, note, asCopy)
     await storage.savePlan(plan)
     savedPlans.value = await storage.loadPlans()
-    if (planTitle.value === title && planNote.value.trim() === note) {
-      planTitle.value = plan.title
-      planNote.value = plan.note
+    if (workspaceVersion === version) {
+      activePlanId.value = plan.id
+      if (planTitle.value === title) planTitle.value = plan.title
+      if (planNote.value.trim() === note.trim()) planNote.value = plan.note
     }
   }
 
   function loadSavedPlan(plan: SavedRotationPlan) {
+    workspaceVersion += 1
+    activePlanId.value = plan.id
     planTitle.value = plan.title
     planNote.value = plan.note
     enemyId.value = plan.enemyId
@@ -629,6 +695,10 @@ export function useLabStore() {
 
   async function deleteSavedPlan(id: string) {
     await storage.deletePlan(id)
+    if (activePlanId.value === id) {
+      activePlanId.value = null
+      workspaceVersion += 1
+    }
     savedPlans.value = await storage.loadPlans()
   }
 
@@ -685,6 +755,14 @@ export function useLabStore() {
     settingsOpen,
     strategyModalOpen,
     publishModalOpen,
+    publishTarget,
+    activePlanId,
+    getPlanPublication,
+    rememberPlazaPublications,
+    openSavedPlanPublish,
+    openWorkspacePublish,
+    closePublishDialog,
+    unpublishRotation,
     planTitle,
     planNote,
     plazaRefreshVersion,

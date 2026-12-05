@@ -9,12 +9,12 @@ let dismissTimer: ReturnType<typeof setTimeout> | undefined
 
 onUnmounted(() => clearTimeout(dismissTimer))
 
-async function savePlan() {
+async function savePlan(asCopy = false) {
   saving.value = true
   clearTimeout(dismissTimer)
   status.value = ''
   try {
-    await store.saveCurrentPlan(store.planTitle.value, store.planNote.value.trim())
+    await store.saveCurrentPlan(store.planTitle.value, store.planNote.value, asCopy)
     status.value = '已保存到本地'
   } catch (error) {
     status.value = error instanceof Error ? error.message : '保存失败'
@@ -29,9 +29,12 @@ async function savePlan() {
   <section class="card workspace-plan-bar" aria-label="排轴保存与上传">
     <input v-model="store.planTitle.value" type="text" class="field-input" maxlength="60" aria-label="方案标题" placeholder="方案标题" />
     <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
-    <button type="button" class="btn btn-sm" :disabled="saving" @click="savePlan">保存到本地</button>
-    <button type="button" class="btn btn-sm btn-primary" :disabled="saving || !store.steps.value.length" @click="store.publishModalOpen.value = true">
-      上传到广场
+    <div class="save-actions">
+      <button type="button" class="btn btn-sm" :disabled="saving" @click="savePlan()">保存到本地</button>
+      <button v-if="store.activePlanId.value" type="button" class="btn btn-sm" :disabled="saving" @click="savePlan(true)">另存</button>
+    </div>
+    <button type="button" class="btn btn-sm btn-primary" :disabled="saving || !store.steps.value.length" @click="store.openWorkspacePublish">
+      {{ store.getPlanPublication(store.activePlanId.value) ? '更新到广场' : '上传到广场' }}
     </button>
     <span class="save-status" :class="{ visible: status }" role="status">{{ status }}</span>
   </section>
@@ -48,6 +51,11 @@ async function savePlan() {
 }
 .workspace-plan-bar input {
   min-width: 0;
+}
+.save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .save-status {
   position: absolute;
