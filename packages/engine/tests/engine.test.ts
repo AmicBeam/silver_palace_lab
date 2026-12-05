@@ -8,6 +8,7 @@ import {
   calculateHitDamage,
   calculateResonanceBurst,
   computeDefenseRatio,
+  computeTeamInvestmentCost,
   computeTeamStats,
   createDefaultFormulaConfig,
   createDefaultTeam,
@@ -18,6 +19,7 @@ import {
   getDefaultEnemy,
   getHudStateAtTick,
   optimizeFromPlayerBox,
+  rankLoadoutForSlot,
   simulateTimeline,
   trunc4,
 } from '../src/index'
@@ -345,4 +347,29 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       expect(computed.stats.critRate).toBeLessThanOrEqual(1.0)
     }
   })
+
+  it('ranks single-character motives, suits, revelations and substats accurately', () => {
+    const team = createDefaultTeam()
+    const enemy = getDefaultEnemy()
+    const config = createDefaultFormulaConfig()
+    const bestStrat = evaluateTeamStrategies(team, enemy, config, 30)[0]
+    const rank = rankLoadoutForSlot({
+      team,
+      slot: 0,
+      steps: bestStrat.steps,
+      enemy,
+      formulaConfig: config,
+    })
+
+    expect(rank).not.toBeNull()
+    expect(rank!.motives.length).toBeGreaterThanOrEqual(4)
+    expect(rank!.suits.length).toBe(13)
+    expect(rank!.revelations.length).toBe(30)
+    expect(rank!.substats.length).toBe(13)
+    expect(rank!.motives[0].dps).toBeGreaterThanOrEqual(rank!.motives[rank!.motives.length - 1].dps)
+    expect(rank!.bestLoadout.combinedDps).toBeGreaterThan(0)
+
+    const inv = computeTeamInvestmentCost(team)
+    expect(inv.goldCost).toBeGreaterThan(0)
+  }, 15000)
 })

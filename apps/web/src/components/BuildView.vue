@@ -15,10 +15,11 @@ import {
 import type { SubstatAllocation } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import AssetPicker, { type AssetPickerOption } from './AssetPicker.vue'
+import LoadoutRankPanel from './LoadoutRankPanel.vue'
 
 const store = useLabStore()
 const activeSlot = ref(0)
-const showSubstatAnalysis = ref(false)
+const showLoadoutRank = ref(false)
 const compareAddedToast = ref(false)
 
 const currentMember = computed(() => store.team.value[activeSlot.value])
@@ -87,10 +88,6 @@ const revelationPickerOptions = computed<AssetPickerOption[]>(() => [
     meta: r.passiveText,
   })),
 ])
-
-const substatWeights = computed(() =>
-  showSubstatAnalysis.value ? store.computeSlotSubstatWeights(activeSlot.value) : [],
-)
 
 function onCharacterChange(slot: number, nextId: string | null) {
   const member = store.team.value[slot]
@@ -245,40 +242,19 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
           </span>
         </div>
         <div style="display: flex; gap: 6px; align-items: center">
-          <button type="button" class="btn btn-sm" @click="showSubstatAnalysis = !showSubstatAnalysis">
-            {{ showSubstatAnalysis ? '返回配装编辑' : '副词条贡献度分析' }}
+          <button
+            type="button"
+            class="btn btn-sm"
+            :class="{ 'btn-primary': showLoadoutRank }"
+            :disabled="!currentChar"
+            @click="showLoadoutRank = !showLoadoutRank"
+          >
+            {{ showLoadoutRank ? '返回配装编辑' : '🏆 单角色择优与排行（动机/套装/启示/副词条）' }}
           </button>
         </div>
       </div>
 
-      <div v-if="showSubstatAnalysis">
-        <p class="muted" style="margin-top: 0">
-          为当前角色单独追加 3 条同类有效词条并重算全队当前时间轴 DPS，以最高正提升归一为 100%：
-        </p>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>副词条</th>
-              <th>+3 词条 DPS 增量</th>
-              <th>相对贡献</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in substatWeights" :key="row.key">
-              <td><strong>{{ row.label }}</strong></td>
-              <td>+{{ row.dpsGain.toLocaleString() }}</td>
-              <td style="width: 45%">
-                <div style="display: flex; align-items: center; gap: 8px">
-                  <div class="progress-track" style="flex: 1">
-                    <div class="progress-fill" :style="{ width: `${row.normalized}%`, background: 'var(--accent)' }" />
-                  </div>
-                  <span style="min-width: 46px; text-align: right">{{ row.normalized }}%</span>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <LoadoutRankPanel v-if="showLoadoutRank && currentChar" :slot-index="activeSlot" />
 
       <div v-else class="editor-sections">
         <!-- Row 1: Character (Visual Picker), Level, 本性 (0–6 阶) -->

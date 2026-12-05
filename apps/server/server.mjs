@@ -1,0 +1,288 @@
+#!/usr/bin/env node
+/**
+ * Silver Palace Lab — Lightweight Rotation Plaza Backend (Node 22 built-in HTTP + SQLite).
+ * Zero external dependencies. Supports publishing immutable rotation snapshots (NTE-style dedupe),
+ * ZZZ Analytics-style multi-dimensional leaderboard filtering, likes, and import counters.
+ *
+ * Run: node apps/server/server.mjs  (default port 8787, DB at apps/server/data/plaza.db)
+ */
+
+import http from 'node:http'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const DATA_DIR = path.join(__dirname, 'data')
+fs.mkdirSync(DATA_DIR, { recursive: true })
+const DB_PATH = process.env.PLAZA_DB_PATH || path.join(DATA_DIR, 'plaza.db')
+const PORT = Number(process.env.PORT || 8787)
+
+const db = new DatabaseSync(DB_PATH)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS plaza_rotations (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    author_name TEXT NOT NULL DEFAULT '匿名侦探',
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    enemy_id TEXT NOT NULL,
+    enemy_name TEXT NOT NULL,
+    team_json TEXT NOT NULL,
+    steps_json TEXT NOT NULL,
+    char_ids_json TEXT NOT NULL,
+    elements_json TEXT NOT NULL,
+    phase_transition INTEGER NOT NULL DEFAULT 0,
+    gold_cost INTEGER NOT NULL DEFAULT 0,
+    max_constellation INTEGER NOT NULL DEFAULT 0,
+    dps INTEGER NOT NULL,
+    total_damage INTEGER NOT NULL,
+    direct_damage INTEGER NOT NULL,
+    resonance_damage INTEGER NOT NULL,
+    stun_window_damage INTEGER NOT NULL,
+    total_seconds REAL NOT NULL,
+    stun_count INTEGER NOT NULL,
+    resonance_count INTEGER NOT NULL,
+    slot_share_json TEXT NOT NULL,
+    dedupe_hash TEXT UNIQUE NOT NULL,
+    like_count INTEGER NOT NULL DEFAULT 0,
+    import_count INTEGER NOT NULL DEFAULT 0,
+    published_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_plaza_dps ON plaza_rotations(dps DESC);
+  CREATE INDEX IF NOT EXISTS idx_plaza_enemy ON plaza_rotations(enemy_id);
+  CREATE INDEX IF NOT EXISTS idx_plaza_gold ON plaza_rotations(gold_cost);
+`)
+
+function rowToDto(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    authorName: row.author_name,
+    tags: JSON.parse(row.tags_json || '[]'),
+    enemyId: row.enemy_id,
+    enemyName: row.enemy_name,
+    team: JSON.parse(row.team_json),
+    steps: JSON.parse(row.steps_json),
+    charIds: JSON.parse(row.char_ids_json),
+    elements: JSON.parse(row.elements_json),
+    phaseTransition: Boolean(row.phase_transition),
+    goldCost: row.gold_cost,
+    maxConstellation: row.max_constellation,
+    dps: row.dps,
+    totalDamage: row.total_damage,
+    directDamage: row.direct_damage,
+    resonanceDamage: row.resonance_damage,
+    stunWindowDamage: row.stun_window_damage,
+    totalSeconds: row.total_seconds,
+    stunCount: row.stun_count,
+    resonanceCount: row.resonance_count,
+    slotShare: JSON.parse(row.slot_share_json || '{}'),
+    likeCount: row.like_count,
+    importCount: row.import_count,
+    publishedAt: row.published_at,
+  }
+}
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload)
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  })
+  res.end(body)
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = []
+    let total = 0
+    req.on('data', (chunk) => {
+      total += chunk.length
+      if (total > 2 * 1024 * 1024) {
+        reject(new Error('Payload too large'))
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'))
+      } catch {
+        reject(new Error('Invalid JSON body'))
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    })
+    res.end()
+    return
+  }
+
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
+  const pathname = url.pathname
+
+  try {
+    if (req.method === 'GET' && pathname === '/api/health') {
+      const countRow = db.prepare('SELECT COUNT(*) AS c FROM plaza_rotations').get()
+      return sendJson(res, 200, { ok: true, mode: 'sqlite', count: countRow?.c ?? 0 })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/plaza/rotations') {
+      const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
+      let items = rows.map(rowToDto)
+
+      const charIdsParam = (url.searchParams.get('charIds') || '').split(',').map((s) => s.trim()).filter(Boolean)
+      const enemyId = (url.searchParams.get('enemyId') || '').trim()
+      const element = (url.searchParams.get('element') || '').trim()
+      const tag = (url.searchParams.get('tag') || '').trim()
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase()
+      const maxGold = Number(url.searchParams.get('maxGold') || '0')
+      const maxConst = url.searchParams.get('maxConst')
+      const phaseOnly = url.searchParams.get('phaseOnly') === '1'
+      const sort = url.searchParams.get('sort') || 'dps'
+
+      if (charIdsParam.length) {
+        items = items.filter((it) => charIdsParam.every((cid) => it.charIds.includes(cid)))
+      }
+      if (enemyId) items = items.filter((it) => it.enemyId === enemyId)
+      if (element) items = items.filter((it) => it.elements.includes(element))
+      if (tag) items = items.filter((it) => it.tags.includes(tag))
+      if (maxGold > 0) items = items.filter((it) => it.goldCost <= maxGold)
+      if (maxConst !== null && maxConst !== '' && Number.isFinite(Number(maxConst))) {
+        items = items.filter((it) => it.maxConstellation <= Number(maxConst))
+      }
+      if (phaseOnly) items = items.filter((it) => it.phaseTransition)
+      if (q) {
+        items = items.filter(
+          (it) =>
+            it.title.toLowerCase().includes(q) ||
+            it.description.toLowerCase().includes(q) ||
+            it.authorName.toLowerCase().includes(q) ||
+            it.tags.some((t) => t.toLowerCase().includes(q)),
+        )
+      }
+
+      if (sort === 'likes') items.sort((a, b) => b.likeCount - a.likeCount || b.dps - a.dps)
+      else if (sort === 'imports') items.sort((a, b) => b.importCount - a.importCount || b.dps - a.dps)
+      else if (sort === 'newest') items.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+      else items.sort((a, b) => b.dps - a.dps || b.likeCount - a.likeCount)
+
+      return sendJson(res, 200, { items, total: items.length, mode: 'sqlite' })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/plaza/rotations') {
+      const body = await readJsonBody(req)
+      const title = String(body.title || '').trim().slice(0, 60)
+      if (!title) return sendJson(res, 400, { error: '请填写轴标题' })
+      if (!Array.isArray(body.team) || !Array.isArray(body.steps) || body.steps.length === 0) {
+        return sendJson(res, 400, { error: '队伍与动作轴不能为空' })
+      }
+      const dedupeSource = JSON.stringify({
+        enemyId: body.enemyId,
+        team: body.team.map((m) => ({
+          c: m.characterId,
+          lv: m.level,
+          co: m.constellation,
+          mo: m.motiveId,
+          mr: m.motiveRefinement,
+          su: m.suitId,
+          rv: m.revelationId,
+        })),
+        steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null]),
+      })
+      const dedupeHash = crypto.createHash('sha256').update(dedupeSource).digest('hex')
+      const dup = db.prepare('SELECT id FROM plaza_rotations WHERE dedupe_hash = ?').get(dedupeHash)
+      if (dup) {
+        return sendJson(res, 409, { error: '广场中已存在相同配装与动作轴的公开快照，请修改后再发布。' })
+      }
+
+      const id = `plaza_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`
+      const now = new Date().toISOString()
+      const stmt = db.prepare(`
+        INSERT INTO plaza_rotations (
+          id, title, description, author_name, tags_json, enemy_id, enemy_name,
+          team_json, steps_json, char_ids_json, elements_json, phase_transition,
+          gold_cost, max_constellation, dps, total_damage, direct_damage,
+          resonance_damage, stun_window_damage, total_seconds, stun_count,
+          resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+      `)
+      stmt.run(
+        id,
+        title,
+        String(body.description || '').trim().slice(0, 280),
+        String(body.authorName || '匿名侦探').trim().slice(0, 24) || '匿名侦探',
+        JSON.stringify(Array.isArray(body.tags) ? body.tags.slice(0, 6) : []),
+        String(body.enemyId || 'thought_exp_max'),
+        String(body.enemyName || '假想实验'),
+        JSON.stringify(body.team),
+        JSON.stringify(body.steps),
+        JSON.stringify(body.charIds || []),
+        JSON.stringify(body.elements || []),
+        body.phaseTransition ? 1 : 0,
+        Number(body.goldCost || 0),
+        Number(body.maxConstellation || 0),
+        Math.round(Number(body.dps || 0)),
+        Math.round(Number(body.totalDamage || 0)),
+        Math.round(Number(body.directDamage || 0)),
+        Math.round(Number(body.resonanceDamage || 0)),
+        Math.round(Number(body.stunWindowDamage || 0)),
+        Number(body.totalSeconds || 0),
+        Math.round(Number(body.stunCount || 0)),
+        Math.round(Number(body.resonanceCount || 0)),
+        JSON.stringify(body.slotShare || {}),
+        dedupeHash,
+        now,
+      )
+      const created = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)
+      return sendJson(res, 201, { item: rowToDto(created) })
+    }
+
+    const likeMatch = pathname.match(/^\/api\/plaza\/rotations\/([^/]+)\/like$/)
+    if (req.method === 'POST' && likeMatch) {
+      const id = decodeURIComponent(likeMatch[1])
+      db.prepare('UPDATE plaza_rotations SET like_count = like_count + 1 WHERE id = ?').run(id)
+      const row = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)
+      if (!row) return sendJson(res, 404, { error: 'Not found' })
+      return sendJson(res, 200, { item: rowToDto(row) })
+    }
+
+    const importMatch = pathname.match(/^\/api\/plaza\/rotations\/([^/]+)\/import$/)
+    if (req.method === 'POST' && importMatch) {
+      const id = decodeURIComponent(importMatch[1])
+      db.prepare('UPDATE plaza_rotations SET import_count = import_count + 1 WHERE id = ?').run(id)
+      const row = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)
+      if (!row) return sendJson(res, 404, { error: 'Not found' })
+      return sendJson(res, 200, { item: rowToDto(row) })
+    }
+
+    const delMatch = pathname.match(/^\/api\/plaza\/rotations\/([^/]+)$/)
+    if (req.method === 'DELETE' && delMatch) {
+      const id = decodeURIComponent(delMatch[1])
+      db.prepare('DELETE FROM plaza_rotations WHERE id = ?').run(id)
+      return sendJson(res, 200, { ok: true })
+    }
+
+    sendJson(res, 404, { error: 'Not found' })
+  } catch (err) {
+    sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+server.listen(PORT, () => {
+  console.log(`[Silver Palace Plaza Server] SQLite at ${DB_PATH} listening on http://localhost:${PORT}`)
+})

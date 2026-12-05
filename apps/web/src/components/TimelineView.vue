@@ -418,6 +418,13 @@ function handleAddCompare() {
           >
             ⚡ 智能排轴
           </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            @click="store.publishModalOpen.value = true"
+          >
+            🌐 发布至广场
+          </button>
           <button type="button" class="btn btn-sm" @click="handleAddCompare">
             {{ compareToast ? '已加入对比 ✓' : '+ 加入对比' }}
           </button>

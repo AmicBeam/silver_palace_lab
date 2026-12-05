@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "npm --workspace @sp-lab/web run dev",
+    "dev:server": "node apps/server/server.mjs",
     "build": "npm --workspace @sp-lab/engine run build && npm --workspace @sp-lab/web run build",
     "test": "npm --workspace @sp-lab/engine run test",
     "typecheck": "npm --workspace @sp-lab/engine run typecheck && npm --workspace @sp-lab/web run typecheck",

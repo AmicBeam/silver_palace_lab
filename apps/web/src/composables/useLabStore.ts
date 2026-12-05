@@ -5,6 +5,7 @@ import {
   ENEMY_MAP,
   SUBSTAT_UNIT_VALUES,
   compactRotationSteps,
+  computeTeamInvestmentCost,
   computeTeamStats,
   createDefaultFormulaConfig,
   createDefaultTeam,
@@ -15,10 +16,13 @@ import {
   getEffectiveDurationTicks,
   getHudStateAtTick,
   optimizeFromPlayerBox,
+  rankLoadoutForSlot,
   simulateStrategy,
   simulateTimeline,
 } from '@sp-lab/engine'
 import type {
+  CharacterLoadoutRankingResult,
+  ElementType,
   FormulaConfig,
   OptimizerRequest,
   OptimizerResult,
@@ -31,8 +35,13 @@ import type {
   TimelineResult,
 } from '@sp-lab/engine'
 import { storage, type SavedRotationPlan } from '../storage/storageAdapter'
+import {
+  publishToPlaza,
+  recordPlazaImport,
+  type PlazaRotationItem,
+} from '../storage/plazaAdapter'
 
-export type NavPage = 'build' | 'timeline' | 'compare' | 'optimizer' | 'catalog'
+export type NavPage = 'build' | 'timeline' | 'plaza' | 'compare' | 'optimizer' | 'catalog'
 
 export interface CompareEntry {
   id: string
@@ -99,6 +108,8 @@ const theme = ref<'light' | 'dark'>(
 )
 const settingsOpen = ref(false)
 const strategyModalOpen = ref(false)
+const publishModalOpen = ref(false)
+const plazaRefreshVersion = ref(0)
 const clipboardStep = ref<RotationStep | null>(null)
 const compareEntries = ref<CompareEntry[]>([])
 
@@ -323,6 +334,109 @@ export function useLabStore() {
     compareEntries.value = []
   }
 
+  async function runLoadoutRankingForSlot(slot: number): Promise<CharacterLoadoutRankingResult | null> {
+    return callWorker<CharacterLoadoutRankingResult | null>(
+      'rank_loadout',
+      {
+        team: team.value,
+        slot,
+        steps: steps.value,
+        enemyId: enemyId.value,
+        formulaConfig: formulaConfig.value,
+      },
+      () =>
+        rankLoadoutForSlot({
+          team: team.value,
+          slot,
+          steps: steps.value,
+          enemy: enemy.value,
+          formulaConfig: formulaConfig.value,
+        }),
+    )
+  }
+
+  async function publishCurrentToPlaza(meta: {
+    title: string
+    description: string
+    authorName: string
+    tags: string[]
+  }): Promise<{ item: PlazaRotationItem; backendMode: 'sqlite' | 'local' }> {
+    const res = timelineResult.value
+    const inv = computeTeamInvestmentCost(team.value)
+    const charIds = team.value.map((m) => m.characterId).filter((id): id is string => Boolean(id))
+    const elements = Array.from(
+      new Set(
+        charIds
+          .map((id) => CHARACTER_MAP.get(id)?.element)
+          .filter((e): e is ElementType => Boolean(e)),
+      ),
+    )
+    const out = await publishToPlaza({
+      title: meta.title,
+      description: meta.description,
+      authorName: meta.authorName || '匿名侦探',
+      tags: meta.tags,
+      enemyId: enemyId.value,
+      enemyName: enemy.value.name,
+      team: JSON.parse(JSON.stringify(team.value)),
+      steps: JSON.parse(JSON.stringify(steps.value)),
+      charIds,
+      elements,
+      phaseTransition: res.phaseTransitionActive,
+      goldCost: inv.goldCost,
+      maxConstellation: inv.maxConstellation,
+      dps: res.dps,
+      totalDamage: res.totalDamage,
+      directDamage: res.directDamage,
+      resonanceDamage: res.resonanceDamage,
+      stunWindowDamage: res.stunWindowDamage,
+      totalSeconds: res.totalSeconds,
+      stunCount: res.stunCount,
+      resonanceCount: res.resonanceCount,
+      slotShare: { ...res.slotShare },
+    })
+    plazaRefreshVersion.value += 1
+    return out
+  }
+
+  async function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline') {
+    enemyId.value = item.enemyId
+    team.value = JSON.parse(JSON.stringify(item.team))
+    pushUndo()
+    steps.value = JSON.parse(JSON.stringify(item.steps))
+    cursorTick.value = 0
+    selectedStepId.value = steps.value[0]?.id ?? null
+    activePage.value = goTo
+    await recordPlazaImport(item.id)
+    plazaRefreshVersion.value += 1
+  }
+
+  function addPlazaToCompare(item: PlazaRotationItem) {
+    const entry: CompareEntry = {
+      id: `cmp_plaza_${item.id}_${Date.now()}`,
+      label: `[广场] ${item.title}`,
+      createdAt: item.authorName,
+      enemyId: item.enemyId,
+      enemyName: item.enemyName,
+      team: JSON.parse(JSON.stringify(item.team)),
+      steps: JSON.parse(JSON.stringify(item.steps)),
+      summary: {
+        dps: item.dps,
+        totalDamage: item.totalDamage,
+        directDamage: item.directDamage,
+        resonanceDamage: item.resonanceDamage,
+        stunWindowDamage: item.stunWindowDamage,
+        totalSeconds: item.totalSeconds,
+        stunCount: item.stunCount,
+        resonanceCount: item.resonanceCount,
+        phaseTransitionActive: item.phaseTransition,
+        slotDamage: {},
+        slotShare: { ...item.slotShare },
+      },
+    }
+    compareEntries.value = [entry, ...compareEntries.value].slice(0, 12)
+  }
+
   function compactSteps() {
     pushUndo()
     steps.value = compactRotationSteps(steps.value, formulaConfig.value)
@@ -538,12 +652,18 @@ export function useLabStore() {
     setTheme,
     settingsOpen,
     strategyModalOpen,
+    publishModalOpen,
+    plazaRefreshVersion,
     clipboardStep,
     compareEntries,
     addCurrentToCompare,
     removeCompareEntry,
     loadCompareEntry,
     clearCompareEntries,
+    runLoadoutRankingForSlot,
+    publishCurrentToPlaza,
+    importPlazaRotation,
+    addPlazaToCompare,
     team,
     enemyId,
     enemy,
