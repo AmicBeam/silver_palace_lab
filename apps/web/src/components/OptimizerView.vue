@@ -403,7 +403,6 @@ async function importBoxJson() {
     <section class="card">
       <div class="card-title">
         <span>仓库智能寻优 · 最优 DPS 打法榜单</span>
-        <span class="pill pill-accent">纯前端 Web Worker 求解</span>
       </div>
 
       <div class="solver-controls">

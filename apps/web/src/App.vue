@@ -5,7 +5,6 @@ import { useLabStore, type NavPage } from './composables/useLabStore'
 import BuildView from './components/BuildView.vue'
 import TimelineView from './components/TimelineView.vue'
 import PlazaView from './components/PlazaView.vue'
-import CompareView from './components/CompareView.vue'
 import OptimizerView from './components/OptimizerView.vue'
 import CatalogView from './components/CatalogView.vue'
 import SettingsModal from './components/SettingsModal.vue'
@@ -14,11 +13,10 @@ import PublishPlazaModal from './components/PublishPlazaModal.vue'
 const store = useLabStore()
 
 const navItems: Array<{ id: NavPage; label: string }> = [
-  { id: 'compare', label: '阵容对比' },
+  { id: 'plaza', label: '轴广场' },
   { id: 'optimizer', label: '仓库与寻优' },
   { id: 'build', label: '配装工作台' },
   { id: 'timeline', label: '排轴时间轴' },
-  { id: 'plaza', label: '轴广场' },
   { id: 'catalog', label: '图鉴与连招' },
 ]
 
@@ -45,13 +43,6 @@ onMounted(() => {
           @click="store.activePage.value = item.id"
         >
           <span>{{ item.label }}</span>
-          <span
-            v-if="item.id === 'compare' && store.compareEntries.value.length"
-            class="pill pill-accent"
-            style="margin-left: 4px; padding: 0 5px; font-size: 10px"
-          >
-            {{ store.compareEntries.value.length }}
-          </span>
         </button>
       </nav>
 
@@ -71,7 +62,6 @@ onMounted(() => {
       <BuildView v-if="store.activePage.value === 'build'" />
       <TimelineView v-else-if="store.activePage.value === 'timeline'" />
       <PlazaView v-else-if="store.activePage.value === 'plaza'" />
-      <CompareView v-else-if="store.activePage.value === 'compare'" />
       <OptimizerView v-else-if="store.activePage.value === 'optimizer'" />
       <CatalogView v-else />
     </main>

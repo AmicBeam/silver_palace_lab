@@ -8,6 +8,9 @@ import {
 } from './catalog'
 import { clamp } from './fixed'
 import { computeTeamStats } from './stats'
+import { getStunRecoveryEndTick } from './stun'
+import { prepareMotiveChargeBonuses } from './ultimate'
+import { simulateBurningRotation } from './burningRotation'
 import { getEffectiveDurationTicks, simulateTimeline } from './timeline'
 import type {
   ActionDef,
@@ -444,6 +447,7 @@ export function simulateStrategy(
   formulaConfig: FormulaConfig,
 ): StrategySimulationResult {
   const { members } = computeTeamStats(team, enemy)
+  const motiveCharge = prepareMotiveChargeBonuses(team)
   const targetTicks = Math.max(50, Math.round(strategy.targetDurationSec * 10))
 
   // Lightweight mirror state for fast deterministic scheduling decisions
@@ -495,7 +499,7 @@ export function simulateStrategy(
   }
 
   const checkCondition = (cond: StrategyCondition, rule: StrategyRule): boolean => {
-    const isStunned = enemyStunnedUntilTick >= 0 && curTick < enemyStunnedUntilTick
+    const isStunned = curTick < getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)
     switch (cond.type) {
       case 'always':
         return true
@@ -519,7 +523,7 @@ export function simulateStrategy(
   let safetyGuard = 0
   while (curTick < targetTicks && safetyGuard < 500) {
     safetyGuard += 1
-    if (enemyStunnedUntilTick >= 0 && curTick >= enemyStunnedUntilTick) {
+    if (enemyStunnedUntilTick >= 0 && curTick >= getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)) {
       enemyStunnedUntilTick = -1
       enemyStun = 0
       executedInCurrentStun = false
@@ -568,12 +572,22 @@ export function simulateStrategy(
 
     for (const act of pickedActions) {
       if (curTick >= targetTicks) break
-      const isStunned = enemyStunnedUntilTick >= 0 && curTick < enemyStunnedUntilTick
+      if (enemyStunnedUntilTick >= 0 && curTick >= getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)) {
+        enemyStunnedUntilTick = -1
+        enemyStun = 0
+        executedInCurrentStun = false
+      }
+      const isStunned = curTick < getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)
       if (act.skillType === 'Ultimate' && slotUlt[pickedRule.slot] + 0.5 < slotUltMax[pickedRule.slot]) continue
       if (act.skillType === 'ChainSkill' && reactorEnergy + 0.2 < REACTOR_PIP_COST) continue
-      if (act.skillType === 'Execution' && (!isStunned || executedInCurrentStun)) continue
+      if (act.skillType === 'Execution' && (curTick >= enemyStunnedUntilTick || executedInCurrentStun)) continue
+      if (act.cooldownTicks > 0 && curTick < (slotCooldowns[pickedRule.slot][act.skillType] ?? 0)) continue
 
       const dur = getEffectiveDurationTicks(act, formulaConfig)
+      if (curTick + dur > targetTicks) {
+        curTick = targetTicks
+        break
+      }
       steps.push({
         id: `auto_${stepSeq++}`,
         slot: pickedRule.slot,
@@ -605,9 +619,10 @@ export function simulateStrategy(
 
       reactorEnergy = clamp(reactorEnergy + act.reactorGain, 0, REACTOR_MAX)
       const computed = members.get(pickedRule.slot)
+      if (act.skillType === 'SelfSkill' && act.isComboStarter) motiveCharge.onSkill(pickedRule.slot, curTick)
       if (act.ultGain > 0 && computed) {
         slotUlt[pickedRule.slot] = clamp(
-          slotUlt[pickedRule.slot] + act.ultGain * computed.stats.ultChargeEff,
+          slotUlt[pickedRule.slot] + act.ultGain * (computed.stats.ultChargeEff + motiveCharge.at(pickedRule.slot, curTick)),
           0,
           slotUltMax[pickedRule.slot],
         )
@@ -653,7 +668,8 @@ export function evaluateTeamStrategies(
   targetDurationSec = 60,
 ): StrategySimulationResult[] {
   const strategies = generateDefaultStrategiesForTeam(team, targetDurationSec)
-  return strategies
-    .map((strat) => simulateStrategy(team, strat, enemy, formulaConfig))
-    .sort((a, b) => b.timeline.dps - a.timeline.dps)
+  const candidates = strategies.map((strat) => simulateStrategy(team, strat, enemy, formulaConfig))
+  const burning = simulateBurningRotation(team, enemy, formulaConfig, targetDurationSec)
+  if (burning) candidates.push(burning)
+  return candidates.sort((a, b) => b.timeline.dps - a.timeline.dps)
 }

@@ -4,14 +4,12 @@ import {
   getDefaultEnemy,
   optimizeFromPlayerBox,
   rankLoadoutForSlot,
-  simulateStrategy,
 } from '@sp-lab/engine'
 import type {
   FormulaConfig,
   OptimizerRequest,
   RotationStep,
   TeamMemberBuild,
-  TeamStrategy,
 } from '@sp-lab/engine'
 
 export type WorkerRequest =
@@ -23,16 +21,6 @@ export type WorkerRequest =
         enemyId: string
         formulaConfig: FormulaConfig
         targetDurationSec: number
-      }
-    }
-  | {
-      id: number
-      type: 'simulate_strategy'
-      payload: {
-        team: TeamMemberBuild[]
-        strategy: TeamStrategy
-        enemyId: string
-        formulaConfig: FormulaConfig
       }
     }
   | {
@@ -62,17 +50,6 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         enemy,
         req.payload.formulaConfig,
         req.payload.targetDurationSec,
-      )
-      self.postMessage({ id: req.id, ok: true, result })
-      return
-    }
-    if (req.type === 'simulate_strategy') {
-      const enemy = ENEMY_MAP.get(req.payload.enemyId) ?? getDefaultEnemy()
-      const result = simulateStrategy(
-        req.payload.team,
-        req.payload.strategy,
-        enemy,
-        req.payload.formulaConfig,
       )
       self.postMessage({ id: req.id, ok: true, result })
       return

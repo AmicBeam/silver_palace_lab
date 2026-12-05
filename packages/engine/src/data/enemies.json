@@ -25,7 +25,8 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "现行假想实验长期课题第10层 & 头脑风暴1~7层：Lv.75、950防（Lv.80角色零穿防承伤51.28%）、常驻全队攻击力+20%、开局全队 4 人绝技满能。"
+    "note": "现行假想实验长期课题第10层 & 头脑风暴1~7层：Lv.75、950防（Lv.80角色零穿防承伤51.28%）、常驻全队攻击力+20%、开局全队 4 人绝技满能。",
+    "stunRecoveryPerSec": 1334
   },
   {
     "id": "standard_boss_80",
@@ -53,7 +54,8 @@
     },
     "envTeamAtkPct": 0.0,
     "initialFullUlt": false,
-    "note": "同级 Lv.80 目标（基础200×5.0=1000防），零穿防承伤精确为 50.00%。"
+    "note": "同级 Lv.80 目标（基础200×5.0=1000防），零穿防承伤精确为 50.00%。",
+    "stunRecoveryPerSec": 1334
   },
   {
     "id": "boss_rex_71001",
@@ -81,7 +83,8 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "电激抗性 40%，其余 10%，轻敏型 20 韧性（假想实验开局全队满绝技）。"
+    "note": "电激抗性 40%，其余 10%，轻敏型 20 韧性（假想实验开局全队满绝技）。",
+    "stunRecoveryPerSec": 1334
   },
   {
     "id": "boss_lord_soulless_76001",
@@ -109,7 +112,8 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "高眩晕上限 10000、高谐振阈值 2000、特殊 0% 元素抗性（假想实验开局全队满绝技）。"
+    "note": "高眩晕上限 10000、高谐振阈值 2000、特殊 0% 元素抗性（假想实验开局全队满绝技）。",
+    "stunRecoveryPerSec": 1334
   },
   {
     "id": "boss_cinderella_9001",
@@ -137,7 +141,8 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "车厢中心对凝结属性抗性 -20%（天然 1.20x 易伤，假想实验开局全队满绝技）。"
+    "note": "车厢中心对凝结属性抗性 -20%（天然 1.20x 易伤，假想实验开局全队满绝技）。",
+    "stunRecoveryPerSec": 1334
   },
   {
     "id": "dummy_zero_def",
@@ -164,6 +169,7 @@
     },
     "envTeamAtkPct": 0.0,
     "initialFullUlt": false,
-    "note": "无限生命值基准木桩（0 防御、0 抗性、无环境增益、开局 0 绝技能量），用于纯理论乘区验证。"
+    "note": "无限生命值基准木桩（0 防御、0 抗性、无环境增益、开局 0 绝技能量），用于纯理论乘区验证。",
+    "stunRecoveryPerSec": 1334
   }
 ]

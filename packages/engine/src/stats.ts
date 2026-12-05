@@ -243,6 +243,8 @@ export function computeTeamStats(
       const ref = motive.refinements[refIdx]
       if (ref) {
         for (const [k, v] of Object.entries(ref.passiveBonuses)) {
+          // Older data classified the 40s team-wide opening buff as a permanent self bonus.
+          if (motive.id === '12031001' && k === 'ultChargeEff') continue
           applyStatBonus(stats, k, v, ch.element)
         }
         activeSources.push(`动机·${motive.name}(共感${ref.level})`)

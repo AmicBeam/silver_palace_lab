@@ -603,7 +603,7 @@ async function downloadPng() {
     ctx.fillStyle = textMuted
     ctx.font = `500 11px ${fontFamily}`
     ctx.fillText(
-      `Silver Palace Lab · 白银之城排轴实验室 · 10⁻⁴ 精确引擎 · ${new Date().toLocaleDateString()}`,
+      `Silver Palace Lab · 白银之城排轴实验室 · ${new Date().toLocaleDateString()}`,
       PAD,
       H - 12,
     )

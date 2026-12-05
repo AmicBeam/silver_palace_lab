@@ -120,7 +120,7 @@ watch(
     </div>
 
     <p v-if="result" class="muted rank-note">
-      基于当前 4 人小队与当前排轴逐项替换重算（当前基准：{{ result.baselineDps.toLocaleString() }} DPS），Web Worker 纯前端实时求解。
+      基于当前 4 人小队与当前排轴逐项替换重算（当前基准：{{ result.baselineDps.toLocaleString() }} DPS）。
     </p>
 
     <div v-if="loading && !result" class="muted" style="padding: 20px; text-align: center">

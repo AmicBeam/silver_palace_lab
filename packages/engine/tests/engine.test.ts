@@ -15,6 +15,7 @@ import {
   computeTeamInvestmentCost,
   computeTeamStats,
   createDefaultFormulaConfig,
+  createDefaultMemberBuild,
   createDefaultTeam,
   createStarterPlayerBox,
   createZeroElemMap,
@@ -438,7 +439,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(hudAfterExec?.enemyStunned).toBe(true)
     expect(hudAfterExec?.enemyStunLocked).toBe(false)
     expect(hudAfterExec?.enemyStunRemainSec).toBe(4.0)
-    expect(hudAfterExec?.enemyVulnerabilityPct).toBe(50)
+    expect(hudAfterExec?.enemyVulnerabilityPct).toBe(150)
     // A second Execution in the same stun window MUST be blocked!
     const allowedAfterExec = getAllowedForegroundActionsAtTick(team, withExec, enemy, config, 0, afterExecTick)
     expect(allowedAfterExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(false)
@@ -603,7 +604,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const breaker = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.stunGain > 0)!
     const execution = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.skillType === 'Execution')!
     const nextHit = ACTIONS_BY_CHAR.get(team[1].characterId!)!.find((a) => a.pipeline === 'normal_direct')!
-    const enemy = { ...getDefaultEnemy(), maxStun: breaker.stunGain }
+    const enemy = { ...getDefaultEnemy(), maxStun: breaker.stunGain, stunRecoveryPerSec: breaker.stunGain }
     const lockStart = 20
     const lockEnd = 40
     const stunEnd = 10 + lockEnd - lockStart + enemy.stunDurationSec * 10
@@ -613,8 +614,11 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       { id: 'overlap', slot: 2, actionId: ACTIONS_BY_CHAR.get(team[2].characterId!)![0].id, startTick: 15, durationTicksOverride: 90 },
       { id: 'exec', slot: 0, actionId: execution.id, startTick: lockStart, durationTicksOverride: lockEnd - lockStart },
       { id: 'hit', slot: 1, actionId: nextHit.id, startTick: nextHitStart, durationTicksOverride: 10 },
+      { id: 'recovery-hit', slot: 1, actionId: nextHit.id, startTick: stunEnd + 3, durationTicksOverride: 10 },
     ], enemy, config)
 
+    expect(getHudStateAtTick(result, 9)?.enemyStunned).toBe(false)
+    expect(getHudStateAtTick(result, 10)?.enemyStunRemainSec).toBe(5)
     const lock = getHudStateAtTick(result, lockStart + 5)!
     expect(lock.enemyStunLocked).toBe(true)
     expect(lock.enemyStunRemainSec).toBe((stunEnd - lockEnd) / 10)
@@ -622,13 +626,60 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(switched.activeSlot).toBe(1)
     expect(switched.enemyStunLocked).toBe(false)
     expect(switched.enemyStunRemainSec).toBe((stunEnd - nextHitStart - 1) / 10)
-    expect(switched.enemyVulnerabilityPct / 100 + 1).toBeCloseTo(result.events[3].breakdown.stage2Mult)
-    expect(getHudStateAtTick(result, stunEnd - 1)?.enemyVulnerabilityPct).toBeGreaterThan(0)
-    expect(getHudStateAtTick(result, stunEnd)).toMatchObject({
-      tick: stunEnd,
+    expect(switched.enemyVulnerabilityPct / 100).toBeCloseTo(result.events[3].breakdown.stage2Mult)
+    expect(result.events[4].breakdown.stage2Mult).toBe(result.events[3].breakdown.stage2Mult)
+    expect(getHudStateAtTick(result, stunEnd + 5)).toMatchObject({
+      enemyStunned: true,
+      enemyStunRecovering: true,
+      enemyExecutionAvailable: false,
+      enemyStun: Math.round(enemy.maxStun / 2),
+      enemyVulnerabilityPct: 150,
+    })
+    expect(getHudStateAtTick(result, stunEnd + 10)).toMatchObject({
       enemyStunned: false,
       enemyStunRemainSec: 0,
-      enemyVulnerabilityPct: 0,
+      enemyVulnerabilityPct: 100,
     })
+    const building = simulateTimeline(team, [{ id: 'hit', slot: 0, actionId: breaker.id, startTick: 0 }], {
+      ...enemy, maxStun: enemy.maxStun * 4,
+    }, config)
+    expect(getHudStateAtTick(building, 0)?.enemyVulnerabilityPct).toBeGreaterThan(100)
+    expect(getHudStateAtTick(building, 0)?.enemyStunned).toBe(false)
+  })
+
+  it('offers the burning-team video sequence with valid release windows and flare attacks', () => {
+    const team = createDefaultTeam()
+    team[2] = createDefaultMemberBuild(2, '1004')
+    const enemy = ENEMY_MAP.get('boss_cinderella_9001')!
+    const result = evaluateTeamStrategies(team, enemy, createDefaultFormulaConfig(), 120)
+      .find((candidate) => candidate.strategy.id === 'cbt2_burning_rotation')!
+    expect(result.timeline.warnings).toEqual([])
+    expect(new Set(result.steps.map((step) => step.slot)).size).toBe(4)
+    expect(result.steps.slice(0, 5).map((step) => step.actionId)).toEqual([
+      '1504_15042002_ChargeAttack', '1504_15042003_SelfSkill', '1004_10044001_SelfSkill',
+      '1004_10044004_ChargeAttack', '1004_10042001_ChargeAttack',
+    ])
+    expect(result.steps[2].startTick).toBeLessThan(result.timeline.events[1].endTick)
+    expect(result.steps.some((step) => step.actionId === '1501_15011141_BasicAttack')).toBe(true)
+    expect(result.steps.some((step) => step.actionId === '1501_15015001_Execution')).toBe(true)
+  })
+
+  it('applies the coin motive opening bonus to active hits for 40s', () => {
+    const team = createDefaultTeam()
+    team[0].motiveId = '12031001'
+    team[0].motiveRefinement = 1
+    const action = ACTIONS_BY_CHAR.get(team[1].characterId!)!.find((item) => item.skillType === 'BasicAttack' && item.ultGain > 0)!
+    const config = createDefaultFormulaConfig()
+    const enemy = ENEMY_MAP.get('standard_boss_80')!
+    const steps = [399, 420].map((startTick) => ({ id: String(startTick), slot: 1, actionId: action.id, startTick }))
+    const withCoin = simulateTimeline(team, steps, enemy, config)
+    team[0].motiveId = null
+    const withoutCoin = simulateTimeline(team, steps, enemy, config)
+    const firstWith = withCoin.events[0].ultAfter - withCoin.events[0].ultBefore
+    const firstWithout = withoutCoin.events[0].ultAfter - withoutCoin.events[0].ultBefore
+    const secondWith = withCoin.events[1].ultAfter - withCoin.events[1].ultBefore
+    expect(firstWith).toBeGreaterThan(firstWithout)
+    expect(secondWith).toBeCloseTo(firstWithout, 0)
+    expect(getHudStateAtTick(withCoin, 399)?.slotUlt[0]).toBe(getHudStateAtTick(withoutCoin, 399)?.slotUlt[0])
   })
 })

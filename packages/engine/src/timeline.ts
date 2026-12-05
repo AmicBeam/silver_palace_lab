@@ -9,9 +9,11 @@ import {
   TEAM_STAMINA_MAX,
   TEAM_STAMINA_REGEN_PER_SEC,
 } from './catalog'
-import { calculateHitDamage, calculateResonanceBurst, getStunVulnerabilityBonus } from './damage'
+import { calculateHitDamage, calculateResonanceBurst } from './damage'
 import { clamp, trunc4 } from './fixed'
 import { computeTeamStats, createZeroElemMap } from './stats'
+import { FULL_STUN_VULNERABILITY, getStunRecoveryEndTick } from './stun'
+import { prepareMotiveChargeBonuses } from './ultimate'
 import type {
   ActionDef,
   ActiveBuffInfo,
@@ -441,12 +443,14 @@ export function simulateTimeline(
   formulaConfig: FormulaConfig,
 ): TimelineResult {
   const { members, distinctElements, phaseTransitionActive } = computeTeamStats(team, enemy)
+  const motiveCharge = prepareMotiveChargeBonuses(team)
   const sortedSteps = [...steps].sort((a, b) => a.startTick - b.startTick)
 
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
   const slotResource = [0, 0, 0, 0]
   const slotResourceMax = [100, 100, 100, 100]
+  const slotSecondaryResource = [0, 0, 0, 0]
   const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
 
   const teamElementSet = new Set<ElementType>(distinctElements)
@@ -458,6 +462,7 @@ export function simulateTimeline(
       slotUlt[m.slot] = enemy.initialFullUlt ? ch.ultMax : 0
       slotResource[m.slot] = ch.weaponResource.initial
       slotResourceMax[m.slot] = ch.weaponResource.max
+      if (ch.id === '1501' && m.constellation >= 3) slotSecondaryResource[m.slot] = ch.weaponResource.secondaryMax ?? 120
     }
   }
 
@@ -476,7 +481,9 @@ export function simulateTimeline(
   let reactorEnergy = clamp(formulaConfig.initialReactorEnergy ?? 0, 0, REACTOR_MAX)
   let teamStamina = TEAM_STAMINA_MAX
   let enemyStun = 0
-  let enemyStunnedUntilTick = -1
+  let enemyStunStartTick = -1
+  let enemyStunEndTick = -1
+  let enemyStunRecoveryEndTick = -1
   let stunLockEndTick = -1
   let executedInCurrentStun = false
   const enemyResonance = createZeroElemMap()
@@ -514,8 +521,10 @@ export function simulateTimeline(
         )
       }
     }
-    if (enemyStunnedUntilTick >= 0 && toTick >= enemyStunnedUntilTick) {
-      enemyStunnedUntilTick = -1
+    if (enemyStunRecoveryEndTick >= 0 && toTick >= enemyStunRecoveryEndTick) {
+      enemyStunStartTick = -1
+      enemyStunEndTick = -1
+      enemyStunRecoveryEndTick = -1
       stunLockEndTick = -1
       enemyStun = 0
       executedInCurrentStun = false
@@ -524,10 +533,10 @@ export function simulateTimeline(
   }
 
   const recordSnapshot = (tick: number) => {
-    const isStunned = tick < enemyStunnedUntilTick
+    const isStunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
+    const isRecovering = isStunned && tick >= enemyStunEndTick
     const isStunLocked = isStunned && tick < stunLockEndTick
-    const remainTicks = Math.max(0, enemyStunnedUntilTick - Math.max(tick, stunLockEndTick))
-    const activeStats = members.get(activeSlot)?.stats
+    const remainTicks = isStunned ? Math.max(0, enemyStunEndTick - Math.max(tick, stunLockEndTick)) : 0
     const activeBuffInfos: ActiveBuffInfo[] = buffs
       .filter((b) => tick >= b.startTick && tick < b.endTick)
       .map((b) => ({
@@ -546,10 +555,15 @@ export function simulateTimeline(
       enemyMaxStun: enemy.maxStun,
       enemyStunned: isStunned,
       enemyStunLocked: isStunLocked,
-      enemyStunEndTick: enemyStunnedUntilTick,
+      enemyStunStartTick,
+      enemyStunEndTick,
+      enemyStunRecoveryEndTick,
+      enemyStunRecovering: isRecovering,
+      enemyExecutionAvailable: isStunned && !isRecovering && !executedInCurrentStun,
+      enemyExecutionUsed: executedInCurrentStun,
       enemyStunLockEndTick: stunLockEndTick,
       enemyStunRemainSec: Number((remainTicks / 10).toFixed(1)),
-      enemyVulnerabilityPct: isStunned && activeStats ? getStunVulnerabilityBonus(activeStats, true) * 100 : 0,
+      enemyVulnerabilityPct: 100 * (1 + FULL_STUN_VULNERABILITY * (isStunned ? 1 : enemyStun / enemy.maxStun)),
       enemyResonance: { ...enemyResonance },
       enemyResonanceThreshold: enemy.resonanceThreshold,
       reactorEnergy: Number(reactorEnergy.toFixed(1)),
@@ -563,6 +577,7 @@ export function simulateTimeline(
       slotUltMax: [...slotUltMax],
       slotResource: slotResource.map((v) => Number(v.toFixed(1))),
       slotResourceMax: [...slotResourceMax],
+      slotSecondaryResource: [...slotSecondaryResource],
       activeBuffs: activeBuffInfos,
     })
   }
@@ -595,10 +610,17 @@ export function simulateTimeline(
     if (endTick > lastEndTick) lastEndTick = endTick
 
     const stepWarnings: string[] = []
+    if (action.ashleyHeatChange) {
+      const heat = slotSecondaryResource[step.slot]
+      if (heat + action.ashleyHeatChange < 0) stepWarnings.push(`热能不足（${heat}/${-action.ashleyHeatChange}）`)
+      slotSecondaryResource[step.slot] = clamp(heat + action.ashleyHeatChange, 0, ch.weaponResource.secondaryMax ?? 120)
+    }
     const reactorBefore = reactorEnergy
     const ultBefore = slotUlt[step.slot]
-    const stunBefore = enemyStun
-    const isStunned = enemyStunnedUntilTick >= 0 && startTick < enemyStunnedUntilTick
+    const isStunned = startTick >= enemyStunStartTick && startTick < enemyStunRecoveryEndTick
+    const stunBefore = startTick >= enemyStunEndTick && isStunned
+      ? Math.round(enemy.maxStun * (enemyStunRecoveryEndTick - startTick) / (enemyStunRecoveryEndTick - enemyStunEndTick))
+      : enemyStun
 
     // Check prerequisites & consume costs
     if (action.reactorCost > 0) {
@@ -618,13 +640,16 @@ export function simulateTimeline(
     if (action.requiresStunned || action.skillType === 'Execution') {
       if (!isStunned) {
         stepWarnings.push('处决技要求敌人处于晕眩状态')
+      } else if (startTick >= enemyStunEndTick) {
+        stepWarnings.push('处决窗口已结束，敌人正在回韧')
       } else if (executedInCurrentStun) {
         stepWarnings.push('本次晕眩周期已施放过处决技（单次破韧仅可处决 1 次）')
       } else {
         executedInCurrentStun = true
         // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
         stunLockEndTick = endTick
-        enemyStunnedUntilTick += durationTicks
+        enemyStunEndTick += durationTicks
+        enemyStunRecoveryEndTick = getStunRecoveryEndTick(enemy, enemyStunEndTick)
       }
     }
 
@@ -662,6 +687,7 @@ export function simulateTimeline(
       stats: liveStats,
       enemy,
       isStunned,
+      bossStunVulnerability: FULL_STUN_VULNERABILITY,
       isCrit: 'expected',
       useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
     })
@@ -676,8 +702,9 @@ export function simulateTimeline(
       catalystMods.reactorGainOnHit > 0 && action.element === '燃烧' ? catalystMods.reactorGainOnHit : 0
     reactorEnergy = clamp(reactorEnergy + action.reactorGain + extraCatalystReactor, 0, REACTOR_MAX)
 
+    if (action.skillType === 'SelfSkill' && action.isComboStarter) motiveCharge.onSkill(step.slot, startTick)
     if (action.ultGain > 0) {
-      const selfGain = action.ultGain * liveStats.ultChargeEff
+      const selfGain = action.ultGain * (liveStats.ultChargeEff + motiveCharge.at(step.slot, startTick))
       slotUlt[step.slot] = clamp(slotUlt[step.slot] + selfGain, 0, slotUltMax[step.slot])
       if (formulaConfig.offFieldUltShareRatio > 0) {
         // 《白银之城数据机制导论》(2026/12/06) §4.2.3：
@@ -696,12 +723,14 @@ export function simulateTimeline(
     }
 
     // Enemy Stun build-up
-    if (!isStunned && !catalystMods.blockStunAndResonance && action.stunGain > 0) {
+    if (enemyStunStartTick < 0 && !catalystMods.blockStunAndResonance && action.stunGain > 0) {
       const stunEff = 1 + liveStats.breakBoost / 500
       enemyStun = Math.min(enemy.maxStun, enemyStun + action.stunGain * stunEff)
       if (enemyStun >= enemy.maxStun) {
         stunCount += 1
-        enemyStunnedUntilTick = endTick + Math.round(enemy.stunDurationSec * 10)
+        enemyStunStartTick = endTick
+        enemyStunEndTick = endTick + Math.round(enemy.stunDurationSec * 10)
+        enemyStunRecoveryEndTick = getStunRecoveryEndTick(enemy, enemyStunEndTick)
         executedInCurrentStun = false
       }
     }
@@ -765,7 +794,7 @@ export function simulateTimeline(
       ultBefore: Number(ultBefore.toFixed(1)),
       ultAfter: Number(slotUlt[step.slot].toFixed(1)),
       stunBefore: Math.round(stunBefore),
-      stunAfter: Math.round(enemyStun),
+      stunAfter: Math.round(isStunned ? stunBefore : enemyStun),
       triggeredResonance,
       warnings: stepWarnings,
       matchedRuleId: step.matchedRuleId,
@@ -816,17 +845,26 @@ export function getHudStateAtTick(result: TimelineResult, tick: number): CursorH
     else break
   }
   const cursorTick = Math.max(best.tick, tick)
-  const isStunned = best.enemyStunned && cursorTick < best.enemyStunEndTick
-  const remainTicks = isStunned ? best.enemyStunEndTick - Math.max(cursorTick, best.enemyStunLockEndTick) : 0
+  const isStunned = cursorTick >= best.enemyStunStartTick && cursorTick < best.enemyStunRecoveryEndTick
+  const isRecovering = isStunned && cursorTick >= best.enemyStunEndTick
+  const stunExpired = best.enemyStunRecoveryEndTick >= 0 && cursorTick >= best.enemyStunRecoveryEndTick
+  const remainTicks = isStunned ? Math.max(0, best.enemyStunEndTick - Math.max(cursorTick, best.enemyStunLockEndTick)) : 0
+  let gauge = best.enemyStun
+  if (isRecovering) {
+    gauge = Math.round(best.enemyMaxStun * (best.enemyStunRecoveryEndTick - cursorTick) / (best.enemyStunRecoveryEndTick - best.enemyStunEndTick))
+  } else if (stunExpired) gauge = 0
   return {
     ...best,
     tick: cursorTick,
     timeSec: cursorTick / 10,
-    enemyStun: best.enemyStunned && !isStunned ? 0 : best.enemyStun,
+    enemyStun: gauge,
     enemyStunned: isStunned,
     enemyStunLocked: isStunned && cursorTick < best.enemyStunLockEndTick,
+    enemyStunRecovering: isRecovering,
+    enemyExecutionAvailable: isStunned && !isRecovering && !best.enemyExecutionUsed,
     enemyStunRemainSec: remainTicks / 10,
-    enemyVulnerabilityPct: isStunned ? best.enemyVulnerabilityPct : 0,
+    enemyVulnerabilityPct: stunExpired ? 100 : best.enemyVulnerabilityPct,
+    activeBuffs: best.activeBuffs.filter((buff) => buff.endTick > cursorTick),
   }
 }
 
@@ -881,22 +919,6 @@ export function getAllowedForegroundActionsAtTick(
       cursorTick - lastEvent.endTick <= 15,
   )
 
-  // Check whether an execution has already been cast in the currently active stun window
-  let alreadyExecutedInCurrentStun = false
-  if (hud?.enemyStunned) {
-    // Walk backwards through prior events while enemy remained stunned
-    for (let i = sim.events.length - 1; i >= 0; i--) {
-      const ev = sim.events[i]
-      if (ev.skillType === 'Execution' && ev.isStunnedHit) {
-        alreadyExecutedInCurrentStun = true
-        break
-      }
-      if (!ev.isStunnedHit && ev.stunAfter < enemy.maxStun) {
-        break
-      }
-    }
-  }
-
   // Detect active burst-state buffs for this character at cursorTick (e.g. 厄什栗 12s 淬火爆发)
   const hasBurstState = Boolean(
     hud?.activeBuffs.some((b) => b.sourceSlot === slot && b.id === 'ashley_ult_quench'),
@@ -916,9 +938,19 @@ export function getAllowedForegroundActionsAtTick(
     let reason: string | undefined
 
     // 0. Burst-state specific action gating (e.g. 爆发普攻1 only usable while in Ult burst state!)
-    if (action.name.includes('爆发普攻') && !hasBurstState) {
+    if ((action.ashleyMode === 'flare' || action.name.includes('爆发普攻')) && !hasBurstState) {
       allowed = false
       reason = '需处于绝技爆发状态（淬火）后才可触发'
+    } else if (action.ashleyMode === 'normal' && hasBurstState) {
+      allowed = false
+      reason = '淬火状态下须使用对应的爆发动作'
+    }
+    if (allowed && (action.ashleyHeatChange ?? 0) < 0) {
+      const heat = hud?.slotSecondaryResource[slot] ?? 0
+      if (heat + action.ashleyHeatChange! < 0) {
+        allowed = false
+        reason = `热能不足（${heat}/${-action.ashleyHeatChange!}）`
+      }
     }
 
     // 1. Unpacked DT_Command combo-chain prerequisite check
@@ -959,7 +991,10 @@ export function getAllowedForegroundActionsAtTick(
       if (!hud?.enemyStunned) {
         allowed = false
         reason = `敌人未晕眩（当前破韧 ${hud?.enemyStun ?? 0}/${enemy.maxStun}）`
-      } else if (alreadyExecutedInCurrentStun) {
+      } else if (hud.enemyStunRecovering) {
+        allowed = false
+        reason = '处决窗口已结束，敌人正在回韧'
+      } else if (!hud.enemyExecutionAvailable) {
         allowed = false
         reason = '本次晕眩周期已施放过处决技（处决后剩余晕眩期可继续打易伤输出）'
       }
@@ -980,7 +1015,9 @@ export function getAllowedForegroundActionsAtTick(
     let score = 0
     const a = item.action
     if (item.isComboFollowUp) score += 1000
-    if (hasBurstState && a.name.includes('爆发普攻')) score += 600
+    if (hasBurstState && (a.ashleyMode === 'flare' || a.name.includes('爆发普攻'))) score += 600
+    if (a.comboSource === 'dt_command') score += 400
+    if ((a.ashleyHeatChange ?? 0) < 0) score += 500
     if (a.inputKey === 'LMB') {
       if (a.name === '普攻 A1' || a.name === 'A1') score += 300
       if (a.skillType === 'BasicAttack') score += 50
@@ -1019,10 +1056,15 @@ export function getAllowedForegroundActionsAtTick(
     const k = item.action.inputKey || item.action.skillType
     const winner = bestByKey.get(k)
     if (winner && winner.action.id !== item.action.id) {
+      const reason = winner.isComboFollowUp && prevAction
+        ? `「${prevAction.name}」后该按键触发「${winner.action.name}」`
+        : hasBurstState && winner.action.name.includes('爆发普攻')
+          ? `淬火状态下该按键触发「${winner.action.name}」`
+          : '未知解包动作'
       return {
         ...item,
         allowed: false,
-        reason: `当前按键「${k}」对应「${winner.action.name}」（非当前连段/状态分支）`,
+        reason,
       }
     }
     return item

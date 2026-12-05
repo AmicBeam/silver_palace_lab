@@ -2141,41 +2141,31 @@
         "level": 1,
         "name": "硬币",
         "desc": "战斗开始时，全队角色的绝技准备效率提升15%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.15
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 2,
         "name": "硬币",
         "desc": "战斗开始时，全队角色的绝技准备效率提升18.75%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.1875
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 3,
         "name": "硬币",
         "desc": "战斗开始时，全队角色的绝技准备效率提升22.5%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.225
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 4,
         "name": "硬币",
         "desc": "战斗开始时，全队角色的绝技准备效率提升26.25%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.2625
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 5,
         "name": "硬币",
         "desc": "战斗开始时，全队角色的绝技准备效率提升30%，持续40秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.3
-        }
+        "passiveBonuses": {}
       }
     ]
   },

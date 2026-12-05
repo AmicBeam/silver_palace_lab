@@ -74,7 +74,7 @@ async function resetOverrides() {
       </div>
 
       <div class="setting-block">
-        <strong>计算引擎与战斗口径参数</strong>
+        <strong>战斗设置</strong>
         <p class="muted" style="margin: 6px 0 0; font-size: 12px">
           绝技充能按 2026/12/06 导论 §4.2 计算。前台按自身「绝技准备效率」获得充能，每名存活后台队友固定获得基础充能的 50%。战场物理液滴汇入反应釜，开局默认 0 / 200。
         </p>
@@ -95,12 +95,6 @@ async function resetOverrides() {
         </div>
       </div>
 
-      <div class="setting-block">
-        <strong>数据与存储说明</strong>
-        <p class="muted" style="margin: 4px 0 0">
-          所有排轴计算、策略模拟与仓库寻优均在浏览器本地 JS / Web Worker 中完成；玩家仓库与保存的排轴缓存于浏览器 IndexedDB，当前不连接外部自动同步接口，架构已预留 `StorageAdapter` 便于后续接入账号与广场后端。
-        </p>
-      </div>
     </div>
   </div>
 </template>

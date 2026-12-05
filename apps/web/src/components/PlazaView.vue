@@ -28,7 +28,6 @@ const items = ref<PlazaRotationItem[]>([])
 const loading = ref(false)
 const backendMode = ref<'sqlite' | 'local'>('local')
 const likedIds = ref<Set<string>>(getLikedPlazaIds())
-const compareAddedId = ref<string | null>(null)
 
 // ZZZ Analytics + NTE Plaza multi-dimensional filters
 const selectedCharIds = ref<string[]>([])
@@ -86,14 +85,6 @@ async function handleLike(item: PlazaRotationItem) {
   const nextCount = await likePlazaRotation(item.id)
   likedIds.value = getLikedPlazaIds()
   if (nextCount !== null) item.likeCount = nextCount
-}
-
-function handleAddCompare(item: PlazaRotationItem) {
-  store.addPlazaToCompare(item)
-  compareAddedId.value = item.id
-  setTimeout(() => {
-    if (compareAddedId.value === item.id) compareAddedId.value = null
-  }, 1500)
 }
 
 watch(
@@ -336,9 +327,6 @@ onMounted(() => {
               @click="handleLike(item)"
             >
               👍 {{ item.likeCount }}
-            </button>
-            <button type="button" class="btn btn-sm" @click="handleAddCompare(item)">
-              {{ compareAddedId === item.id ? '已加入对比 ✓' : '+ 加入对比' }}
             </button>
             <button type="button" class="btn btn-sm btn-primary" @click="store.importPlazaRotation(item, 'timeline')">
               导入排轴复现

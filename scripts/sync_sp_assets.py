@@ -328,7 +328,7 @@ def parse_stat_bonuses_from_text(text: str) -> dict[str, float]:
     # Match first sentence / unconditional clauses like "攻击力提升20%" or "暴击率提升25%"
     # Keep it clean & conservative: only parse first sentence before conditional triggers
     first_clause = re.split(r"[。；]", text)[0]
-    if any(w in first_clause for w in ("当", "释放", "命中", "触发", "处于", "进入")):
+    if any(w in first_clause for w in ("当", "释放", "命中", "触发", "处于", "进入", "战斗开始时")):
         return bonuses
     patterns = [
         (r"暴击率(?:提升|提高)(\d+(?:\.\d+)?)%", "critRate"),
@@ -509,6 +509,74 @@ def parse_revelation(rid: str) -> dict[str, Any]:
         "passiveText": passive_text,
         "passiveBonuses": parse_stat_bonuses_from_text(passive_text),
     }
+
+
+def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict, hitstop: dict) -> None:
+    """Preserve the command branches used in the CBT2 burning-team rotation."""
+    by_id = {action["id"]: action for action in actions}
+
+    def label(action_id, name, short, **fields):
+        by_id[action_id].update(name=name, shortName=short, **fields)
+
+    def hit_stats(ids):
+        hits = [damage_rows[key] for key in ids]
+        return {
+            "hitCount": len(hits),
+            "sourceIds": list(ids),
+            "scalesLv1To20": [round(sum(levels), 5) for levels in zip(*(row["Lev_DamageScales"] for row in hits))],
+            "baseValidHitTimeSec": round(sum(row["ValidHitTime"] for row in hits), 3),
+            "hitstopSec": round(sum(hitstop.get(key, 0) for key in ids), 3),
+            "reactorGain": round(sum(row["LightBleed_EnergyAmount"] for row in hits), 3),
+            "ultGain": round(sum(row["HitPermanentLiquid"] for row in hits), 3),
+            "resonanceGain": round(sum(row["BloodDamageElement"][0] for row in hits), 1),
+            "stunGain": sum(row["Stun_Hit"] for row in hits),
+        }
+
+    def save(action):
+        if action["id"] in by_id:
+            by_id[action["id"]].update(action)
+        else:
+            actions.append(action)
+
+    # The Alf and Rosy runtime timelines split the key presses from the damage groups.
+    label("1004_10044001_SelfSkill", "战技 E", "E", comboSource="dt_command")
+    label("1004_10044004_ChargeAttack", "战技派生 E", "E2", isComboStarter=False,
+          requiredPrevSkillIds=["10044001"])
+    label("1004_10042001_ChargeAttack", "派生重击", "重击", foregroundReleaseTicks=8)
+    label("1504_15042002_ChargeAttack", "战技 E", "E", cooldownTicks=60)
+    label("1504_15042003_SelfSkill", "强化重击", "强化", inputKey="长按 LMB",
+          comboSource="dt_command", isComboStarter=False, requiredPrevSkillIds=["15042002"],
+          cooldownTicks=0, durationTicks=40, foregroundReleaseTicks=24)
+
+    label("1501_15014002_SelfSkill", "机枪扫射", "扫射", comboSource="dt_command",
+          ashleyMode="normal", durationTicks=24, ashleyHeatChange=90)
+    label("1501_15014001_SelfSkill", "扫射起手", "扫射起手", ashleyMode="normal")
+    label("1501_15014201_SelfSkill", "淬火战技", "淬火E", ashleyMode="flare")
+    for action in actions:
+        if action["characterId"] == "1501" and action["skillId"].startswith("150110"):
+            action["ashleyMode"] = "normal"
+
+    heavy = by_id["1501_15012001_ChargeAttack"]
+    heavy.update(**hit_stats(["1501200101"]), durationTicks=9)
+    save({**heavy, **hit_stats(["1501200103", "1501200104"]), "id": "1501_15014102_ChargeAttack",
+          "skillId": "15014102", "name": "强化重击", "shortName": "强化重击", "durationTicks": 16,
+          "ashleyHeatChange": -60})
+    template = by_id["1501_15011111_BasicAttack"]
+    template.update(ashleyMode="flare", ashleyHeatChange=10, durationTicks=6)
+    # DT_Command_Ashley_FlareMode and the matching runtime A2–A4 combos.
+    for index, duration, heat, predecessors in (
+        (2, 7, 12, ["15011111", "15014201"]),
+        (3, 10, 20, ["15011121"]),
+        (4, 15, 44, ["15011131", "15014202"]),
+    ):
+        skill_id = f"150111{index}1"
+        action_id = f"1501_{skill_id}_BasicAttack"
+        # Rows 01–0N belong to the normal flare-mode hit sequence. Later rows are inserted by other branches.
+        hit_count = {2: 2, 3: 4, 4: 3}[index]
+        hit_ids = [f"{skill_id}{hit:02d}" for hit in range(1, hit_count + 1)]
+        save({**template, **hit_stats(hit_ids), "id": action_id, "skillId": skill_id,
+              "name": f"爆发普攻{index}", "shortName": f"爆发A{index}", "ashleyHeatChange": heat,
+              "durationTicks": duration, "isComboStarter": False, "requiredPrevSkillIds": predecessors})
 
 
 def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -953,6 +1021,7 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
 
         actions.extend(hero_actions)
 
+    apply_burning_team_actions(actions, dmg_raw, ae_map)
     return actions
 
 
@@ -970,6 +1039,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "maxStun": 8000,
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
+            "stunRecoveryPerSec": 1334,
             "resonanceThreshold": 1500,
             "abnormalRes": 0.50,
             "critRes": 0.0,
@@ -988,6 +1058,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "maxStun": 8000,
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
+            "stunRecoveryPerSec": 1334,
             "resonanceThreshold": 1500,
             "abnormalRes": 0.50,
             "critRes": 0.0,
@@ -1006,6 +1077,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "maxStun": 8000,
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
+            "stunRecoveryPerSec": 1334,
             "resonanceThreshold": 1500,
             "abnormalRes": 0.50,
             "critRes": 0.0,
@@ -1024,6 +1096,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "maxStun": 10000,
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
+            "stunRecoveryPerSec": 1334,
             "resonanceThreshold": 2000,
             "abnormalRes": 0.50,
             "critRes": 0.0,
@@ -1042,6 +1115,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "maxStun": 8000,
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
+            "stunRecoveryPerSec": 1334,
             "resonanceThreshold": 1500,
             "abnormalRes": 0.50,
             "critRes": 0.0,
@@ -1060,6 +1134,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "maxStun": 8000,
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
+            "stunRecoveryPerSec": 1334,
             "resonanceThreshold": 1000,
             "abnormalRes": 0.50,
             "critRes": 0.0,

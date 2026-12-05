@@ -182,6 +182,9 @@ export interface ActionDef {
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
   inputKey: string
+  ashleyMode?: 'normal' | 'flare'
+  ashleyHeatChange?: number
+  foregroundReleaseTicks?: number
   comboSource: 'dt_command' | 'heuristic'
   iconUrl: string
   sourceIds: string[]
@@ -221,6 +224,7 @@ export interface EnemyDef {
   maxStun: number
   stunDurationSec: number
   stunRecoverDelaySec: number
+  stunRecoveryPerSec?: number
   resonanceThreshold: number
   abnormalRes: number
   critRes: number
@@ -354,10 +358,15 @@ export interface CursorHudState {
   enemyMaxStun: number
   enemyStunned: boolean
   enemyStunLocked?: boolean
+  enemyStunStartTick: number
   enemyStunEndTick: number
+  enemyStunRecoveryEndTick: number
+  enemyStunRecovering: boolean
+  enemyExecutionAvailable: boolean
+  enemyExecutionUsed: boolean
   enemyStunLockEndTick: number
   enemyStunRemainSec: number
-  /** The active character's direct and follow-up damage bonus against the stunned target. */
+  /** Boss vulnerability multiplier expressed as a percentage (100 at neutral). */
   enemyVulnerabilityPct: number
   enemyResonance: Record<ElementType, number>
   enemyResonanceThreshold: number
@@ -372,6 +381,7 @@ export interface CursorHudState {
   slotUltMax: number[]
   slotResource: number[]
   slotResourceMax: number[]
+  slotSecondaryResource: number[]
   activeBuffs: ActiveBuffInfo[]
 }
 

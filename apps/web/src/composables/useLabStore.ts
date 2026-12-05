@@ -36,7 +36,6 @@ import type {
   StrategySimulationResult,
   SubstatAllocation,
   TeamMemberBuild,
-  TeamStrategy,
   TimelineResult,
 } from '@sp-lab/engine'
 import { storage, type SavedRotationPlan } from '../storage/storageAdapter'
@@ -46,30 +45,7 @@ import {
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 
-export type NavPage = 'build' | 'timeline' | 'plaza' | 'compare' | 'optimizer' | 'catalog'
-
-export interface CompareEntry {
-  id: string
-  label: string
-  createdAt: string
-  enemyId: string
-  enemyName: string
-  team: TeamMemberBuild[]
-  steps: RotationStep[]
-  summary: {
-    dps: number
-    totalDamage: number
-    directDamage: number
-    resonanceDamage: number
-    stunWindowDamage: number
-    totalSeconds: number
-    stunCount: number
-    resonanceCount: number
-    phaseTransitionActive: boolean
-    slotDamage: Record<number, number>
-    slotShare: Record<number, number>
-  }
-}
+export type NavPage = 'build' | 'timeline' | 'plaza' | 'optimizer' | 'catalog'
 
 let workerInstance: Worker | null = null
 let workerSeq = 1
@@ -107,7 +83,7 @@ async function callWorker<T>(type: string, payload: unknown, fallback: () => T):
   })
 }
 
-const activePage = ref<NavPage>('build')
+const activePage = ref<NavPage>('plaza')
 const theme = ref<'light' | 'dark'>(
   typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
 )
@@ -121,7 +97,6 @@ const strategyModalOpen = ref(false)
 const publishModalOpen = ref(false)
 const plazaRefreshVersion = ref(0)
 const clipboardStep = ref<RotationStep | null>(null)
-const compareEntries = ref<CompareEntry[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
 const teamUndoStack = ref<string[]>([])
@@ -170,8 +145,6 @@ const baselineSnapshot = ref<{ label: string; dps: number; totalDamage: number }
 
 // Strategy state
 const strategyTargetSec = ref<number>(60)
-const strategies = ref<TeamStrategy[]>(generateDefaultStrategiesForTeam(team.value, 60))
-const activeStrategyIndex = ref<number>(0)
 const strategyResults = ref<StrategySimulationResult[]>([])
 const strategyRunning = ref<boolean>(false)
 
@@ -206,10 +179,6 @@ export function useLabStore() {
     () => boxes.value.find((b) => b.id === activeBoxId.value) ?? boxes.value[0],
   )
 
-  const activeStrategy = computed<TeamStrategy | null>(
-    () => strategies.value[activeStrategyIndex.value] ?? strategies.value[0] ?? null,
-  )
-
   const activeDetectiveId = computed(() => (detectiveGender.value === 'male' ? '1002' : '1001'))
   const hiddenDetectiveId = computed(() => (detectiveGender.value === 'male' ? '1001' : '1002'))
   const visibleCharacters = computed(() => CHARACTERS.filter((c) => c.id !== hiddenDetectiveId.value))
@@ -235,11 +204,9 @@ export function useLabStore() {
       // ignore
     }
     // Migrate current team
-    let teamChanged = false
     for (const m of team.value) {
       if (m.characterId === oldId) {
         m.characterId = newId
-        teamChanged = true
       }
     }
     // Migrate current rotation steps
@@ -274,7 +241,6 @@ export function useLabStore() {
     optimizerOptions.bannedCharacterIds = optimizerOptions.bannedCharacterIds.map((id) =>
       id === oldId ? newId : id,
     )
-    if (teamChanged) refreshStrategiesForCurrentTeam()
   }
 
   function setTheme(next: 'light' | 'dark') {
@@ -445,57 +411,6 @@ export function useLabStore() {
     return true
   }
 
-  function addCurrentToCompare(customLabel?: string) {
-    const res = timelineResult.value
-    const names = team.value
-      .map((m) => (m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : null))
-      .filter(Boolean)
-      .join(' / ')
-    const entry: CompareEntry = {
-      id: `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-      label: customLabel?.trim() || `${names}（${res.dps.toLocaleString()} DPS）`,
-      createdAt: new Date().toLocaleTimeString(),
-      enemyId: enemyId.value,
-      enemyName: enemy.value.name,
-      team: JSON.parse(JSON.stringify(team.value)),
-      steps: JSON.parse(JSON.stringify(steps.value)),
-      summary: {
-        dps: res.dps,
-        totalDamage: res.totalDamage,
-        directDamage: res.directDamage,
-        resonanceDamage: res.resonanceDamage,
-        stunWindowDamage: res.stunWindowDamage,
-        totalSeconds: res.totalSeconds,
-        stunCount: res.stunCount,
-        resonanceCount: res.resonanceCount,
-        phaseTransitionActive: res.phaseTransitionActive,
-        slotDamage: { ...res.slotDamage },
-        slotShare: { ...res.slotShare },
-      },
-    }
-    compareEntries.value = [entry, ...compareEntries.value].slice(0, 12)
-  }
-
-  function removeCompareEntry(id: string) {
-    compareEntries.value = compareEntries.value.filter((c) => c.id !== id)
-  }
-
-  function loadCompareEntry(id: string, goTo: NavPage = 'build') {
-    const found = compareEntries.value.find((c) => c.id === id)
-    if (!found) return
-    enemyId.value = found.enemyId
-    team.value = JSON.parse(JSON.stringify(found.team))
-    pushUndo()
-    steps.value = JSON.parse(JSON.stringify(found.steps))
-    cursorTick.value = 0
-    selectedStepId.value = steps.value[0]?.id ?? null
-    activePage.value = goTo
-  }
-
-  function clearCompareEntries() {
-    compareEntries.value = []
-  }
-
   async function runLoadoutRankingForSlot(slot: number): Promise<CharacterLoadoutRankingResult | null> {
     return callWorker<CharacterLoadoutRankingResult | null>(
       'rank_loadout',
@@ -583,32 +498,6 @@ export function useLabStore() {
     plazaRefreshVersion.value += 1
   }
 
-  function addPlazaToCompare(item: PlazaRotationItem) {
-    const entry: CompareEntry = {
-      id: `cmp_plaza_${item.id}_${Date.now()}`,
-      label: `[广场] ${item.title}`,
-      createdAt: item.authorName,
-      enemyId: item.enemyId,
-      enemyName: item.enemyName,
-      team: JSON.parse(JSON.stringify(item.team)),
-      steps: JSON.parse(JSON.stringify(item.steps)),
-      summary: {
-        dps: item.dps,
-        totalDamage: item.totalDamage,
-        directDamage: item.directDamage,
-        resonanceDamage: item.resonanceDamage,
-        stunWindowDamage: item.stunWindowDamage,
-        totalSeconds: item.totalSeconds,
-        stunCount: item.stunCount,
-        resonanceCount: item.resonanceCount,
-        phaseTransitionActive: item.phaseTransition,
-        slotDamage: {},
-        slotShare: { ...item.slotShare },
-      },
-    }
-    compareEntries.value = [entry, ...compareEntries.value].slice(0, 12)
-  }
-
   function compactSteps() {
     pushUndo()
     steps.value = compactRotationSteps(steps.value, formulaConfig.value)
@@ -621,12 +510,8 @@ export function useLabStore() {
     selectedStepId.value = null
   }
 
-  function refreshStrategiesForCurrentTeam() {
-    strategies.value = generateDefaultStrategiesForTeam(team.value, strategyTargetSec.value)
-    activeStrategyIndex.value = 0
-  }
-
   async function runAllStrategies() {
+    if (strategyRunning.value) return
     strategyRunning.value = true
     try {
       const res = await callWorker<StrategySimulationResult[]>(
@@ -640,33 +525,6 @@ export function useLabStore() {
         () => evaluateTeamStrategies(team.value, enemy.value, formulaConfig.value, strategyTargetSec.value),
       )
       strategyResults.value = res
-      strategies.value = res.map((r) => r.strategy)
-      activeStrategyIndex.value = 0
-    } finally {
-      strategyRunning.value = false
-    }
-  }
-
-  async function runActiveStrategy() {
-    if (!activeStrategy.value) return
-    strategyRunning.value = true
-    try {
-      const strat = activeStrategy.value
-      const res = await callWorker<StrategySimulationResult>(
-        'simulate_strategy',
-        {
-          team: team.value,
-          strategy: strat,
-          enemyId: enemyId.value,
-          formulaConfig: formulaConfig.value,
-        },
-        () => simulateStrategy(team.value, strat, enemy.value, formulaConfig.value),
-      )
-      const list = [...strategyResults.value]
-      const idx = list.findIndex((r) => r.strategy.id === strat.id)
-      if (idx >= 0) list[idx] = res
-      else list.unshift(res)
-      strategyResults.value = list
     } finally {
       strategyRunning.value = false
     }
@@ -710,7 +568,6 @@ export function useLabStore() {
     steps.value = JSON.parse(JSON.stringify(cand.steps))
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
-    strategies.value = generateDefaultStrategiesForTeam(team.value, strategyTargetSec.value)
     activePage.value = goTo
   }
 
@@ -813,22 +670,7 @@ export function useLabStore() {
     if (detectiveGender.value === 'male') {
       await setDetectiveGender('male')
     }
-    // Pre-populate initial strategy comparison
-    strategyResults.value = evaluateTeamStrategies(
-      team.value,
-      enemy.value,
-      formulaConfig.value,
-      strategyTargetSec.value,
-    )
   }
-
-  // Keep strategy templates synced when team character composition changes
-  watch(
-    () => team.value.map((m) => m.characterId).join(','),
-    () => {
-      refreshStrategiesForCurrentTeam()
-    },
-  )
 
   return {
     activePage,
@@ -844,15 +686,9 @@ export function useLabStore() {
     publishModalOpen,
     plazaRefreshVersion,
     clipboardStep,
-    compareEntries,
-    addCurrentToCompare,
-    removeCompareEntry,
-    loadCompareEntry,
-    clearCompareEntries,
     runLoadoutRankingForSlot,
     publishCurrentToPlaza,
     importPlazaRotation,
-    addPlazaToCompare,
     team,
     teamUndoStack,
     teamRedoStack,
@@ -882,13 +718,9 @@ export function useLabStore() {
     compactSteps,
     clearSteps,
     strategyTargetSec,
-    strategies,
-    activeStrategyIndex,
-    activeStrategy,
     strategyResults,
     strategyRunning,
     runAllStrategies,
-    runActiveStrategy,
     applyStrategyToManualTimeline,
     boxes,
     activeBoxId,

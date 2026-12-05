@@ -2730,8 +2730,8 @@
     "id": "1004_10042001_ChargeAttack",
     "skillId": "10042001",
     "characterId": "1004",
-    "name": "蓄力技能",
-    "shortName": "Z1",
+    "name": "派生重击",
+    "shortName": "重击",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -2781,7 +2781,8 @@
       "1004200101",
       "1004200102",
       "1004200103"
-    ]
+    ],
+    "foregroundReleaseTicks": 8
   },
   {
     "id": "1004_10042011_ChainSkill",
@@ -2897,7 +2898,7 @@
     "id": "1004_10044001_SelfSkill",
     "skillId": "10044001",
     "characterId": "1004",
-    "name": "技能 E",
+    "name": "战技 E",
     "shortName": "E",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
@@ -2942,7 +2943,7 @@
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
     "inputKey": "E",
-    "comboSource": "heuristic",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
     "sourceIds": [
       "1004400101"
@@ -3008,8 +3009,8 @@
     "id": "1004_10044004_ChargeAttack",
     "skillId": "10044004",
     "characterId": "1004",
-    "name": "技能 E2·2",
-    "shortName": "E2·2",
+    "name": "战技派生 E",
+    "shortName": "E2",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -3050,8 +3051,10 @@
     "resonanceGain": 264.0,
     "stunGain": 151.0,
     "requiresStunned": false,
-    "isComboStarter": true,
-    "requiredPrevSkillIds": [],
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10044001"
+    ],
     "inputKey": "E",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
@@ -8172,7 +8175,8 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501100101"
-    ]
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15011011_BasicAttack",
@@ -8227,7 +8231,8 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501101101"
-    ]
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15011021_BasicAttack",
@@ -8287,7 +8292,8 @@
     "sourceIds": [
       "1501102101",
       "1501102102"
-    ]
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15011031_BasicAttack",
@@ -8347,7 +8353,8 @@
     "sourceIds": [
       "1501103101",
       "1501103102"
-    ]
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15011041_BasicAttack",
@@ -8404,7 +8411,8 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501104101"
-    ]
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15011051_BasicAttack",
@@ -8462,7 +8470,8 @@
     "sourceIds": [
       "1501105101",
       "1501105102"
-    ]
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15011111_BasicAttack",
@@ -8497,7 +8506,7 @@
       2.056,
       2.2204
     ],
-    "durationTicks": 5,
+    "durationTicks": 6,
     "baseValidHitTimeSec": 0.533,
     "hitstopSec": 0.16,
     "durationSource": "unpacked_estimate",
@@ -8520,7 +8529,9 @@
       "1501111102",
       "1501111103",
       "1501111104"
-    ]
+    ],
+    "ashleyMode": "flare",
+    "ashleyHeatChange": 10
   },
   {
     "id": "1501_15012001_ChargeAttack",
@@ -8532,41 +8543,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 3,
+    "hitCount": 1,
     "scalesLv1To20": [
-      2.3509,
-      2.5388,
-      2.742,
-      2.9613,
-      3.1983,
-      3.454,
-      3.7306,
-      4.0289,
-      4.3512,
-      4.6993,
-      5.0751,
-      5.4811,
-      5.9198,
-      6.3934,
-      6.9048,
-      7.4573,
-      8.0537,
-      8.6981,
-      9.394,
-      10.1454
+      0.4167,
+      0.45,
+      0.486,
+      0.5249,
+      0.5669,
+      0.6122,
+      0.6612,
+      0.7141,
+      0.7712,
+      0.8329,
+      0.8995,
+      0.9715,
+      1.0492,
+      1.1332,
+      1.2238,
+      1.3217,
+      1.4275,
+      1.5417,
+      1.665,
+      1.7982
     ],
-    "durationTicks": 24,
-    "baseValidHitTimeSec": 2.417,
-    "hitstopSec": 0.4,
+    "durationTicks": 9,
+    "baseValidHitTimeSec": 0.833,
+    "hitstopSec": 0.2,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 9.667,
-    "ultGain": 8.459,
-    "resonanceGain": 805.0,
-    "stunGain": 86.0,
+    "reactorGain": 3.333,
+    "ultGain": 2.917,
+    "resonanceGain": 143,
+    "stunGain": 30,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8574,9 +8585,7 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
-      "1501200101",
-      "1501200103",
-      "1501200104"
+      "1501200101"
     ]
   },
   {
@@ -8642,8 +8651,8 @@
     "id": "1501_15014001_SelfSkill",
     "skillId": "15014001",
     "characterId": "1501",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "扫射起手",
+    "shortName": "扫射起手",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -8691,14 +8700,15 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501400101"
-    ]
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15014002_SelfSkill",
     "skillId": "15014002",
     "characterId": "1501",
-    "name": "技能 E2",
-    "shortName": "E2",
+    "name": "机枪扫射",
+    "shortName": "扫射",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -8726,7 +8736,7 @@
       1.0193,
       1.1009
     ],
-    "durationTicks": 8,
+    "durationTicks": 24,
     "baseValidHitTimeSec": 0.533,
     "hitstopSec": 0.15,
     "durationSource": "unpacked_estimate",
@@ -8742,11 +8752,13 @@
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
     "inputKey": "E",
-    "comboSource": "heuristic",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501400201"
-    ]
+    ],
+    "ashleyMode": "normal",
+    "ashleyHeatChange": 90
   },
   {
     "id": "1501_15014003_ChainSkill",
@@ -8863,8 +8875,8 @@
     "id": "1501_15014201_SelfSkill",
     "skillId": "15014201",
     "characterId": "1501",
-    "name": "绝技 Q4",
-    "shortName": "Q4",
+    "name": "淬火战技",
+    "shortName": "淬火E",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -8912,7 +8924,8 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501420101"
-    ]
+    ],
+    "ashleyMode": "flare"
   },
   {
     "id": "1501_15015001_Execution",
@@ -11369,8 +11382,8 @@
     "id": "1504_15042002_ChargeAttack",
     "skillId": "15042002",
     "characterId": "1504",
-    "name": "技能 E2",
-    "shortName": "E2",
+    "name": "战技 E",
+    "shortName": "E",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -11405,7 +11418,7 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 0,
+    "cooldownTicks": 60,
     "reactorGain": 6.534,
     "ultGain": 4.267,
     "resonanceGain": 496.0,
@@ -11427,8 +11440,8 @@
     "id": "1504_15042003_SelfSkill",
     "skillId": "15042003",
     "characterId": "1504",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "强化重击",
+    "shortName": "强化",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -11456,23 +11469,25 @@
       1.6662,
       1.7994
     ],
-    "durationTicks": 20,
+    "durationTicks": 40,
     "baseValidHitTimeSec": 1.986,
     "hitstopSec": 0.15,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "reactorGain": 3.972,
     "ultGain": 3.972,
     "resonanceGain": 246.0,
     "stunGain": 54.0,
     "requiresStunned": false,
-    "isComboStarter": true,
-    "requiredPrevSkillIds": [],
-    "inputKey": "E",
-    "comboSource": "heuristic",
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15042002"
+    ],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
     "sourceIds": [
       "1504200301",
@@ -11481,7 +11496,8 @@
       "1504200304",
       "1504200305",
       "1504200306"
-    ]
+    ],
+    "foregroundReleaseTicks": 24
   },
   {
     "id": "1504_15042101_ChainSkill",
@@ -12611,5 +12627,247 @@
     "comboSource": "heuristic",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
     "sourceIds": []
+  },
+  {
+    "id": "1501_15011121_BasicAttack",
+    "skillId": "15011121",
+    "characterId": "1501",
+    "name": "爆发普攻2",
+    "shortName": "爆发A2",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 2,
+    "scalesLv1To20": [
+      0.193,
+      0.2084,
+      0.225,
+      0.243,
+      0.2624,
+      0.2834,
+      0.3062,
+      0.3306,
+      0.357,
+      0.3856,
+      0.4166,
+      0.4498,
+      0.4858,
+      0.5246,
+      0.5666,
+      0.612,
+      0.661,
+      0.7138,
+      0.771,
+      0.8326
+    ],
+    "durationTicks": 7,
+    "baseValidHitTimeSec": 0.2,
+    "hitstopSec": 0.06,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 0.8,
+    "ultGain": 0.0,
+    "resonanceGain": 66,
+    "stunGain": 16,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011111",
+      "15014201"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
+    "sourceIds": [
+      "1501112101",
+      "1501112102"
+    ],
+    "ashleyMode": "flare",
+    "ashleyHeatChange": 12
+  },
+  {
+    "id": "1501_15011131_BasicAttack",
+    "skillId": "15011131",
+    "characterId": "1501",
+    "name": "爆发普攻3",
+    "shortName": "爆发A3",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 4,
+    "scalesLv1To20": [
+      0.7204,
+      0.778,
+      0.84,
+      0.9072,
+      0.98,
+      1.0584,
+      1.1428,
+      1.2344,
+      1.3332,
+      1.4396,
+      1.5548,
+      1.6792,
+      1.8136,
+      1.9588,
+      2.1156,
+      2.2848,
+      2.4676,
+      2.6648,
+      2.878,
+      3.1084
+    ],
+    "durationTicks": 10,
+    "baseValidHitTimeSec": 0.747,
+    "hitstopSec": 0.19,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.987,
+    "ultGain": 0.0,
+    "resonanceGain": 248,
+    "stunGain": 60,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011121"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
+    "sourceIds": [
+      "1501113101",
+      "1501113102",
+      "1501113103",
+      "1501113104"
+    ],
+    "ashleyMode": "flare",
+    "ashleyHeatChange": 20
+  },
+  {
+    "id": "1501_15011141_BasicAttack",
+    "skillId": "15011141",
+    "characterId": "1501",
+    "name": "爆发普攻4",
+    "shortName": "爆发A4",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      0.6201,
+      0.6696,
+      0.7233,
+      0.7812,
+      0.8436,
+      0.9111,
+      0.984,
+      1.0629,
+      1.1478,
+      1.2396,
+      1.3389,
+      1.446,
+      1.5615,
+      1.6866,
+      1.8213,
+      1.9671,
+      2.1246,
+      2.2944,
+      2.478,
+      2.6763
+    ],
+    "durationTicks": 15,
+    "baseValidHitTimeSec": 0.643,
+    "hitstopSec": 0.08,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.572,
+    "ultGain": 0.0,
+    "resonanceGain": 213,
+    "stunGain": 51,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15011131",
+      "15014202"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
+    "sourceIds": [
+      "1501114101",
+      "1501114102",
+      "1501114103"
+    ],
+    "ashleyMode": "flare",
+    "ashleyHeatChange": 44
+  },
+  {
+    "id": "1501_15014102_ChargeAttack",
+    "skillId": "15014102",
+    "characterId": "1501",
+    "name": "强化重击",
+    "shortName": "强化重击",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 2,
+    "scalesLv1To20": [
+      1.9342,
+      2.0888,
+      2.256,
+      2.4364,
+      2.6314,
+      2.8418,
+      3.0694,
+      3.3148,
+      3.58,
+      3.8664,
+      4.1756,
+      4.5096,
+      4.8706,
+      5.2602,
+      5.681,
+      6.1356,
+      6.6262,
+      7.1564,
+      7.729,
+      8.3472
+    ],
+    "durationTicks": 16,
+    "baseValidHitTimeSec": 1.583,
+    "hitstopSec": 0.2,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 6.333,
+    "ultGain": 5.542,
+    "resonanceGain": 662,
+    "stunGain": 56,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
+    "sourceIds": [
+      "1501200103",
+      "1501200104"
+    ],
+    "ashleyHeatChange": -60
   }
 ]

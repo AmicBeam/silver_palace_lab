@@ -17,18 +17,22 @@ const showUnavailableActions = ref(false)
 const showShortcutModal = ref(false)
 const exportModalOpen = ref(false)
 const saveTitle = ref('假想实验排轴方案')
-const compareToast = ref(false)
 const DEFAULT_PX_PER_TICK = 9 // 0.1s = 9px => 1s = 90px
 const pxPerTick = ref<number>(DEFAULT_PX_PER_TICK)
 const tracksScrollRef = ref<HTMLElement | null>(null)
+const tracksCanvasRef = ref<HTMLElement | null>(null)
+const scrollbarRef = ref<HTMLElement | null>(null)
+const scrollMetrics = ref({ left: 0, max: 0, viewport: 1, content: 1 })
+const thumbRatio = computed(() => scrollMetrics.value.viewport / scrollMetrics.value.content)
+const scrollFraction = computed(() => scrollMetrics.value.max ? scrollMetrics.value.left / scrollMetrics.value.max : 0)
 const zoomPct = computed(() => Math.round((pxPerTick.value / DEFAULT_PX_PER_TICK) * 100))
+let scrollObserver: ResizeObserver | undefined
+let thumbGrab: number | null = null
 
 // Horizontal zoom-pan bar state (left-drag = pan, right-drag = zoom, double right-click = reset default zoom)
 interface ZoomDragState {
-  mode: 'zoom' | 'pan'
   originClientX: number
   originPxPerTick: number
-  originScrollLeft: number
   moved: boolean
 }
 const zoomDrag = ref<ZoomDragState | null>(null)
@@ -38,35 +42,54 @@ function resetDefaultZoom() {
   pxPerTick.value = DEFAULT_PX_PER_TICK
 }
 
-function onZoomAreaPointerDown(ev: PointerEvent, allowLeftPan = false) {
-  if (ev.button === 2) {
-    ev.preventDefault()
-    ev.stopPropagation()
-    const now = Date.now()
-    if (now - lastRightClickAt < 360) {
-      resetDefaultZoom()
-      lastRightClickAt = 0
-      zoomDrag.value = null
-      return
-    }
-    lastRightClickAt = now
-    zoomDrag.value = {
-      mode: 'zoom',
-      originClientX: ev.clientX,
-      originPxPerTick: pxPerTick.value,
-      originScrollLeft: tracksScrollRef.value?.scrollLeft ?? 0,
-      moved: false,
-    }
-  } else if (ev.button === 0 && allowLeftPan) {
-    ev.preventDefault()
-    zoomDrag.value = {
-      mode: 'pan',
-      originClientX: ev.clientX,
-      originPxPerTick: pxPerTick.value,
-      originScrollLeft: tracksScrollRef.value?.scrollLeft ?? 0,
-      moved: false,
-    }
+function onZoomAreaPointerDown(ev: PointerEvent) {
+  if (ev.button !== 2) return
+  ev.preventDefault()
+  const now = Date.now()
+  if (now - lastRightClickAt < 360) {
+    resetDefaultZoom()
+    lastRightClickAt = 0
+    return
   }
+  zoomDrag.value = { originClientX: ev.clientX, originPxPerTick: pxPerTick.value, moved: false }
+}
+
+function syncScrollbar() {
+  const viewport = tracksScrollRef.value
+  if (!viewport) return
+  const { scrollLeft, scrollWidth, clientWidth } = viewport
+  scrollMetrics.value = { left: scrollLeft, max: scrollWidth - clientWidth, viewport: clientWidth, content: scrollWidth || 1 }
+}
+
+function moveScrollbar(clientX: number) {
+  const bar = scrollbarRef.value?.getBoundingClientRect()
+  const viewport = tracksScrollRef.value
+  if (!bar || !viewport || thumbGrab === null) return
+  const travel = bar.width * (1 - thumbRatio.value)
+  if (travel > 0) viewport.scrollLeft = ((clientX - bar.left - thumbGrab) / travel) * scrollMetrics.value.max
+}
+
+function onScrollbarPointerDown(ev: PointerEvent) {
+  if (ev.button === 2) return onZoomAreaPointerDown(ev)
+  if (ev.button !== 0 || !scrollbarRef.value) return
+  const bar = scrollbarRef.value.getBoundingClientRect()
+  const thumbWidth = bar.width * thumbRatio.value
+  thumbGrab = (ev.target as HTMLElement).classList.contains('scrollbar-thumb')
+    ? ev.clientX - bar.left - scrollFraction.value * (bar.width - thumbWidth)
+    : thumbWidth / 2
+  moveScrollbar(ev.clientX)
+}
+
+function onScrollbarKeyDown(ev: KeyboardEvent) {
+  const viewport = tracksScrollRef.value
+  if (!viewport) return
+  const delta = { ArrowLeft: -50, ArrowRight: 50, PageUp: -viewport.clientWidth, PageDown: viewport.clientWidth }
+  if (ev.key === 'Home') viewport.scrollLeft = 0
+  else if (ev.key === 'End') viewport.scrollLeft = scrollMetrics.value.max
+  else if (ev.key in delta) viewport.scrollLeft += delta[ev.key as keyof typeof delta]
+  else return
+  ev.preventDefault()
+  ev.stopPropagation()
 }
 
 // NTE-style Context Menu / Popover for inserting foreground actions at cursor tick
@@ -278,16 +301,13 @@ function onGlobalPointerDown(ev: PointerEvent) {
 }
 
 function onGlobalPointerMove(ev: PointerEvent) {
+  if (thumbGrab !== null) return moveScrollbar(ev.clientX)
   const zd = zoomDrag.value
   if (zd) {
     const dx = ev.clientX - zd.originClientX
     if (!zd.moved && Math.abs(dx) >= 3) zd.moved = true
     if (zd.moved) {
-      if (zd.mode === 'zoom') {
-        pxPerTick.value = Math.max(3, Math.min(22, Number((zd.originPxPerTick + dx * 0.045).toFixed(2))))
-      } else if (tracksScrollRef.value) {
-        tracksScrollRef.value.scrollLeft = Math.max(0, zd.originScrollLeft + dx * 1.8)
-      }
+      pxPerTick.value = Math.max(3, Math.min(22, Number((zd.originPxPerTick + dx * 0.045).toFixed(2))))
     }
     return
   }
@@ -302,7 +322,9 @@ function onGlobalPointerMove(ev: PointerEvent) {
 }
 
 function onGlobalPointerUp() {
+  thumbGrab = null
   if (zoomDrag.value) {
+    lastRightClickAt = zoomDrag.value.moved ? 0 : Date.now()
     zoomDrag.value = null
     return
   }
@@ -467,6 +489,10 @@ function onKeyDown(ev: KeyboardEvent) {
 }
 
 onMounted(() => {
+  syncScrollbar()
+  scrollObserver = new ResizeObserver(syncScrollbar)
+  if (tracksScrollRef.value) scrollObserver.observe(tracksScrollRef.value)
+  if (tracksCanvasRef.value) scrollObserver.observe(tracksCanvasRef.value)
   window.addEventListener('pointerdown', onGlobalPointerDown)
   window.addEventListener('pointermove', onGlobalPointerMove)
   window.addEventListener('pointerup', onGlobalPointerUp)
@@ -474,6 +500,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  scrollObserver?.disconnect()
   window.removeEventListener('pointerdown', onGlobalPointerDown)
   window.removeEventListener('pointermove', onGlobalPointerMove)
   window.removeEventListener('pointerup', onGlobalPointerUp)
@@ -511,13 +538,11 @@ async function handleSavePlan() {
   await store.saveCurrentPlan(saveTitle.value)
 }
 
-function handleAddCompare() {
-  store.addCurrentToCompare(saveTitle.value)
-  compareToast.value = true
-  setTimeout(() => {
-    compareToast.value = false
-  }, 1600)
+function openStrategyModal() {
+  store.strategyModalOpen.value = true
+  void store.runAllStrategies()
 }
+
 </script>
 
 <template>
@@ -565,6 +590,9 @@ function handleAddCompare() {
               <template v-if="store.cursorHud.value.enemyStunLocked">
                 🔒 处决锁条中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（处决期间眩晕条暂停计时）
               </template>
+              <template v-else-if="store.cursorHud.value.enemyStunRecovering">
+                回韧中 · 敌人仍处于虚弱
+              </template>
               <template v-else-if="store.cursorHud.value.enemyStunned">
                 ⚡ 晕眩中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s
               </template>
@@ -610,21 +638,18 @@ function handleAddCompare() {
           <div
             class="boss-vulnerability"
             :class="{ active: store.cursorHud.value.enemyStunned }"
-            title="当前前台角色的常规直伤与追击获得的晕眩增伤"
+            title="破韧累积时预览易伤倍率，进入晕眩后生效"
           >
-            失衡期易伤 +{{ Number(store.cursorHud.value.enemyVulnerabilityPct.toFixed(2)) }}%
+            失衡期易伤 ×{{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%
           </div>
         </div>
 
         <div class="boss-hud-side boss-hud-right">
-          <button type="button" class="btn btn-sm btn-primary" @click="store.strategyModalOpen.value = true">
+          <button type="button" class="btn btn-sm btn-primary" @click="openStrategyModal">
             ⚡ 智能排轴
           </button>
           <button type="button" class="btn btn-sm" @click="store.publishModalOpen.value = true">
             🌐 发布至广场
-          </button>
-          <button type="button" class="btn btn-sm" @click="handleAddCompare">
-            {{ compareToast ? '已加入对比 ✓' : '+ 加入对比' }}
           </button>
           <button type="button" class="btn btn-sm" @click="exportModalOpen = true">
             🖼️ 导出长图
@@ -698,8 +723,8 @@ function handleAddCompare() {
         </div>
 
         <!-- Unified Scrollable Multi-Track Canvas with FROZEN Left Character Status Column -->
-        <div ref="tracksScrollRef" class="tracks-scroll">
-          <div class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + 260}px` }">
+        <div ref="tracksScrollRef" id="rotation-tracks" class="tracks-scroll" @scroll="syncScrollbar">
+          <div ref="tracksCanvasRef" class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + 260}px` }">
             <!-- Time Ruler (Left-click moves cursor, Right-drag zooms, Double right-click resets zoom) -->
             <div class="ruler-row">
               <div class="track-label ruler-corner muted">
@@ -709,7 +734,7 @@ function handleAddCompare() {
                 class="ruler-area"
                 title="左键定位游标 · 右键水平拖动调节缩放 · 右键双击恢复默认缩放"
                 @click="onRulerClick"
-                @pointerdown="onZoomAreaPointerDown($event, false)"
+                @pointerdown="onZoomAreaPointerDown"
                 @contextmenu.prevent
               >
                 <div
@@ -868,23 +893,24 @@ function handleAddCompare() {
           </div>
         </div>
 
-        <!-- Dedicated Horizontal Pan & Right-Drag Zoom Bar -->
         <div
-          class="h-zoom-bar"
-          title="左键拖动平移时间轴 · 右键拖动调节缩放比例 · 右键双击恢复默认缩放"
-          @pointerdown="onZoomAreaPointerDown($event, true)"
+          ref="scrollbarRef"
+          class="timeline-scrollbar"
+          role="scrollbar"
+          aria-label="时间轴横向滚动条"
+          aria-controls="rotation-tracks"
+          aria-orientation="horizontal"
+          :aria-valuenow="Math.round(scrollFraction * 100)"
+          tabindex="0"
+          title="左键拖动平移 · 右键拖动缩放 · 右键双击重置"
+          @pointerdown="onScrollbarPointerDown"
           @contextmenu.prevent
+          @keydown="onScrollbarKeyDown"
         >
-          <span class="muted">↔ 横拉条：左键拖动平移 · 右键拖动缩放（当前 {{ zoomPct }}%）· 右键双击恢复默认</span>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :disabled="pxPerTick === DEFAULT_PX_PER_TICK"
-            @pointerdown.stop
-            @click.stop="resetDefaultZoom"
-          >
-            回到默认缩放
-          </button>
+          <div
+            class="scrollbar-thumb"
+            :style="{ width: `${thumbRatio * 100}%`, left: `${scrollFraction * (1 - thumbRatio) * 100}%` }"
+          />
         </div>
 
         <!-- Team Reactor Status Bar directly underneath the 4 aligned character rows! -->
@@ -1436,28 +1462,33 @@ function handleAddCompare() {
   align-items: center;
   gap: 8px;
 }
-.h-zoom-bar {
-  margin-top: 8px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px dashed var(--border-strong);
-  background: var(--bg-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11.5px;
-  cursor: ew-resize;
+.timeline-scrollbar {
+  position: relative;
+  height: 14px;
+  background: var(--bg-hover);
+  border-radius: 7px;
+  touch-action: none;
   user-select: none;
 }
-.h-zoom-bar:hover {
-  border-color: var(--accent);
+.scrollbar-thumb {
+  position: absolute;
+  inset-block: 2px;
+  border-radius: 6px;
+  background: var(--text-muted);
+  cursor: grab;
+}
+.scrollbar-thumb:active {
+  cursor: grabbing;
 }
 .tracks-scroll {
   overflow-x: auto;
+  scrollbar-width: none;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   background: var(--bg-subtle);
+}
+.tracks-scroll::-webkit-scrollbar {
+  display: none;
 }
 .tracks-canvas {
   min-width: 100%;

@@ -23,15 +23,16 @@ import { useLabStore } from '../composables/useLabStore'
 import AssetPicker, { type AssetPickerOption } from './AssetPicker.vue'
 import LoadoutRankPanel from './LoadoutRankPanel.vue'
 import BuildExportModal from './BuildExportModal.vue'
+import reactorIcon from '../assets/icon_submodule_jeweled_team_jeweled.png'
 
 const store = useLabStore()
 const activeSlot = ref(0)
 const centerPanelMode = ref<'member' | 'reactor'>('member')
 const reactorTargetSlot = ref(0)
 const reactorElemFilter = ref<string>('全部')
+const draggedCatalyst = ref<string | null>(null)
 const showLoadoutRank = ref(false)
 const exportModalOpen = ref(false)
-const compareAddedToast = ref(false)
 
 function selectMemberSlot(slot: number) {
   activeSlot.value = slot
@@ -159,14 +160,6 @@ function takeSnapshot() {
   }
 }
 
-function addToCompare() {
-  store.addCurrentToCompare()
-  compareAddedToast.value = true
-  setTimeout(() => {
-    compareAddedToast.value = false
-  }, 1800)
-}
-
 const snapshotRatioPct = computed(() => {
   if (!store.baselineSnapshot.value || store.baselineSnapshot.value.dps <= 0) return null
   return ((store.timelineResult.value.dps / store.baselineSnapshot.value.dps) * 100).toFixed(1)
@@ -220,6 +213,47 @@ function removeCatalystFromSlot(slot: number, catId: string) {
   const member = store.team.value[slot]
   if (!member?.catalystIds) return
   member.catalystIds = member.catalystIds.filter((id) => id !== catId)
+}
+
+function startCatalystDrag(event: DragEvent, id: string) {
+  if (!event.dataTransfer) return
+  draggedCatalyst.value = id
+  event.dataTransfer.setData('text/plain', id)
+  event.dataTransfer.effectAllowed = 'move'
+}
+
+function allowCatalystDrop(event: DragEvent, slot?: number, index?: number) {
+  const id = draggedCatalyst.value
+  if (!id) return
+  if (slot !== undefined) {
+    const member = store.team.value[slot]
+    const catalyst = CATALYST_MAP.get(id)
+    const ids = member?.catalystIds ?? []
+    if (!member?.characterId || !catalyst || !isCatalystElementUnlocked(catalyst)) return
+    if (index === undefined && ids.length >= MAX_CATALYSTS_PER_MEMBER && !ids.includes(id)) return
+  } else if (!getCatalystOwner(id)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+function dropCatalyst(event: DragEvent, slot?: number, index?: number) {
+  allowCatalystDrop(event, slot, index)
+  const id = draggedCatalyst.value
+  draggedCatalyst.value = null
+  if (!id || !event.defaultPrevented) return
+  const owner = getCatalystOwner(id)
+  if (slot === undefined) {
+    if (owner) removeCatalystFromSlot(owner.slot, id)
+    return
+  }
+  const member = store.team.value[slot]
+  const equipped = (member.catalystIds ?? []).filter((catId) => catId !== id)
+  const insertAt = Math.min(index ?? equipped.length, equipped.length)
+  const replaceCount = equipped.length >= MAX_CATALYSTS_PER_MEMBER ? 1 : 0
+  equipped.splice(insertAt, replaceCount, id)
+  if (owner && owner.slot !== slot) removeCatalystFromSlot(owner.slot, id)
+  member.catalystIds = equipped
+  reactorTargetSlot.value = slot
 }
 
 function clearAllTeamCatalysts() {
@@ -336,9 +370,7 @@ function clearAllTeamCatalysts() {
             :class="{ active: centerPanelMode === 'reactor' }"
             @click="openReactorPanel"
           >
-            <div class="slot-avatar-wrap">
-              <div class="avatar reactor-avatar">⚗️</div>
-            </div>
+            <img class="reactor-entry-icon" :src="reactorIcon" alt="" />
             <div class="slot-info">
               <div class="slot-head">
                 <strong>反应釜催化剂配置</strong>
@@ -385,7 +417,7 @@ function clearAllTeamCatalysts() {
     <section class="card" v-if="centerPanelMode === 'reactor'">
       <div class="card-title">
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-          <span>⚗️ 全队反应釜催化剂配置</span>
+          <span>全队反应釜催化剂配置</span>
           <span class="pill pill-accent">全队总功率 {{ teamCatalystPower }}</span>
           <span class="pill">单人槽位阶梯功率 1 / 2 / 4</span>
         </div>
@@ -416,7 +448,7 @@ function clearAllTeamCatalysts() {
       </div>
 
       <p class="muted" style="margin: 0 0 10px; font-size: 12px">
-        规则：点击下方任意角色卡片选中目标槽位，再点击催化剂列表即可装配或卸载。同一种催化剂队内仅可装配 1 次，属性催化剂需队伍中含对应属性角色解锁，奇袭技登场触发。
+        拖动催化剂可装配、换位或放回库存，也可选中角色后点击装配。同一种催化剂全队只能装备一次。
       </p>
 
       <!-- 4-Character Reactor Slots Overview Grid -->
@@ -427,6 +459,8 @@ function clearAllTeamCatalysts() {
           class="reactor-member-card"
           :class="{ active: reactorTargetSlot === m.slot, empty: !m.characterId }"
           @click="m.characterId && (reactorTargetSlot = m.slot)"
+          @dragover="allowCatalystDrop($event, m.slot)"
+          @drop="dropCatalyst($event, m.slot)"
         >
           <div class="rmc-head">
             <img
@@ -447,7 +481,16 @@ function clearAllTeamCatalysts() {
           </div>
 
           <div class="rmc-slots">
-            <div v-for="idx in 3" :key="idx" class="rmc-slot-pill">
+            <div
+              v-for="idx in MAX_CATALYSTS_PER_MEMBER"
+              :key="idx"
+              class="rmc-slot-pill"
+              :draggable="Boolean(m.catalystIds?.[idx - 1])"
+              @dragstart.stop="startCatalystDrag($event, m.catalystIds![idx - 1])"
+              @dragend="draggedCatalyst = null"
+              @dragover.stop="allowCatalystDrop($event, m.slot, idx - 1)"
+              @drop.stop="dropCatalyst($event, m.slot, idx - 1)"
+            >
               <template v-if="m.catalystIds && m.catalystIds[idx - 1]">
                 <span class="rmc-cost">{{ REACTOR_CATALYST_COSTS[idx - 1] }}W</span>
                 <strong class="rmc-cat-name">{{ CATALYST_MAP.get(m.catalystIds[idx - 1])?.name }}</strong>
@@ -490,7 +533,7 @@ function clearAllTeamCatalysts() {
         </div>
       </div>
 
-      <div class="catalyst-grid catalyst-grid-tall">
+      <div class="catalyst-grid catalyst-grid-tall" @dragover="allowCatalystDrop($event)" @drop="dropCatalyst($event)">
         <button
           v-for="cat in filteredCatalysts"
           :key="cat.id"
@@ -501,14 +544,17 @@ function clearAllTeamCatalysts() {
             occupied: getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot,
             locked: !isCatalystElementUnlocked(cat),
           }"
-          :disabled="
+          :aria-disabled="
             !store.team.value[reactorTargetSlot]?.characterId ||
             !isCatalystElementUnlocked(cat) ||
             Boolean(getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot) ||
             (!(store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id) &&
               (store.team.value[reactorTargetSlot]?.catalystIds?.length ?? 0) >= MAX_CATALYSTS_PER_MEMBER)
           "
+          :draggable="isCatalystElementUnlocked(cat)"
           :title="cat.desc"
+          @dragstart="startCatalystDrag($event, cat.id)"
+          @dragend="draggedCatalyst = null"
           @click="toggleCatalystForSlot(reactorTargetSlot, cat)"
         >
           <div class="cat-top">
@@ -744,7 +790,6 @@ function clearAllTeamCatalysts() {
             <img :src="currentChar.avatarUrl" class="mini-avatar" alt="" />
             <span>{{ currentChar.name }} 实时面板</span>
           </div>
-          <span class="pill" title="底层保留 4 位小数投入运算，界面向下取整">10⁻⁴ 精确</span>
         </h2>
         <div class="stat-grid">
           <div class="stat-tile" :title="`精确值：${currentComputed.stats.atk.toFixed(4)}`">
@@ -799,9 +844,6 @@ function clearAllTeamCatalysts() {
           <span>当前排轴伤害总览</span>
           <div style="display: flex; gap: 6px">
             <button type="button" class="btn btn-sm" @click="takeSnapshot">基线快照</button>
-            <button type="button" class="btn btn-sm btn-primary" @click="addToCompare">
-              {{ compareAddedToast ? '已加入对比 ✓' : '+ 加入对比' }}
-            </button>
           </div>
         </div>
         <div class="stat-grid">
@@ -1107,12 +1149,11 @@ function clearAllTeamCatalysts() {
 .reactor-entry-row {
   border-style: dashed;
 }
-.reactor-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  background: var(--accent-soft);
+.reactor-entry-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  object-fit: contain;
 }
 .reactor-squad-grid {
   display: grid;
@@ -1171,6 +1212,9 @@ function clearAllTeamCatalysts() {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.rmc-slot-pill[draggable='true'], .catalyst-card[draggable='true'] {
+  cursor: grab;
+}
 .reactor-lib-head {
   display: flex;
   align-items: center;
@@ -1191,7 +1235,7 @@ function clearAllTeamCatalysts() {
   cursor: pointer;
   transition: border-color 0.12s, background 0.12s;
 }
-.catalyst-card:hover:not(:disabled) {
+.catalyst-card:hover:not([aria-disabled='true']) {
   border-color: var(--accent);
 }
 .catalyst-card.equipped {
@@ -1201,6 +1245,8 @@ function clearAllTeamCatalysts() {
 .catalyst-card.occupied,
 .catalyst-card.locked {
   opacity: 0.52;
+}
+.catalyst-card.locked {
   cursor: not-allowed;
 }
 .cat-top {
