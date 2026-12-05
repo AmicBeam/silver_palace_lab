@@ -21,7 +21,9 @@ import {
   evaluateTeamStrategies,
   getAllowedForegroundActionsAtTick,
   getDefaultEnemy,
+  getEffectiveDurationTicks,
   getHudStateAtTick,
+  normalizeRotationSteps,
   optimizeFromPlayerBox,
   rankLoadoutForSlot,
   simulateTimeline,
@@ -300,8 +302,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const enemy = getDefaultEnemy()
     const config = createDefaultFormulaConfig()
 
-    // Battle starts at 0 reactor energy and defaults to 100% team-wide ult energy sharing!
+    // Battle starts at 0 reactor energy, 100% team-wide ult sharing, and hitstop enabled by default!
     expect(config.offFieldUltShareRatio).toBe(1.0)
+    expect(config.includeHitstopInDuration).toBe(true)
     const emptySim = simulateTimeline(team, [], enemy, config)
     const hud0 = getHudStateAtTick(emptySim, 0)!
     expect(hud0.reactorEnergy).toBe(0)
@@ -311,7 +314,15 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }
 
     // At t=0 in 假想实验: Ult IS ready, Enemy is not stunned, Reactor is 0, AND A2 must be blocked before A1!
+    // PLUS strict 1-action-per-inputKey: no duplicate LMB / E / 长按 LMB allowed simultaneously!
     const itemsAtZero = getAllowedForegroundActionsAtTick(team, [], enemy, config, 0, 0)
+    const allowedAtZero = itemsAtZero.filter((i) => i.allowed)
+    const allowedKeys = allowedAtZero.map((i) => i.action.inputKey)
+    expect(new Set(allowedKeys).size).toBe(allowedKeys.length)
+    const eAction = allowedAtZero.find((i) => i.action.inputKey === 'E')
+    expect(eAction?.action.name).toBe('战技 E')
+    const lmbAction = allowedAtZero.find((i) => i.action.inputKey === 'LMB')
+    expect(lmbAction?.action.name).toBe('普攻 A1')
     const ult = itemsAtZero.find((i) => i.action.skillType === 'Ultimate')
     const exec = itemsAtZero.find((i) => i.action.skillType === 'Execution')
     const chain = itemsAtZero.find((i) => i.action.skillType === 'ChainSkill')
@@ -398,7 +409,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       (i) => i.action.skillType === 'Execution',
     )!
 
-    // Break stun with 3 hits before t=60
+    // Break stun cleanly and keep only steps up to the breaking hit
     const breakSteps = [
       { id: 'b1', slot: 0, actionId: skill0.action.id, startTick: 0 },
       { id: 'b2', slot: 0, actionId: skill0.action.id, startTick: 20 },
@@ -406,22 +417,38 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     ]
     const simBreak = simulateTimeline(team, breakSteps, enemy, config)
     const stunEv = simBreak.events.find((e) => e.stunAfter >= enemy.maxStun)!
+    const prefixBreakSteps = breakSteps.filter((s) => s.startTick <= stunEv.startTick)
     const execTick = stunEv.endTick
     // Execution is allowed once right after break
-    const allowedBeforeExec = getAllowedForegroundActionsAtTick(team, breakSteps, enemy, config, 0, execTick)
+    const allowedBeforeExec = getAllowedForegroundActionsAtTick(team, prefixBreakSteps, enemy, config, 0, execTick)
     expect(allowedBeforeExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(true)
 
-    // Cast Execution at execTick (duration 20 ticks = 2.0s)
-    const withExec = [...breakSteps, { id: 'ex1', slot: 0, actionId: execAction.action.id, startTick: execTick }]
+    // Cast Execution 1.0s into the 5.0s stun window
+    const delayedExecTick = execTick + 10
+    const withExec = [...prefixBreakSteps, { id: 'ex1', slot: 0, actionId: execAction.action.id, startTick: delayedExecTick }]
     const simExec = simulateTimeline(team, withExec, enemy, config)
-    const afterExecTick = execTick + 20
-    // Post-execution stun window MUST remain active with +130% vulnerability for 5.0s after execution ends!
-    const hudAfterExec = getHudStateAtTick(simExec, afterExecTick + 10)
+    const afterExecTick = delayedExecTick + execAction.durationTicks
+    // During Execution: stun bar MUST be locked and frozen at 4.0s remaining!
+    const hudDuringExec = getHudStateAtTick(simExec, delayedExecTick)
+    expect(hudDuringExec?.enemyStunned).toBe(true)
+    expect(hudDuringExec?.enemyStunLocked).toBe(true)
+    expect(hudDuringExec?.enemyStunRemainSec).toBe(4.0)
+    // After Execution finishes: stun bar unlocks and resumes with 4.0s remaining (+130% vulnerability)!
+    const hudAfterExec = getHudStateAtTick(simExec, afterExecTick)
     expect(hudAfterExec?.enemyStunned).toBe(true)
+    expect(hudAfterExec?.enemyStunLocked).toBe(false)
+    expect(hudAfterExec?.enemyStunRemainSec).toBe(4.0)
     expect(hudAfterExec?.enemyVulnerabilityPct).toBe(130)
     // A second Execution in the same stun window MUST be blocked!
     const allowedAfterExec = getAllowedForegroundActionsAtTick(team, withExec, enemy, config, 0, afterExecTick)
     expect(allowedAfterExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(false)
+
+    // Verify computeTeamStats exposes same-element resonance groupings (default team has 2x 燃烧)
+    const tStats = computeTeamStats(team, enemy)
+    const fireGroup = tStats.elementResonances.find((r) => r.element === '燃烧')
+    expect(fireGroup?.count).toBe(2)
+    expect(fireGroup?.isSameElementGroup).toBe(true)
+    expect(fireGroup?.effectName).toBe('极温')
   })
 
   it('schedules ALL 4 teammates in Smart Strategy (including slots 2 & 3 like 红蔷薇/阿芙) and triggers Reactor Catalysts', () => {
@@ -474,5 +501,43 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }
     expect(box.revelations.length).toBe(REVELATIONS.length)
     expect(box.availableSuitIds.length).toBe(SUITS.length)
+  })
+
+  it('pushes overlapped actions forward and preserves downstream gaps on move/insert (NTE-style)', () => {
+    const config = createDefaultFormulaConfig()
+    const a1 = (ACTIONS_BY_CHAR.get('1001') ?? []).find((a) => a.name === '普攻 A1')!
+    const ult = (ACTIONS_BY_CHAR.get('1001') ?? []).find((a) => a.skillType === 'Ultimate')!
+    const mateA1 = (ACTIONS_BY_CHAR.get('1501') ?? []).find((a) => a.name === '普攻 A1')!
+    const a1Dur = getEffectiveDurationTicks(a1, config)
+    const ultDur = getEffectiveDurationTicks(ult, config)
+
+    // Move s_moved on top of s_existing at tick 10 (with s_after downstream at tick 30)
+    const moved = normalizeRotationSteps(
+      [
+        { id: 's_moved', slot: 0, actionId: a1.id, startTick: 10 },
+        { id: 's_existing', slot: 0, actionId: a1.id, startTick: 10 },
+        { id: 's_after', slot: 0, actionId: a1.id, startTick: 30 },
+      ],
+      config,
+      ['s_moved'],
+    )
+    const pMoved = moved.find((s) => s.id === 's_moved')!
+    const pExisting = moved.find((s) => s.id === 's_existing')!
+    const pAfter = moved.find((s) => s.id === 's_after')!
+    expect(pMoved.startTick).toBe(10)
+    expect(pExisting.startTick).toBe(10 + a1Dur)
+    // Downstream gap (originally 30 - 10 = 20) is preserved!
+    expect(pAfter.startTick).toBe(30 + a1Dur)
+
+    // Atomic Ultimate pushes out overlapping teammate action!
+    const ultRes = normalizeRotationSteps(
+      [
+        { id: 'u1', slot: 0, actionId: ult.id, startTick: 0 },
+        { id: 'm1', slot: 1, actionId: mateA1.id, startTick: 5 },
+      ],
+      config,
+      ['u1'],
+    )
+    expect(ultRes.find((s) => s.id === 'm1')!.startTick).toBeGreaterThanOrEqual(ultDur)
   })
 })

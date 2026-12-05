@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  CHARACTERS,
   CHARACTER_MAP,
   ELEMENTS,
   ELEMENT_ICON_MAP,
@@ -18,6 +17,12 @@ import {
 } from '../storage/plazaAdapter'
 
 const store = useLabStore()
+
+function resolveDisplayChar(charId: string | null) {
+  if (!charId) return null
+  const mappedId = charId === '1001' || charId === '1002' ? store.activeDetectiveId.value : charId
+  return CHARACTER_MAP.get(mappedId) ?? CHARACTER_MAP.get(charId) ?? null
+}
 
 const items = ref<PlazaRotationItem[]>([])
 const loading = ref(false)
@@ -149,7 +154,7 @@ onMounted(() => {
         </div>
         <div class="char-filter-grid">
           <button
-            v-for="c in CHARACTERS"
+            v-for="c in store.visibleCharacters.value"
             :key="c.id"
             type="button"
             class="char-filter-chip"
@@ -277,18 +282,18 @@ onMounted(() => {
         <!-- 4-Character Roster with Investment, Gear Icons & Share % -->
         <div class="pz-team-grid">
           <div v-for="m in item.team" :key="m.slot" class="pz-member">
-            <template v-if="m.characterId && CHARACTER_MAP.get(m.characterId)">
+            <template v-if="resolveDisplayChar(m.characterId)">
               <div class="pz-av-wrap">
-                <img :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl" class="pz-av" alt="" />
+                <img :src="resolveDisplayChar(m.characterId)!.avatarUrl" class="pz-av" alt="" />
                 <img
-                  :src="ELEMENT_ICON_MAP[CHARACTER_MAP.get(m.characterId)!.element]"
+                  :src="ELEMENT_ICON_MAP[resolveDisplayChar(m.characterId)!.element]"
                   class="pz-el-badge"
                   alt=""
                 />
               </div>
               <div class="pz-member-meta">
                 <div class="pz-m-head">
-                  <strong>{{ CHARACTER_MAP.get(m.characterId)!.name }}</strong>
+                  <strong>{{ resolveDisplayChar(m.characterId)!.name }}</strong>
                   <span class="muted">本性{{ m.constellation }} · {{ item.slotShare[m.slot] ?? 0 }}%</span>
                 </div>
                 <div class="pz-m-gear muted">

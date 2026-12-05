@@ -599,11 +599,8 @@ export function simulateStrategy(
       if (act.cooldownTicks > 0) slotCooldowns[pickedRule.slot][act.skillType] = curTick + act.cooldownTicks
       if (act.skillType === 'Execution') {
         executedInCurrentStun = true
-        // Preserve full post-execution stun vulnerability window (matching timeline.ts)
-        enemyStunnedUntilTick = Math.max(
-          enemyStunnedUntilTick,
-          curTick + dur + Math.round(enemy.stunDurationSec * 10),
-        )
+        // 处决期间眩晕条完全锁定暂停倒计时（与 timeline.ts 一致）
+        enemyStunnedUntilTick += dur
       }
 
       reactorEnergy = clamp(reactorEnergy + act.reactorGain, 0, REACTOR_MAX)

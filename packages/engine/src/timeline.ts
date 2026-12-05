@@ -196,6 +196,19 @@ function triggerBuiltinBuffs(
         effects: { atkPct: 0.2 },
         summary: '全队攻+20%',
       })
+    } else if (ch.id === '1501') {
+      // 厄什栗绝技：进入 12 秒【淬火状态】（解锁爆发普攻）
+      upsert({
+        id: 'ashley_ult_quench',
+        name: '厄什栗·淬火爆发',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: slot,
+        startTick: tick,
+        endTick: tick + 120,
+        effects: { elemDmg: { 燃烧: 0.15 } },
+        summary: '淬火状态 12s · 燃烧伤+15%',
+      })
     } else if (ch.id === '1004' && build.constellation >= 5) {
       upsert({
         id: 'alf_ult_fire',
@@ -464,6 +477,8 @@ export function simulateTimeline(
   let teamStamina = TEAM_STAMINA_MAX
   let enemyStun = 0
   let enemyStunnedUntilTick = -1
+  let stunLockStartTick = -1
+  let stunLockEndTick = -1
   let executedInCurrentStun = false
   const enemyResonance = createZeroElemMap()
   const buffs: RuntimeBuff[] = []
@@ -501,6 +516,8 @@ export function simulateTimeline(
     }
     if (enemyStunnedUntilTick >= 0 && toTick >= enemyStunnedUntilTick) {
       enemyStunnedUntilTick = -1
+      stunLockStartTick = -1
+      stunLockEndTick = -1
       enemyStun = 0
       executedInCurrentStun = false
     }
@@ -509,6 +526,13 @@ export function simulateTimeline(
 
   const recordSnapshot = (tick: number) => {
     const isStunned = enemyStunnedUntilTick >= 0 && tick < enemyStunnedUntilTick
+    const isStunLocked =
+      isStunned && stunLockStartTick >= 0 && tick >= stunLockStartTick && tick < stunLockEndTick
+    const remainTicks = isStunned
+      ? isStunLocked
+        ? Math.max(0, enemyStunnedUntilTick - stunLockEndTick)
+        : Math.max(0, enemyStunnedUntilTick - tick)
+      : 0
     const activeBuffInfos: ActiveBuffInfo[] = buffs
       .filter((b) => tick >= b.startTick && tick < b.endTick)
       .map((b) => ({
@@ -526,7 +550,8 @@ export function simulateTimeline(
       enemyStun: Math.round(enemyStun),
       enemyMaxStun: enemy.maxStun,
       enemyStunned: isStunned,
-      enemyStunRemainSec: isStunned ? Number(((enemyStunnedUntilTick - tick) / 10).toFixed(1)) : 0,
+      enemyStunLocked: isStunLocked,
+      enemyStunRemainSec: Number((remainTicks / 10).toFixed(1)),
       enemyVulnerabilityPct: isStunned ? 130 : 0,
       enemyResonance: { ...enemyResonance },
       enemyResonanceThreshold: enemy.resonanceThreshold,
@@ -590,11 +615,10 @@ export function simulateTimeline(
         stepWarnings.push('本次晕眩周期已施放过处决技（单次破韧仅可处决 1 次）')
       } else {
         executedInCurrentStun = true
-        // Preserve full post-execution stun vulnerability window (PDF §3.5: 5s base paralysis)
-        enemyStunnedUntilTick = Math.max(
-          enemyStunnedUntilTick,
-          endTick + Math.round(enemy.stunDurationSec * 10),
-        )
+        // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
+        stunLockStartTick = startTick
+        stunLockEndTick = endTick
+        enemyStunnedUntilTick += durationTicks
       }
     }
 
@@ -755,6 +779,8 @@ export function simulateTimeline(
     slotShare[s] = totalDamage > 0 ? Number(((slotDamage[s] / totalDamage) * 100).toFixed(1)) : 0
   }
 
+  snapshots.sort((a, b) => a.tick - b.tick)
+
   return {
     totalTicks: lastEndTick,
     totalSeconds,
@@ -854,6 +880,11 @@ export function getAllowedForegroundActionsAtTick(
     }
   }
 
+  // Detect active burst-state buffs for this character at cursorTick (e.g. 厄什栗 12s 淬火爆发)
+  const hasBurstState = Boolean(
+    hud?.activeBuffs.some((b) => b.sourceSlot === slot && b.id === 'ashley_ult_quench'),
+  )
+
   const validTeamCount = team.filter((m) => m.characterId).length
   const actions = Array.from(ACTION_MAP.values()).filter((a) => a.characterId === charId)
   const skillIdToName = new Map<string, string>()
@@ -861,14 +892,20 @@ export function getAllowedForegroundActionsAtTick(
     if (!skillIdToName.has(a.skillId)) skillIdToName.set(a.skillId, a.name)
   }
 
-  return actions.map((action) => {
+  const rawItems: InsertableActionItem[] = actions.map((action) => {
     const durationTicks = getEffectiveDurationTicks(action, formulaConfig)
     let allowed = true
     let isComboFollowUp = false
     let reason: string | undefined
 
+    // 0. Burst-state specific action gating (e.g. 爆发普攻1 only usable while in Ult burst state!)
+    if (action.name.includes('爆发普攻') && !hasBurstState) {
+      allowed = false
+      reason = '需处于绝技爆发状态（淬火）后才可触发'
+    }
+
     // 1. Unpacked DT_Command combo-chain prerequisite check
-    if (!action.isComboStarter && action.requiredPrevSkillIds.length > 0) {
+    if (allowed && !action.isComboStarter && action.requiredPrevSkillIds.length > 0) {
       if (sameSlotComboActive && prevAction && action.requiredPrevSkillIds.includes(prevAction.skillId)) {
         isComboFollowUp = true
       } else {
@@ -919,6 +956,217 @@ export function getAllowedForegroundActionsAtTick(
 
     return { action, durationTicks, allowed, isComboFollowUp, reason }
   })
+
+  // 3. Enforce STRICT 1-action-per-inputKey resolution (every button corresponds to at most ONE active action
+  //    in the current combo/burst state, eliminating duplicate E / LMB / Z / 处决 entries!)
+  const scoreItemForKey = (item: InsertableActionItem): number => {
+    let score = 0
+    const a = item.action
+    if (item.isComboFollowUp) score += 1000
+    if (hasBurstState && a.name.includes('爆发普攻')) score += 600
+    if (a.inputKey === 'LMB') {
+      if (a.name === '普攻 A1' || a.name === 'A1') score += 300
+      if (a.skillType === 'BasicAttack') score += 50
+    } else if (a.inputKey === 'E') {
+      if (a.skillType === 'SelfSkill') score += 200
+      if (a.name === '战技 E' || a.name === '技能 E') score += 150
+    } else if (a.inputKey === '长按 LMB') {
+      if (a.skillType === 'ChargeAttack') score += 200
+      if (a.name.includes('Z1') || a.name === '蓄力攻击' || a.name === '普攻蓄力') score += 100
+    } else if (a.inputKey === 'Q') {
+      if (a.skillType === 'Ultimate') score += 200
+      if (a.name === '绝技 Q') score += 100
+    } else if (a.inputKey === '处决') {
+      if (a.name === '处决技') score += 200
+    } else if (a.inputKey === 'Shift') {
+      if (a.name === '极限闪反') score += 200
+    }
+    // Tie-break toward lower skillId (primary skill entry)
+    const numericId = Number.parseInt(a.skillId.replace(/\D/g, ''), 10) || 99999999
+    score -= numericId * 1e-9
+    return score
+  }
+
+  const bestByKey = new Map<string, InsertableActionItem>()
+  for (const item of rawItems) {
+    if (!item.allowed) continue
+    const k = item.action.inputKey || item.action.skillType
+    const cur = bestByKey.get(k)
+    if (!cur || scoreItemForKey(item) > scoreItemForKey(cur)) {
+      bestByKey.set(k, item)
+    }
+  }
+
+  return rawItems.map((item) => {
+    if (!item.allowed) return item
+    const k = item.action.inputKey || item.action.skillType
+    const winner = bestByKey.get(k)
+    if (winner && winner.action.id !== item.action.id) {
+      return {
+        ...item,
+        allowed: false,
+        reason: `当前按键「${k}」对应「${winner.action.name}」（非当前连段/状态分支）`,
+      }
+    }
+    return item
+  })
+}
+
+const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2 // 0.2s minimum stagger when quickswapping between characters
+
+function isAtomicForegroundLock(action?: ActionDef | null): boolean {
+  return Boolean(action && (action.skillType === 'Ultimate' || action.skillType === 'Execution'))
+}
+
+/**
+ * Snap insertion tick out of any same-slot action or active atomic Ultimate/Execution lock
+ * (adapted from NTE prepareInsertionTick, excluding NTE-only 0s time-stop / ring-entry).
+ */
+export function prepareInsertionTick(
+  steps: RotationStep[],
+  formulaConfig: FormulaConfig,
+  slot: number,
+  targetTick: number,
+): number {
+  let tick = Math.max(0, Math.round(targetTick))
+  const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
+  for (let pass = 0; pass < sorted.length + 1; pass++) {
+    let pushed = false
+    for (const s of sorted) {
+      const act = ACTION_MAP.get(s.actionId)
+      const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
+      const start = Math.max(0, Math.round(s.startTick))
+      const end = start + dur
+      const blocks = s.slot === slot || isAtomicForegroundLock(act)
+      if (blocks && start < tick && tick < end) {
+        tick = end
+        pushed = true
+      }
+    }
+    if (!pushed) break
+  }
+  return tick
+}
+
+/**
+ * NTE-inspired foreground collision push-out & downstream gap preservation for Silver Palace.
+ * - Same character actions never overlap (covered actions are pushed forward cleanly).
+ * - Atomic Ultimate / Execution animations lock the foreground for all teammates until completion.
+ * - Cross-character starts maintain a minimum 0.2s quickswap stagger.
+ * - Priority belongs to moved/inserted `priorityStepIds`, pushing overlapped steps behind them while
+ *   preserving downstream spacing on pushed tracks.
+ */
+export function normalizeRotationSteps(
+  steps: RotationStep[],
+  formulaConfig: FormulaConfig,
+  priorityStepIds: string[] = [],
+): RotationStep[] {
+  if (steps.length <= 1) {
+    return steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
+  }
+  const cloned = steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
+  const prioritySet = new Set(priorityStepIds)
+  const originalStartTicks = new Map(cloned.map((s) => [s.id, s.startTick]))
+
+  const cmpSteps = (a: RotationStep, b: RotationStep) => {
+    const dt = a.startTick - b.startTick
+    if (dt !== 0) return dt
+    const lockDelta =
+      Number(isAtomicForegroundLock(ACTION_MAP.get(b.actionId))) -
+      Number(isAtomicForegroundLock(ACTION_MAP.get(a.actionId)))
+    return lockDelta || a.slot - b.slot
+  }
+
+  const applyOrder = (ordered: RotationStep[]) => {
+    const slotBlockingEnd = new Map<number, number>()
+    const foregroundLocks: number[] = []
+    let prevSlot: number | null = null
+    let prevStartTick: number | null = null
+
+    for (const step of ordered) {
+      const act = ACTION_MAP.get(step.actionId)
+      const dur = act ? getEffectiveDurationTicks(act, formulaConfig, step.durationTicksOverride) : 10
+      let start = Math.max(0, step.startTick)
+
+      // 1. Same-slot overlap push-out
+      const slotEnd = slotBlockingEnd.get(step.slot) ?? 0
+      if (start < slotEnd) start = slotEnd
+
+      // 2. Atomic Ultimate / Execution foreground lock push-out
+      let lockPush = Math.max(0, ...foregroundLocks.filter((endT) => start < endT))
+      while (lockPush > start) {
+        start = lockPush
+        lockPush = Math.max(0, ...foregroundLocks.filter((endT) => start < endT))
+      }
+
+      // 3. Minimum stagger between different characters' action starts
+      if (prevSlot !== null && prevSlot !== step.slot && prevStartTick !== null) {
+        start = Math.max(start, prevStartTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
+      }
+
+      step.startTick = start
+      const end = start + dur
+      slotBlockingEnd.set(step.slot, end)
+      prevSlot = step.slot
+      prevStartTick = start
+      if (isAtomicForegroundLock(act)) {
+        foregroundLocks.push(end)
+      }
+    }
+  }
+
+  const resolveOnce = () => {
+    if (prioritySet.size === 0) {
+      applyOrder([...cloned].sort(cmpSteps))
+      return
+    }
+    const prioSteps = cloned.filter((s) => prioritySet.has(s.id)).sort(cmpSteps)
+    if (!prioSteps.length) {
+      applyOrder([...cloned].sort(cmpSteps))
+      return
+    }
+    const prioMin = Math.min(...prioSteps.map((s) => s.startTick))
+    const pre: RotationStep[] = []
+    const post: RotationStep[] = []
+    for (const s of cloned) {
+      if (prioritySet.has(s.id)) continue
+      if (s.startTick < prioMin) pre.push(s)
+      else post.push(s)
+    }
+    pre.sort(cmpSteps)
+    post.sort(cmpSteps)
+    applyOrder([...pre, ...prioSteps, ...post])
+  }
+
+  const preserveGapsOnce = () => {
+    const orderedByOrig = [...cloned].sort(
+      (a, b) =>
+        (originalStartTicks.get(a.id) ?? a.startTick) - (originalStartTicks.get(b.id) ?? b.startTick) ||
+        a.slot - b.slot,
+    )
+    const carriedShiftBySlot = new Map<number, number>()
+    for (const step of orderedByOrig) {
+      const origTick = originalStartTicks.get(step.id) ?? step.startTick
+      const carried = carriedShiftBySlot.get(step.slot) ?? 0
+      if (prioritySet.has(step.id)) {
+        carriedShiftBySlot.set(step.slot, 0)
+        continue
+      }
+      step.startTick = Math.max(step.startTick, origTick + carried)
+      carriedShiftBySlot.set(step.slot, Math.max(carried, step.startTick - origTick))
+    }
+  }
+
+  const maxPasses = Math.max(2, cloned.length + 1)
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const before = cloned.map((s) => `${s.id}:${s.startTick}`).join('|')
+    resolveOnce()
+    preserveGapsOnce()
+    const after = cloned.map((s) => `${s.id}:${s.startTick}`).join('|')
+    if (after === before) break
+  }
+
+  return cloned.sort(cmpSteps)
 }
 
 /** Compact steps sequentially from t=0 eliminating empty gaps (like NTE 「前移」). */

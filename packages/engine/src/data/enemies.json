@@ -4,6 +4,7 @@
     "name": "假想实验 · 满层标准目标（默认）",
     "category": "假想实验",
     "level": 75,
+    "maxHp": 372402,
     "baseDef": 200,
     "def": 950,
     "tenacity": 70,
@@ -31,6 +32,7 @@
     "name": "同级理论标尺 · Lv.80 常规首领",
     "category": "常规首领",
     "level": 80,
+    "maxHp": 455000,
     "baseDef": 200,
     "def": 1000,
     "tenacity": 70,
@@ -58,6 +60,7 @@
     "name": "雷可司·督察（轻敏型首领）",
     "category": "首领",
     "level": 75,
+    "maxHp": 372402,
     "baseDef": 200,
     "def": 950,
     "tenacity": 20,
@@ -85,6 +88,7 @@
     "name": "无魂勋爵（重装型）",
     "category": "高阶精英/首领",
     "level": 75,
+    "maxHp": 372402,
     "baseDef": 200,
     "def": 950,
     "tenacity": 70,
@@ -112,6 +116,7 @@
     "name": "“灰姑娘”车厢中心（凝结弱点）",
     "category": "机制首领",
     "level": 75,
+    "maxHp": 558603,
     "baseDef": 200,
     "def": 950,
     "tenacity": 70,
@@ -159,6 +164,6 @@
     },
     "envTeamAtkPct": 0.0,
     "initialFullUlt": false,
-    "note": "0 防御、0 抗性、无环境增益、开局 0 绝技能量，用于纯理论乘区验证。"
+    "note": "无限生命值基准木桩（0 防御、0 抗性、无环境增益、开局 0 绝技能量），用于纯理论乘区验证。"
   }
 ]

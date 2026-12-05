@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   ACTIONS,
   ACTIONS_BY_CHAR,
-  CHARACTERS,
   CHARACTER_MAP,
   DATA_META,
   MOTIVES,
@@ -16,13 +15,26 @@ import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
 const tab = ref<'combos' | 'durations' | 'characters' | 'motives' | 'suits' | 'revelations'>('combos')
-const filterCharId = ref<string>('1001')
+const filterCharId = ref<string>(store.activeDetectiveId.value)
 
-const filteredActions = computed(() =>
-  ACTIONS.filter((a) => (!filterCharId.value ? true : a.characterId === filterCharId.value)),
+watch(
+  () => store.activeDetectiveId.value,
+  (nextId, prevId) => {
+    if (filterCharId.value === prevId) filterCharId.value = nextId
+  },
 )
 
-const selectedComboChar = computed(() => CHARACTER_MAP.get(filterCharId.value || '1001') ?? CHARACTERS[0])
+const visibleActions = computed(() =>
+  ACTIONS.filter((a) => a.characterId !== store.hiddenDetectiveId.value),
+)
+
+const filteredActions = computed(() =>
+  visibleActions.value.filter((a) => (!filterCharId.value ? true : a.characterId === filterCharId.value)),
+)
+
+const selectedComboChar = computed(
+  () => CHARACTER_MAP.get(filterCharId.value || store.activeDetectiveId.value) ?? store.visibleCharacters.value[0],
+)
 const selectedCharCombos = computed(() =>
   selectedComboChar.value ? getCombosForCharacter(selectedComboChar.value.id) : [],
 )
@@ -56,10 +68,10 @@ async function setOverride(actionId: string, secStr: string) {
           角色连招与派生链
         </button>
         <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'durations' }" @click="tab = 'durations'">
-          动作耗时校准（{{ ACTIONS.length }}）
+          动作耗时校准（{{ visibleActions.length }}）
         </button>
         <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'characters' }" @click="tab = 'characters'">
-          角色（{{ CHARACTERS.length }}）
+          角色（{{ store.visibleCharacters.value.length }}）
         </button>
         <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'motives' }" @click="tab = 'motives'">
           动机（{{ MOTIVES.length }}）
@@ -77,7 +89,7 @@ async function setOverride(actionId: string, secStr: string) {
     <div v-if="tab === 'combos'">
       <div class="char-strip">
         <button
-          v-for="c in CHARACTERS"
+          v-for="c in store.visibleCharacters.value"
           :key="c.id"
           type="button"
           class="char-chip"
@@ -161,8 +173,8 @@ async function setOverride(actionId: string, secStr: string) {
         <label style="display: flex; align-items: center; gap: 6px">
           <span class="muted">筛选角色</span>
           <select v-model="filterCharId" class="field-select" style="width: 180px">
-            <option value="">全部 15 名角色</option>
-            <option v-for="c in CHARACTERS" :key="c.id" :value="c.id">{{ c.name }}</option>
+            <option value="">全部 {{ store.visibleCharacters.value.length }} 名角色</option>
+            <option v-for="c in store.visibleCharacters.value" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </label>
         <span class="muted">
@@ -230,7 +242,7 @@ async function setOverride(actionId: string, secStr: string) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in CHARACTERS" :key="c.id">
+          <tr v-for="c in store.visibleCharacters.value" :key="c.id">
             <td style="display: flex; align-items: center; gap: 8px">
               <img :src="c.avatarUrl" class="avatar" alt="" />
               <strong>{{ c.name }}</strong>

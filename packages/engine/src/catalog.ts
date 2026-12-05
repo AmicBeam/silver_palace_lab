@@ -219,7 +219,7 @@ export function createDefaultFormulaConfig(): FormulaConfig {
   return {
     offFieldUltShareRatio: 1.0, // Full-team 100% ult energy sharing
     useEnhancedAmplitude: false,
-    includeHitstopInDuration: false,
+    includeHitstopInDuration: true, // Always include DT_AttackEffect self hitstop duration by default
     initialReactorEnergy: 0, // Battle starts with 0/200 reactor energy (builds up via hits)
     durationOverrides: {},
   }

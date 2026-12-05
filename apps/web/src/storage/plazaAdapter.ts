@@ -243,10 +243,17 @@ function markLikedLocal(id: string): void {
   }
 }
 
+function normCharId(id: string): string {
+  return id === '1002' ? '1001' : id
+}
+
 function filterAndSortLocal(items: PlazaRotationItem[], filter: PlazaQueryFilter): PlazaRotationItem[] {
   let list = [...items]
   if (filter.charIds?.length) {
-    list = list.filter((it) => filter.charIds!.every((cid) => it.charIds.includes(cid)))
+    list = list.filter((it) => {
+      const normalizedTeam = it.charIds.map(normCharId)
+      return filter.charIds!.every((cid) => normalizedTeam.includes(normCharId(cid)))
+    })
   }
   if (filter.enemyId) list = list.filter((it) => it.enemyId === filter.enemyId)
   if (filter.element) list = list.filter((it) => it.elements.includes(filter.element as ElementType))

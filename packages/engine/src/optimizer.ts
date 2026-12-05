@@ -329,8 +329,10 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const squadSize = Math.min(4, pool.length)
   const needFree = Math.max(0, squadSize - lockedItems.length)
 
-  // Stage 1: Generate & heuristically prune 4-char squads (keep Top 18 for fast browser response)
-  const rawCombos = combinations(freeItems, needFree).map((picked) => [...lockedItems, ...picked])
+  // Stage 1: Generate & heuristically prune 4-char squads (never include both Female & Male Detective 1001/1002)
+  const rawCombos = combinations(freeItems, needFree)
+    .map((picked) => [...lockedItems, ...picked])
+    .filter((sq) => !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002')))
   const prunedSquads = rawCombos
     .map((sq) => ({ sq, hScore: scoreTeamHeuristic(sq) }))
     .sort((a, b) => b.hScore - a.hScore)

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
-  CHARACTERS,
   CHARACTER_MAP,
   MOTIVES,
   MOTIVE_MAP,
@@ -212,10 +211,10 @@ async function importBoxJson() {
       </div>
 
       <!-- Owned Characters -->
-      <h3 class="sub-h3">1. 已拥有角色（已选 {{ store.activeBox.value.characters.length }} / 15）</h3>
+      <h3 class="sub-h3">1. 已拥有角色（已选 {{ store.activeBox.value.characters.length }} / {{ store.visibleCharacters.value.length }}）</h3>
       <div class="char-box-grid">
         <div
-          v-for="ch in CHARACTERS"
+          v-for="ch in store.visibleCharacters.value"
           :key="ch.id"
           class="char-box-item"
           :class="{ owned: ownedCharMap.has(ch.id) }"
@@ -511,14 +510,6 @@ async function importBoxJson() {
                   </tr>
                 </tbody>
               </table>
-
-              <div v-if="cand.upgradeHints.length" class="hints-box">
-                <strong>基于当前仓库的养成提升建议</strong>
-                <div v-for="h in cand.upgradeHints" :key="h.title" class="hint-row">
-                  <span>{{ h.title }} — {{ h.detail }}</span>
-                  <span class="pill pill-success">+{{ h.estimatedGainPct }}%</span>
-                </div>
-              </div>
 
               <div style="display: flex; gap: 8px; margin-top: 10px">
                 <button

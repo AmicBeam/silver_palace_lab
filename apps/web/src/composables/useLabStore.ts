@@ -1,6 +1,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import {
+  ACTIONS_BY_CHAR,
   ACTION_MAP,
+  CHARACTERS,
   CHARACTER_MAP,
   ENEMY_MAP,
   SUBSTAT_UNIT_VALUES,
@@ -16,7 +18,9 @@ import {
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
+  normalizeRotationSteps,
   optimizeFromPlayerBox,
+  prepareInsertionTick,
   rankLoadoutForSlot,
   simulateStrategy,
   simulateTimeline,
@@ -107,6 +111,11 @@ const activePage = ref<NavPage>('build')
 const theme = ref<'light' | 'dark'>(
   typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
 )
+const detectiveGender = ref<'female' | 'male'>(
+  typeof localStorage !== 'undefined' && localStorage.getItem('sp-lab-detective-gender') === 'male'
+    ? 'male'
+    : 'female',
+)
 const settingsOpen = ref(false)
 const strategyModalOpen = ref(false)
 const publishModalOpen = ref(false)
@@ -115,6 +124,32 @@ const clipboardStep = ref<RotationStep | null>(null)
 const compareEntries = ref<CompareEntry[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
+const teamUndoStack = ref<string[]>([])
+const teamRedoStack = ref<string[]>([])
+let lastCommittedTeamJson = JSON.stringify(team.value)
+let suppressTeamHistory = false
+let teamHistoryTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(
+  team,
+  (val) => {
+    if (suppressTeamHistory) return
+    const nextJson = JSON.stringify(val)
+    if (nextJson === lastCommittedTeamJson) return
+    if (teamHistoryTimer) clearTimeout(teamHistoryTimer)
+    const snapshotBefore = lastCommittedTeamJson
+    teamHistoryTimer = setTimeout(() => {
+      const currentJson = JSON.stringify(team.value)
+      if (currentJson === snapshotBefore) return
+      teamUndoStack.value.push(snapshotBefore)
+      if (teamUndoStack.value.length > 50) teamUndoStack.value.shift()
+      teamRedoStack.value = []
+      lastCommittedTeamJson = currentJson
+    }, 180)
+  },
+  { deep: true },
+)
+
 const enemyId = ref<string>('thought_exp_max')
 const formulaConfig = ref<FormulaConfig>(createDefaultFormulaConfig())
 
@@ -175,6 +210,73 @@ export function useLabStore() {
     () => strategies.value[activeStrategyIndex.value] ?? strategies.value[0] ?? null,
   )
 
+  const activeDetectiveId = computed(() => (detectiveGender.value === 'male' ? '1002' : '1001'))
+  const hiddenDetectiveId = computed(() => (detectiveGender.value === 'male' ? '1001' : '1002'))
+  const visibleCharacters = computed(() => CHARACTERS.filter((c) => c.id !== hiddenDetectiveId.value))
+
+  function remapDetectiveActionId(actionId: string, oldCharId: string, newCharId: string): string {
+    const oldAct = ACTION_MAP.get(actionId)
+    if (!oldAct || oldAct.characterId !== oldCharId) return actionId
+    const targetActs = ACTIONS_BY_CHAR.get(newCharId) ?? []
+    const matched =
+      targetActs.find((a) => a.skillType === oldAct.skillType && a.name === oldAct.name) ??
+      targetActs.find((a) => a.skillType === oldAct.skillType && a.shortName === oldAct.shortName) ??
+      targetActs.find((a) => a.skillType === oldAct.skillType)
+    return matched ? matched.id : actionId
+  }
+
+  async function setDetectiveGender(next: 'female' | 'male') {
+    const oldId = next === 'male' ? '1001' : '1002'
+    const newId = next === 'male' ? '1002' : '1001'
+    detectiveGender.value = next
+    try {
+      localStorage.setItem('sp-lab-detective-gender', next)
+    } catch {
+      // ignore
+    }
+    // Migrate current team
+    let teamChanged = false
+    for (const m of team.value) {
+      if (m.characterId === oldId) {
+        m.characterId = newId
+        teamChanged = true
+      }
+    }
+    // Migrate current rotation steps
+    if (steps.value.some((s) => ACTION_MAP.get(s.actionId)?.characterId === oldId)) {
+      steps.value = steps.value.map((s) => ({
+        ...s,
+        actionId: remapDetectiveActionId(s.actionId, oldId, newId),
+      }))
+    }
+    // Migrate player boxes (deduplicating if both 1001 & 1002 existed)
+    for (const box of boxes.value) {
+      const hasNew = box.characters.some((c) => c.characterId === newId)
+      let boxChanged = false
+      if (hasNew) {
+        const before = box.characters.length
+        box.characters = box.characters.filter((c) => c.characterId !== oldId)
+        if (box.characters.length !== before) boxChanged = true
+      } else {
+        for (const c of box.characters) {
+          if (c.characterId === oldId) {
+            c.characterId = newId
+            boxChanged = true
+          }
+        }
+      }
+      if (boxChanged) await storage.saveBox(box)
+    }
+    // Migrate optimizer locked/banned lists
+    optimizerOptions.lockedCharacterIds = optimizerOptions.lockedCharacterIds.map((id) =>
+      id === oldId ? newId : id,
+    )
+    optimizerOptions.bannedCharacterIds = optimizerOptions.bannedCharacterIds.map((id) =>
+      id === oldId ? newId : id,
+    )
+    if (teamChanged) refreshStrategiesForCurrentTeam()
+  }
+
   function setTheme(next: 'light' | 'dark') {
     theme.value = next
     document.documentElement.dataset.theme = next
@@ -206,22 +308,63 @@ export function useLabStore() {
     steps.value = next
   }
 
+  function undoTeam(): boolean {
+    if (teamHistoryTimer) {
+      clearTimeout(teamHistoryTimer)
+      teamHistoryTimer = null
+      const cur = JSON.stringify(team.value)
+      if (cur !== lastCommittedTeamJson) {
+        teamUndoStack.value.push(lastCommittedTeamJson)
+        lastCommittedTeamJson = cur
+      }
+    }
+    const prevJson = teamUndoStack.value.pop()
+    if (!prevJson) return false
+    teamRedoStack.value.push(JSON.stringify(team.value))
+    suppressTeamHistory = true
+    team.value = JSON.parse(prevJson)
+    lastCommittedTeamJson = prevJson
+    setTimeout(() => {
+      suppressTeamHistory = false
+    }, 0)
+    return true
+  }
+
+  function redoTeam(): boolean {
+    const nextJson = teamRedoStack.value.pop()
+    if (!nextJson) return false
+    teamUndoStack.value.push(JSON.stringify(team.value))
+    suppressTeamHistory = true
+    team.value = JSON.parse(nextJson)
+    lastCommittedTeamJson = nextJson
+    setTimeout(() => {
+      suppressTeamHistory = false
+    }, 0)
+    return true
+  }
+
   function insertActionAtCursor(slot: number, actionId: string) {
     const act = ACTION_MAP.get(actionId)
     if (!act) return
     pushUndo()
     const dur = getEffectiveDurationTicks(act, formulaConfig.value)
     const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-    const startTick = Math.max(0, Math.round(cursorTick.value))
-    steps.value = [...steps.value, { id, slot, actionId, startTick }].sort((a, b) => a.startTick - b.startTick)
+    const startTick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value)
+    const normalized = normalizeRotationSteps(
+      [...steps.value, { id, slot, actionId, startTick }],
+      formulaConfig.value,
+      [id],
+    )
+    steps.value = normalized
+    const placed = normalized.find((s) => s.id === id)
     selectedStepId.value = id
-    cursorTick.value = startTick + dur
+    cursorTick.value = (placed?.startTick ?? startTick) + dur
   }
 
   function insertComboAtCursor(slot: number, actionIds: string[]) {
     if (!actionIds.length) return
     pushUndo()
-    let tick = Math.max(0, Math.round(cursorTick.value))
+    let tick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value)
     const added: RotationStep[] = []
     for (const actionId of actionIds) {
       const act = ACTION_MAP.get(actionId)
@@ -231,9 +374,16 @@ export function useLabStore() {
       added.push({ id, slot, actionId, startTick: tick })
       tick += dur
     }
-    steps.value = [...steps.value, ...added].sort((a, b) => a.startTick - b.startTick)
-    if (added.length) selectedStepId.value = added[added.length - 1].id
-    cursorTick.value = tick
+    const addedIds = added.map((a) => a.id)
+    const normalized = normalizeRotationSteps([...steps.value, ...added], formulaConfig.value, addedIds)
+    steps.value = normalized
+    if (added.length) {
+      const last = normalized.find((s) => s.id === added[added.length - 1].id)
+      const lastAct = ACTION_MAP.get(added[added.length - 1].actionId)
+      const lastDur = lastAct ? getEffectiveDurationTicks(lastAct, formulaConfig.value) : 10
+      selectedStepId.value = added[added.length - 1].id
+      cursorTick.value = (last?.startTick ?? tick) + lastDur
+    }
   }
 
   function deleteStep(stepId: string) {
@@ -244,17 +394,21 @@ export function useLabStore() {
 
   function updateStep(stepId: string, patch: Partial<RotationStep>) {
     pushUndo()
-    steps.value = steps.value
-      .map((s) => (s.id === stepId ? { ...s, ...patch } : s))
-      .sort((a, b) => a.startTick - b.startTick)
+    steps.value = normalizeRotationSteps(
+      steps.value.map((s) => (s.id === stepId ? { ...s, ...patch } : s)),
+      formulaConfig.value,
+      [stepId],
+    )
   }
 
   function moveStepTick(stepId: string, nextTick: number, recordUndo = true) {
     const clamped = Math.max(0, Math.round(nextTick))
     if (recordUndo) pushUndo()
-    steps.value = steps.value
-      .map((s) => (s.id === stepId ? { ...s, startTick: clamped } : s))
-      .sort((a, b) => a.startTick - b.startTick)
+    steps.value = normalizeRotationSteps(
+      steps.value.map((s) => (s.id === stepId ? { ...s, startTick: clamped } : s)),
+      formulaConfig.value,
+      [stepId],
+    )
   }
 
   function copySelectedStep(): boolean {
@@ -270,7 +424,12 @@ export function useLabStore() {
     const act = ACTION_MAP.get(clipboardStep.value.actionId)
     if (!act) return false
     pushUndo()
-    const startTick = Math.max(0, Math.round(cursorTick.value))
+    const startTick = prepareInsertionTick(
+      steps.value,
+      formulaConfig.value,
+      clipboardStep.value.slot,
+      cursorTick.value,
+    )
     const dur = getEffectiveDurationTicks(act, formulaConfig.value, clipboardStep.value.durationTicksOverride)
     const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const next: RotationStep = {
@@ -278,9 +437,11 @@ export function useLabStore() {
       id,
       startTick,
     }
-    steps.value = [...steps.value, next].sort((a, b) => a.startTick - b.startTick)
+    const normalized = normalizeRotationSteps([...steps.value, next], formulaConfig.value, [id])
+    steps.value = normalized
+    const placed = normalized.find((s) => s.id === id)
     selectedStepId.value = id
-    cursorTick.value = startTick + dur
+    cursorTick.value = (placed?.startTick ?? startTick) + dur
     return true
   }
 
@@ -401,10 +562,20 @@ export function useLabStore() {
   }
 
   async function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline') {
+    const wantDet = activeDetectiveId.value
+    const otherDet = hiddenDetectiveId.value
     enemyId.value = item.enemyId
-    team.value = JSON.parse(JSON.stringify(item.team))
+    const importedTeam: TeamMemberBuild[] = JSON.parse(JSON.stringify(item.team))
+    for (const m of importedTeam) {
+      if (m.characterId === otherDet) m.characterId = wantDet
+    }
+    team.value = importedTeam
     pushUndo()
-    steps.value = JSON.parse(JSON.stringify(item.steps))
+    const importedSteps: RotationStep[] = JSON.parse(JSON.stringify(item.steps))
+    steps.value = importedSteps.map((s) => ({
+      ...s,
+      actionId: remapDetectiveActionId(s.actionId, otherDet, wantDet),
+    }))
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -633,8 +804,13 @@ export function useLabStore() {
         ...createDefaultFormulaConfig(),
         ...loadedCfg,
         offFieldUltShareRatio: 1.0,
+        includeHitstopInDuration: true,
         initialReactorEnergy: 0,
       }
+    }
+    // Sync Detective gender preference on startup (e.g. if user chose Male Detective)
+    if (detectiveGender.value === 'male') {
+      await setDetectiveGender('male')
     }
     // Pre-populate initial strategy comparison
     strategyResults.value = evaluateTeamStrategies(
@@ -657,6 +833,11 @@ export function useLabStore() {
     activePage,
     theme,
     setTheme,
+    detectiveGender,
+    activeDetectiveId,
+    hiddenDetectiveId,
+    visibleCharacters,
+    setDetectiveGender,
     settingsOpen,
     strategyModalOpen,
     publishModalOpen,
@@ -672,6 +853,10 @@ export function useLabStore() {
     importPlazaRotation,
     addPlazaToCompare,
     team,
+    teamUndoStack,
+    teamRedoStack,
+    undoTeam,
+    redoTeam,
     enemyId,
     enemy,
     formulaConfig,

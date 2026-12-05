@@ -18,7 +18,56 @@ const showShortcutModal = ref(false)
 const exportModalOpen = ref(false)
 const saveTitle = ref('假想实验排轴方案')
 const compareToast = ref(false)
-const pxPerTick = 9 // 0.1s = 9px => 1s = 90px
+const DEFAULT_PX_PER_TICK = 9 // 0.1s = 9px => 1s = 90px
+const pxPerTick = ref<number>(DEFAULT_PX_PER_TICK)
+const tracksScrollRef = ref<HTMLElement | null>(null)
+const zoomPct = computed(() => Math.round((pxPerTick.value / DEFAULT_PX_PER_TICK) * 100))
+
+// Horizontal zoom-pan bar state (left-drag = pan, right-drag = zoom, double right-click = reset default zoom)
+interface ZoomDragState {
+  mode: 'zoom' | 'pan'
+  originClientX: number
+  originPxPerTick: number
+  originScrollLeft: number
+  moved: boolean
+}
+const zoomDrag = ref<ZoomDragState | null>(null)
+let lastRightClickAt = 0
+
+function resetDefaultZoom() {
+  pxPerTick.value = DEFAULT_PX_PER_TICK
+}
+
+function onZoomAreaPointerDown(ev: PointerEvent, allowLeftPan = false) {
+  if (ev.button === 2) {
+    ev.preventDefault()
+    ev.stopPropagation()
+    const now = Date.now()
+    if (now - lastRightClickAt < 360) {
+      resetDefaultZoom()
+      lastRightClickAt = 0
+      zoomDrag.value = null
+      return
+    }
+    lastRightClickAt = now
+    zoomDrag.value = {
+      mode: 'zoom',
+      originClientX: ev.clientX,
+      originPxPerTick: pxPerTick.value,
+      originScrollLeft: tracksScrollRef.value?.scrollLeft ?? 0,
+      moved: false,
+    }
+  } else if (ev.button === 0 && allowLeftPan) {
+    ev.preventDefault()
+    zoomDrag.value = {
+      mode: 'pan',
+      originClientX: ev.clientX,
+      originPxPerTick: pxPerTick.value,
+      originScrollLeft: tracksScrollRef.value?.scrollLeft ?? 0,
+      moved: false,
+    }
+  }
+}
 
 // NTE-style Context Menu / Popover for inserting foreground actions at cursor tick
 interface InsertMenuState {
@@ -114,18 +163,20 @@ const bossBarMetrics = computed(() => {
     }
   }
   const total = Math.max(1, store.timelineResult.value.totalDamage)
-  const pct = Math.max(0, Math.min(100, (dealt / total) * 100))
+  const remainDmg = Math.max(0, total - dealt)
+  const remainPct = Math.max(0, Math.min(100, (remainDmg / total) * 100))
   return {
     mode: 'damage' as const,
-    fillPct: pct,
-    label: `已造成伤害 ${dealt.toLocaleString()} / 全轴总伤 ${store.timelineResult.value.totalDamage.toLocaleString()}（${pct.toFixed(1)}%）`,
+    fillPct: remainPct,
+    label: `剩余模拟血量 ${remainPct.toFixed(1)}% · 已打伤害 ${dealt.toLocaleString()} / 全轴总伤 ${store.timelineResult.value.totalDamage.toLocaleString()}`,
   }
 })
 
 // Compute NTE-style SINGLE merged horizontal buff line per character slot
+// Shows ONLY buffs PROVIDED by this character (sourceSlot === slot), not duplicated across teammates!
 function getMergedBuffSegmentsForSlot(slot: number): MergedBuffSegment[] {
   const spans = (store.timelineResult.value.buffSpans ?? []).filter(
-    (b) => b.targetSlot === 'team' || b.targetSlot === slot,
+    (b) => b.sourceSlot === slot,
   )
   if (!spans.length) return []
   const points = new Set<number>()
@@ -178,7 +229,7 @@ function onLaneContextMenu(ev: MouseEvent, slot: number) {
   const target = ev.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   const x = Math.max(0, ev.clientX - rect.left)
-  const tick = Math.max(0, Math.round(x / pxPerTick))
+  const tick = Math.max(0, Math.round(x / pxPerTick.value))
   openInsertMenuAt(slot, tick, ev.clientX, ev.clientY)
 }
 
@@ -197,7 +248,7 @@ function onRulerClick(ev: MouseEvent) {
   const target = ev.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   const x = Math.max(0, ev.clientX - rect.left)
-  store.cursorTick.value = Math.max(0, Math.round(x / pxPerTick))
+  store.cursorTick.value = Math.max(0, Math.round(x / pxPerTick.value))
 }
 
 function selectEvent(stepId: string, startTick: number) {
@@ -227,17 +278,34 @@ function onGlobalPointerDown(ev: PointerEvent) {
 }
 
 function onGlobalPointerMove(ev: PointerEvent) {
+  const zd = zoomDrag.value
+  if (zd) {
+    const dx = ev.clientX - zd.originClientX
+    if (!zd.moved && Math.abs(dx) >= 3) zd.moved = true
+    if (zd.moved) {
+      if (zd.mode === 'zoom') {
+        pxPerTick.value = Math.max(3, Math.min(22, Number((zd.originPxPerTick + dx * 0.045).toFixed(2))))
+      } else if (tracksScrollRef.value) {
+        tracksScrollRef.value.scrollLeft = Math.max(0, zd.originScrollLeft + dx * 1.8)
+      }
+    }
+    return
+  }
   const d = dragState.value
   if (!d) return
   const dx = ev.clientX - d.originClientX
   if (!d.moved && Math.abs(dx) < 4) return
   d.moved = true
-  const deltaTicks = Math.round(dx / pxPerTick)
+  const deltaTicks = Math.round(dx / pxPerTick.value)
   d.previewTick = Math.max(0, d.originTick + deltaTicks)
   store.cursorTick.value = d.previewTick
 }
 
 function onGlobalPointerUp() {
+  if (zoomDrag.value) {
+    zoomDrag.value = null
+    return
+  }
   const d = dragState.value
   if (!d) return
   dragState.value = null
@@ -494,8 +562,11 @@ function handleAddCompare() {
               }"
             />
             <span class="boss-stun-text">
-              <template v-if="store.cursorHud.value.enemyStunned">
-                ⚡ 晕眩易伤窗口 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（处决后保持 5s 易伤）
+              <template v-if="store.cursorHud.value.enemyStunLocked">
+                🔒 处决锁条中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（处决期间眩晕条暂停计时）
+              </template>
+              <template v-else-if="store.cursorHud.value.enemyStunned">
+                ⚡ 晕眩易伤窗口 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（含 +130% 防御损耗/谐振速率）
               </template>
               <template v-else>
                 破韧槽 {{ store.cursorHud.value.enemyStun }} / {{ store.cursorHud.value.enemyMaxStun }}
@@ -525,8 +596,17 @@ function handleAddCompare() {
               </div>
             </div>
             <div class="boss-mult-badges">
-              <span v-if="store.cursorHud.value.enemyStunned" class="mult-tag mult-stun">×230% 晕眩易伤</span>
+              <span v-if="store.cursorHud.value.enemyStunLocked" class="mult-tag mult-stun">🔒 处决锁条</span>
+              <span v-else-if="store.cursorHud.value.enemyStunned" class="mult-tag mult-stun">×230% 晕眩易伤</span>
               <span v-if="store.cursorHud.value.phaseTransitionActive" class="mult-tag mult-phase">相变 ×142.7%</span>
+              <span
+                v-for="er in store.teamStats.value.elementResonances.filter((x) => x.isSameElementGroup)"
+                :key="er.element"
+                class="mult-tag mult-same"
+                :title="`${er.element}同色 ×${er.count}：${er.effectName} 均爆发 ${er.avgResonanceBurst.toFixed(2)}×`"
+              >
+                {{ er.element }}×{{ er.count }}·{{ er.effectName }}
+              </span>
             </div>
           </div>
         </div>
@@ -594,28 +674,39 @@ function handleAddCompare() {
           </div>
         </div>
 
-        <div class="cursor-scrubber">
-          <span class="muted">在轨道任意时刻 **右键**（或点角色卡「+」）插入动作 · 拖拽动作块改时刻 · ←/→ 移游标 · Q/E 移选中动作：</span>
-          <input
-            v-model.number="store.cursorTick.value"
-            type="range"
-            :min="0"
-            :max="timelineSpanTicks"
-            step="1"
-            style="flex: 1; min-width: 120px"
-          />
-          <strong style="min-width: 52px; text-align: right">{{ (store.cursorTick.value / 10).toFixed(1) }}s</strong>
+        <div class="timeline-tip-strip">
+          <span class="muted">
+            轨道任意处右键插入动作 · 拖拽动作块改时刻 · 时间尺 / 横拉条右键拖动缩放（右键双击恢复默认）
+          </span>
+          <div class="zoom-controls">
+            <span class="muted">游标 <strong>{{ (store.cursorTick.value / 10).toFixed(1) }}s</strong></span>
+            <span class="pill">缩放 {{ zoomPct }}%</span>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :disabled="pxPerTick === DEFAULT_PX_PER_TICK"
+              @click="resetDefaultZoom"
+            >
+              重置缩放
+            </button>
+          </div>
         </div>
 
         <!-- Unified Scrollable Multi-Track Canvas with FROZEN Left Character Status Column -->
-        <div class="tracks-scroll">
+        <div ref="tracksScrollRef" class="tracks-scroll">
           <div class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + 260}px` }">
-            <!-- Time Ruler -->
+            <!-- Time Ruler (Left-click moves cursor, Right-drag zooms, Double right-click resets zoom) -->
             <div class="ruler-row">
               <div class="track-label ruler-corner muted">
                 <span>角色状态 / 时间尺 (s)</span>
               </div>
-              <div class="ruler-area" @click="onRulerClick">
+              <div
+                class="ruler-area"
+                title="左键定位游标 · 右键水平拖动调节缩放 · 右键双击恢复默认缩放"
+                @click="onRulerClick"
+                @pointerdown="onZoomAreaPointerDown($event, false)"
+                @contextmenu.prevent
+              >
                 <div
                   v-for="sec in rulerSeconds"
                   :key="sec"
@@ -645,7 +736,6 @@ function handleAddCompare() {
                   <div class="cs-top">
                     <div class="cs-av-wrap">
                       <img :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl" class="cs-av" alt="" />
-                      <span class="cs-slot-num">{{ m.slot + 1 }}</span>
                     </div>
                     <div class="cs-name-col">
                       <div class="cs-name-row">
@@ -773,6 +863,25 @@ function handleAddCompare() {
           </div>
         </div>
 
+        <!-- Dedicated Horizontal Pan & Right-Drag Zoom Bar -->
+        <div
+          class="h-zoom-bar"
+          title="左键拖动平移时间轴 · 右键拖动调节缩放比例 · 右键双击恢复默认缩放"
+          @pointerdown="onZoomAreaPointerDown($event, true)"
+          @contextmenu.prevent
+        >
+          <span class="muted">↔ 横拉条：左键拖动平移 · 右键拖动缩放（当前 {{ zoomPct }}%）· 右键双击恢复默认</span>
+          <button
+            type="button"
+            class="btn btn-sm"
+            :disabled="pxPerTick === DEFAULT_PX_PER_TICK"
+            @pointerdown.stop
+            @click.stop="resetDefaultZoom"
+          >
+            回到默认缩放
+          </button>
+        </div>
+
         <!-- Team Reactor Status Bar directly underneath the 4 aligned character rows! -->
         <div v-if="store.cursorHud.value" class="reactor-bar-row">
           <div class="reactor-pips-box">
@@ -849,37 +958,15 @@ function handleAddCompare() {
             <span class="pill" :class="`elem-${selectedEvent.element}`">{{ selectedEvent.element }}</span>
           </div>
 
-          <div class="ins-edit-row">
-            <label>
-              <span class="muted">开始时刻(s)</span>
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                class="field-input"
-                :value="(selectedStep.startTick / 10).toFixed(1)"
-                @change="
-                  store.updateStep(selectedStep.id, {
-                    startTick: Math.max(0, Math.round(Number(($event.target as HTMLInputElement).value) * 10)),
-                  })
-                "
-              />
-            </label>
-            <label>
-              <span class="muted">自定义耗时(s)</span>
-              <input
-                type="number"
-                step="0.1"
-                min="0.2"
-                class="field-input"
-                :value="(selectedEvent.durationTicks / 10).toFixed(1)"
-                @change="
-                  store.updateStep(selectedStep.id, {
-                    durationTicksOverride: Math.max(2, Math.round(Number(($event.target as HTMLInputElement).value) * 10)),
-                  })
-                "
-              />
-            </label>
+          <div class="ins-readonly-time">
+            <div class="stat-tile">
+              <span>起止时刻</span>
+              <strong>{{ (selectedEvent.startTick / 10).toFixed(1) }}s → {{ (selectedEvent.endTick / 10).toFixed(1) }}s</strong>
+            </div>
+            <div class="stat-tile">
+              <span>动作耗时（只读）</span>
+              <strong>{{ (selectedEvent.durationTicks / 10).toFixed(1) }}s</strong>
+            </div>
           </div>
 
           <div class="stat-grid">
@@ -1276,6 +1363,10 @@ function handleAddCompare() {
   background: var(--accent-soft);
   color: var(--accent);
 }
+.mult-same {
+  background: rgba(234, 88, 12, 0.14);
+  color: #c2410c;
+}
 
 /* Spacious 2-Column Workspace */
 .timeline-workspace-2col {
@@ -1303,13 +1394,39 @@ function handleAddCompare() {
   gap: 6px;
   align-items: center;
 }
-.cursor-scrubber {
+.timeline-tip-strip {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
-  font-size: 12px;
   flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+}
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.h-zoom-bar {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  cursor: ew-resize;
+  user-select: none;
+}
+.h-zoom-bar:hover {
+  border-color: var(--accent);
 }
 .tracks-scroll {
   overflow-x: auto;
@@ -1879,7 +1996,7 @@ function handleAddCompare() {
   justify-content: space-between;
   align-items: center;
 }
-.ins-edit-row {
+.ins-readonly-time {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;

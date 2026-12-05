@@ -3,6 +3,7 @@ import {
   ELEMENTS,
   MOTIVE_MAP,
   PHASE_TRANSITION_FINAL_DMG,
+  RESONANCE_SPECS,
   REVELATION_MAP,
   SUBSTAT_UNIT_VALUES,
   SUIT_MAP,
@@ -137,9 +138,19 @@ function applyStatBonus(stats: StatMap, key: string, value: number, charElement:
   }
 }
 
+export interface TeamElementResonanceInfo {
+  element: ElementType
+  count: number
+  effectName: string
+  avgResonanceBurst: number
+  isSameElementGroup: boolean
+  description: string
+}
+
 /**
  * Compute exact 10^-4 aggregated panel stats for a team of up to 4 characters.
  * Automatically checks 3-element Phase Transition (相变: +42.7% final DMG),
+ * same-element resonance groupings (同色谐振效应与平均谐振爆发),
  * enemy environment ATK% (e.g. +20% in 假想实验), and 演绎 4-piece threshold auras.
  */
 export function computeTeamStats(
@@ -149,6 +160,7 @@ export function computeTeamStats(
   members: Map<number, ComputedMemberStats>
   distinctElements: ElementType[]
   phaseTransitionActive: boolean
+  elementResonances: TeamElementResonanceInfo[]
 } {
   const validMembers = team.filter((m) => m.characterId && CHARACTER_MAP.has(m.characterId))
   const elemSet = new Set<ElementType>()
@@ -340,7 +352,31 @@ export function computeTeamStats(
     }
   }
 
-  return { members, distinctElements, phaseTransitionActive }
+  // Build per-element resonance summary (同色人数、对应谐振效应名、全队同属平均谐振爆发)
+  const elemCountMap = new Map<ElementType, number[]>()
+  for (const m of validMembers) {
+    const ch = CHARACTER_MAP.get(m.characterId!)!
+    const info = members.get(m.slot)
+    const list = elemCountMap.get(ch.element) ?? []
+    list.push(info?.stats.resonanceBurst ?? 1.0)
+    elemCountMap.set(ch.element, list)
+  }
+  const elementResonances: TeamElementResonanceInfo[] = Array.from(elemCountMap.entries())
+    .map(([el, bursts]) => {
+      const spec = RESONANCE_SPECS[el]
+      const avg = bursts.reduce((a, b) => a + b, 0) / bursts.length
+      return {
+        element: el,
+        count: bursts.length,
+        effectName: spec.name,
+        avgResonanceBurst: Number(avg.toFixed(3)),
+        isSameElementGroup: bursts.length >= 2,
+        description: spec.description,
+      }
+    })
+    .sort((a, b) => b.count - a.count)
+
+  return { members, distinctElements, phaseTransitionActive, elementResonances }
 }
 
 export function getElementList(): ElementType[] {

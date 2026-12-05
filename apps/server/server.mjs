@@ -156,7 +156,11 @@ const server = http.createServer(async (req, res) => {
       const sort = url.searchParams.get('sort') || 'dps'
 
       if (charIdsParam.length) {
-        items = items.filter((it) => charIdsParam.every((cid) => it.charIds.includes(cid)))
+        const norm = (id) => (id === '1002' ? '1001' : id)
+        items = items.filter((it) => {
+          const teamNorm = it.charIds.map(norm)
+          return charIdsParam.every((cid) => teamNorm.includes(norm(cid)))
+        })
       }
       if (enemyId) items = items.filter((it) => it.enemyId === enemyId)
       if (element) items = items.filter((it) => it.elements.includes(element))

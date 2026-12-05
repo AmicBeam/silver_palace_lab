@@ -353,6 +353,7 @@ export interface CursorHudState {
   enemyStun: number
   enemyMaxStun: number
   enemyStunned: boolean
+  enemyStunLocked?: boolean
   enemyStunRemainSec: number
   enemyVulnerabilityPct: number
   enemyResonance: Record<ElementType, number>

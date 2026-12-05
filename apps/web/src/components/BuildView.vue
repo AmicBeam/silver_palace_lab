@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   CATALYSTS,
   CATALYST_MAP,
-  CHARACTERS,
   CHARACTER_MAP,
+  ELEMENT_ICON_MAP,
   ENEMIES,
   MAX_CATALYSTS_PER_MEMBER,
   MOTIVES,
+  REACTOR_CATALYST_COSTS,
   REVELATIONS,
   REVELATION_MAP,
   SUBSTAT_UNIT_VALUES,
@@ -25,9 +26,40 @@ import BuildExportModal from './BuildExportModal.vue'
 
 const store = useLabStore()
 const activeSlot = ref(0)
+const centerPanelMode = ref<'member' | 'reactor'>('member')
+const reactorTargetSlot = ref(0)
+const reactorElemFilter = ref<string>('全部')
 const showLoadoutRank = ref(false)
 const exportModalOpen = ref(false)
 const compareAddedToast = ref(false)
+
+function selectMemberSlot(slot: number) {
+  activeSlot.value = slot
+  centerPanelMode.value = 'member'
+}
+
+function openReactorPanel() {
+  centerPanelMode.value = 'reactor'
+  showLoadoutRank.value = false
+}
+
+function onBuildKeyDown(ev: KeyboardEvent) {
+  if (store.activePage.value !== 'build') return
+  if (store.settingsOpen.value || exportModalOpen.value) return
+  const target = ev.target as HTMLElement | null
+  if (target && (target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+  const mod = ev.ctrlKey || ev.metaKey
+  if (!mod) return
+  const key = ev.key.toLowerCase()
+  if (key === 'z' && !ev.shiftKey) {
+    if (store.undoTeam()) ev.preventDefault()
+  } else if (key === 'y' || (key === 'z' && ev.shiftKey)) {
+    if (store.redoTeam()) ev.preventDefault()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onBuildKeyDown))
+onUnmounted(() => window.removeEventListener('keydown', onBuildKeyDown))
 
 const currentMember = computed(() => store.team.value[activeSlot.value])
 const currentChar = computed(() =>
@@ -45,7 +77,7 @@ const matchingMotives = computed(() => {
 
 const characterPickerOptions = computed<AssetPickerOption[]>(() => [
   { value: null, label: '（空槽位）', sublabel: '不编入角色' },
-  ...CHARACTERS.map((c) => ({
+  ...store.visibleCharacters.value.map((c) => ({
     value: c.id,
     label: c.name,
     iconUrl: c.avatarUrl,
@@ -144,11 +176,15 @@ const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAlloc
 
 const teamElementSet = computed(() => new Set(store.teamStats.value.distinctElements))
 
-const memberCatalystPower = computed(() =>
-  computeMemberCatalystPower(currentMember.value?.catalystIds),
+const teamCatalystPower = computed(() => computeTeamCatalystPower(store.team.value))
+const totalEquippedCatalysts = computed(() =>
+  store.team.value.reduce((acc, m) => acc + (m.catalystIds?.length ?? 0), 0),
 )
 
-const teamCatalystPower = computed(() => computeTeamCatalystPower(store.team.value))
+const filteredCatalysts = computed(() =>
+  CATALYSTS.filter((c) => reactorElemFilter.value === '全部' || c.element === reactorElemFilter.value),
+)
+const reactorElemTabs = ['全部', '通用', '燃烧', '凝结', '重力']
 
 function getCatalystOwner(catId: string): { slot: number; name: string } | null {
   for (const m of store.team.value) {
@@ -164,9 +200,9 @@ function isCatalystElementUnlocked(cat: CatalystDef): boolean {
   return cat.element === '通用' || teamElementSet.value.has(cat.element)
 }
 
-function toggleCatalyst(cat: CatalystDef) {
-  const member = currentMember.value
-  if (!member) return
+function toggleCatalystForSlot(slot: number, cat: CatalystDef) {
+  const member = store.team.value[slot]
+  if (!member || !member.characterId) return
   if (!member.catalystIds) member.catalystIds = []
   const idx = member.catalystIds.indexOf(cat.id)
   if (idx >= 0) {
@@ -178,6 +214,16 @@ function toggleCatalyst(cat: CatalystDef) {
   if (owner && owner.slot !== member.slot) return
   if (member.catalystIds.length >= MAX_CATALYSTS_PER_MEMBER) return
   member.catalystIds.push(cat.id)
+}
+
+function removeCatalystFromSlot(slot: number, catId: string) {
+  const member = store.team.value[slot]
+  if (!member?.catalystIds) return
+  member.catalystIds = member.catalystIds.filter((id) => id !== catId)
+}
+
+function clearAllTeamCatalysts() {
+  for (const m of store.team.value) m.catalystIds = []
 }
 </script>
 
@@ -196,14 +242,49 @@ function toggleCatalyst(cat: CatalystDef) {
           </span>
         </h2>
 
+        <!-- 谐振效应与同色谐振增益总览窗口 -->
+        <div class="resonance-synergy-box">
+          <div class="res-syn-head">
+            <span class="res-syn-title">谐振效应与同色增益</span>
+            <span class="muted" style="font-size: 11px">
+              {{ store.teamStats.value.distinctElements.length }} 属性
+              <template v-if="store.teamStats.value.phaseTransitionActive">· 相变已激活</template>
+            </span>
+          </div>
+          <div class="res-syn-list">
+            <div
+              v-for="er in store.teamStats.value.elementResonances"
+              :key="er.element"
+              class="res-syn-chip"
+              :class="{ 'same-elem': er.isSameElementGroup }"
+              :title="`${er.element}谐振【${er.effectName}】：${er.description}（队内同属性角色共享平均谐振爆发系数，且解锁该属性反应釜催化剂）`"
+            >
+              <img :src="ELEMENT_ICON_MAP[er.element]" class="res-syn-icon" alt="" />
+              <div class="res-syn-body">
+                <div class="res-syn-top">
+                  <strong>{{ er.element }} · {{ er.effectName }}</strong>
+                  <span class="pill res-count-pill" :class="er.isSameElementGroup ? 'pill-accent' : ''">
+                    {{ er.isSameElementGroup ? `同色 ×${er.count}` : '×1' }}
+                  </span>
+                </div>
+                <div class="muted" style="font-size: 10.5px">
+                  均爆发 {{ er.avgResonanceBurst.toFixed(2) }}×
+                  <template v-if="er.isSameElementGroup">· 同色高频叠槽 + 解锁{{ er.element }}催化剂</template>
+                  <template v-else>· 解锁{{ er.element }}催化剂</template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="slot-list">
           <button
             v-for="m in store.team.value"
             :key="m.slot"
             type="button"
             class="slot-card"
-            :class="{ active: activeSlot === m.slot }"
-            @click="activeSlot = m.slot"
+            :class="{ active: centerPanelMode === 'member' && activeSlot === m.slot }"
+            @click="selectMemberSlot(m.slot)"
           >
             <div class="slot-avatar-wrap">
               <img
@@ -213,7 +294,6 @@ function toggleCatalyst(cat: CatalystDef) {
                 alt=""
               />
               <div v-else class="avatar avatar-empty">+</div>
-              <span class="slot-num">{{ m.slot + 1 }}</span>
             </div>
             <div class="slot-info">
               <div class="slot-head">
@@ -248,6 +328,27 @@ function toggleCatalyst(cat: CatalystDef) {
               </div>
             </div>
           </button>
+
+          <!-- 5th Row: Dedicated 4-Character Reactor Catalyst Configuration Entry -->
+          <button
+            type="button"
+            class="slot-card reactor-entry-row"
+            :class="{ active: centerPanelMode === 'reactor' }"
+            @click="openReactorPanel"
+          >
+            <div class="slot-avatar-wrap">
+              <div class="avatar reactor-avatar">⚗️</div>
+            </div>
+            <div class="slot-info">
+              <div class="slot-head">
+                <strong>反应釜催化剂配置</strong>
+                <span class="pill pill-accent">功率 {{ teamCatalystPower }}</span>
+              </div>
+              <div class="muted">
+                全队已装 {{ totalEquippedCatalysts }} / 12 槽 · 点击统一配置 4 人催化剂
+              </div>
+            </div>
+          </button>
         </div>
       </section>
 
@@ -264,24 +365,185 @@ function toggleCatalyst(cat: CatalystDef) {
             <strong>Lv.{{ store.enemy.value.level }} / {{ store.enemy.value.def }}</strong>
           </div>
           <div class="stat-tile">
+            <span>敌人生命值</span>
+            <strong>{{ store.enemy.value.maxHp ? store.enemy.value.maxHp.toLocaleString() : '无限血（木桩）' }}</strong>
+          </div>
+          <div class="stat-tile">
             <span>晕眩上限 / 时长</span>
             <strong>{{ store.enemy.value.maxStun }} / {{ store.enemy.value.stunDurationSec }}s</strong>
           </div>
           <div class="stat-tile">
-            <span>谐振满槽 / 异常抗</span>
-            <strong>{{ store.enemy.value.resonanceThreshold }} / {{ Math.round(store.enemy.value.abnormalRes * 100) }}%</strong>
-          </div>
-          <div class="stat-tile">
-            <span>环境全队攻</span>
-            <strong>+{{ Math.round(store.enemy.value.envTeamAtkPct * 100) }}%</strong>
+            <span>谐振满槽 / 环境攻</span>
+            <strong>{{ store.enemy.value.resonanceThreshold }} / +{{ Math.round(store.enemy.value.envTeamAtkPct * 100) }}%</strong>
           </div>
         </div>
         <p class="muted" style="margin: 8px 0 0">{{ store.enemy.value.note }}</p>
       </section>
     </aside>
 
-    <!-- Center Column: Active Character Build Editor -->
-    <section class="card" v-if="currentMember">
+    <!-- Center Column: Dedicated 4-Character Reactor Panel OR Active Character Build Editor -->
+    <section class="card" v-if="centerPanelMode === 'reactor'">
+      <div class="card-title">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <span>⚗️ 全队反应釜催化剂配置</span>
+          <span class="pill pill-accent">全队总功率 {{ teamCatalystPower }}</span>
+          <span class="pill">单人槽位阶梯功率 1 / 2 / 4</span>
+        </div>
+        <div style="display: flex; gap: 6px; align-items: center">
+          <button
+            type="button"
+            class="btn btn-sm"
+            :disabled="store.teamUndoStack.value.length === 0"
+            title="撤销配装改动 (Ctrl+Z)"
+            @click="store.undoTeam()"
+          >
+            ↶ 撤销
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            :disabled="store.teamRedoStack.value.length === 0"
+            title="重做配装改动 (Ctrl+Y)"
+            @click="store.redoTeam()"
+          >
+            ↷ 重做
+          </button>
+          <button type="button" class="btn btn-sm" @click="clearAllTeamCatalysts">清空全部</button>
+          <button type="button" class="btn btn-sm btn-primary" @click="centerPanelMode = 'member'">
+            返回角色配装
+          </button>
+        </div>
+      </div>
+
+      <p class="muted" style="margin: 0 0 10px; font-size: 12px">
+        规则：点击下方任意角色卡片选中目标槽位，再点击催化剂列表即可装配或卸载。同一种催化剂队内仅可装配 1 次，属性催化剂需队伍中含对应属性角色解锁，奇袭技登场触发。
+      </p>
+
+      <!-- 4-Character Reactor Slots Overview Grid -->
+      <div class="reactor-squad-grid">
+        <div
+          v-for="m in store.team.value"
+          :key="m.slot"
+          class="reactor-member-card"
+          :class="{ active: reactorTargetSlot === m.slot, empty: !m.characterId }"
+          @click="m.characterId && (reactorTargetSlot = m.slot)"
+        >
+          <div class="rmc-head">
+            <img
+              v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
+              :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
+              class="mini-avatar"
+              alt=""
+            />
+            <strong>
+              {{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `位置 ${m.slot + 1}（空）` }}
+            </strong>
+            <span v-if="m.characterId && CHARACTER_MAP.get(m.characterId)" class="pill" :class="`elem-${CHARACTER_MAP.get(m.characterId)!.element}`">
+              {{ CHARACTER_MAP.get(m.characterId)!.element }}
+            </span>
+            <span class="muted" style="margin-left: auto; font-size: 11px">
+              功率 {{ computeMemberCatalystPower(m.catalystIds) }}
+            </span>
+          </div>
+
+          <div class="rmc-slots">
+            <div v-for="idx in 3" :key="idx" class="rmc-slot-pill">
+              <template v-if="m.catalystIds && m.catalystIds[idx - 1]">
+                <span class="rmc-cost">{{ REACTOR_CATALYST_COSTS[idx - 1] }}W</span>
+                <strong class="rmc-cat-name">{{ CATALYST_MAP.get(m.catalystIds[idx - 1])?.name }}</strong>
+                <button
+                  type="button"
+                  class="cat-rm-btn"
+                  @click.stop="removeCatalystFromSlot(m.slot, m.catalystIds[idx - 1])"
+                >
+                  ×
+                </button>
+              </template>
+              <template v-else>
+                <span class="muted" style="font-size: 11px">空槽（+{{ REACTOR_CATALYST_COSTS[idx - 1] }}W）</span>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Catalyst Library Picker for Selected Target Slot -->
+      <div class="reactor-lib-head">
+        <strong style="font-size: 13px">
+          正在为「{{
+            store.team.value[reactorTargetSlot]?.characterId
+              ? CHARACTER_MAP.get(store.team.value[reactorTargetSlot]!.characterId!)?.name
+              : `位置 ${reactorTargetSlot + 1}`
+          }}」分配催化剂
+        </strong>
+        <div style="display: flex; gap: 5px; flex-wrap: wrap">
+          <button
+            v-for="tab in reactorElemTabs"
+            :key="tab"
+            type="button"
+            class="btn btn-sm"
+            :class="{ 'btn-primary': reactorElemFilter === tab }"
+            @click="reactorElemFilter = tab"
+          >
+            {{ tab }}
+          </button>
+        </div>
+      </div>
+
+      <div class="catalyst-grid catalyst-grid-tall">
+        <button
+          v-for="cat in filteredCatalysts"
+          :key="cat.id"
+          type="button"
+          class="catalyst-card"
+          :class="{
+            equipped: (store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id),
+            occupied: getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot,
+            locked: !isCatalystElementUnlocked(cat),
+          }"
+          :disabled="
+            !store.team.value[reactorTargetSlot]?.characterId ||
+            !isCatalystElementUnlocked(cat) ||
+            Boolean(getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot) ||
+            (!(store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id) &&
+              (store.team.value[reactorTargetSlot]?.catalystIds?.length ?? 0) >= MAX_CATALYSTS_PER_MEMBER)
+          "
+          :title="cat.desc"
+          @click="toggleCatalystForSlot(reactorTargetSlot, cat)"
+        >
+          <div class="cat-top">
+            <strong>{{ cat.name }}</strong>
+            <span
+              class="pill cat-elem-pill"
+              :class="cat.element === '通用' ? '' : `elem-${cat.element}`"
+            >
+              {{ cat.element }}
+            </span>
+          </div>
+          <div class="cat-desc">{{ cat.desc }}</div>
+          <div class="cat-foot">
+            <span class="muted">{{ cat.tags.join(' · ') }}</span>
+            <span
+              v-if="(store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id)"
+              class="cat-status ok"
+            >
+              已装配
+            </span>
+            <span
+              v-else-if="getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot"
+              class="cat-status"
+            >
+              {{ getCatalystOwner(cat.id)!.name }} 已用
+            </span>
+            <span v-else-if="!isCatalystElementUnlocked(cat)" class="cat-status warn">
+              需队含{{ cat.element }}
+            </span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <section class="card" v-else-if="currentMember">
       <div class="card-title">
         <div style="display: flex; align-items: center; gap: 8px">
           <span>位置 {{ activeSlot + 1 }} 配装配置</span>
@@ -289,14 +551,32 @@ function toggleCatalyst(cat: CatalystDef) {
             {{ currentChar.element }} · {{ currentChar.profession }}
           </span>
         </div>
-        <div style="display: flex; gap: 6px; align-items: center">
+        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
+          <button
+            type="button"
+            class="btn btn-sm"
+            :disabled="store.teamUndoStack.value.length === 0"
+            title="撤销配装改动 (Ctrl+Z)"
+            @click="store.undoTeam()"
+          >
+            ↶ 撤销
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            :disabled="store.teamRedoStack.value.length === 0"
+            title="重做配装改动 (Ctrl+Y)"
+            @click="store.redoTeam()"
+          >
+            ↷ 重做
+          </button>
           <button
             type="button"
             class="btn btn-sm"
             :disabled="!currentChar"
             @click="exportModalOpen = true"
           >
-            🖼️ 导出长图
+            🖼️ 导出全队长图
           </button>
           <button
             type="button"
@@ -427,82 +707,6 @@ function toggleCatalyst(cat: CatalystDef) {
               </label>
             </div>
             <p v-if="currentRev" class="muted" style="margin: 6px 0 0">{{ currentRev.passiveText }}</p>
-          </div>
-
-          <!-- 反应釜催化剂 (Reactor Catalysts from gemtable.json: max 3/char, power 1/2/4, team-unique) -->
-          <div class="catalyst-box">
-            <div class="catalyst-header">
-              <div>
-                <span class="field-label" style="margin-bottom: 0">
-                  反应釜催化剂（奇袭技登场触发 · 每人至多 {{ MAX_CATALYSTS_PER_MEMBER }} 个 · 队内唯一）
-                </span>
-                <div class="muted" style="font-size: 11px">
-                  阶梯功率 1 / 2 / 4 · 当前角色功率 {{ memberCatalystPower }}（{{ currentMember.catalystIds?.length ?? 0 }}/{{ MAX_CATALYSTS_PER_MEMBER }}）· 全队总功率 {{ teamCatalystPower }}
-                </div>
-              </div>
-              <div v-if="(currentMember.catalystIds?.length ?? 0) > 0" class="equipped-cat-row">
-                <span
-                  v-for="cid in currentMember.catalystIds"
-                  :key="cid"
-                  class="pill pill-accent cat-equipped-chip"
-                  :title="CATALYST_MAP.get(cid)?.desc"
-                >
-                  {{ CATALYST_MAP.get(cid)?.name }}
-                  <button
-                    type="button"
-                    class="cat-rm-btn"
-                    @click="toggleCatalyst(CATALYST_MAP.get(cid)!)"
-                  >
-                    ×
-                  </button>
-                </span>
-              </div>
-            </div>
-            <div class="catalyst-grid">
-              <button
-                v-for="cat in CATALYSTS"
-                :key="cat.id"
-                type="button"
-                class="catalyst-card"
-                :class="{
-                  equipped: (currentMember.catalystIds ?? []).includes(cat.id),
-                  occupied: getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== currentMember.slot,
-                  locked: !isCatalystElementUnlocked(cat),
-                }"
-                :disabled="
-                  !isCatalystElementUnlocked(cat) ||
-                  Boolean(getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== currentMember.slot) ||
-                  (!(currentMember.catalystIds ?? []).includes(cat.id) &&
-                    (currentMember.catalystIds?.length ?? 0) >= MAX_CATALYSTS_PER_MEMBER)
-                "
-                :title="cat.desc"
-                @click="toggleCatalyst(cat)"
-              >
-                <div class="cat-top">
-                  <strong>{{ cat.name }}</strong>
-                  <span
-                    class="pill cat-elem-pill"
-                    :class="cat.element === '通用' ? '' : `elem-${cat.element}`"
-                  >
-                    {{ cat.element }}
-                  </span>
-                </div>
-                <div class="cat-desc">{{ cat.desc }}</div>
-                <div class="cat-foot">
-                  <span class="muted">{{ cat.tags.join(' · ') }}</span>
-                  <span v-if="(currentMember.catalystIds ?? []).includes(cat.id)" class="cat-status ok">已装配</span>
-                  <span
-                    v-else-if="getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== currentMember.slot"
-                    class="cat-status"
-                  >
-                    {{ getCatalystOwner(cat.id)!.name }} 已用
-                  </span>
-                  <span v-else-if="!isCatalystElementUnlocked(cat)" class="cat-status warn">
-                    需队含{{ cat.element }}
-                  </span>
-                </div>
-              </button>
-            </div>
           </div>
 
           <!-- Substat rolls -->
@@ -677,6 +881,66 @@ function toggleCatalyst(cat: CatalystDef) {
   flex-direction: column;
   gap: 8px;
 }
+.resonance-synergy-box {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.res-syn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.res-syn-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.res-syn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.res-syn-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+.res-syn-chip.same-elem {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-surface));
+}
+.res-syn-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.8);
+  padding: 2px;
+  flex-shrink: 0;
+}
+.res-syn-body {
+  flex: 1;
+  min-width: 0;
+}
+.res-syn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.res-count-pill {
+  font-size: 10px;
+  padding: 1px 6px;
+}
 .slot-card {
   display: flex;
   align-items: center;
@@ -836,6 +1100,84 @@ function toggleCatalyst(cat: CatalystDef) {
   max-height: 245px;
   overflow-y: auto;
   padding-right: 2px;
+}
+.catalyst-grid-tall {
+  max-height: 400px;
+}
+.reactor-entry-row {
+  border-style: dashed;
+}
+.reactor-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: var(--accent-soft);
+}
+.reactor-squad-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.reactor-member-card {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.reactor-member-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.reactor-member-card.empty {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.rmc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+.rmc-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.rmc-slot-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 11px;
+  min-height: 28px;
+}
+.rmc-cost {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.rmc-cat-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reactor-lib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
 .catalyst-card {
   display: flex;
