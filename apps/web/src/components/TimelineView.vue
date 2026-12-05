@@ -911,21 +911,17 @@ function openStrategyModal() {
                       selected: store.selectedStepId.value === ev.stepId,
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
-                      'charge-action': chargeTicks(ev) > 0,
                     },
                   ]"
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.startTick) * pxPerTick}px`,
                     top: '36px',
                     width: `${Math.max(34, ev.durationTicks * pxPerTick - 2)}px`,
-                    '--charge-width': `${(chargeTicks(ev) / ev.durationTicks) * 100}%`,
                   }"
                   :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · 伤害 ${ev.damage.toLocaleString()}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.startTick)"
                   @click.stop
                 >
-                  <span v-if="ACTION_MAP.get(ev.actionId)?.cinematicPauseSec" class="cinematic-mask"
-                    title="开场演出时停 · 演出结束后继续计时" />
                   <img
                     v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
                     :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
@@ -1751,32 +1747,6 @@ function openStrategyModal() {
 }
 .action-bar.stunnedHit {
   box-shadow: 0 0 0 2px var(--gold);
-}
-.charge-action::after {
-  position: absolute;
-  inset: 0 auto 0 var(--charge-width);
-  width: 2px;
-  background: #fff1b8;
-  content: '';
-  pointer-events: none;
-}
-.charge-action::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--charge-width);
-  border-block: 3px solid #facc65;
-  border-left: 3px solid #facc65;
-  border-radius: 7px 0 0 7px;
-  background: repeating-linear-gradient(135deg, transparent 0 5px, #11182738 5px 8px);
-  content: '';
-  pointer-events: none;
-}
-.cinematic-mask {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 7px;
-  background: repeating-linear-gradient(135deg, #242037 0 3px, #f4d8ff 3px 5px);
-  z-index: 1;
 }
 .bar-skill-icon {
   width: 22px;

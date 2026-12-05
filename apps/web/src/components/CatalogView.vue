@@ -195,7 +195,7 @@ async function setOverride(actionId: string, secStr: string) {
           </select>
         </label>
         <span class="muted">
-          以战斗计时为准。绝技开场演出的时停另作标记，可按实测调整动作时长。
+          动作时长按战斗计时填写，可根据实测调整。
         </span>
       </div>
       <div style="overflow-x: auto">

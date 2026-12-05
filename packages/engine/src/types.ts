@@ -208,6 +208,7 @@ export interface ActionDef {
   ultGain: number
   resonanceGain: number
   stunGain: number
+  stunHits?: number[]
   requiresStunned: boolean
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
@@ -254,6 +255,8 @@ export interface EnemyDef {
   def: number
   tenacity: number
   maxStun: number
+  /** DEF_Stun_Sub_Rate, normalized to a fraction. */
+  stunResistance?: number
   stunDurationSec: number
   stunRecoverDelaySec: number
   stunRecoveryPerSec?: number

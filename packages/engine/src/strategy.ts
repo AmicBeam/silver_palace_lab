@@ -9,7 +9,7 @@ import {
 import { clamp } from './fixed'
 import { isMotiveSkillCast } from './motiveBuffs'
 import { computeTeamStats } from './stats'
-import { getStunRecoveryEndTick } from './stun'
+import { estimateActionStunGain, getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { getEffectiveDurationTicks, simulateTimeline } from './timeline'
 import { createWeaponResources, weaponResourceWarning } from './weaponResources'
@@ -461,6 +461,7 @@ export function simulateStrategy(
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
   const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
+  const slotStunBlockUntil = [0, 0, 0, 0]
   const teamElements = new Set<string>()
   for (const m of team) {
     const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) : null
@@ -617,8 +618,12 @@ export function simulateStrategy(
         const curBuild = team.find((m) => m.slot === pickedRule.slot)
         for (const catId of curBuild?.catalystIds ?? []) {
           const cat = CATALYST_MAP.get(catId)
-          if (cat && (cat.element === '通用' || teamElements.has(cat.element)) && cat.effects.reactorRefundPct) {
+          if (!cat || (cat.element !== '通用' && !teamElements.has(cat.element))) continue
+          if (cat.effects.reactorRefundPct) {
             reactorEnergy = clamp(reactorEnergy + REACTOR_PIP_COST * cat.effects.reactorRefundPct, 0, REACTOR_MAX)
+          }
+          if (cat.effects.blockStunAndResonance) {
+            slotStunBlockUntil[pickedRule.slot] = Math.max(slotStunBlockUntil[pickedRule.slot], curTick + Math.round(cat.durationSec * 10))
           }
         }
       }
@@ -653,8 +658,8 @@ export function simulateStrategy(
           }
         }
       }
-      if (!isStunned && act.stunGain > 0 && computed) {
-        enemyStun = Math.min(enemy.maxStun, enemyStun + act.stunGain * (1 + computed.stats.breakBoost / 500))
+      if (!isStunned && act.stunGain > 0 && computed && curTick >= slotStunBlockUntil[pickedRule.slot]) {
+        enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(act, computed.stats.breakBoost, enemy))
         if (enemyStun >= enemy.maxStun) {
           enemyStunnedUntilTick = curTick + dur + Math.round(enemy.stunDurationSec * 10)
           executedInCurrentStun = false

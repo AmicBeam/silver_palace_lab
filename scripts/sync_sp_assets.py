@@ -1265,7 +1265,7 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
             "reactorGain": 8.0,
             "ultGain": 4.0,
             "resonanceGain": 200.0,
-            "stunGain": 60.0,
+            "stunGain": 0,
             "requiresStunned": False,
             "isComboStarter": True,
             "requiredPrevSkillIds": [],
@@ -1311,7 +1311,16 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
 
     apply_burning_team_actions(actions, dmg_raw, ae_map)
     apply_character_resource_actions(actions)
+    attach_stun_hits(actions, dmg_raw)
     return actions
+
+
+def attach_stun_hits(actions: list[dict[str, Any]], damage_rows: dict) -> None:
+    for action in actions:
+        hits = [damage_rows[hit_id]["Stun_Hit"] for hit_id in action["sourceIds"]
+                if hit_id in damage_rows and damage_rows[hit_id]["Stun_Hit"] > 0]
+        if len(hits) > 1 and sum(hits) == action["stunGain"]:
+            action["stunHits"] = hits
 
 
 def build_enemies() -> list[dict[str, Any]]:

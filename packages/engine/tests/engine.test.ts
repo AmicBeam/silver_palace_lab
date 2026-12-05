@@ -41,6 +41,7 @@ import {
   trunc4,
 } from '../src/index'
 import type { EnemyDef, StatMap, TeamMemberBuild } from '../src/types'
+import { estimateActionStunGain } from '../src/stun'
 
 function makeBaseStats(overrides: Partial<StatMap> = {}): StatMap {
   return {
@@ -658,6 +659,33 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     ['1501_15013002_Ultimate', 10, 500],
   ])('counts all baseline hit groups and repeated traces for %s', (id, hitCount, stunGain) => {
     expect(ACTION_MAP.get(id)).toMatchObject({ hitCount, stunGain })
+  })
+
+  it('rounds stun per damage segment and applies the target’s independent stun resistance', () => {
+    const followUp = ACTION_MAP.get('1004_10044004_ChargeAttack')!
+    const enemy = getDefaultEnemy()
+    expect(followUp.stunHits).toEqual([12, 14, 14, 14, 14, 14, 14])
+    expect(estimateActionStunGain(followUp, 0, enemy)).toBe(96)
+    expect(estimateActionStunGain(followUp, 0, { ...enemy, stunResistance: 0.90 })).toBe(7)
+    expect(estimateActionStunGain(followUp, 0, { ...enemy, stunResistance: 1 })).toBe(0)
+  })
+
+  it('blocks only the catalyst wearer’s stun buildup until the catalyst expires', () => {
+    const team = createDefaultTeam()
+    const wearer = createDefaultMemberBuild(1, '1501')
+    wearer.catalystIds = ['21501006']
+    team[1] = wearer
+    const result = simulateTimeline(team, [
+      { id: 'chain', slot: 1, actionId: '1501_15014003_ChainSkill', startTick: 0 },
+      { id: 'unaffected', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 30 },
+      { id: 'still-blocked', slot: 1, actionId: '1501_15011011_BasicAttack', startTick: 158 },
+      { id: 'expired', slot: 1, actionId: '1501_15011011_BasicAttack', startTick: 170 },
+    ], getDefaultEnemy(), { ...createDefaultFormulaConfig(), initialReactorEnergy: 100 })
+    const gains = result.events.map((event) => event.stunAfter - event.stunBefore)
+    expect(gains[0]).toBe(0)
+    expect(gains[1]).toBeGreaterThan(0)
+    expect(gains[2]).toBe(0)
+    expect(gains[3]).toBeGreaterThan(0)
   })
 
   it('includes the innate reactor refund alongside Alf’s ultimate hit gains', () => {

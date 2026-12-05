@@ -17,7 +17,7 @@ import { clamp, trunc4 } from './fixed'
 import { createMotiveBuffTracker } from './motiveBuffs'
 import { computeTeamStats, createZeroElemMap } from './stats'
 import type { ComputedMemberStats } from './stats'
-import { getStunRecoveryEndTick } from './stun'
+import { estimateActionStunGain, getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
 import type {
@@ -873,9 +873,8 @@ export function simulateTimeline(
     }
 
     // Enemy Stun build-up
-    if (enemyStunStartTick < 0 && !catalystMods.blockStunAndResonance && action.stunGain > 0) {
-      const stunEff = 1 + liveStats.breakBoost / 500
-      enemyStun = Math.min(enemy.maxStun, enemyStun + action.stunGain * stunEff)
+    if (enemyStunStartTick < 0 && !stepWarnings.length && !catalystMods.blockStunAndResonance && action.stunGain > 0) {
+      enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(action, liveStats.breakBoost, enemy))
       if (enemyStun >= enemy.maxStun) {
         stunCount += 1
         enemyStunStartTick = endTick

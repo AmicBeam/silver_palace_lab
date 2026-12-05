@@ -1,4 +1,6 @@
-import { ACTIONS_BY_CHAR, ACTION_MAP, REACTOR_PIP_COST } from './catalog'
+import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, REACTOR_PIP_COST } from './catalog'
+import { computeTeamStats } from './stats'
+import { estimateActionStunGain } from './stun'
 import {
   getAllowedForegroundActionsFromTimeline,
   getChargeDurationTicks,
@@ -37,6 +39,14 @@ export function searchTeamRotations(
   const seconds = untilRecovery ? STUN_CYCLE_LIMIT_SEC : Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : 60
   const limit = Math.round(seconds * 10)
   const opening = simulateTimeline(team, [], enemy, config)
+  const { members: computedMembers, distinctElements } = computeTeamStats(team, enemy)
+  const blockingCatalystSlots = new Set(members.filter((member) =>
+    (member.catalystIds ?? []).some((id) => {
+      const cat = CATALYST_MAP.get(id)
+      return cat?.effects.blockStunAndResonance && (cat.element === '通用' || distinctElements.includes(cat.element))
+    })).map(({ slot }) => slot))
+  const stunGain = (action: InsertableActionItem['action'], slot: number) =>
+    estimateActionStunGain(action, computedMembers.get(slot)?.stats.breakBoost ?? 0, enemy)
   const actionDamage = new Map<string, number>()
   const buildsSecondaryResource = new Set<string>()
   const followUpDamage = new Map<string, number>()
@@ -87,12 +97,16 @@ export function searchTeamRotations(
           : last?.endTick ?? 0
         const start = prepareInsertionTick(steps, config, member.slot, release + wait)
         const hud = getHudStateAtTick(timeline, start)!
+        const stunBlocked = hud.activeBuffs.some((buff) => buff.sourceSlot === member.slot && buff.id.startsWith('catalyst_') &&
+          CATALYST_MAP.get(buff.id.slice('catalyst_'.length))?.effects.blockStunAndResonance)
         for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
           const action = item.action
           // Reactive counters require an enemy attack, which this rotation search does not schedule.
           if (!item.allowed || action.inputKey.startsWith('Shift') || start + item.durationTicks > horizon) continue
           const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
-          const breakValue = hud.enemyStunned ? 0 : policy.breakWeight * action.stunGain / Math.max(1, enemy.maxStun)
+          const startsStunBlock = action.skillType === 'ChainSkill' && blockingCatalystSlots.has(member.slot)
+          const breakValue = hud.enemyStunned || stunBlocked || startsStunBlock ? 0 :
+            policy.breakWeight * stunGain(action, member.slot) / Math.max(1, enemy.maxStun)
           const reactorValue = policy.reactorWeight * Math.min(hud.reactorMax - hud.reactorEnergy, action.reactorGain) / REACTOR_PIP_COST
           const executeValue = action.skillType === 'Execution' ? 1.5 : 0
           const continuation = Math.min(typicalDps, followUpDamage.get(`${member.slot}:${action.skillId}`) ?? 0) * 0.12
