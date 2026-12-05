@@ -88,6 +88,16 @@ export function getChargeDurationTicks(action: ActionDef | undefined, durationTi
   return Math.min(action?.chargeTicks ?? 0, Math.max(0, durationTicks - 1))
 }
 
+const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
+const ASHLEY_QUENCH_ACTION_ID = '1501_15013001_Ultimate'
+const ASHLEY_MANUAL_FINISHER_ID = '1501_15013002_Ultimate'
+const ASHLEY_AUTO_FINISHER_ID = '1501_15013003_Ultimate'
+
+function getAshleyQuenchEndTick(tick: number) {
+  const countdown = ACTION_MAP.get(ASHLEY_QUENCH_ACTION_ID)?.weaponResources?.find(({ track }) => track === 'primary')
+  return tick + (countdown?.tick ?? 0) + Math.round((countdown?.set ?? 12) * 10)
+}
+
 function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): number {
   let category: keyof TeamMemberBuild['skillLevels'] = 'basic'
   if (action.skillType === 'SelfSkill') category = 'skill'
@@ -219,13 +229,13 @@ function triggerBuiltinBuffs(
     } else if (ch.id === '1501' && action.ultCost > 0) {
       // 厄什栗绝技：进入 12 秒【淬火状态】（解锁爆发普攻）
       upsert({
-        id: 'ashley_ult_quench',
+        id: ASHLEY_QUENCH_BUFF_ID,
         name: '厄什栗·淬火爆发',
         sourceSlot: slot,
         sourceName: ch.name,
         targetSlot: slot,
         startTick: tick,
-        endTick: tick + 120,
+        endTick: getAshleyQuenchEndTick(tick),
         effects: { critRate: 0.35, atkPct: build.constellation >= 4 ? 0.5 : 0 },
         summary: `淬火状态 12秒 · 暴击率+35%${build.constellation >= 4 ? ' · 攻击力+50%' : ''}`,
       })
@@ -482,6 +492,7 @@ export function simulateTimeline(
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
   const weapon = createWeaponResources(team)
+  const ashleyQuenchEndTicks: Array<number | undefined> = []
   const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
 
   const teamElementSet = new Set<ElementType>(distinctElements)
@@ -580,7 +591,7 @@ export function simulateTimeline(
     }
     if (char.id === '1501' && action.skillType === 'Ultimate' && build.constellation >= 4) {
       const id = 'ashley_quench_end_skill'
-      const quenchEnd = action.ultCost > 0 ? startTick + 120 : endTick
+      const quenchEnd = action.ultCost > 0 ? getAshleyQuenchEndTick(startTick) : endTick
       pendingBuffs = pendingBuffs.filter((buff) => buff.id !== id || buff.sourceSlot !== slot)
       registerBuff({ id, name: '厄什栗·淬火结束', sourceSlot: slot, sourceName: char.name, targetSlot: slot,
         startTick: quenchEnd, endTick: quenchEnd + 50, effects: { skillDmg: 0.40 }, summary: '技能伤害+40% · 5秒' }, startTick)
@@ -731,11 +742,18 @@ export function simulateTimeline(
       ? Math.round(enemy.maxStun * (enemyStunRecoveryEndTick - startTick) / (enemyStunRecoveryEndTick - enemyStunEndTick))
       : enemyStun
 
-    const resourceWarning = previewWeaponResources ? undefined : weaponResourceWarning(action, {
-      primary: weapon.values.primary[step.slot],
-      secondary: weapon.values.secondary[step.slot],
-      auxiliary: weapon.values.auxiliary[step.slot],
-    })
+    const autoFinisher = action.id === ASHLEY_AUTO_FINISHER_ID
+    let resourceWarning: string | undefined
+    if (!previewWeaponResources) {
+      resourceWarning = weaponResourceWarning(action, {
+        primary: weapon.values.primary[step.slot],
+        secondary: weapon.values.secondary[step.slot],
+        auxiliary: weapon.values.auxiliary[step.slot],
+      })
+      if (autoFinisher && ashleyQuenchEndTicks[step.slot] !== startTick) {
+        resourceWarning = '需在淬火计时结束时触发'
+      }
+    }
     if (resourceWarning) {
       warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${resourceWarning}` })
       events.push({
@@ -809,13 +827,17 @@ export function simulateTimeline(
       if (reactorRefund > 0) {
         reactorEnergy = clamp(reactorEnergy + reactorRefund, 0, REACTOR_MAX)
       }
+      if (action.id === ASHLEY_QUENCH_ACTION_ID) {
+        ashleyQuenchEndTicks[step.slot] = getAshleyQuenchEndTick(startTick)
+      }
     }
 
     // Compute live runtime stats
     const { stats: liveStats, activeInfos, catalystMods } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
-    if (action.id === '1501_15013002_Ultimate') {
+    if (action.id === ASHLEY_MANUAL_FINISHER_ID || autoFinisher) {
+      ashleyQuenchEndTicks[step.slot] = undefined
       for (const buff of [...buffs, ...buffSpans]) {
-        if (buff.id === 'ashley_ult_quench' && buff.sourceSlot === step.slot && buff.endTick > startTick) {
+        if (buff.id === ASHLEY_QUENCH_BUFF_ID && buff.sourceSlot === step.slot && buff.endTick > startTick) {
           buff.endTick = startTick
         }
       }
@@ -1106,7 +1128,7 @@ export function getAllowedForegroundActionsFromTimeline(
 
   // Detect active burst-state buffs for this character at cursorTick (e.g. 厄什栗 12s 淬火爆发)
   const hasBurstState = Boolean(
-    hud?.activeBuffs.some((b) => b.sourceSlot === slot && b.id === 'ashley_ult_quench'),
+    hud?.activeBuffs.some((b) => b.sourceSlot === slot && b.id === ASHLEY_QUENCH_BUFF_ID),
   )
 
   const validTeamCount = team.filter((m) => m.characterId).length
@@ -1129,6 +1151,13 @@ export function getAllowedForegroundActionsFromTimeline(
         auxiliary: hud.slotAuxiliaryResource[slot],
       })
       allowed = reason === undefined
+    }
+
+    if (action.id === ASHLEY_AUTO_FINISHER_ID) {
+      const quench = sim.buffSpans.find((buff) =>
+        buff.id === ASHLEY_QUENCH_BUFF_ID && buff.sourceSlot === slot && buff.endTick === cursorTick)
+      allowed = Boolean(quench && getAshleyQuenchEndTick(quench.startTick) === cursorTick)
+      reason = allowed ? undefined : '需在淬火计时结束时触发'
     }
 
     // 1. Unpacked DT_Command combo-chain prerequisite check

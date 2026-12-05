@@ -791,7 +791,14 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ashleyUlt.activeBuffs.filter(({ sourceName }) => sourceName === '石中流火之谜')).toHaveLength(10)
     const computed = computeTeamStats(team, enemy)
     expect(computed.members.get(3)?.suitThresholdMet).toBe(true)
-    expect(baseline.events.some((ev) => ev.actionId === '1501_15013002_Ultimate' && ev.damage > 0)).toBe(true)
+    const ashleyFinisher = baseline.events.find(({ actionId }) => actionId === '1501_15013003_Ultimate')!
+    expect(ashleyFinisher.startTick - ashleyUlt.startTick).toBe(123)
+    expect(ashleyFinisher.damage).toBeGreaterThan(0)
+    expect(baseline.events.filter((ev) => ev.startTick > ashleyUlt.startTick && ev.startTick < ashleyFinisher.startTick)
+      .map(({ shortName }) => shortName)).toEqual([
+      '蓄力 强化重击', '爆发普攻', '爆发A2', '爆发A3', '爆发A4',
+      '蓄力 强化重击', '爆发普攻', '爆发A2', '爆发A3',
+    ])
     const recoveryHud = getHudStateAtTick(baseline, horizon - 1)!
     const foreground = computed.members.get(recoveryHud.activeSlot)!
     expect(recoveryHud.enemyStunRecovering).toBe(true)
@@ -838,10 +845,28 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(Math.floor(getHudStateAtTick(timeline, 11)!.slotResource[2])).toBe(5)
     expect(Math.floor(getHudStateAtTick(timeline, 12)!.slotResource[2])).toBe(4)
     expect(getHudStateAtTick(timeline, 22)?.slotResource[2]).toBe(6)
-    expect(getHudStateAtTick(timeline, 70)?.slotResource[1]).toBe(10)
+    expect(getHudStateAtTick(timeline, 70)?.slotResource[1]).toBeCloseTo(10.3)
     expect(getHudStateAtTick(timeline, 90)?.slotResource[1]).toBe(0)
     expect(timeline.events.at(-1)).toMatchObject({ ultBefore: 0, ultAfter: 0, warnings: [] })
     expect(timeline.events.at(-1)?.damage).toBeGreaterThan(0)
+  })
+
+  it('checks the automatic Q2 against quench expiry and rejects it after a manual Q2', () => {
+    const enemy = ENEMY_MAP.get(videoReference.enemyId)!
+    const config = createDefaultFormulaConfig()
+    const team = [createDefaultMemberBuild(0, '1501')]
+    const opener = { id: 'q1', slot: 0, actionId: '1501_15013001_Ultimate', startTick: 0 }
+    const auto = { id: 'auto-q2', slot: 0, actionId: '1501_15013003_Ultimate', startTick: 123 }
+    const result = simulateTimeline(team, [opener, auto], enemy, config)
+    expect(result.warnings).toEqual([])
+    expect(result.events[1].damage).toBeGreaterThan(0)
+    expect(getAllowedForegroundActionsAtTick(team, [opener], enemy, config, 0, 123)
+      .find(({ action }) => action.id === auto.actionId)?.allowed).toBe(true)
+    const early = simulateTimeline(team, [opener, { ...auto, startTick: 122 }], enemy, config)
+    expect(early.events[1].weaponResourceBlocked).toBe(true)
+    const manual = { id: 'manual-q2', slot: 0, actionId: '1501_15013002_Ultimate', startTick: 65 }
+    const duplicate = simulateTimeline(team, [opener, manual, auto], enemy, config)
+    expect(duplicate.events[2].weaponResourceBlocked).toBe(true)
   })
 
   it('lists character-specific inputs and counts limited and standard character costs separately', () => {

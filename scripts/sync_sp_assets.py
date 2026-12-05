@@ -756,7 +756,8 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     open_ult = by_id["1501_15013001_Ultimate"]
     label(open_ult["id"], "绝技 Q · 淬火", "淬火", **{**no_hits, "reactorGain": CHAR_META[1501]["ultReactorRefund"]},
           ashleyMode="normal", cinematicPauseSec=3.0,
-          weaponResources=[resource("primary", fill=12)])
+          # Transformation pause continues to frame 200 after the cinematic ends at frame 180.
+          weaponResources=[resource("primary", fill=12, tick=3)])
     # Ashley_Ultimate2 scans every 0.15s in [0, 0.6667) and [1.75, 2.3333), with no target protection.
     # Count from window entry and assume the target stays in the attack area for the full trace.
     save({**open_ult, **hit_stats(["1501300102"] * 5 + ["1501300103"] * 4 + ["1501300104"],
@@ -765,6 +766,12 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
           "shortName": "共燃于烬", "ultCost": 0, "cooldownTicks": 0, "durationTicks": 36,
           "ashleyMode": "flare", "cinematicPauseSec": 3.6166666,
           "weaponResources": [resource("primary", minimum=0.1, fill=0)]})
+    # DT_Command_Ashley_FlareMode uses the dedicated 15013003 skill on transformation expiry.
+    auto_ult = next(action for action in actions if action["id"] == "1501_15013002_Ultimate").copy()
+    auto_ult.pop("ashleyMode")
+    save({**auto_ult, "id": "1501_15013003_Ultimate", "skillId": "15013003",
+          "name": "共燃于烬·自动", "shortName": "自动Q2", "inputKey": "自动",
+          "weaponResources": [resource("primary", fill=0)]})
     for action in actions:
         if action["characterId"] == "1501" and action["skillId"].startswith("150110"):
             action["ashleyMode"] = "normal"
