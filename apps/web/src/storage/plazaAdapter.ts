@@ -42,6 +42,7 @@ export interface PlazaRotationItem {
   sourcePlanId?: string
   videoTiming?: {
     stunCycles: Array<{ startSec: number; lastObservedSec: number; recoveryComplete: boolean; vulnerability: string }>
+    reactor?: { firstPipSec: number; firstCycleChains: Array<{ timeSec: number; character: string }> }
   }
 }
 

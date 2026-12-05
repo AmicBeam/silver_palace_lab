@@ -492,6 +492,13 @@
         "recoveryComplete": false,
         "vulnerability": "150%"
       }
-    ]
+    ],
+    "reactor": {
+      "firstPipSec": 16.4,
+      "firstCycleChains": [
+        { "timeSec": 18.2, "character": "厄什栗" },
+        { "timeSec": 41, "character": "侦探" }
+      ]
+    }
   }
 }

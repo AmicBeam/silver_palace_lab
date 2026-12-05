@@ -660,6 +660,10 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ACTION_MAP.get(id)).toMatchObject({ hitCount, stunGain })
   })
 
+  it('includes the innate reactor refund alongside Alf’s ultimate hit gains', () => {
+    expect(ACTION_MAP.get('1004_10044002_Ultimate')?.reactorGain).toBeCloseTo(10 + 0.5101 + 6 * 0.5157, 3)
+  })
+
   it('can compact a switch after charge release while keeping the original lane clear', () => {
     const action = ACTION_MAP.get('1501_15012001_ChargeAttack')!
     const config = createDefaultFormulaConfig()

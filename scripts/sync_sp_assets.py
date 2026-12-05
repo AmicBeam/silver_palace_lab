@@ -606,7 +606,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     def label(action_id, name, short, **fields):
         by_id[action_id].update(name=name, shortName=short, **fields)
 
-    def hit_stats(ids, *, hitstop_ids=None):
+    def hit_stats(ids, *, hitstop_ids=None, reactor_refund=0):
         hits = [damage_rows[key] for key in ids]
         return {
             "hitCount": len(hits),
@@ -615,7 +615,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
             "baseValidHitTimeSec": round(sum(row["ValidHitTime"] for row in hits), 3),
             # Simultaneous pellets and repeated traces keep the existing action-level timing estimate.
             "hitstopSec": round(sum(hitstop.get(key, 0) for key in (ids if hitstop_ids is None else hitstop_ids)), 3),
-            "reactorGain": round(sum(row["LightBleed_EnergyAmount"] for row in hits), 3),
+            "reactorGain": round(sum(row["LightBleed_EnergyAmount"] for row in hits) + reactor_refund, 3),
             "ultGain": round(sum(row["HitPermanentLiquid"] for row in hits), 3),
             "resonanceGain": round(sum((row["BloodDamageElement"] or [0])[0] for row in hits), 1),
             "stunGain": sum(row["Stun_Hit"] for row in hits),
@@ -694,7 +694,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     # Alf_UltimateNewNew scans every 0.21s in [3.0, 5.15). The 0.22s same-target protection skips every other scan.
     label("1004_10044002_Ultimate", "绝技 Q", "Q", cinematicPauseSec=3.3333333,
           **hit_stats(["1004400201"] + ["1004400202"] * 6,
-                      hitstop_ids=["1004400201", "1004400202"]),
+                      hitstop_ids=["1004400201", "1004400202"], reactor_refund=CHAR_META[1004]["ultReactorRefund"]),
           weaponResources=[resource("primary", fill=6)])
     alf_a3 = by_id["1004_10041031_BasicAttack"]
     label(alf_a3["id"], "普攻 A3 · 霰弹", "A3", **hit_stats(["1004103101"] + ["1004103103"] * 6),
@@ -755,7 +755,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     label("1501_15014003_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("secondary", delta=30)])
     open_ult = by_id["1501_15013001_Ultimate"]
     label(open_ult["id"], "绝技 Q · 淬火", "淬火", **{**no_hits, "reactorGain": CHAR_META[1501]["ultReactorRefund"]},
-          ashleyMode="normal",
+          ashleyMode="normal", cinematicPauseSec=3.0,
           weaponResources=[resource("primary", fill=12)])
     # Ashley_Ultimate2 scans every 0.15s in [0, 0.6667) and [1.75, 2.3333), with no target protection.
     # Count from window entry and assume the target stays in the attack area for the full trace.
@@ -763,7 +763,8 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
                                 hitstop_ids=["1501300102", "1501300103", "1501300104"]),
           "id": "1501_15013002_Ultimate", "skillId": "15013002", "name": "共燃于烬",
           "shortName": "共燃于烬", "ultCost": 0, "cooldownTicks": 0, "durationTicks": 36,
-          "ashleyMode": "flare", "weaponResources": [resource("primary", minimum=0.1, fill=0)]})
+          "ashleyMode": "flare", "cinematicPauseSec": 3.6166666,
+          "weaponResources": [resource("primary", minimum=0.1, fill=0)]})
     for action in actions:
         if action["characterId"] == "1501" and action["skillId"].startswith("150110"):
             action["ashleyMode"] = "normal"

@@ -3185,7 +3185,7 @@
     "ultCost": 130,
     "staminaCost": 0,
     "cooldownTicks": 150,
-    "reactorGain": 3.604,
+    "reactorGain": 13.604,
     "ultGain": 1.803,
     "resonanceGain": 671,
     "stunGain": 412,
@@ -8871,7 +8871,8 @@
         "track": "primary",
         "set": 12
       }
-    ]
+    ],
+    "cinematicPauseSec": 3.0
   },
   {
     "id": "1501_15014001_SelfSkill",
@@ -13873,6 +13874,7 @@
         "set": 0,
         "min": 0.1
       }
-    ]
+    ],
+    "cinematicPauseSec": 3.6166666
   }
 ]

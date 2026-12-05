@@ -108,7 +108,9 @@ const detailPresentation = computed(() => {
   const sim = simulateTimeline(item.team, item.steps, enemy, store.formulaConfig.value, Math.round(item.totalSeconds * 10))
   const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
   const firstStun = sim.snapshots.find((state) => state.enemyStunStartTick >= 0)
-  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps), firstStun }
+  const firstReactorPip = sim.snapshots.find((state) => state.reactorPips >= 1)
+  const firstChain = sim.events.find((event) => event.skillType === 'ChainSkill' && !event.warnings.length)
+  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps), firstStun, firstReactorPip, firstChain }
 })
 
 let plazaRequest = 0
@@ -479,6 +481,18 @@ onMounted(loadPlaza)
             本轴模拟首次晕眩 {{ (detailPresentation.firstStun.enemyStunStartTick / 10).toFixed(1) }} 秒 ·
             首轮回韧结束 {{ (detailPresentation.firstStun.enemyStunRecoveryEndTick / 10).toFixed(1) }} 秒
           </div>
+          <template v-if="selected.videoTiming.reactor">
+            <div>
+              录像反应釜约 {{ selected.videoTiming.reactor.firstPipSec }} 秒亮起Ⅰ格 · 首轮奇袭
+              {{ selected.videoTiming.reactor.firstCycleChains.map((chain) => `${chain.character} ${chain.timeSec} 秒`).join('、') }}
+            </div>
+            <div v-if="detailPresentation?.firstReactorPip" class="muted">
+              本轴反应釜 {{ detailPresentation.firstReactorPip.timeSec.toFixed(1) }} 秒满一格
+              <template v-if="detailPresentation.firstChain">
+                · 首次奇袭 {{ detailPresentation.firstChain.characterName }} {{ (detailPresentation.firstChain.startTick / 10).toFixed(1) }} 秒
+              </template>
+            </div>
+          </template>
         </section>
         <dl class="detail-stats">
           <div><dt>期望 DPS</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
