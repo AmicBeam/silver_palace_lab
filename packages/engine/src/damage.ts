@@ -23,7 +23,6 @@ export interface HitDamageInput {
   stats: StatMap
   enemy: EnemyDef
   isStunned?: boolean
-  bossStunVulnerability?: number
   isCrit?: boolean | 'expected'
   useEnhancedAmplitude?: boolean
   modeMultiplier?: number
@@ -59,14 +58,9 @@ function getSkillTypeDmgBonus(stats: StatMap, skillType: SkillType, isAssistant:
   }
 }
 
-// The CBT2 boss HUD multiplier is the baseline for direct hits. Add only the
-// attacker's bonuses above the standard 30% stun-damage stat to that baseline.
-export function getStunVulnerabilityBonus(stats: StatMap, usesDefense: boolean, bossVulnerability?: number): number {
-  if (!usesDefense) return Math.min(1.3, stats.stunDmgBonus)
-  const bonus = bossVulnerability === undefined
-    ? stats.stunDmgBonus + Math.min(0.5, stats.breakBoost / 500)
-    : bossVulnerability + (stats.stunDmgBonus - 0.3)
-  return Math.min(1.3, bonus)
+export function getStunVulnerabilityBonus(stats: StatMap, usesDefense: boolean): number {
+  const breakBonus = usesDefense ? Math.min(0.5, stats.breakBoost / 500) : 0
+  return Math.min(1.3, stats.stunDmgBonus + breakBonus)
 }
 
 /**
@@ -87,7 +81,6 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     stats,
     enemy,
     isStunned = false,
-    bossStunVulnerability,
     isCrit = 'expected',
     useEnhancedAmplitude = false,
     modeMultiplier = 1.0,
@@ -222,7 +215,7 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   if (pipeline !== 'abnormal_dot') {
     if (isStunned) {
       // Stunned: direct/followup read breakBoost + stunDmgBonus; element_abnormal reads stunDmgBonus only
-      stage2Mult = 1 + getStunVulnerabilityBonus(stats, usesDefense, bossStunVulnerability)
+      stage2Mult = 1 + getStunVulnerabilityBonus(stats, usesDefense)
     } else if (unStunnedDmgReducePct > 0) {
       stage2Mult = Math.max(0, 1 - unStunnedDmgReducePct)
     }
@@ -281,7 +274,6 @@ export function calculateResonanceBurst(params: {
   teamAvgResonanceBurst: number
   enemy: EnemyDef
   isStunned: boolean
-  bossStunVulnerability?: number
   overflowResonance: number
   useEnhancedAmplitude?: boolean
 }): { effectName: string; breakdown: DamageBreakdown } {
@@ -302,7 +294,6 @@ export function calculateResonanceBurst(params: {
     stats: params.triggerStats,
     enemy: params.enemy,
     isStunned: params.isStunned,
-    bossStunVulnerability: params.bossStunVulnerability,
     useEnhancedAmplitude: params.useEnhancedAmplitude,
   })
   return { effectName: spec.name, breakdown }

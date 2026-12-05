@@ -244,7 +244,6 @@ export interface EnemyDef {
   stunDurationSec: number
   stunRecoverDelaySec: number
   stunRecoveryPerSec?: number
-  stunVulnerabilityBonus?: number
   resonanceThreshold: number
   abnormalRes: number
   critRes: number
@@ -387,7 +386,7 @@ export interface CursorHudState {
   enemyExecutionUsed: boolean
   enemyStunLockEndTick: number
   enemyStunRemainSec: number
-  /** Boss vulnerability multiplier expressed as a percentage (100 at neutral). */
+  /** Estimated direct-hit vulnerability for the active member (100 at neutral). */
   enemyVulnerabilityPct: number
   enemyResonance: Record<ElementType, number>
   enemyResonanceThreshold: number

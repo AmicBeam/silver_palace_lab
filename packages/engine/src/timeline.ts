@@ -10,10 +10,10 @@ import {
   TEAM_STAMINA_MAX,
   TEAM_STAMINA_REGEN_PER_SEC,
 } from './catalog'
-import { calculateHitDamage, calculateResonanceBurst } from './damage'
+import { calculateHitDamage, calculateResonanceBurst, getStunVulnerabilityBonus } from './damage'
 import { clamp, trunc4 } from './fixed'
 import { computeTeamStats, createZeroElemMap } from './stats'
-import { FULL_STUN_VULNERABILITY, getStunRecoveryEndTick } from './stun'
+import { getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
 import type {
@@ -489,7 +489,6 @@ export function simulateTimeline(
   const buffs: RuntimeBuff[] = []
   const buffSpans: TimelineBuffSpan[] = []
   let activeSlot = team.find((m) => m.characterId)?.slot ?? 0
-  const stunVulnerability = enemy.stunVulnerabilityBonus ?? FULL_STUN_VULNERABILITY
 
   const events: TimelineEventResult[] = []
   const warnings: Array<{ tick: number; stepId?: string; message: string }> = []
@@ -526,6 +525,8 @@ export function simulateTimeline(
     const isRecovering = isStunned && tick >= enemyStunEndTick
     const isStunLocked = isStunned && tick < stunLockEndTick
     const remainTicks = isStunned ? Math.max(0, enemyStunEndTick - Math.max(tick, stunLockEndTick)) : 0
+    const foregroundStats = members.get(activeSlot)?.stats
+    const fullVulnerability = foregroundStats ? getStunVulnerabilityBonus(foregroundStats, true) : 0
     const activeBuffInfos: ActiveBuffInfo[] = buffs
       .filter((b) => tick >= b.startTick && tick < b.endTick)
       .map((b) => ({
@@ -552,7 +553,7 @@ export function simulateTimeline(
       enemyExecutionUsed: executedInCurrentStun,
       enemyStunLockEndTick: stunLockEndTick,
       enemyStunRemainSec: Number((remainTicks / 10).toFixed(1)),
-      enemyVulnerabilityPct: 100 * (1 + stunVulnerability * (isStunned ? 1 : enemyStun / enemy.maxStun)),
+      enemyVulnerabilityPct: 100 * (1 + fullVulnerability * (isStunned ? 1 : enemyStun / enemy.maxStun)),
       enemyResonance: { ...enemyResonance },
       enemyResonanceThreshold: enemy.resonanceThreshold,
       reactorEnergy: Number(reactorEnergy.toFixed(1)),
@@ -716,7 +717,6 @@ export function simulateTimeline(
       stats: liveStats,
       enemy,
       isStunned,
-      bossStunVulnerability: stunVulnerability,
       isCrit: 'expected',
       useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
     })
@@ -787,7 +787,6 @@ export function simulateTimeline(
           teamAvgResonanceBurst: elemBurstAvg[action.element],
           enemy,
           isStunned,
-          bossStunVulnerability: stunVulnerability,
           overflowResonance: overflow,
           useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
         })

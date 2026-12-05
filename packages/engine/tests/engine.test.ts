@@ -26,6 +26,7 @@ import {
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
+  getStunVulnerabilityBonus,
   normalizeRotationSteps,
   optimizeFromPlayerBox,
   rankLoadoutForSlot,
@@ -441,7 +442,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(hudAfterExec?.enemyStunned).toBe(true)
     expect(hudAfterExec?.enemyStunLocked).toBe(false)
     expect(hudAfterExec?.enemyStunRemainSec).toBe(4.0)
-    expect(hudAfterExec?.enemyVulnerabilityPct).toBe(150)
+    expect(hudAfterExec?.enemyVulnerabilityPct).toBeCloseTo(simExec.events.at(-1)!.breakdown.stage2Mult * 100)
     // A second Execution in the same stun window MUST be blocked!
     const allowedAfterExec = getAllowedForegroundActionsAtTick(team, withExec, enemy, config, 0, afterExecTick)
     expect(allowedAfterExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(false)
@@ -602,6 +603,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('tracks direct-hit vulnerability through execution, a foreground switch, and stun expiry', () => {
     const team = createDefaultTeam()
+    team[1].substats.stunDmgBonus += 4
     const config = createDefaultFormulaConfig()
     const breaker = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.stunGain > 0)!
     const execution = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.skillType === 'Execution')!
@@ -629,14 +631,15 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(switched.enemyStunLocked).toBe(false)
     expect(switched.enemyStunRemainSec).toBe((stunEnd - nextHitStart - 1) / 10)
     expect(switched.enemyVulnerabilityPct / 100).toBeCloseTo(result.events[3].breakdown.stage2Mult)
+    expect(switched.enemyVulnerabilityPct).toBeGreaterThan(lock.enemyVulnerabilityPct)
     expect(result.events[4].breakdown.stage2Mult).toBe(result.events[3].breakdown.stage2Mult)
     expect(getHudStateAtTick(result, stunEnd + 5)).toMatchObject({
       enemyStunned: true,
       enemyStunRecovering: true,
       enemyExecutionAvailable: false,
       enemyStun: Math.round(enemy.maxStun / 2),
-      enemyVulnerabilityPct: 150,
     })
+    expect(getHudStateAtTick(result, stunEnd + 5)?.enemyVulnerabilityPct).toBeCloseTo(switched.enemyVulnerabilityPct)
     expect(getHudStateAtTick(result, stunEnd + 10)).toMatchObject({
       enemyStunned: false,
       enemyStunRemainSec: 0,
@@ -659,7 +662,10 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(baseline.warnings).toEqual([])
     expect(baseline.stunCount).toBe(1)
     expect(baseline.events.some((ev) => ev.actionId === '1501_15013002_Ultimate' && ev.damage > 0)).toBe(true)
-    expect(getHudStateAtTick(baseline, horizon - 1)).toMatchObject({ enemyStunRecovering: true, enemyVulnerabilityPct: 141 })
+    const recoveryHud = getHudStateAtTick(baseline, horizon - 1)!
+    const foreground = computeTeamStats(team, enemy).members.get(recoveryHud.activeSlot)!
+    expect(recoveryHud.enemyStunRecovering).toBe(true)
+    expect(recoveryHud.enemyVulnerabilityPct).toBeCloseTo(100 * (1 + getStunVulnerabilityBonus(foreground.stats, true)))
     expect(getHudStateAtTick(baseline, horizon)).toMatchObject({ enemyStunned: false, enemyVulnerabilityPct: 100 })
     const results = searchTeamRotations(team, enemy, config, videoReference.totalSeconds)
     expect(results[0].timeline.totalDamage).toBeGreaterThanOrEqual(baseline.totalDamage)

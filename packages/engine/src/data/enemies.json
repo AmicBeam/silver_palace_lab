@@ -142,8 +142,7 @@
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
     "note": "车厢中心对凝结属性抗性 -20%（天然 1.20x 易伤，假想实验开局全队满绝技）。",
-    "stunRecoveryPerSec": 1334,
-    "stunVulnerabilityBonus": 0.41
+    "stunRecoveryPerSec": 1334
   },
   {
     "id": "dummy_zero_def",

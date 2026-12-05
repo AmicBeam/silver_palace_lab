@@ -1220,7 +1220,6 @@ def build_enemies() -> list[dict[str, Any]]:
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
             "stunRecoveryPerSec": 1334,
-            "stunVulnerabilityBonus": 0.41,
             "resonanceThreshold": 1500,
             "abnormalRes": 0.50,
             "critRes": 0.0,

@@ -686,7 +686,7 @@ function openStrategyModal() {
               :class="{ active: store.cursorHud.value.enemyStunned }"
               title="破韧累积时预览倍率，进入晕眩后生效"
             >
-              晕眩易伤 ×{{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%
+              <span title="按当前前台角色属性估算">晕眩易伤 ×{{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%</span>
             </div>
           </div>
         </div>
