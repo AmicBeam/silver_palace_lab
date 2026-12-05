@@ -1,0 +1,348 @@
+import {
+  CHARACTER_MAP,
+  ELEMENTS,
+  MOTIVE_MAP,
+  PHASE_TRANSITION_FINAL_DMG,
+  REVELATION_MAP,
+  SUBSTAT_UNIT_VALUES,
+  SUIT_MAP,
+} from './catalog'
+import { trunc4 } from './fixed'
+import type { ElementType, EnemyDef, StatMap, SubstatAllocation, TeamMemberBuild } from './types'
+
+/**
+ * Exact Lv.1~80 growth ratio lookup matching 《白银之城数据机制导论》§1.3.
+ */
+const CHAR_GROWTH_ANCHORS: Array<[number, number, number, number]> = [
+  // [level, hpGrowth, atkGrowth, defGrowth]
+  [1, 0.1, 0.1, 0.1],
+  [20, 0.2337, 0.3448, 0.505],
+  [40, 0.4121, 0.6712, 1.1251],
+  [50, 0.5012, 0.8344, 1.4351],
+  [60, 0.5904, 0.9976, 1.7452],
+  [70, 0.6796, 1.1608, 2.0552],
+  [80, 0.7292, 1.25, 2.2053],
+]
+
+const MOTIVE_GROWTH_ANCHORS: Array<[number, number, number]> = [
+  // [level, hpGrowth, atkGrowth]
+  [1, 0.1, 0.1],
+  [20, 0.4347, 0.3315],
+  [40, 1.1364, 0.6401],
+  [50, 1.4381, 0.7945],
+  [60, 1.7398, 0.9488],
+  [70, 2.0415, 1.1031],
+  [80, 2.1875, 1.1875],
+]
+
+function interpAnchors(level: number, anchors: number[][]): number[] {
+  const clamped = Math.max(1, Math.min(80, level))
+  for (let i = 0; i < anchors.length; i++) {
+    if (anchors[i][0] === clamped) return anchors[i].slice(1)
+    if (i < anchors.length - 1 && clamped > anchors[i][0] && clamped < anchors[i + 1][0]) {
+      const t = (clamped - anchors[i][0]) / (anchors[i + 1][0] - anchors[i][0])
+      return anchors[i].slice(1).map((v, idx) => v + (anchors[i + 1][idx + 1] - v) * t)
+    }
+  }
+  return anchors[anchors.length - 1].slice(1)
+}
+
+export function createZeroElemMap(): Record<ElementType, number> {
+  return {
+    燃烧: 0,
+    凝结: 0,
+    电激: 0,
+    重力: 0,
+    辐射: 0,
+    纯化: 0,
+    腐化: 0,
+  }
+}
+
+export interface ComputedMemberStats {
+  slot: number
+  characterId: string
+  stats: StatMap
+  displayPanel: {
+    hp: number
+    atk: number
+    def: number
+  }
+  suitThresholdMet: boolean
+  suitThresholdDesc: string | null
+  activeSources: string[]
+}
+
+function applyStatBonus(stats: StatMap, key: string, value: number, charElement: ElementType): void {
+  if (!key || !Number.isFinite(value) || value === 0) return
+  if (key.startsWith('elemDmg_')) {
+    const el = key.slice('elemDmg_'.length) as ElementType
+    if (el in stats.elemDmg) stats.elemDmg[el] += value
+    return
+  }
+  switch (key) {
+    case 'flatHp':
+      stats.flatHp += value
+      break
+    case 'hpPct':
+      stats.hpPct += value
+      break
+    case 'flatAtk':
+      stats.flatAtk += value
+      break
+    case 'atkPct':
+      stats.atkPct += value
+      break
+    case 'flatDef':
+      stats.flatDef += value
+      break
+    case 'defPct':
+      stats.defPct += value
+      break
+    case 'critRate':
+      stats.critRate += value
+      break
+    case 'critDmg':
+      stats.critDmg += value
+      break
+    case 'ampRate':
+      stats.ampRate += value
+      break
+    case 'ampMult':
+      stats.ampMult += value
+      break
+    case 'stunDmgBonus':
+      stats.stunDmgBonus += value
+      break
+    case 'ultChargeEff':
+      stats.ultChargeEff += value
+      break
+    case 'breakBoost':
+      stats.breakBoost += value
+      break
+    case 'allDmg':
+      stats.allDmg += value
+      break
+    case 'elemDmg':
+      stats.elemDmg[charElement] += value
+      break
+    case 'defIgnore':
+      stats.defIgnore += value
+      break
+    case 'finalDmgPct':
+      stats.finalDmgPct += value
+      break
+    default:
+      break
+  }
+}
+
+/**
+ * Compute exact 10^-4 aggregated panel stats for a team of up to 4 characters.
+ * Automatically checks 3-element Phase Transition (相变: +42.7% final DMG),
+ * enemy environment ATK% (e.g. +20% in 假想实验), and 演绎 4-piece threshold auras.
+ */
+export function computeTeamStats(
+  team: TeamMemberBuild[],
+  enemy?: EnemyDef | null,
+): {
+  members: Map<number, ComputedMemberStats>
+  distinctElements: ElementType[]
+  phaseTransitionActive: boolean
+} {
+  const validMembers = team.filter((m) => m.characterId && CHARACTER_MAP.has(m.characterId))
+  const elemSet = new Set<ElementType>()
+  for (const m of validMembers) {
+    const ch = CHARACTER_MAP.get(m.characterId!)!
+    elemSet.add(ch.element)
+  }
+  const distinctElements = Array.from(elemSet)
+  const phaseTransitionActive = distinctElements.length >= 3
+
+  const members = new Map<number, ComputedMemberStats>()
+
+  for (const member of validMembers) {
+    const ch = CHARACTER_MAP.get(member.characterId!)!
+    const [hpG, atkG, defG] = interpAnchors(member.level, CHAR_GROWTH_ANCHORS)
+    const charBaseHp = member.level === 80 ? ch.statsLv80.hp : trunc4(ch.rawBase.hp * hpG)
+    const charBaseAtk = member.level === 80 ? ch.statsLv80.atk : trunc4(ch.rawBase.atk * atkG)
+    const charBaseDef = member.level === 80 ? ch.statsLv80.def : trunc4(ch.rawBase.def * defG)
+
+    const motive = member.motiveId ? MOTIVE_MAP.get(member.motiveId) : null
+    const [mHpG, mAtkG] = interpAnchors(member.level, MOTIVE_GROWTH_ANCHORS)
+    const motiveBaseHp = motive ? (member.level === 80 ? motive.statsLv80.hp : trunc4(motive.rawBase.hp * mHpG)) : 0
+    const motiveBaseAtk = motive ? (member.level === 80 ? motive.statsLv80.atk : trunc4(motive.rawBase.atk * mAtkG)) : 0
+
+    const baseHp = trunc4(charBaseHp + motiveBaseHp)
+    const baseAtk = trunc4(charBaseAtk + motiveBaseAtk)
+    const baseDef = trunc4(charBaseDef)
+
+    const stats: StatMap = {
+      hp: baseHp,
+      atk: baseAtk,
+      def: baseDef,
+      baseHp,
+      baseAtk,
+      baseDef,
+      hpPct: 0,
+      atkPct: 0,
+      defPct: 0,
+      flatHp: 0,
+      flatAtk: 0,
+      flatDef: 0,
+      critRate: ch.statsLv80.critRate,
+      critDmg: ch.statsLv80.critDmg,
+      ampRate: ch.statsLv80.ampRate,
+      ampMult: ch.statsLv80.ampMult,
+      stunDmgBonus: ch.statsLv80.stunDmgBonus,
+      ultChargeEff: ch.statsLv80.ultChargeEff,
+      breakBoost: ch.statsLv80.breakBoost,
+      allDmg: 0,
+      basicDmg: 0,
+      chargeDmg: 0,
+      skillDmg: 0,
+      ultDmg: 0,
+      chainDmg: 0,
+      execDmg: 0,
+      assistantDmg: 0,
+      multiplierBonus: 0,
+      finalDmgPct: 0,
+      finalDmgFlat: 0,
+      defIgnore: 0,
+      resPen: {},
+      elemDmg: createZeroElemMap(),
+      resonanceBurst: 1.0,
+      dropletEff: 0,
+    }
+
+    const activeSources: string[] = []
+
+    // 1. Character Talent stat nodes
+    if (member.enableTalents) {
+      for (const [k, v] of Object.entries(ch.talentBonuses)) {
+        applyStatBonus(stats, k, v, ch.element)
+      }
+      activeSources.push('天赋属性节点')
+    }
+
+    // 2. Motive refinement passive
+    if (motive) {
+      const refIdx = Math.max(0, Math.min(motive.refinements.length - 1, member.motiveRefinement - 1))
+      const ref = motive.refinements[refIdx]
+      if (ref) {
+        for (const [k, v] of Object.entries(ref.passiveBonuses)) {
+          applyStatBonus(stats, k, v, ch.element)
+        }
+        activeSources.push(`动机·${motive.name}(共感${ref.level})`)
+      }
+    }
+
+    // 3. Standard Lv.80 5-star 演绎 4-slot fixed main stats (Guide §1.3: 17640*10%=1764 HP, 3255*10%=325.5 ATK, 2480*10%=248 DEF)
+    if (member.suitPieceCount >= 2) {
+      stats.flatHp += 1764.0
+      stats.flatAtk += 325.5
+      if (member.suitPieceCount >= 4) {
+        stats.flatDef += 248.0
+      }
+    }
+
+    // 4. 演绎 Suit 2-piece passive
+    const suit = member.suitId ? SUIT_MAP.get(member.suitId) : null
+    if (suit && member.suitPieceCount >= 2) {
+      for (const [k, v] of Object.entries(suit.twoPieceBonuses)) {
+        applyStatBonus(stats, k, v, ch.element)
+      }
+      activeSources.push(`演绎·${suit.name}(${member.suitPieceCount}件)`)
+    }
+
+    // 5. 启示 (5th slot) main stat + 3 independent study levels (0~5) + passive
+    const rev = member.revelationId ? REVELATION_MAP.get(member.revelationId) : null
+    if (rev) {
+      applyStatBonus(stats, rev.mainStat.key, rev.mainStat.value, ch.element)
+      rev.substats.forEach((sub, idx) => {
+        const sLv = Math.max(0, Math.min(sub.levels.length - 1, member.revelationStudyLevels[idx] ?? 0))
+        applyStatBonus(stats, sub.key, sub.levels[sLv] ?? 0, ch.element)
+      })
+      for (const [k, v] of Object.entries(rev.passiveBonuses)) {
+        applyStatBonus(stats, k, v, ch.element)
+      }
+      activeSources.push(`启示·${rev.name}`)
+    }
+
+    // 6. Substat rolls
+    for (const key of Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>) {
+      const rolls = member.substats[key] ?? 0
+      if (rolls > 0) {
+        applyStatBonus(stats, key, rolls * SUBSTAT_UNIT_VALUES[key].perRoll, ch.element)
+      }
+    }
+
+    // 7. Environment team ATK% (e.g. 假想实验 +20%)
+    if (enemy && enemy.envTeamAtkPct) {
+      stats.atkPct += enemy.envTeamAtkPct
+      activeSources.push(`环境增益·全队攻+${Math.round(enemy.envTeamAtkPct * 100)}%`)
+    }
+
+    // 8. Phase Transition (相变: >=3 distinct elements => +42.7% final DMG)
+    if (phaseTransitionActive) {
+      stats.finalDmgPct += PHASE_TRANSITION_FINAL_DMG
+      activeSources.push('相变共鸣·最终伤害+42.7%')
+    }
+
+    // Check 4-piece suit threshold
+    let suitThresholdMet = false
+    let suitThresholdDesc: string | null = null
+    if (suit && member.suitPieceCount >= 4 && suit.threshold) {
+      suitThresholdDesc = suit.threshold.desc
+      const currentVal = (stats as unknown as Record<string, number>)[suit.threshold.stat] ?? 0
+      suitThresholdMet = currentVal >= suit.threshold.minValue
+      // Apply self conditional bonus if suit 11 (狩猎与被猎: 绝技准备效率>150% -> ATK +12%)
+      if (suitThresholdMet && suit.id === '11') {
+        stats.atkPct += 0.12
+        activeSources.push('套装阈值达成·攻击+12%')
+      }
+    }
+
+    // Final exact 10^-4 aggregation matching Guide §1.3 Case 1 & §7.2 Case 2:
+    const extraHp = trunc4(stats.baseHp * stats.hpPct + stats.flatHp)
+    const extraAtk = trunc4(stats.baseAtk * stats.atkPct + stats.flatAtk)
+    const extraDef = trunc4(stats.baseDef * stats.defPct + stats.flatDef)
+
+    stats.hp = trunc4(stats.baseHp + extraHp)
+    stats.atk = trunc4(stats.baseAtk + extraAtk)
+    stats.def = trunc4(stats.baseDef + extraDef)
+
+    members.set(member.slot, {
+      slot: member.slot,
+      characterId: ch.id,
+      stats,
+      displayPanel: {
+        hp: Math.floor(stats.hp),
+        atk: Math.floor(stats.atk),
+        def: Math.floor(stats.def),
+      },
+      suitThresholdMet,
+      suitThresholdDesc,
+      activeSources,
+    })
+  }
+
+  // Second pass: team-wide threshold auras (e.g., suit 1 天授君权: if ampMult >= 150%, teammates ampMult +18%)
+  for (const [ownerSlot, info] of members.entries()) {
+    const build = validMembers.find((m) => m.slot === ownerSlot)
+    if (build?.suitId === '1' && build.suitPieceCount >= 4 && info.suitThresholdMet) {
+      for (const [targetSlot, targetInfo] of members.entries()) {
+        if (targetSlot !== ownerSlot) {
+          targetInfo.stats.ampMult += 0.18
+          targetInfo.activeSources.push(`队友天授君权·振幅倍率+18%`)
+        }
+      }
+    }
+  }
+
+  return { members, distinctElements, phaseTransitionActive }
+}
+
+export function getElementList(): ElementType[] {
+  return ELEMENTS
+}

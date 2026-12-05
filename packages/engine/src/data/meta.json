@@ -1,0 +1,18 @@
+{
+  "gameVersion": "v0.10.82.1",
+  "guideRevision": "2026-12-05",
+  "syncedAt": "2026-12-05T22:24:06+08:00",
+  "counts": {
+    "characters": 15,
+    "motives": 40,
+    "suits": 13,
+    "revelations": 30,
+    "actions": 218,
+    "enemies": 6
+  },
+  "sources": [
+    "https://sp-cbt2.csxylic.com/",
+    "https://github.com/mc-ctrl/SilverPalaceAssets",
+    "白银之城数据机制导论 (2026/12/05)"
+  ]
+}

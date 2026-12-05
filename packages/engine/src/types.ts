@@ -1,0 +1,498 @@
+export type ElementType = '重力' | '辐射' | '燃烧' | '电激' | '凝结' | '纯化' | '腐化'
+export type ProfessionType = '英雄' | '护卫' | '凶手' | '亡者' | '救星' | '证人'
+export type SkillType =
+  | 'BasicAttack'
+  | 'ChargeAttack'
+  | 'SelfSkill'
+  | 'Ultimate'
+  | 'ChainSkill'
+  | 'Execution'
+  | 'AssistantAttack'
+
+export type DamagePipeline =
+  | 'normal_direct'
+  | 'followup_direct'
+  | 'element_abnormal'
+  | 'abnormal_dot'
+  | 'normal_dot'
+  | 'true_damage'
+  | 'heal'
+
+export type GearSlot = '头部' | '项链' | '副武器' | '饰品'
+
+export interface StatMap {
+  hp: number
+  atk: number
+  def: number
+  baseHp: number
+  baseAtk: number
+  baseDef: number
+  hpPct: number
+  atkPct: number
+  defPct: number
+  flatHp: number
+  flatAtk: number
+  flatDef: number
+  critRate: number
+  critDmg: number
+  ampRate: number
+  ampMult: number
+  stunDmgBonus: number
+  ultChargeEff: number
+  breakBoost: number
+  allDmg: number
+  basicDmg: number
+  chargeDmg: number
+  skillDmg: number
+  ultDmg: number
+  chainDmg: number
+  execDmg: number
+  assistantDmg: number
+  multiplierBonus: number
+  finalDmgPct: number
+  finalDmgFlat: number
+  defIgnore: number
+  resPen: Partial<Record<ElementType, number>>
+  elemDmg: Record<ElementType, number>
+  resonanceBurst: number
+  dropletEff: number
+}
+
+export interface WeaponResourceDef {
+  mode: string
+  name: string
+  max: number
+  initial: number
+  regenPerSec: number
+  secondaryName?: string
+  secondaryMax?: number
+  secondaryInitial?: number
+}
+
+export interface CharacterDef {
+  id: string
+  numericId: number
+  code: string
+  name: string
+  element: ElementType
+  profession: ProfessionType
+  roleTag: string
+  rarity: number
+  avatarUrl: string
+  rawBase: { hp: number; atk: number; def: number }
+  statsLv80: {
+    hp: number
+    atk: number
+    def: number
+    critRate: number
+    critDmg: number
+    ampRate: number
+    ampMult: number
+    stunDmgBonus: number
+    ultChargeEff: number
+    breakBoost: number
+  }
+  talentBonuses: Record<string, number>
+  ultMax: number
+  ultReactorRefund: number
+  normalReactorRefund: number
+  weaponResource: WeaponResourceDef
+  constellations: Array<{ level: number; name: string; desc: string }>
+}
+
+export interface MotiveDef {
+  id: string
+  name: string
+  rarity: number
+  profession: ProfessionType
+  substatKey: string
+  substatLabel: string
+  statsLv80: { hp: number; atk: number }
+  rawBase: { hp: number; atk: number }
+  refinements: Array<{
+    level: number
+    name: string
+    desc: string
+    passiveBonuses: Record<string, number>
+  }>
+}
+
+export interface SuitThreshold {
+  stat: string
+  minValue: number
+  desc: string
+}
+
+export interface SuitDef {
+  id: string
+  name: string
+  effectText: string
+  twoPieceBonuses: Record<string, number>
+  threshold: SuitThreshold | null
+}
+
+export interface RevelationSubstat {
+  key: string
+  label: string
+  levels: number[]
+}
+
+export interface RevelationDef {
+  id: string
+  name: string
+  level: number
+  mainStat: { key: string; label: string; value: number }
+  substats: RevelationSubstat[]
+  passiveText: string
+  passiveBonuses: Record<string, number>
+}
+
+export interface ActionDef {
+  id: string
+  characterId: string
+  name: string
+  shortName: string
+  skillType: SkillType
+  pipeline: DamagePipeline
+  element: ElementType
+  isAssistantAttack: boolean
+  hitCount: number
+  scalesLv1To20: number[]
+  durationTicks: number
+  baseValidHitTimeSec: number
+  hitstopSec: number
+  durationSource: 'unpacked_estimate' | 'placeholder' | 'measured'
+  reactorCost: number
+  ultCost: number
+  staminaCost: number
+  cooldownTicks: number
+  reactorGain: number
+  ultGain: number
+  resonanceGain: number
+  stunGain: number
+  requiresStunned: boolean
+  sourceIds: string[]
+}
+
+export interface EnemyDef {
+  id: string
+  name: string
+  category: string
+  level: number
+  baseDef: number
+  def: number
+  tenacity: number
+  maxStun: number
+  stunDurationSec: number
+  stunRecoverDelaySec: number
+  resonanceThreshold: number
+  abnormalRes: number
+  critRes: number
+  resistances: Record<ElementType, number>
+  envTeamAtkPct: number
+  note: string
+}
+
+export interface SubstatAllocation {
+  critRate: number
+  critDmg: number
+  atkPct: number
+  flatAtk: number
+  hpPct: number
+  defPct: number
+  elemDmg: number
+  allDmg: number
+  ampRate: number
+  ampMult: number
+  ultChargeEff: number
+  stunDmgBonus: number
+  breakBoost: number
+}
+
+export interface TeamMemberBuild {
+  slot: number
+  characterId: string | null
+  level: number
+  constellation: number
+  skillLevels: {
+    basic: number
+    skill: number
+    ultimate: number
+    chain: number
+  }
+  motiveId: string | null
+  motiveRefinement: number
+  suitId: string | null
+  suitPieceCount: 0 | 2 | 4
+  revelationId: string | null
+  revelationStudyLevels: [number, number, number]
+  substats: SubstatAllocation
+  enableTalents: boolean
+}
+
+export interface FormulaConfig {
+  offFieldUltShareRatio: number
+  useEnhancedAmplitude: boolean
+  includeHitstopInDuration: boolean
+  durationOverrides: Record<string, number>
+}
+
+export interface RotationStep {
+  id: string
+  slot: number
+  actionId: string
+  startTick: number
+  durationTicksOverride?: number
+  matchedRuleId?: string
+  matchedRuleLabel?: string
+  comboId?: string
+}
+
+export interface DamageBreakdown {
+  pipeline: DamagePipeline
+  sourceStat: number
+  defenseRatio: number
+  postDefBase: number
+  effectiveScale: number
+  generalDmgMult: number
+  elemDmgMult: number
+  resNetMult: number
+  critOrAmpMult: number
+  stage2Mult: number
+  stage3FinalMult: number
+  expectedDamage: number
+  nonCritDamage: number
+  critDamage: number
+}
+
+export interface ActiveBuffInfo {
+  id: string
+  name: string
+  sourceSlot: number
+  sourceName: string
+  endTick: number
+  summary: string
+}
+
+export interface TimelineEventResult {
+  stepId: string
+  slot: number
+  characterId: string
+  characterName: string
+  actionId: string
+  actionName: string
+  shortName: string
+  skillType: SkillType
+  element: ElementType
+  startTick: number
+  endTick: number
+  durationTicks: number
+  damage: number
+  breakdown: DamageBreakdown
+  isStunnedHit: boolean
+  reactorBefore: number
+  reactorAfter: number
+  ultBefore: number
+  ultAfter: number
+  stunBefore: number
+  stunAfter: number
+  triggeredResonance?: {
+    element: ElementType
+    effectName: string
+    damage: number
+  }
+  warnings: string[]
+  matchedRuleId?: string
+  matchedRuleLabel?: string
+  activeBuffs: ActiveBuffInfo[]
+}
+
+export interface CursorHudState {
+  tick: number
+  timeSec: number
+  activeSlot: number
+  enemyStun: number
+  enemyMaxStun: number
+  enemyStunned: boolean
+  enemyStunRemainSec: number
+  enemyVulnerabilityPct: number
+  enemyResonance: Record<ElementType, number>
+  enemyResonanceThreshold: number
+  reactorEnergy: number
+  reactorMax: number
+  reactorPips: number
+  phaseTransitionActive: boolean
+  distinctElements: ElementType[]
+  teamStamina: number
+  teamStaminaMax: number
+  slotUlt: number[]
+  slotUltMax: number[]
+  slotResource: number[]
+  slotResourceMax: number[]
+  activeBuffs: ActiveBuffInfo[]
+}
+
+export interface TimelineResult {
+  totalTicks: number
+  totalSeconds: number
+  totalDamage: number
+  directDamage: number
+  resonanceDamage: number
+  stunWindowDamage: number
+  dps: number
+  phaseTransitionActive: boolean
+  distinctElements: ElementType[]
+  stunCount: number
+  resonanceCount: number
+  slotDamage: Record<number, number>
+  slotShare: Record<number, number>
+  events: TimelineEventResult[]
+  snapshots: CursorHudState[]
+  warnings: Array<{ tick: number; stepId?: string; message: string }>
+}
+
+export interface ComboStepRef {
+  skillType: SkillType
+  index?: number
+  actionId?: string
+  label: string
+}
+
+export interface CharacterComboDef {
+  id: string
+  characterId: string
+  name: string
+  roleTag: 'burst' | 'loop' | 'opener' | 'stun' | 'execute'
+  description: string
+  steps: ComboStepRef[]
+}
+
+export type RulePhase = 'opening' | 'stun_window' | 'normal' | 'fallback'
+
+export type RuleConditionType =
+  | 'always'
+  | 'enemy_stunned'
+  | 'enemy_stun_ratio_below'
+  | 'reactor_pips_at_least'
+  | 'ult_ready'
+  | 'skill_cd_ready'
+  | 'buff_missing_or_expiring'
+  | 'time_below'
+
+export interface StrategyCondition {
+  type: RuleConditionType
+  value?: number
+  buffId?: string
+}
+
+export interface StrategyRule {
+  id: string
+  priority: number
+  enabled: boolean
+  phase: RulePhase
+  slot: number
+  conditions: StrategyCondition[]
+  comboId?: string
+  actionId?: string
+  cancelPolicy: 'finish_action' | 'immediate_switch'
+  note: string
+}
+
+export interface TeamStrategy {
+  id: string
+  name: string
+  archetype: 'stun_burst' | 'quickswap_chain' | 'hypercarry_loop' | 'custom'
+  description: string
+  targetDurationSec: number
+  rules: StrategyRule[]
+}
+
+export interface StrategySimulationResult {
+  strategy: TeamStrategy
+  steps: RotationStep[]
+  timeline: TimelineResult
+  ruleHits: Record<string, number>
+}
+
+export interface OwnedCharacterItem {
+  characterId: string
+  level: number
+  constellation: number
+  skillLevel: number
+}
+
+export interface OwnedMotiveItem {
+  uid: string
+  motiveId: string
+  refinement: number
+}
+
+export interface OwnedRevelationItem {
+  uid: string
+  revelationId: string
+  studyLevels: [number, number, number]
+}
+
+export interface OwnedSuitGearItem {
+  uid: string
+  suitId: string
+  slot: GearSlot
+  qualityTier: 'starter' | 'standard' | 'endgame'
+  substats: Partial<SubstatAllocation>
+}
+
+export interface PlayerBoxSnapshot {
+  id: string
+  name: string
+  schemaVersion: number
+  importSource: 'manual' | 'json' | 'future_api'
+  mode: 'quick' | 'exact'
+  updatedAt: string
+  quickSubstatTier: 'starter' | 'standard' | 'endgame'
+  characters: OwnedCharacterItem[]
+  motives: OwnedMotiveItem[]
+  revelations: OwnedRevelationItem[]
+  availableSuitIds: string[]
+  exactGears: OwnedSuitGearItem[]
+}
+
+export interface OptimizerRequest {
+  box: PlayerBoxSnapshot
+  enemyId: string
+  lockedCharacterIds: string[]
+  bannedCharacterIds: string[]
+  targetDurationSec: number
+  enforceUniqueGear: boolean
+  topK: number
+  formulaConfig: FormulaConfig
+}
+
+export interface OptimizerUpgradeHint {
+  title: string
+  detail: string
+  estimatedGainPct: number
+}
+
+export interface OptimizerCandidate {
+  rank: number
+  team: TeamMemberBuild[]
+  strategy: TeamStrategy
+  steps: RotationStep[]
+  timeline: TimelineResult
+  phaseTransitionActive: boolean
+  gearAssignments: Array<{
+    slot: number
+    characterName: string
+    motiveName: string
+    suitName: string
+    revelationName: string
+  }>
+  upgradeHints: OptimizerUpgradeHint[]
+}
+
+export interface OptimizerResult {
+  evaluatedTeams: number
+  evaluatedStrategies: number
+  elapsedMs: number
+  candidates: OptimizerCandidate[]
+}

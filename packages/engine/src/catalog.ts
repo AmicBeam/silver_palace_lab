@@ -1,0 +1,218 @@
+import charactersRaw from './data/characters.json'
+import motivesRaw from './data/motives.json'
+import suitsRaw from './data/suits.json'
+import revelationsRaw from './data/revelations.json'
+import actionsRaw from './data/actions.json'
+import enemiesRaw from './data/enemies.json'
+import metaRaw from './data/meta.json'
+import type {
+  ActionDef,
+  CharacterDef,
+  ElementType,
+  EnemyDef,
+  FormulaConfig,
+  MotiveDef,
+  RevelationDef,
+  SubstatAllocation,
+  SuitDef,
+  TeamMemberBuild,
+} from './types'
+
+export const ELEMENTS: ElementType[] = ['燃烧', '凝结', '电激', '重力', '辐射', '纯化', '腐化']
+
+export const CHARACTERS = charactersRaw as unknown as CharacterDef[]
+export const MOTIVES = motivesRaw as unknown as MotiveDef[]
+export const SUITS = suitsRaw as unknown as SuitDef[]
+export const REVELATIONS = revelationsRaw as unknown as RevelationDef[]
+export const ACTIONS = actionsRaw as unknown as ActionDef[]
+export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
+export const DATA_META = metaRaw
+
+export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))
+export const MOTIVE_MAP = new Map<string, MotiveDef>(MOTIVES.map((m) => [m.id, m]))
+export const SUIT_MAP = new Map<string, SuitDef>(SUITS.map((s) => [s.id, s]))
+export const REVELATION_MAP = new Map<string, RevelationDef>(REVELATIONS.map((r) => [r.id, r]))
+export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
+export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]))
+
+export const ACTIONS_BY_CHAR = new Map<string, ActionDef[]>()
+for (const act of ACTIONS) {
+  const list = ACTIONS_BY_CHAR.get(act.characterId) ?? []
+  list.push(act)
+  ACTIONS_BY_CHAR.set(act.characterId, list)
+}
+
+export interface ResonanceEffectSpec {
+  element: ElementType
+  name: string
+  totalScale: number
+  isDot: boolean
+  durationSec: number
+  supportsOverflowBonus: boolean
+  description: string
+}
+
+/** Authoritative 8-Resonance specification from 《白银之城数据机制导论》§2.3 */
+export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
+  燃烧: {
+    element: '燃烧',
+    name: '极温',
+    totalScale: 3.9, // Single-target primary blast 3.90 (splash 1.95 ignores primary target)
+    isDot: false,
+    durationSec: 0,
+    supportsOverflowBonus: false,
+    description: '瞬发爆炸主爆 3.90（溅射 1.95 忽略自身）；余量不折算。',
+  },
+  凝结: {
+    element: '凝结',
+    name: '零度',
+    totalScale: 0.46816 * 5,
+    isDot: true,
+    durationSec: 1.7,
+    supportsOverflowBonus: false,
+    description: '减速 + 5 次穿透合计 2.3408（约 1.7s 跳完）。',
+  },
+  电激: {
+    element: '电激',
+    name: '超导',
+    totalScale: 0.936315 * 5,
+    isDot: false,
+    durationSec: 5.0,
+    supportsOverflowBonus: false,
+    description: '过载受击协同 5 次合计 4.6816。',
+  },
+  重力: {
+    element: '重力',
+    name: '暗星',
+    totalScale: 1.87263 + 1.4044725 * 5, // Initial + 5 representative pulses in ~6.55s cycle
+    isDot: true,
+    durationSec: 6.55,
+    supportsOverflowBonus: true,
+    description: '引力波召唤物持续 ~6.55s，每溢出 200 点谐振值 +1% 伤害。',
+  },
+  辐射: {
+    element: '辐射',
+    name: '衰变',
+    totalScale: 0.936315 * 10, // Sustained high-freq radiation zone (~6.5s)
+    isDot: true,
+    durationSec: 6.5,
+    supportsOverflowBonus: true,
+    description: '高频辐射场持续 ~6.50s，每溢出 200 点谐振值 +1% 伤害。',
+  },
+  纯化: {
+    element: '纯化',
+    name: '净化',
+    totalScale: 1.560525 * 2,
+    isDot: false,
+    durationSec: 2.0,
+    supportsOverflowBonus: true,
+    description: '双阶段陷阱冲击合计 3.1211，每溢出 200 点谐振值 +1% 伤害。',
+  },
+  腐化: {
+    element: '腐化',
+    name: '解离',
+    totalScale: 0.62421 * 3 + 4.36947,
+    isDot: false,
+    durationSec: 1.4,
+    supportsOverflowBonus: false,
+    description: '3 跳侵蚀 + 收尾核爆合计 6.2421。',
+  },
+}
+
+/** Phase Transition (相变): >= 3 distinct elements => +42.7% Stage-3 Final DMG */
+export const PHASE_TRANSITION_FINAL_DMG = 0.427
+export const REACTOR_MAX = 200
+export const REACTOR_PIP_COST = 66.6667
+export const TEAM_STAMINA_MAX = 100
+export const TEAM_STAMINA_REGEN_PER_SEC = 10
+
+export const SUBSTAT_UNIT_VALUES: Record<keyof SubstatAllocation, { label: string; perRoll: number; isPercent: boolean }> = {
+  critRate: { label: '暴击率', perRoll: 0.03, isPercent: true },
+  critDmg: { label: '暴击伤害', perRoll: 0.06, isPercent: true },
+  atkPct: { label: '攻击力%', perRoll: 0.045, isPercent: true },
+  flatAtk: { label: '固定攻击', perRoll: 48, isPercent: false },
+  hpPct: { label: '生命值%', perRoll: 0.045, isPercent: true },
+  defPct: { label: '防御力%', perRoll: 0.05, isPercent: true },
+  elemDmg: { label: '属性伤害%', perRoll: 0.045, isPercent: true },
+  allDmg: { label: '通用增伤%', perRoll: 0.035, isPercent: true },
+  ampRate: { label: '振幅系数', perRoll: 0.035, isPercent: true },
+  ampMult: { label: '振幅倍率', perRoll: 0.07, isPercent: true },
+  ultChargeEff: { label: '绝技准备效率', perRoll: 0.05, isPercent: true },
+  stunDmgBonus: { label: '晕眩伤害加深', perRoll: 0.05, isPercent: true },
+  breakBoost: { label: '击破增势', perRoll: 8, isPercent: false },
+}
+
+export function createEmptySubstats(): SubstatAllocation {
+  return {
+    critRate: 0,
+    critDmg: 0,
+    atkPct: 0,
+    flatAtk: 0,
+    hpPct: 0,
+    defPct: 0,
+    elemDmg: 0,
+    allDmg: 0,
+    ampRate: 0,
+    ampMult: 0,
+    ultChargeEff: 0,
+    stunDmgBonus: 0,
+    breakBoost: 0,
+  }
+}
+
+export function createPresetSubstats(tier: 'starter' | 'standard' | 'endgame'): SubstatAllocation {
+  if (tier === 'starter') {
+    return { ...createEmptySubstats(), critRate: 4, critDmg: 4, atkPct: 4, elemDmg: 2, ultChargeEff: 2 }
+  }
+  if (tier === 'endgame') {
+    return { ...createEmptySubstats(), critRate: 10, critDmg: 10, atkPct: 8, elemDmg: 6, ampRate: 4, ampMult: 4, ultChargeEff: 4 }
+  }
+  return { ...createEmptySubstats(), critRate: 7, critDmg: 7, atkPct: 6, elemDmg: 4, ampRate: 2, ampMult: 2, ultChargeEff: 2 }
+}
+
+export function createDefaultFormulaConfig(): FormulaConfig {
+  return {
+    offFieldUltShareRatio: 0, // Unverified in C++; configurable 0.0~1.0
+    useEnhancedAmplitude: false,
+    includeHitstopInDuration: false,
+    durationOverrides: {},
+  }
+}
+
+export function pickBestMotiveForProfession(profession: string): MotiveDef | null {
+  return MOTIVES.find((m) => m.profession === profession) ?? MOTIVES[0] ?? null
+}
+
+export function createDefaultMemberBuild(slot: number, characterId: string | null): TeamMemberBuild {
+  const ch = characterId ? CHARACTER_MAP.get(characterId) : null
+  const motive = ch ? pickBestMotiveForProfession(ch.profession) : null
+  return {
+    slot,
+    characterId,
+    level: 80,
+    constellation: 0,
+    skillLevels: { basic: 10, skill: 10, ultimate: 10, chain: 10 },
+    motiveId: motive?.id ?? null,
+    motiveRefinement: 1,
+    suitId: SUITS[0]?.id ?? null,
+    suitPieceCount: 4,
+    revelationId: REVELATIONS[0]?.id ?? null,
+    revelationStudyLevels: [3, 3, 3],
+    substats: createPresetSubstats('standard'),
+    enableTalents: true,
+  }
+}
+
+/** Default starter 4-char team: 侦探(重力) + 厄什栗(燃烧) + 库拉蒂(凝结) + 红蔷薇(燃烧) -> triggers 3-element 相变! */
+export function createDefaultTeam(): TeamMemberBuild[] {
+  return [
+    createDefaultMemberBuild(0, '1001'),
+    createDefaultMemberBuild(1, '1501'),
+    createDefaultMemberBuild(2, '1502'),
+    createDefaultMemberBuild(3, '1504'),
+  ]
+}
+
+export function getDefaultEnemy(): EnemyDef {
+  return ENEMY_MAP.get('thought_exp_max') ?? ENEMIES[0]
+}

@@ -1,0 +1,755 @@
+import {
+  ACTION_MAP,
+  CHARACTER_MAP,
+  ELEMENTS,
+  MOTIVE_MAP,
+  REACTOR_MAX,
+  REACTOR_PIP_COST,
+  TEAM_STAMINA_MAX,
+  TEAM_STAMINA_REGEN_PER_SEC,
+} from './catalog'
+import { calculateHitDamage, calculateResonanceBurst } from './damage'
+import { clamp, trunc4 } from './fixed'
+import { computeTeamStats, createZeroElemMap } from './stats'
+import type {
+  ActionDef,
+  ActiveBuffInfo,
+  CursorHudState,
+  ElementType,
+  EnemyDef,
+  FormulaConfig,
+  RotationStep,
+  StatMap,
+  TeamMemberBuild,
+  TimelineEventResult,
+  TimelineResult,
+} from './types'
+
+interface RuntimeBuff {
+  id: string
+  name: string
+  sourceSlot: number
+  sourceName: string
+  targetSlot: number | 'team'
+  startTick: number
+  endTick: number
+  effects: {
+    atkPct?: number
+    critRate?: number
+    critDmg?: number
+    allDmg?: number
+    ultDmg?: number
+    defIgnore?: number
+    ampRate?: number
+    elemDmg?: Partial<Record<ElementType, number>>
+  }
+  summary: string
+}
+
+export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConfig, stepOverride?: number): number {
+  if (typeof stepOverride === 'number' && stepOverride > 0) return Math.round(stepOverride)
+  if (typeof config.durationOverrides[action.id] === 'number' && config.durationOverrides[action.id] > 0) {
+    return Math.round(config.durationOverrides[action.id])
+  }
+  const hitstopTicks = config.includeHitstopInDuration ? Math.round(action.hitstopSec * 10) : 0
+  return Math.max(2, action.durationTicks + hitstopTicks)
+}
+
+function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): number {
+  let lv = build.skillLevels.basic
+  if (action.skillType === 'SelfSkill') lv = build.skillLevels.skill
+  else if (action.skillType === 'Ultimate') lv = build.skillLevels.ultimate
+  else if (action.skillType === 'ChainSkill') lv = build.skillLevels.chain
+  const idx = Math.max(0, Math.min(action.scalesLv1To20.length - 1, lv - 1))
+  return action.scalesLv1To20[idx] ?? action.scalesLv1To20[0] ?? 1.0
+}
+
+function triggerBuiltinBuffs(
+  buffs: RuntimeBuff[],
+  tick: number,
+  slot: number,
+  build: TeamMemberBuild,
+  action: ActionDef,
+): void {
+  const ch = CHARACTER_MAP.get(build.characterId ?? '')
+  if (!ch) return
+
+  const upsert = (b: RuntimeBuff) => {
+    const idx = buffs.findIndex((x) => x.id === b.id && x.sourceSlot === b.sourceSlot)
+    if (idx >= 0) buffs[idx] = b
+    else buffs.push(b)
+  }
+
+  // Character Ult / Chain / Execution built-in buffs verified from zh.json & wiki
+  if (action.skillType === 'Ultimate') {
+    if (ch.id === '1007') {
+      // 尔阁被动：施放绝技后全队攻击力提升（按最大生命换算，近似+22%攻）+ 本性V 凝结伤+15%/40s
+      upsert({
+        id: 'argos_ult_atk',
+        name: '尔阁·绝技全队攻',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 400,
+        effects: { atkPct: 0.22, elemDmg: build.constellation >= 5 ? { 凝结: 0.15 } : undefined },
+        summary: build.constellation >= 5 ? '全队攻+22%, 凝结+15%' : '全队攻+22%',
+      })
+    } else if (ch.id === '1016') {
+      // 古科绝技：全队振幅系数+25%/20s
+      upsert({
+        id: 'guna_ult_amp',
+        name: '古科·绝技全队振幅',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 200,
+        effects: { ampRate: 0.25 },
+        summary: '全队振幅系数+25%',
+      })
+    } else if (ch.id === '1504' && build.constellation >= 3) {
+      // 红蔷薇本性III：绝技后全队忽略防御20%/40s
+      upsert({
+        id: 'rosy_ult_def_ignore',
+        name: '红蔷薇·绝技穿防',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 400,
+        effects: { defIgnore: 0.2 },
+        summary: '全队忽略防御+20%',
+      })
+    } else if (ch.id === '1504') {
+      // 红蔷薇基础团队燃烧辅助
+      upsert({
+        id: 'rosy_ult_fire',
+        name: '红蔷薇·玫瑰增伤',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 200,
+        effects: { elemDmg: { 燃烧: 0.18 } },
+        summary: '全队燃烧伤+18%',
+      })
+    } else if (ch.id === '1505' && build.constellation >= 3) {
+      upsert({
+        id: 'cynthia_ult_atk',
+        name: '馨西亚二世·绝技全队攻',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 400,
+        effects: { atkPct: 0.2 },
+        summary: '全队攻+20%',
+      })
+    } else if (ch.id === '1502' && build.constellation >= 5) {
+      upsert({
+        id: 'gratia_ult_atk',
+        name: '库拉蒂·绝技全队攻',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 400,
+        effects: { atkPct: 0.2 },
+        summary: '全队攻+20%',
+      })
+    } else if (ch.id === '1004' && build.constellation >= 5) {
+      upsert({
+        id: 'alf_ult_fire',
+        name: '阿芙·绝技全队燃烧',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 400,
+        effects: { elemDmg: { 燃烧: 0.15 } },
+        summary: '全队燃烧伤+15%',
+      })
+    }
+  }
+
+  if (action.skillType === 'ChainSkill') {
+    if ((ch.id === '1001' || ch.id === '1002') && build.constellation >= 5) {
+      upsert({
+        id: 'detective_chain_atk',
+        name: '侦探·本性V奇袭全队攻',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 400,
+        effects: { atkPct: 0.2 },
+        summary: '全队攻+20%',
+      })
+    }
+    // 5-star Hero motive 镜中你我之谜 (12051001): 奇袭技后自身攻+20%~36%/16s
+    if (build.motiveId === '12051001') {
+      const bonus = 0.16 + 0.04 * build.motiveRefinement
+      upsert({
+        id: 'motive_mirror_chain_atk',
+        name: '镜中你我·奇袭增攻',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: slot,
+        startTick: tick,
+        endTick: tick + 160,
+        effects: { atkPct: bonus },
+        summary: `自身攻+${Math.round(bonus * 100)}%`,
+      })
+    }
+  }
+
+  if (action.skillType === 'SelfSkill') {
+    if (ch.id === '1001' || ch.id === '1002') {
+      upsert({
+        id: 'detective_skill_ult_dmg',
+        name: '侦探·厄鸦绝技增伤',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: slot,
+        startTick: tick,
+        endTick: tick + 60,
+        effects: { ultDmg: 0.2, atkPct: build.constellation >= 2 ? 0.26 : 0 },
+        summary: build.constellation >= 2 ? '绝技+20%, 攻+26%' : '绝技伤+20%',
+      })
+    }
+    if (build.motiveId === '12051001') {
+      const cr = 0.2 + 0.05 * build.motiveRefinement
+      upsert({
+        id: 'motive_mirror_skill_cr',
+        name: '镜中你我·技能暴击',
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: slot,
+        startTick: tick,
+        endTick: tick + 40,
+        effects: { critRate: cr },
+        summary: `自身暴击+${Math.round(cr * 100)}%`,
+      })
+    }
+  }
+
+  if (action.skillType === 'Execution') {
+    if ((ch.id === '1006' || ch.id === '1009') && build.constellation >= 5) {
+      upsert({
+        id: `${ch.code}_exec_atk`,
+        name: `${ch.name}·处决全队攻`,
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 400,
+        effects: { atkPct: 0.2 },
+        summary: '全队攻+20%',
+      })
+    }
+  }
+
+  // Generic motive Ult team buff check
+  const motive = build.motiveId ? MOTIVE_MAP.get(build.motiveId) : null
+  if (motive && action.skillType === 'Ultimate') {
+    const desc = motive.refinements[0]?.desc ?? ''
+    if (desc.includes('释放绝技') && desc.includes('全队') && desc.includes('攻击力')) {
+      upsert({
+        id: `motive_${motive.id}_ult`,
+        name: `${motive.name}·绝技全队攻`,
+        sourceSlot: slot,
+        sourceName: ch.name,
+        targetSlot: 'team',
+        startTick: tick,
+        endTick: tick + 150,
+        effects: { atkPct: 0.12 + 0.02 * build.motiveRefinement },
+        summary: `全队攻+${Math.round((0.12 + 0.02 * build.motiveRefinement) * 100)}%`,
+      })
+    }
+  }
+}
+
+function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, tick: number): {
+  stats: StatMap
+  activeInfos: ActiveBuffInfo[]
+} {
+  const s: StatMap = {
+    ...base,
+    elemDmg: { ...base.elemDmg },
+    resPen: { ...base.resPen },
+  }
+  const activeInfos: ActiveBuffInfo[] = []
+  for (const b of buffs) {
+    if (tick < b.startTick || tick >= b.endTick) continue
+    if (b.targetSlot !== 'team' && b.targetSlot !== slot) continue
+    activeInfos.push({
+      id: b.id,
+      name: b.name,
+      sourceSlot: b.sourceSlot,
+      sourceName: b.sourceName,
+      endTick: b.endTick,
+      summary: b.summary,
+    })
+    if (b.effects.atkPct) s.atkPct += b.effects.atkPct
+    if (b.effects.critRate) s.critRate += b.effects.critRate
+    if (b.effects.critDmg) s.critDmg += b.effects.critDmg
+    if (b.effects.allDmg) s.allDmg += b.effects.allDmg
+    if (b.effects.ultDmg) s.ultDmg += b.effects.ultDmg
+    if (b.effects.defIgnore) s.defIgnore += b.effects.defIgnore
+    if (b.effects.ampRate) s.ampRate += b.effects.ampRate
+    if (b.effects.elemDmg) {
+      for (const [el, val] of Object.entries(b.effects.elemDmg)) {
+        if (val) s.elemDmg[el as ElementType] += val
+      }
+    }
+  }
+  const extraAtk = trunc4(s.baseAtk * s.atkPct + s.flatAtk)
+  s.atk = trunc4(s.baseAtk + extraAtk)
+  return { stats: s, activeInfos }
+}
+
+/**
+ * 0.1s discrete-event timeline simulator for Silver Palace (4-char standard / 假想实验).
+ * - Strictly NO mask/0s time-stop actions; all durations follow battle-timer seconds.
+ * - Produces full CursorHudState snapshots so the central top HUD updates live with the cursor!
+ */
+export function simulateTimeline(
+  team: TeamMemberBuild[],
+  steps: RotationStep[],
+  enemy: EnemyDef,
+  formulaConfig: FormulaConfig,
+): TimelineResult {
+  const { members, distinctElements, phaseTransitionActive } = computeTeamStats(team, enemy)
+  const sortedSteps = [...steps].sort((a, b) => a.startTick - b.startTick)
+
+  const slotUlt = [0, 0, 0, 0]
+  const slotUltMax = [100, 100, 100, 100]
+  const slotResource = [0, 0, 0, 0]
+  const slotResourceMax = [100, 100, 100, 100]
+  const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
+
+  for (const m of team) {
+    const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) : null
+    if (ch && m.slot >= 0 && m.slot < 4) {
+      slotUltMax[m.slot] = ch.ultMax
+      slotResource[m.slot] = ch.weaponResource.initial
+      slotResourceMax[m.slot] = ch.weaponResource.max
+    }
+  }
+
+  // Team avg resonance burst per element
+  const elemBurstAvg: Record<ElementType, number> = createZeroElemMap()
+  for (const el of ELEMENTS) {
+    const matching = team
+      .map((m) => members.get(m.slot))
+      .filter((x) => x && CHARACTER_MAP.get(x.characterId)?.element === el)
+    elemBurstAvg[el] =
+      matching.length > 0
+        ? matching.reduce((acc, x) => acc + (x?.stats.resonanceBurst ?? 1.0), 0) / matching.length
+        : 1.0
+  }
+
+  let reactorEnergy = REACTOR_PIP_COST // Start battle with 1 pip ready (66.67/200) for clean opener testing
+  let teamStamina = TEAM_STAMINA_MAX
+  let enemyStun = 0
+  let enemyStunnedUntilTick = -1
+  const enemyResonance = createZeroElemMap()
+  const buffs: RuntimeBuff[] = []
+  let activeSlot = team.find((m) => m.characterId)?.slot ?? 0
+
+  const events: TimelineEventResult[] = []
+  const warnings: Array<{ tick: number; stepId?: string; message: string }> = []
+  const slotDamage: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0 }
+
+  let directDamage = 0
+  let resonanceDamage = 0
+  let stunWindowDamage = 0
+  let stunCount = 0
+  let resonanceCount = 0
+  let lastEndTick = 0
+  let prevTick = 0
+
+  const snapshots: CursorHudState[] = []
+
+  const advanceTime = (toTick: number) => {
+    if (toTick <= prevTick) return
+    const dtSec = (toTick - prevTick) / 10
+    teamStamina = clamp(teamStamina + dtSec * TEAM_STAMINA_REGEN_PER_SEC, 0, TEAM_STAMINA_MAX)
+    for (const m of team) {
+      const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) : null
+      if (!ch || m.slot < 0 || m.slot > 3) continue
+      if (ch.weaponResource.regenPerSec !== 0) {
+        slotResource[m.slot] = clamp(
+          slotResource[m.slot] + dtSec * ch.weaponResource.regenPerSec,
+          0,
+          slotResourceMax[m.slot],
+        )
+      }
+    }
+    if (enemyStunnedUntilTick >= 0 && toTick >= enemyStunnedUntilTick) {
+      enemyStunnedUntilTick = -1
+      enemyStun = 0
+    }
+    prevTick = toTick
+  }
+
+  const recordSnapshot = (tick: number) => {
+    const isStunned = enemyStunnedUntilTick >= 0 && tick < enemyStunnedUntilTick
+    const activeBuffInfos: ActiveBuffInfo[] = buffs
+      .filter((b) => tick >= b.startTick && tick < b.endTick)
+      .map((b) => ({
+        id: b.id,
+        name: b.name,
+        sourceSlot: b.sourceSlot,
+        sourceName: b.sourceName,
+        endTick: b.endTick,
+        summary: b.summary,
+      }))
+    snapshots.push({
+      tick,
+      timeSec: Number((tick / 10).toFixed(1)),
+      activeSlot,
+      enemyStun: Math.round(enemyStun),
+      enemyMaxStun: enemy.maxStun,
+      enemyStunned: isStunned,
+      enemyStunRemainSec: isStunned ? Number(((enemyStunnedUntilTick - tick) / 10).toFixed(1)) : 0,
+      enemyVulnerabilityPct: isStunned ? 130 : 0,
+      enemyResonance: { ...enemyResonance },
+      enemyResonanceThreshold: enemy.resonanceThreshold,
+      reactorEnergy: Number(reactorEnergy.toFixed(1)),
+      reactorMax: REACTOR_MAX,
+      reactorPips: Math.floor((reactorEnergy + 0.2) / REACTOR_PIP_COST),
+      phaseTransitionActive,
+      distinctElements,
+      teamStamina: Number(teamStamina.toFixed(1)),
+      teamStaminaMax: TEAM_STAMINA_MAX,
+      slotUlt: slotUlt.map((v) => Number(v.toFixed(1))),
+      slotUltMax: [...slotUltMax],
+      slotResource: slotResource.map((v) => Number(v.toFixed(1))),
+      slotResourceMax: [...slotResourceMax],
+      activeBuffs: activeBuffInfos,
+    })
+  }
+
+  recordSnapshot(0)
+
+  for (const step of sortedSteps) {
+    const build = team.find((m) => m.slot === step.slot)
+    const computed = members.get(step.slot)
+    const ch = build?.characterId ? CHARACTER_MAP.get(build.characterId) : null
+    const action = ACTION_MAP.get(step.actionId)
+    if (!build || !computed || !ch || !action) continue
+
+    const startTick = Math.max(0, Math.round(step.startTick))
+    advanceTime(startTick)
+    activeSlot = step.slot
+
+    const durationTicks = getEffectiveDurationTicks(action, formulaConfig, step.durationTicksOverride)
+    const endTick = startTick + durationTicks
+    if (endTick > lastEndTick) lastEndTick = endTick
+
+    const stepWarnings: string[] = []
+    const reactorBefore = reactorEnergy
+    const ultBefore = slotUlt[step.slot]
+    const stunBefore = enemyStun
+    const isStunned = enemyStunnedUntilTick >= 0 && startTick < enemyStunnedUntilTick
+
+    // Check prerequisites & consume costs
+    if (action.reactorCost > 0) {
+      if (reactorEnergy + 0.2 < action.reactorCost) {
+        stepWarnings.push(`反应釜不足 1 格（当前 ${reactorEnergy.toFixed(1)}/${REACTOR_PIP_COST.toFixed(1)}）`)
+      }
+      reactorEnergy = Math.max(0, reactorEnergy - action.reactorCost)
+    }
+
+    if (action.ultCost > 0) {
+      if (slotUlt[step.slot] + 0.5 < action.ultCost) {
+        stepWarnings.push(`绝技能量不足（当前 ${slotUlt[step.slot].toFixed(1)}/${action.ultCost}）`)
+      }
+      slotUlt[step.slot] = 0
+    }
+
+    if (action.requiresStunned && !isStunned) {
+      stepWarnings.push('处决技要求敌人处于晕眩状态')
+    }
+
+    if (action.cooldownTicks > 0) {
+      const cdEnd = slotCooldowns[step.slot][action.skillType] ?? 0
+      if (startTick < cdEnd) {
+        stepWarnings.push(`${action.name} 冷却未就绪（剩余 ${((cdEnd - startTick) / 10).toFixed(1)}s）`)
+      }
+      slotCooldowns[step.slot][action.skillType] = startTick + action.cooldownTicks
+    }
+
+    if (action.staminaCost !== 0) {
+      teamStamina = clamp(teamStamina - action.staminaCost, 0, TEAM_STAMINA_MAX)
+    }
+
+    // Trigger action start buffs
+    triggerBuiltinBuffs(buffs, startTick, step.slot, build, action)
+
+    // Compute live runtime stats
+    const { stats: liveStats, activeInfos } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
+    const baseScale = getActionScaleAtSkillLevel(action, build)
+
+    // Calculate Direct Action Damage
+    const breakdown = calculateHitDamage({
+      pipeline: action.pipeline,
+      attackerLevel: build.level,
+      sourceStat: liveStats.atk,
+      baseScale,
+      element: action.element,
+      skillType: action.skillType,
+      isAssistantAttack: action.isAssistantAttack,
+      stats: liveStats,
+      enemy,
+      isStunned,
+      isCrit: 'expected',
+      useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
+    })
+
+    const hitDamage = breakdown.expectedDamage
+    directDamage += hitDamage
+    slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + hitDamage
+    if (isStunned) stunWindowDamage += hitDamage
+
+    // Gains: Reactor (Temporary Liquid), Ult (Permanent Liquid), Stun, Resonance
+    reactorEnergy = clamp(reactorEnergy + action.reactorGain, 0, REACTOR_MAX)
+
+    if (action.ultGain > 0) {
+      const selfGain = action.ultGain * liveStats.ultChargeEff
+      slotUlt[step.slot] = clamp(slotUlt[step.slot] + selfGain, 0, slotUltMax[step.slot])
+      if (formulaConfig.offFieldUltShareRatio > 0) {
+        for (const m of team) {
+          if (m.characterId && m.slot !== step.slot) {
+            const mateStats = members.get(m.slot)?.stats
+            const mateEff = mateStats?.ultChargeEff ?? 1.0
+            slotUlt[m.slot] = clamp(
+              slotUlt[m.slot] + action.ultGain * formulaConfig.offFieldUltShareRatio * mateEff,
+              0,
+              slotUltMax[m.slot],
+            )
+          }
+        }
+      }
+    }
+
+    // Enemy Stun build-up
+    if (!isStunned && action.stunGain > 0) {
+      const stunEff = 1 + liveStats.breakBoost / 500
+      enemyStun = Math.min(enemy.maxStun, enemyStun + action.stunGain * stunEff)
+      if (enemyStun >= enemy.maxStun) {
+        stunCount += 1
+        enemyStunnedUntilTick = startTick + Math.round(enemy.stunDurationSec * 10)
+      }
+    }
+
+    // Enemy Element Resonance build-up & Level-5 burst trigger
+    let triggeredResonance: TimelineEventResult['triggeredResonance']
+    if (action.resonanceGain > 0) {
+      const resRateMult = isStunned ? 1.5 : 1.0 // Stunned vulnerability accelerates resonance accumulation
+      enemyResonance[action.element] += action.resonanceGain * resRateMult
+      if (enemyResonance[action.element] >= enemy.resonanceThreshold) {
+        const overflow = enemyResonance[action.element] - enemy.resonanceThreshold
+        enemyResonance[action.element] = 0
+        const resBurst = calculateResonanceBurst({
+          element: action.element,
+          triggerLevel: build.level,
+          triggerStats: liveStats,
+          teamAvgResonanceBurst: elemBurstAvg[action.element],
+          enemy,
+          isStunned,
+          overflowResonance: overflow,
+          useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
+        })
+        const rDmg = resBurst.breakdown.expectedDamage
+        resonanceDamage += rDmg
+        resonanceCount += 1
+        slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + rDmg
+        if (isStunned) stunWindowDamage += rDmg
+        triggeredResonance = {
+          element: action.element,
+          effectName: resBurst.effectName,
+          damage: rDmg,
+        }
+      }
+    }
+
+    for (const msg of stepWarnings) {
+      warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${msg}` })
+    }
+
+    events.push({
+      stepId: step.id,
+      slot: step.slot,
+      characterId: ch.id,
+      characterName: ch.name,
+      actionId: action.id,
+      actionName: action.name,
+      shortName: action.shortName,
+      skillType: action.skillType,
+      element: action.element,
+      startTick,
+      endTick,
+      durationTicks,
+      damage: hitDamage + (triggeredResonance?.damage ?? 0),
+      breakdown,
+      isStunnedHit: isStunned,
+      reactorBefore: Number(reactorBefore.toFixed(1)),
+      reactorAfter: Number(reactorEnergy.toFixed(1)),
+      ultBefore: Number(ultBefore.toFixed(1)),
+      ultAfter: Number(slotUlt[step.slot].toFixed(1)),
+      stunBefore: Math.round(stunBefore),
+      stunAfter: Math.round(enemyStun),
+      triggeredResonance,
+      warnings: stepWarnings,
+      matchedRuleId: step.matchedRuleId,
+      matchedRuleLabel: step.matchedRuleLabel,
+      activeBuffs: activeInfos,
+    })
+
+    recordSnapshot(startTick)
+    advanceTime(endTick)
+    recordSnapshot(endTick)
+  }
+
+  const totalDamage = directDamage + resonanceDamage
+  const totalSeconds = Math.max(0.1, Number((lastEndTick / 10).toFixed(1)))
+  const dps = lastEndTick > 0 ? Math.round(totalDamage / totalSeconds) : 0
+  const slotShare: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0 }
+  for (const s of [0, 1, 2, 3]) {
+    slotShare[s] = totalDamage > 0 ? Number(((slotDamage[s] / totalDamage) * 100).toFixed(1)) : 0
+  }
+
+  return {
+    totalTicks: lastEndTick,
+    totalSeconds,
+    totalDamage,
+    directDamage,
+    resonanceDamage,
+    stunWindowDamage,
+    dps,
+    phaseTransitionActive,
+    distinctElements,
+    stunCount,
+    resonanceCount,
+    slotDamage,
+    slotShare,
+    events,
+    snapshots,
+    warnings,
+  }
+}
+
+/** Retrieve the latest HUD snapshot at or before the requested cursor tick. */
+export function getHudStateAtTick(result: TimelineResult, tick: number): CursorHudState | null {
+  if (!result.snapshots.length) return null
+  let best = result.snapshots[0]
+  for (const snap of result.snapshots) {
+    if (snap.tick <= tick) best = snap
+    else break
+  }
+  return best
+}
+
+export interface InsertableActionItem {
+  action: ActionDef
+  durationTicks: number
+  allowed: boolean
+  reason?: string
+}
+
+/**
+ * Evaluate which foreground actions for `slot` are currently allowed to be inserted at `cursorTick`,
+ * based on exact battle state at `cursorTick` (reactor pips, active foreground slot, ult gauge,
+ * enemy stunned state, and skill cooldowns).
+ */
+export function getAllowedForegroundActionsAtTick(
+  team: TeamMemberBuild[],
+  steps: RotationStep[],
+  enemy: EnemyDef,
+  formulaConfig: FormulaConfig,
+  slot: number,
+  cursorTick: number,
+): InsertableActionItem[] {
+  const member = team.find((m) => m.slot === slot)
+  if (!member?.characterId) return []
+  const charId = member.characterId
+
+  // Simulate prefix up to cursorTick to get exact state & active cooldowns
+  const priorSteps = steps.filter((s) => s.startTick < cursorTick)
+  const sim = simulateTimeline(team, priorSteps, enemy, formulaConfig)
+  const hud = getHudStateAtTick(sim, cursorTick)
+
+  // Compute cooldown end ticks for this slot from priorSteps
+  const cdEndByType: Record<string, number> = {}
+  for (const ev of sim.events) {
+    if (ev.slot !== slot) continue
+    const act = ACTION_MAP.get(ev.actionId)
+    if (act && act.cooldownTicks > 0) {
+      cdEndByType[act.skillType] = Math.max(cdEndByType[act.skillType] ?? 0, ev.startTick + act.cooldownTicks)
+    }
+  }
+
+  const validTeamCount = team.filter((m) => m.characterId).length
+  const actions = Array.from(ACTION_MAP.values()).filter((a) => a.characterId === charId)
+
+  return actions.map((action) => {
+    const durationTicks = getEffectiveDurationTicks(action, formulaConfig)
+    let allowed = true
+    let reason: string | undefined
+
+    if (action.skillType === 'ChainSkill') {
+      const reactor = hud?.reactorEnergy ?? 0
+      if (reactor + 0.2 < REACTOR_PIP_COST) {
+        allowed = false
+        reason = `反应釜不足 1 格（${reactor.toFixed(1)}/${REACTOR_PIP_COST.toFixed(1)}）`
+      } else if (validTeamCount > 1 && hud && hud.activeSlot === slot && priorSteps.length > 0) {
+        allowed = false
+        reason = '该角色当前已在前台，需切人触发奇袭技'
+      }
+    } else if (action.skillType === 'Ultimate') {
+      const curUlt = hud?.slotUlt[slot] ?? 0
+      const maxUlt = hud?.slotUltMax[slot] ?? action.ultCost
+      const cdEnd = cdEndByType.Ultimate ?? 0
+      if (curUlt + 0.5 < maxUlt) {
+        allowed = false
+        reason = `绝技充能未满（${curUlt.toFixed(1)}/${maxUlt}）`
+      } else if (cursorTick < cdEnd) {
+        allowed = false
+        reason = `绝技冷却中（剩 ${((cdEnd - cursorTick) / 10).toFixed(1)}s）`
+      }
+    } else if (action.requiresStunned || action.skillType === 'Execution') {
+      if (!hud?.enemyStunned) {
+        allowed = false
+        reason = `敌人未晕眩（当前破韧 ${hud?.enemyStun ?? 0}/${enemy.maxStun}）`
+      }
+    } else if (action.cooldownTicks > 0) {
+      const cdEnd = cdEndByType[action.skillType] ?? 0
+      if (cursorTick < cdEnd) {
+        allowed = false
+        reason = `冷却中（剩 ${((cdEnd - cursorTick) / 10).toFixed(1)}s）`
+      }
+    }
+
+    return { action, durationTicks, allowed, reason }
+  })
+}
+
+/** Compact steps sequentially from t=0 eliminating empty gaps (like NTE 「前移」). */
+export function compactRotationSteps(
+  steps: RotationStep[],
+  formulaConfig: FormulaConfig,
+): RotationStep[] {
+  const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
+  let tick = 0
+  return sorted.map((step) => {
+    const act = ACTION_MAP.get(step.actionId)
+    const dur = act ? getEffectiveDurationTicks(act, formulaConfig, step.durationTicksOverride) : 10
+    const next = { ...step, startTick: tick }
+    tick += dur
+    return next
+  })
+}
+

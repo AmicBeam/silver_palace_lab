@@ -1,0 +1,17 @@
+{
+  "name": "silver-palace-lab",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A team DPS calculator, timeline rotation simulator, strategy-driven auto-scheduler, and local roster optimizer for Silver Palace.",
+  "workspaces": [
+    "packages/engine",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm --workspace @sp-lab/web run dev",
+    "build": "npm --workspace @sp-lab/engine run build && npm --workspace @sp-lab/web run build",
+    "test": "npm --workspace @sp-lab/engine run test",
+    "typecheck": "npm --workspace @sp-lab/engine run typecheck && npm --workspace @sp-lab/web run typecheck",
+    "sync:data": "python3 scripts/sync_sp_assets.py"
+  }
+}

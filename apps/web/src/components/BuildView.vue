@@ -1,0 +1,595 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import {
+  CHARACTERS,
+  CHARACTER_MAP,
+  ENEMIES,
+  MOTIVES,
+  REVELATIONS,
+  REVELATION_MAP,
+  SUBSTAT_UNIT_VALUES,
+  SUITS,
+  createPresetSubstats,
+  pickBestMotiveForProfession,
+} from '@sp-lab/engine'
+import type { SubstatAllocation } from '@sp-lab/engine'
+import { useLabStore } from '../composables/useLabStore'
+
+const store = useLabStore()
+const activeSlot = ref(0)
+const showSubstatAnalysis = ref(false)
+
+const currentMember = computed(() => store.team.value[activeSlot.value])
+const currentChar = computed(() =>
+  currentMember.value?.characterId ? CHARACTER_MAP.get(currentMember.value.characterId) ?? null : null,
+)
+const currentComputed = computed(() => store.teamStats.value.members.get(activeSlot.value) ?? null)
+const currentRev = computed(() =>
+  currentMember.value?.revelationId ? REVELATION_MAP.get(currentMember.value.revelationId) ?? null : null,
+)
+
+const matchingMotives = computed(() => {
+  if (!currentChar.value) return MOTIVES
+  return MOTIVES.filter((m) => m.profession === currentChar.value!.profession)
+})
+
+const substatWeights = computed(() =>
+  showSubstatAnalysis.value ? store.computeSlotSubstatWeights(activeSlot.value) : [],
+)
+
+function onCharacterChange(slot: number, nextId: string) {
+  const member = store.team.value[slot]
+  if (!member) return
+  if (!nextId) {
+    member.characterId = null
+    return
+  }
+  member.characterId = nextId
+  const ch = CHARACTER_MAP.get(nextId)
+  if (ch) {
+    const bestMotive = pickBestMotiveForProfession(ch.profession)
+    if (bestMotive) member.motiveId = bestMotive.id
+  }
+}
+
+function applySubstatTier(tier: 'starter' | 'standard' | 'endgame') {
+  if (!currentMember.value) return
+  currentMember.value.substats = createPresetSubstats(tier)
+}
+
+function takeSnapshot() {
+  store.baselineSnapshot.value = {
+    label: `快照 ${new Date().toLocaleTimeString()}`,
+    dps: store.timelineResult.value.dps,
+    totalDamage: store.timelineResult.value.totalDamage,
+  }
+}
+
+const snapshotRatioPct = computed(() => {
+  if (!store.baselineSnapshot.value || store.baselineSnapshot.value.dps <= 0) return null
+  return ((store.timelineResult.value.dps / store.baselineSnapshot.value.dps) * 100).toFixed(1)
+})
+
+const substatKeys = Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>
+</script>
+
+<template>
+  <div class="build-grid">
+    <!-- Left Column: Squad Summary & Enemy (假想实验 default) -->
+    <aside class="col-stack">
+      <section class="card">
+        <h2 class="card-title">
+          <span>4 人小队总览</span>
+          <span v-if="store.teamStats.value.phaseTransitionActive" class="pill pill-gold">
+            相变激活 +42.7% 终伤
+          </span>
+          <span v-else class="pill">
+            {{ store.teamStats.value.distinctElements.length }} 色（需 3 色激活相变）
+          </span>
+        </h2>
+
+        <div class="slot-list">
+          <button
+            v-for="m in store.team.value"
+            :key="m.slot"
+            type="button"
+            class="slot-card"
+            :class="{ active: activeSlot === m.slot }"
+            @click="activeSlot = m.slot"
+          >
+            <img
+              v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
+              :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
+              class="avatar"
+              alt=""
+            />
+            <div v-else class="avatar avatar-empty">+</div>
+            <div class="slot-info">
+              <div class="slot-head">
+                <strong>{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `槽位 ${m.slot + 1}（空）` }}</strong>
+                <span
+                  v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
+                  class="pill"
+                  :class="`elem-${CHARACTER_MAP.get(m.characterId)!.element}`"
+                >
+                  {{ CHARACTER_MAP.get(m.characterId)!.element }}
+                </span>
+              </div>
+              <div class="muted" v-if="store.teamStats.value.members.get(m.slot)">
+                攻 {{ store.teamStats.value.members.get(m.slot)!.displayPanel.atk }} · 暴
+                {{ (store.teamStats.value.members.get(m.slot)!.stats.critRate * 100).toFixed(1) }}% /
+                {{ (store.teamStats.value.members.get(m.slot)!.stats.critDmg * 100).toFixed(0) }}%
+              </div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">敌对目标（默认假想实验）</h2>
+        <select v-model="store.enemyId.value" class="field-select">
+          <option v-for="en in ENEMIES" :key="en.id" :value="en.id">
+            [{{ en.category }}] {{ en.name }}
+          </option>
+        </select>
+        <div class="stat-grid" style="margin-top: 10px">
+          <div class="stat-tile">
+            <span>等级 / 防御</span>
+            <strong>Lv.{{ store.enemy.value.level }} / {{ store.enemy.value.def }}</strong>
+          </div>
+          <div class="stat-tile">
+            <span>晕眩上限 / 时长</span>
+            <strong>{{ store.enemy.value.maxStun }} / {{ store.enemy.value.stunDurationSec }}s</strong>
+          </div>
+          <div class="stat-tile">
+            <span>谐振满槽 / 异常抗</span>
+            <strong>{{ store.enemy.value.resonanceThreshold }} / {{ Math.round(store.enemy.value.abnormalRes * 100) }}%</strong>
+          </div>
+          <div class="stat-tile">
+            <span>环境全队攻</span>
+            <strong>+{{ Math.round(store.enemy.value.envTeamAtkPct * 100) }}%</strong>
+          </div>
+        </div>
+        <p class="muted" style="margin: 8px 0 0">{{ store.enemy.value.note }}</p>
+      </section>
+    </aside>
+
+    <!-- Center Column: Active Character Build Editor -->
+    <section class="card" v-if="currentMember">
+      <div class="card-title">
+        <span>位置 {{ activeSlot + 1 }} 配装配置</span>
+        <div style="display: flex; gap: 6px; align-items: center">
+          <button type="button" class="btn btn-sm" @click="showSubstatAnalysis = !showSubstatAnalysis">
+            {{ showSubstatAnalysis ? '返回配装编辑' : '副词条贡献度分析' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="showSubstatAnalysis">
+        <p class="muted" style="margin-top: 0">
+          为当前角色单独追加 3 条同类有效词条并重算全队当前时间轴 DPS，以最高正提升归一为 100%：
+        </p>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>副词条</th>
+              <th>+3 词条 DPS 增量</th>
+              <th>相对贡献</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in substatWeights" :key="row.key">
+              <td><strong>{{ row.label }}</strong></td>
+              <td>+{{ row.dpsGain.toLocaleString() }}</td>
+              <td style="width: 45%">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div class="progress-track" style="flex: 1">
+                    <div class="progress-fill" :style="{ width: `${row.normalized}%`, background: 'var(--accent)' }" />
+                  </div>
+                  <span style="min-width: 46px; text-align: right">{{ row.normalized }}%</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-else class="editor-sections">
+        <!-- Row 1: Character, Level, Constellation -->
+        <div class="form-row-3">
+          <label>
+            <span class="field-label">角色</span>
+            <select
+              class="field-select"
+              :value="currentMember.characterId ?? ''"
+              @change="onCharacterChange(activeSlot, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">（空槽位）</option>
+              <option v-for="c in CHARACTERS" :key="c.id" :value="c.id">
+                {{ c.name }} · {{ c.element }} · {{ c.profession }}
+              </option>
+            </select>
+          </label>
+          <label>
+            <span class="field-label">角色等级（1–80）</span>
+            <input v-model.number="currentMember.level" type="number" min="1" max="80" class="field-input" />
+          </label>
+          <label>
+            <span class="field-label">本性（命座 0–6）</span>
+            <input v-model.number="currentMember.constellation" type="number" min="0" max="6" class="field-input" />
+          </label>
+        </div>
+
+        <template v-if="currentChar">
+          <!-- Skill Levels -->
+          <div class="form-row-4">
+            <label>
+              <span class="field-label">普攻等级</span>
+              <input v-model.number="currentMember.skillLevels.basic" type="number" min="1" max="20" class="field-input" />
+            </label>
+            <label>
+              <span class="field-label">技能等级</span>
+              <input v-model.number="currentMember.skillLevels.skill" type="number" min="1" max="20" class="field-input" />
+            </label>
+            <label>
+              <span class="field-label">绝技等级（上限 {{ currentChar.ultMax }}）</span>
+              <input v-model.number="currentMember.skillLevels.ultimate" type="number" min="1" max="20" class="field-input" />
+            </label>
+            <label>
+              <span class="field-label">奇袭技等级</span>
+              <input v-model.number="currentMember.skillLevels.chain" type="number" min="1" max="20" class="field-input" />
+            </label>
+          </div>
+
+          <!-- Motive (专武) -->
+          <div class="form-row-2">
+            <label>
+              <span class="field-label">动机（{{ currentChar.profession }}限定）</span>
+              <select v-model="currentMember.motiveId" class="field-select">
+                <option :value="null">无动机</option>
+                <option v-for="m in matchingMotives" :key="m.id" :value="m.id">
+                  {{ '★'.repeat(m.rarity) }} {{ m.name }}（攻 {{ m.statsLv80.atk }}）
+                </option>
+              </select>
+            </label>
+            <label>
+              <span class="field-label">共感等阶（1–5）</span>
+              <input v-model.number="currentMember.motiveRefinement" type="number" min="1" max="5" class="field-input" />
+            </label>
+          </div>
+
+          <!-- 演绎 Suit (4-slot) -->
+          <div class="form-row-2">
+            <label>
+              <span class="field-label">演绎套装（头部/项链/副武器/饰品）</span>
+              <select v-model="currentMember.suitId" class="field-select">
+                <option :value="null">无套装</option>
+                <option v-for="s in SUITS" :key="s.id" :value="s.id">{{ s.name }}</option>
+              </select>
+            </label>
+            <label>
+              <span class="field-label">件数</span>
+              <select v-model.number="currentMember.suitPieceCount" class="field-select">
+                <option :value="4">4 件套（含主属性白值）</option>
+                <option :value="2">2 件套</option>
+                <option :value="0">不装配</option>
+              </select>
+            </label>
+          </div>
+          <div v-if="currentComputed?.suitThresholdDesc" class="threshold-box">
+            <span>4 件套阈值：{{ currentComputed.suitThresholdDesc }}</span>
+            <span class="pill" :class="currentComputed.suitThresholdMet ? 'pill-success' : 'pill-danger'">
+              {{ currentComputed.suitThresholdMet ? '已达标生效' : '尚未达标' }}
+            </span>
+          </div>
+
+          <!-- 启示 (5th slot) + 3 independent study levels -->
+          <div class="revelation-box">
+            <label>
+              <span class="field-label">启示（5 号位 · 三条副属性独立研读 0–5 级）</span>
+              <select v-model="currentMember.revelationId" class="field-select">
+                <option :value="null">无启示</option>
+                <option v-for="r in REVELATIONS" :key="r.id" :value="r.id">
+                  {{ r.name }}（主：{{ r.mainStat.label }}）
+                </option>
+              </select>
+            </label>
+            <div v-if="currentRev" class="form-row-3" style="margin-top: 8px">
+              <label v-for="(sub, idx) in currentRev.substats" :key="sub.label">
+                <span class="field-label">
+                  {{ sub.label }}：{{ (sub.levels[currentMember.revelationStudyLevels[idx]] * 100).toFixed(1) }}%
+                </span>
+                <input
+                  v-model.number="currentMember.revelationStudyLevels[idx]"
+                  type="range"
+                  min="0"
+                  max="5"
+                  step="1"
+                  style="width: 100%"
+                />
+                <span class="muted">研读 Lv.{{ currentMember.revelationStudyLevels[idx] }}</span>
+              </label>
+            </div>
+            <p v-if="currentRev" class="muted" style="margin: 6px 0 0">{{ currentRev.passiveText }}</p>
+          </div>
+
+          <!-- Substat rolls -->
+          <div>
+            <div class="substat-header">
+              <span class="field-label">演绎有效副词条数</span>
+              <div style="display: flex; gap: 6px">
+                <button type="button" class="btn btn-sm" @click="applySubstatTier('starter')">开荒预设</button>
+                <button type="button" class="btn btn-sm" @click="applySubstatTier('standard')">常规毕业</button>
+                <button type="button" class="btn btn-sm" @click="applySubstatTier('endgame')">极限词条</button>
+              </div>
+            </div>
+            <div class="substat-grid">
+              <label v-for="key in substatKeys" :key="key" class="substat-cell">
+                <span>{{ SUBSTAT_UNIT_VALUES[key].label }}</span>
+                <input
+                  v-model.number="currentMember.substats[key]"
+                  type="number"
+                  min="0"
+                  max="30"
+                  class="field-input"
+                />
+              </label>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- Right Column: Exact Panel & DPS Overview -->
+    <aside class="col-stack">
+      <section class="card" v-if="currentComputed && currentChar">
+        <h2 class="card-title">
+          <span>{{ currentChar.name }} 实时面板</span>
+          <span class="pill" title="底层保留 4 位小数投入运算，界面向下取整">10⁻⁴ 精确</span>
+        </h2>
+        <div class="stat-grid">
+          <div class="stat-tile" :title="`精确值：${currentComputed.stats.atk.toFixed(4)}`">
+            <span>攻击力</span>
+            <strong>{{ currentComputed.displayPanel.atk.toLocaleString() }}</strong>
+          </div>
+          <div class="stat-tile" :title="`精确值：${currentComputed.stats.hp.toFixed(4)}`">
+            <span>生命值</span>
+            <strong>{{ currentComputed.displayPanel.hp.toLocaleString() }}</strong>
+          </div>
+          <div class="stat-tile">
+            <span>暴击 / 暴伤</span>
+            <strong>
+              {{ (currentComputed.stats.critRate * 100).toFixed(1) }}% /
+              {{ (currentComputed.stats.critDmg * 100).toFixed(0) }}%
+            </strong>
+          </div>
+          <div class="stat-tile">
+            <span>振幅系数 / 倍率</span>
+            <strong>
+              {{ (currentComputed.stats.ampRate * 100).toFixed(1) }}% /
+              {{ (currentComputed.stats.ampMult * 100).toFixed(0) }}%
+            </strong>
+          </div>
+          <div class="stat-tile">
+            <span>绝技准备效率</span>
+            <strong>{{ (currentComputed.stats.ultChargeEff * 100).toFixed(0) }}%</strong>
+          </div>
+          <div class="stat-tile">
+            <span>晕眩加深 / 击破增势</span>
+            <strong>
+              {{ (currentComputed.stats.stunDmgBonus * 100).toFixed(0) }}% /
+              {{ Math.round(currentComputed.stats.breakBoost) }}
+            </strong>
+          </div>
+          <div class="stat-tile">
+            <span>{{ currentChar.element }}伤害加成</span>
+            <strong>+{{ ((currentComputed.stats.elemDmg[currentChar.element] ?? 0) * 100).toFixed(1) }}%</strong>
+          </div>
+          <div class="stat-tile">
+            <span>最终伤害加成</span>
+            <strong>+{{ (currentComputed.stats.finalDmgPct * 100).toFixed(1) }}%</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>当前排轴伤害总览</span>
+          <button type="button" class="btn btn-sm" @click="takeSnapshot">保存对比快照</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-tile">
+            <span>期望 DPS</span>
+            <strong style="color: var(--accent)">{{ store.timelineResult.value.dps.toLocaleString() }}</strong>
+          </div>
+          <div class="stat-tile">
+            <span>总伤害（{{ store.timelineResult.value.totalSeconds }}s）</span>
+            <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong>
+          </div>
+          <div class="stat-tile">
+            <span>直伤 / 谐振伤害</span>
+            <strong>
+              {{ store.timelineResult.value.directDamage.toLocaleString() }} /
+              {{ store.timelineResult.value.resonanceDamage.toLocaleString() }}
+            </strong>
+          </div>
+          <div class="stat-tile">
+            <span>破韧 / 谐振次数</span>
+            <strong>{{ store.timelineResult.value.stunCount }} 次 / {{ store.timelineResult.value.resonanceCount }} 次</strong>
+          </div>
+        </div>
+
+        <div v-if="store.baselineSnapshot.value" class="snapshot-bar">
+          <span>基线对比（{{ store.baselineSnapshot.value.dps.toLocaleString() }} DPS）：</span>
+          <strong :style="{ color: Number(snapshotRatioPct) >= 100 ? 'var(--success)' : 'var(--danger)' }">
+            {{ snapshotRatioPct }}%
+          </strong>
+          <button type="button" class="btn btn-sm" @click="store.baselineSnapshot.value = null">清除</button>
+        </div>
+
+        <div class="share-list">
+          <div v-for="m in store.team.value" :key="m.slot" class="share-row">
+            <span class="share-name">{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `空位${m.slot + 1}` }}</span>
+            <div class="progress-track" style="flex: 1">
+              <div
+                class="progress-fill"
+                :style="{ width: `${store.timelineResult.value.slotShare[m.slot] ?? 0}%`, background: 'var(--accent)' }"
+              />
+            </div>
+            <span class="share-val">{{ store.timelineResult.value.slotShare[m.slot] ?? 0 }}%</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</template>
+
+<style scoped>
+.build-grid {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1180px) {
+  .build-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.col-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.slot-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+.slot-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.avatar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.slot-info {
+  flex: 1;
+  min-width: 0;
+}
+.slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.editor-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.form-row-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.threshold-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+}
+.revelation-box {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+.substat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.substat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.substat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.snapshot-bar {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.share-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.share-name {
+  width: 78px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.share-val {
+  width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+</style>

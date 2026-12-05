@@ -1,0 +1,1144 @@
+[
+  {
+    "id": "1001",
+    "numericId": 1001,
+    "code": "Munin",
+    "name": "侦探（女）",
+    "element": "重力",
+    "profession": "英雄",
+    "roleTag": "战技输出",
+    "rarity": 5,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1001.png",
+    "rawBase": {
+      "hp": 7257.2682,
+      "atk": 423.2,
+      "def": 239.8767
+    },
+    "statsLv80": {
+      "hp": 5292.0,
+      "atk": 529.0,
+      "def": 529.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "critDmg": 0.375,
+      "critRate": 0.3,
+      "elemDmg_重力": 0.12
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 5,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "ammo_energy",
+      "name": "子弹 / 重力势能",
+      "max": 100,
+      "initial": 0,
+      "regenPerSec": 0,
+      "secondaryName": "子弹",
+      "secondaryMax": 6,
+      "secondaryInitial": 6
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "侦探的黄金时代",
+        "desc": "侦探释放奇袭技时，恢复3颗【子弹】，后续2次蓄力技能伤害提升10%。"
+      },
+      {
+        "level": 2,
+        "name": "乌鸦一去不返",
+        "desc": "侦探的技能命中敌人时，自身攻击力提升13%，最多可叠加2层，持续16秒。"
+      },
+      {
+        "level": 3,
+        "name": "从高点落下",
+        "desc": "侦探通过奇袭技或技能命中敌人时，可对敌人进行标记。蓄力技能命中被标记的敌人时，将消耗标记额外造成16.4%的技能伤害。"
+      },
+      {
+        "level": 4,
+        "name": "忤逆重力",
+        "desc": "侦探的绝技伤害提升30%，【重力场】的持续时间增加至5秒。"
+      },
+      {
+        "level": 5,
+        "name": "自镜中见真我",
+        "desc": "侦探释放奇袭技后，全队角色的攻击力提升20%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "思想与记忆",
+        "desc": "被侦探的蓄力技能命中的第1名敌人，受到的伤害提升45%。"
+      }
+    ]
+  },
+  {
+    "id": "1002",
+    "numericId": 1002,
+    "code": "Hugin",
+    "name": "侦探（男）",
+    "element": "重力",
+    "profession": "英雄",
+    "roleTag": "战技输出",
+    "rarity": 5,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1002.png",
+    "rawBase": {
+      "hp": 7257.2682,
+      "atk": 423.2,
+      "def": 239.8767
+    },
+    "statsLv80": {
+      "hp": 5292.0,
+      "atk": 529.0,
+      "def": 529.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "critDmg": 0.375,
+      "critRate": 0.3,
+      "elemDmg_重力": 0.12
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 5,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "ammo_energy",
+      "name": "子弹 / 重力势能",
+      "max": 100,
+      "initial": 0,
+      "regenPerSec": 0,
+      "secondaryName": "子弹",
+      "secondaryMax": 6,
+      "secondaryInitial": 6
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "侦探的黄金时代",
+        "desc": "侦探释放奇袭技时，恢复3颗【子弹】，后续2次蓄力技能伤害提升10%。"
+      },
+      {
+        "level": 2,
+        "name": "乌鸦一去不返",
+        "desc": "侦探的技能命中敌人时，自身攻击力提升13%，最多可叠加2层，持续16秒。"
+      },
+      {
+        "level": 3,
+        "name": "从高点落下",
+        "desc": "侦探通过奇袭技或技能命中敌人时，可对敌人进行标记。蓄力技能命中被标记的敌人时，将消耗标记额外造成16.4%的技能伤害。"
+      },
+      {
+        "level": 4,
+        "name": "忤逆重力",
+        "desc": "侦探的绝技伤害提升30%，【重力场】的持续时间增加至5秒。"
+      },
+      {
+        "level": 5,
+        "name": "自镜中见真我",
+        "desc": "侦探释放奇袭技后，全队角色的攻击力提升20%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "思想与记忆",
+        "desc": "被侦探的蓄力技能命中的第1名敌人，受到的伤害提升45%。"
+      }
+    ]
+  },
+  {
+    "id": "1003",
+    "numericId": 1003,
+    "code": "Firtho",
+    "name": "法索",
+    "element": "辐射",
+    "profession": "护卫",
+    "roleTag": "生存治疗",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1003.png",
+    "rawBase": {
+      "hp": 8225.4526,
+      "atk": 352.8,
+      "def": 249.8526
+    },
+    "statsLv80": {
+      "hp": 5998.0,
+      "atk": 441.0,
+      "def": 551.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "ultChargeEff": 0.15,
+      "hpPct": 0.24
+    },
+    "ultMax": 100,
+    "ultReactorRefund": 0,
+    "normalReactorRefund": 5,
+    "weaponResource": {
+      "mode": "hit_build",
+      "name": "锯刃能量",
+      "max": 10,
+      "initial": 0,
+      "regenPerSec": 0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "解剖死亡之人",
+        "desc": "法索蓄力技能可提供的治疗量提升10%。 法索释放蓄力技能后，在增益效果生效期间，全队角色受到的伤害降低10%。"
+      },
+      {
+        "level": 2,
+        "name": "逆命柳叶刀",
+        "desc": "法索蓄力技能所提供的增益效果，可额外使全队的振幅系数提升16%。"
+      },
+      {
+        "level": 3,
+        "name": "心室之影",
+        "desc": "法索释放蓄力技能后，自身的普攻伤害提升24%，持续6秒。"
+      },
+      {
+        "level": 4,
+        "name": "第一次合作",
+        "desc": "法索释放奇袭技后，可恢复20%的液滴。释放蓄力技能时，每提供1层增益效果，可恢复2%的液滴。"
+      },
+      {
+        "level": 5,
+        "name": "侦探与医生",
+        "desc": "法索释放绝技后，全队角色的辐射属性伤害提升15%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "二人共生的岁月",
+        "desc": "法索的蓄力技能伤害提升15%。 法索的蓄力技能每命中1名敌人，可使下一次的绝技伤害提升9%，最多可提升27%。"
+      }
+    ]
+  },
+  {
+    "id": "1004",
+    "numericId": 1004,
+    "code": "Alf",
+    "name": "阿芙",
+    "element": "燃烧",
+    "profession": "英雄",
+    "roleTag": "破势压制",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1004.png",
+    "rawBase": {
+      "hp": 6531.8157,
+      "atk": 437.6,
+      "def": 259.8286
+    },
+    "statsLv80": {
+      "hp": 4763.0,
+      "atk": 547.0,
+      "def": 573.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 400.0
+    },
+    "talentBonuses": {
+      "atkPct": 0.12,
+      "critRate": 0.3,
+      "stunDmgBonus": 0.25
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 10,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "ammo",
+      "name": "专属弹药",
+      "max": 6,
+      "initial": 6,
+      "regenPerSec": 0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "四十九号女仆",
+        "desc": "阿芙发动头槌攻击时，可累积6颗【备用弹药】。"
+      },
+      {
+        "level": 2,
+        "name": "十万个好奇",
+        "desc": "阿芙的绝技伤害提升20%。"
+      },
+      {
+        "level": 3,
+        "name": "弃猫效应",
+        "desc": "阿芙使用体术、霰弹枪和喷火枪命中敌人时，每使用1种攻击方式，自身攻击力提升2%，持续16秒。"
+      },
+      {
+        "level": 4,
+        "name": "无字的空白",
+        "desc": "阿芙释放奇袭技时，自身的晕眩效率伤害加深提升7%，持续16秒。"
+      },
+      {
+        "level": 5,
+        "name": "为你而生的故事",
+        "desc": "阿芙释放绝技后，全队角色的燃烧属性伤害提升15%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "为你而死的赤心",
+        "desc": "阿芙的最终伤害提升10%。"
+      }
+    ]
+  },
+  {
+    "id": "1005",
+    "numericId": 1005,
+    "code": "Grimm",
+    "name": "格林",
+    "element": "电激",
+    "profession": "证人",
+    "roleTag": "战场支援",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1005.png",
+    "rawBase": {
+      "hp": 7498.6286,
+      "atk": 409.6,
+      "def": 239.8767
+    },
+    "statsLv80": {
+      "hp": 5468.0,
+      "atk": 512.0,
+      "def": 529.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "elemDmg_电激": 0.09,
+      "hpPct": 0.24,
+      "atkPct": 0.16
+    },
+    "ultMax": 100,
+    "ultReactorRefund": 0,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "clock_regen",
+      "name": "一手情报",
+      "max": 60,
+      "initial": 0,
+      "regenPerSec": 1.0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "铁笔，或喉舌？",
+        "desc": "【深入揭发】可使敌人的电激属性抗性额外降低5%。"
+      },
+      {
+        "level": 2,
+        "name": "聚光灯效应",
+        "desc": "格林的技能命中带有【深入揭发】的敌人时，额外造成1次10%的电激属性伤害。"
+      },
+      {
+        "level": 3,
+        "name": "沉默的螺旋",
+        "desc": "战斗开始时，除格林以外的全队角色振幅倍率提升45%。"
+      },
+      {
+        "level": 4,
+        "name": "三种语言",
+        "desc": "格林释放奇袭技时，自身攻击力提升10%，持续10秒。"
+      },
+      {
+        "level": 5,
+        "name": "会唱歌的白骨",
+        "desc": "格林释放绝技后，全队角色的电激属性伤害提升15%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "非虚构记录",
+        "desc": "格林成功化解敌人的攻击时，会在原地留下1个手雷，造成30%的电激属性伤害。普攻命中带有【深入揭发】的敌人时，造成的伤害提升75%。"
+      }
+    ]
+  },
+  {
+    "id": "1006",
+    "numericId": 1006,
+    "code": "Lorin",
+    "name": "劳伦",
+    "element": "电激",
+    "profession": "护卫",
+    "roleTag": "破势压制",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1006.png",
+    "rawBase": {
+      "hp": 7498.6286,
+      "atk": 451.2,
+      "def": 209.9488
+    },
+    "statsLv80": {
+      "hp": 5468.0,
+      "atk": 564.0,
+      "def": 463.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 400.0
+    },
+    "talentBonuses": {
+      "breakBoost": 0.006,
+      "stunDmgBonus": 0.375,
+      "atkPct": 0.16
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 5,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "hybrid_state",
+      "name": "战斗本能",
+      "max": 6,
+      "initial": 0,
+      "regenPerSec": 0,
+      "secondaryName": "副蓄能",
+      "secondaryMax": 60,
+      "secondaryInitial": 60
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "模范警长",
+        "desc": "劳伦通过【摇闪】成功闪避敌人的攻击时，恢复闪避所消耗体力的50%。进行【摇闪】后，劳伦自身的攻击力提升10%，持续5秒。"
+      },
+      {
+        "level": 2,
+        "name": "酒馆常客",
+        "desc": "劳伦第5段普攻的电激属性伤害提升40%。即使敌人发动攻击时没有红色光圈，只需通过【摇闪】成功闪避攻击，也可触发【完美摇闪】。"
+      },
+      {
+        "level": 3,
+        "name": "未清算之罪",
+        "desc": "劳伦发动第5段普攻时，晕眩效率伤害加深提升5%，持续5秒。"
+      },
+      {
+        "level": 4,
+        "name": "正义的准心",
+        "desc": "劳伦进行【摇闪】时，技能伤害提升15%，最多可叠加2层。"
+      },
+      {
+        "level": 5,
+        "name": "迎接黎明之拳",
+        "desc": "劳伦发动处决后，全队角色的攻击力提升20%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "今夜有人安眠",
+        "desc": "劳伦的绝技伤害提升65%。释放绝技后，每秒恢复60点【街头经验】和6点体力。"
+      }
+    ]
+  },
+  {
+    "id": "1007",
+    "numericId": 1007,
+    "code": "Argos",
+    "name": "尔阁",
+    "element": "凝结",
+    "profession": "证人",
+    "roleTag": "战场支援",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1007.png",
+    "rawBase": {
+      "hp": 7015.9078,
+      "atk": 395.2,
+      "def": 269.8046
+    },
+    "statsLv80": {
+      "hp": 5116.0,
+      "atk": 494.0,
+      "def": 595.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "critDmg": 0.375,
+      "hpPct": 0.24,
+      "ultChargeEff": 0.2
+    },
+    "ultMax": 100,
+    "ultReactorRefund": 15,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "state_trigger",
+      "name": "香槟泡沫",
+      "max": 6,
+      "initial": 6,
+      "regenPerSec": 0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "都会逸客",
+        "desc": "尔阁进入【弱点击破】状态后，二级蓄力攻击命中敌人时，全队角色的伤害提升20%。"
+      },
+      {
+        "level": 2,
+        "name": "非暴力沟通",
+        "desc": "尔阁的奇袭技伤害提升20%"
+      },
+      {
+        "level": 3,
+        "name": "自证预言",
+        "desc": "尔阁的技能可使敌人的防御力降低15%，持续40秒。"
+      },
+      {
+        "level": 4,
+        "name": "不注意视盲",
+        "desc": "尔阁的绝技伤害提升10%"
+      },
+      {
+        "level": 5,
+        "name": "为旧日窖藏",
+        "desc": "尔阁释放绝技后，全队角色的凝结属性伤害提升15%，持续40秒，不可叠加。"
+      },
+      {
+        "level": 6,
+        "name": "无所不见之眼",
+        "desc": "尔阁进入【弱点击破】状态后，自身的最终伤害提升10%。"
+      }
+    ]
+  },
+  {
+    "id": "1008",
+    "numericId": 1008,
+    "code": "Bentham",
+    "name": "边沁",
+    "element": "凝结",
+    "profession": "凶手",
+    "roleTag": "谐振输出",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1008.png",
+    "rawBase": {
+      "hp": 6289.0839,
+      "atk": 465.6,
+      "def": 249.8526
+    },
+    "statsLv80": {
+      "hp": 4586.0,
+      "atk": 582.0,
+      "def": 551.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "atkPct": 0.12,
+      "ampRate": 0.3,
+      "elemDmg_凝结": 0.12
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 0,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "ammo_clock",
+      "name": "流动资产",
+      "max": 6,
+      "initial": 0,
+      "regenPerSec": 0,
+      "secondaryName": "技能仓",
+      "secondaryMax": 40,
+      "secondaryInitial": 40
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "布局者",
+        "desc": "边沁的第4段普攻命中敌人时，可累积1点【流动资产】。发动第4段普攻时，若资金【充足】，可消耗1点【资金】进行追加攻击，造成凝结属性伤害，并获得2点【流动资产】。 边沁释放奇袭技时，可累积4点【流动资产】。"
+      },
+      {
+        "level": 2,
+        "name": "齿轮啮合",
+        "desc": "边沁的强化蓄力派生攻击伤害提升10%。"
+      },
+      {
+        "level": 3,
+        "name": "知识的诅咒",
+        "desc": "边沁释放绝技时，可累积6点【流动资产】。 边沁释放技能时，如果发动了追加攻击，可额外获得1点【流动资产】。"
+      },
+      {
+        "level": 4,
+        "name": "登顶的代价",
+        "desc": "边沁的普攻命中敌人时，自身的蓄力伤害提升5%，持续6秒，最多可叠加2层。"
+      },
+      {
+        "level": 5,
+        "name": "看不见的手",
+        "desc": "边沁触发零度效果后，全队角色的冷凝属性伤害提升15%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "孤高的平衡",
+        "desc": "边沁的绝技和强化蓄力派生攻击伤害提升22%。"
+      }
+    ]
+  },
+  {
+    "id": "1009",
+    "numericId": 1009,
+    "code": "Lisa",
+    "name": "咯噔队长",
+    "element": "辐射",
+    "profession": "救星",
+    "roleTag": "破势压制",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1009.png",
+    "rawBase": {
+      "hp": 7015.9078,
+      "atk": 437.6,
+      "def": 239.8767
+    },
+    "statsLv80": {
+      "hp": 5116.0,
+      "atk": 547.0,
+      "def": 529.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 400.0
+    },
+    "talentBonuses": {
+      "elemDmg_辐射": 0.09,
+      "breakBoost": 0.012,
+      "atkPct": 0.16
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 0,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "clock_pressure",
+      "name": "压力值",
+      "max": 60,
+      "initial": 60,
+      "regenPerSec": 3.0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "极锥守护者",
+        "desc": "咯噔队长发动蓄力攻击时，受到的攻击会被自动化解。蓄力攻击的挥击每次命中敌人，都可使本次蓄力的终结一击伤害提升0.6%。"
+      },
+      {
+        "level": 2,
+        "name": "城市的工蜂",
+        "desc": "咯噔队长释放奇袭技时，充满【压力值】。蓄力攻击的挥击每次命中敌人，都会额外造成1次1%的辐射属性伤害。"
+      },
+      {
+        "level": 3,
+        "name": "万家灯火之外",
+        "desc": "咯噔队长的绝技伤害提升20%。"
+      },
+      {
+        "level": 4,
+        "name": "小个子大气概",
+        "desc": "咯噔队长释放技能后，自身辐射属性伤害提升15%，持续10秒。"
+      },
+      {
+        "level": 5,
+        "name": "故障的关键",
+        "desc": "咯噔队长发动处决后，全队角色攻击力提升20%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "点亮咯噔之家",
+        "desc": "咯噔队长的蓄力攻击范围扩大，可忽略敌人10%的防御力影响，并对范围内的敌人施加牵引效果。发动终极一击时，额外造成1次10%的辐射属性伤害。"
+      }
+    ]
+  },
+  {
+    "id": "1016",
+    "numericId": 1016,
+    "code": "Guna",
+    "name": "古科",
+    "element": "纯化",
+    "profession": "救星",
+    "roleTag": "战场支援",
+    "rarity": 4,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1016.png",
+    "rawBase": {
+      "hp": 7257.2682,
+      "atk": 395.2,
+      "def": 259.8286
+    },
+    "statsLv80": {
+      "hp": 5292.0,
+      "atk": 494.0,
+      "def": 573.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "elemDmg_纯化": 0.09,
+      "hpPct": 0.24,
+      "atkPct": 0.16
+    },
+    "ultMax": 100,
+    "ultReactorRefund": 5,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "channel_build",
+      "name": "学术热忱",
+      "max": 300,
+      "initial": 0,
+      "regenPerSec": 0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "神奇动物爱好者",
+        "desc": "古科释放绝技后，全队角色的振幅倍率提升42%，持续40秒。"
+      },
+      {
+        "level": 2,
+        "name": "关门弟子",
+        "desc": "古科释放技能时消耗的【学术热忱】，可提升技能伤害。每消耗10点【学术热忱】，技能伤害提升0.5%。"
+      },
+      {
+        "level": 3,
+        "name": "日光之下无神秘",
+        "desc": "古科释放奇袭技后，全队角色的伤害提升10%，持续40秒。"
+      },
+      {
+        "level": 4,
+        "name": "外乡的学徒",
+        "desc": "古科释放技能时消耗的【学术热忱】，可提升下一次释放绝技时造成的伤害。每消耗100点【学术热忱】，绝技伤害提升4%。"
+      },
+      {
+        "level": 5,
+        "name": "出象牙塔记",
+        "desc": "古科释放绝技后，全队角色的攻击力提升20%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "致未名的生命",
+        "desc": "古科的技能和绝技可忽略敌人10%的纯化属性抗性。"
+      }
+    ]
+  },
+  {
+    "id": "1501",
+    "numericId": 1501,
+    "code": "Ashley",
+    "name": "厄什栗",
+    "element": "燃烧",
+    "profession": "凶手",
+    "roleTag": "战技输出",
+    "rarity": 5,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1501.png",
+    "rawBase": {
+      "hp": 7450.6308,
+      "atk": 559.2,
+      "def": 219.9247
+    },
+    "statsLv80": {
+      "hp": 5433.0,
+      "atk": 699.0,
+      "def": 485.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "critDmg": 0.375,
+      "elemDmg_燃烧": 0.18,
+      "critRate": 0.2
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 5,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "decay_timer",
+      "name": "淬火状态",
+      "max": 12,
+      "initial": 0,
+      "regenPerSec": -1.0,
+      "secondaryName": "机枪热量",
+      "secondaryMax": 120,
+      "secondaryInitial": 120
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "将心封入谜题",
+        "desc": "厄什栗消耗【复仇之火】释放技能【再熔炼】时，每发射1颗子弹，自身攻击力提升1.5%，持续25秒。进入【淬火状态】后，对敌人发动普攻时，每段普攻都会额外造成1次15%的燃烧属性伤害。"
+      },
+      {
+        "level": 2,
+        "name": "白银失窃的隐喻",
+        "desc": "厄什栗释放技能【再熔炼】，射速大幅提升期间，每颗子弹消耗的【复仇之火】降低50%。强化蓄力攻击伤害提升145%，释放强化蓄力攻击时，【淬火状态】停止计时。"
+      },
+      {
+        "level": 3,
+        "name": "至死无闻的蚂蚁",
+        "desc": "战斗开始时，厄什栗的【热能】默认满格。释放强化蓄力攻击时，下一次【绝技·淬火状态】的伤害提升60%，最多可叠加3层。"
+      },
+      {
+        "level": 4,
+        "name": "转瞬即逝的魔法",
+        "desc": "厄什栗进入【淬火状态】后，自身攻击力提升50%。【淬火状态】结束时，技能伤害提升40%，持续5秒。"
+      },
+      {
+        "level": 5,
+        "name": "孤注一掷的意志",
+        "desc": "厄什栗进入【淬火状态】后，全队角色攻击力提升20%，持续60秒。"
+      },
+      {
+        "level": 6,
+        "name": "在血与泪中淬火",
+        "desc": "【复仇之火】的累积效率提升100%。进入【淬火状态】后，可忽略敌人30%的防御力影响，并提升进入【淬火状态】后普攻对敌人施加的牵引效果。释放强化蓄力攻击时，可对范围内的敌人施加牵引效果。"
+      }
+    ]
+  },
+  {
+    "id": "1502",
+    "numericId": 1502,
+    "code": "Gratia",
+    "name": "库拉蒂",
+    "element": "凝结",
+    "profession": "护卫",
+    "roleTag": "生存治疗",
+    "rarity": 5,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1502.png",
+    "rawBase": {
+      "hp": 8514.8108,
+      "atk": 419.2,
+      "def": 274.7925
+    },
+    "statsLv80": {
+      "hp": 6209.0,
+      "atk": 524.0,
+      "def": 606.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "elemDmg_凝结": 0.09,
+      "ultChargeEff": 0.3,
+      "hpPct": 0.16
+    },
+    "ultMax": 100,
+    "ultReactorRefund": 0,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "hit_clock_shield",
+      "name": "战意",
+      "max": 100,
+      "initial": 0,
+      "regenPerSec": 5.0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "糊涂兔骑士",
+        "desc": "库拉蒂释放技能为全队角色提供护盾时，护盾效果提升10%，持续时间增加至30秒。"
+      },
+      {
+        "level": 2,
+        "name": "愚者与勇者",
+        "desc": "库拉蒂的奇袭技命中敌人时，敌人的防御力降低8%，持续40秒。库拉蒂通过奇袭技化解敌人的攻击时，可使敌人的防御力额外降低4%。"
+      },
+      {
+        "level": 3,
+        "name": "落空的期盼",
+        "desc": "库拉蒂释放奇袭技造成的反击伤害提升50%，并充满【守护之力】。"
+      },
+      {
+        "level": 4,
+        "name": "八大美德",
+        "desc": "库拉蒂成功化解敌人的攻击后，对该敌人造成的伤害提升24%，持续10秒。"
+      },
+      {
+        "level": 5,
+        "name": "在你的引领下",
+        "desc": "库拉蒂的绝技准备效率提升25%。释放绝技后，全队角色的攻击力提升20%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "王座旁的授勋",
+        "desc": "库拉蒂的盾牌冲击对敌人造成的伤害提升20%，命中后自身绝技伤害提升24%，持续6秒。"
+      }
+    ]
+  },
+  {
+    "id": "1503",
+    "numericId": 1503,
+    "code": "Rex",
+    "name": "雷可司",
+    "element": "电激",
+    "profession": "英雄",
+    "roleTag": "谐振输出",
+    "rarity": 5,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1503.png",
+    "rawBase": {
+      "hp": 8248.7658,
+      "atk": 419.2,
+      "def": 286.1289
+    },
+    "statsLv80": {
+      "hp": 6015.0,
+      "atk": 524.0,
+      "def": 631.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "ampMult": 0.375,
+      "elemDmg_电激": 0.18,
+      "ampRate": 0.2
+    },
+    "ultMax": 130,
+    "ultReactorRefund": 0,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "dual_clock_state",
+      "name": "怒意",
+      "max": 60,
+      "initial": 60,
+      "regenPerSec": 1.0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "铁面无私的督察",
+        "desc": "雷可司释放奇袭技时，可累积1点【电能】。雷可司对敌人造成伤害时，自身电激属性伤害提升2%，持续8秒，最多可叠加4层。"
+      },
+      {
+        "level": 2,
+        "name": "海军的监管",
+        "desc": "雷可司的最终伤害提升4%。释放【技能·双棍】和【技能·长棍】后，可恢复消耗的【怒意】。该效果每10秒最多可触发1次。"
+      },
+      {
+        "level": 3,
+        "name": "浸染黑的白",
+        "desc": "雷可司累积【怒意】时，自身攻击力提升2.5%，持续8秒，最多可叠加4层。"
+      },
+      {
+        "level": 4,
+        "name": "正义条文",
+        "desc": "雷可司释放【技能·双棍】、【技能·长棍】和奇袭技时，自身将会获得1层【法不容情】。每层【法不容情】可使雷可司的振幅倍率提升10%，持续20秒，最多可叠加2层。"
+      },
+      {
+        "level": 5,
+        "name": "模范执法者",
+        "desc": "雷可司释放【技能·双节棍】后，全队角色的振幅系数提升25%，持续60秒。"
+      },
+      {
+        "level": 6,
+        "name": "肃清一切罪恶",
+        "desc": "雷可司的最终伤害提升6%。释放【技能·双节棍】后，额外造成1次100%的电激属性伤害，并增加100点电激谐振值。"
+      }
+    ]
+  },
+  {
+    "id": "1504",
+    "numericId": 1504,
+    "code": "Rosy",
+    "name": "红蔷薇",
+    "element": "燃烧",
+    "profession": "救星",
+    "roleTag": "战场支援",
+    "rarity": 5,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1504.png",
+    "rawBase": {
+      "hp": 9312.9457,
+      "atk": 465.6,
+      "def": 209.0419
+    },
+    "statsLv80": {
+      "hp": 6791.0,
+      "atk": 582.0,
+      "def": 461.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "elemDmg_燃烧": 0.09,
+      "hpPct": 0.24,
+      "critDmg": 0.5
+    },
+    "ultMax": 100,
+    "ultReactorRefund": 0,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "decay_count",
+      "name": "玫瑰花瓣",
+      "max": 6,
+      "initial": 6,
+      "regenPerSec": 0,
+      "secondaryName": "燃烧能量",
+      "secondaryMax": 8,
+      "secondaryInitial": 0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "以猩红开场",
+        "desc": "红蔷薇被动提供的增益效果，叠加上限额外增加8层。"
+      },
+      {
+        "level": 2,
+        "name": "血之印",
+        "desc": "玫瑰花朵造成的燃烧属性伤害提升100%。红蔷薇触发【完美闪避】后，地面会催生1株玫瑰花朵。"
+      },
+      {
+        "level": 3,
+        "name": "花之影",
+        "desc": "红蔷薇释放绝技后，全队角色可忽略敌人20%的防御力影响，持续40秒，不可叠加。"
+      },
+      {
+        "level": 4,
+        "name": "爱之疫",
+        "desc": "红蔷薇的第3、5段普攻和技能可获得的【玫瑰花瓣】数量提升1倍。进入【明快节律】状态后，强化连续射击的伤害提升100%。"
+      },
+      {
+        "level": 5,
+        "name": "死之厄",
+        "desc": "红蔷薇释放技能后，全队角色的暴击伤害提升63%，持续40秒，不可叠加。"
+      },
+      {
+        "level": 6,
+        "name": "盛放至终幕",
+        "desc": "红蔷薇进入【明快节律】状态后，强化连续射击结束时催生的玫瑰花朵增加3株。 红蔷薇的所有攻击都可忽略敌人50%的防御力影响。"
+      }
+    ]
+  },
+  {
+    "id": "1505",
+    "numericId": 1505,
+    "code": "Cynthia",
+    "name": "馨西亚二世",
+    "element": "纯化",
+    "profession": "证人",
+    "roleTag": "战场支援",
+    "rarity": 5,
+    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1505.png",
+    "rawBase": {
+      "hp": 8514.8108,
+      "atk": 419.2,
+      "def": 274.7925
+    },
+    "statsLv80": {
+      "hp": 6209.0,
+      "atk": 524.0,
+      "def": 606.0,
+      "critRate": 0.05,
+      "critDmg": 0.5,
+      "ampRate": 0.05,
+      "ampMult": 0.5,
+      "stunDmgBonus": 0.3,
+      "ultChargeEff": 1.0,
+      "breakBoost": 100.0
+    },
+    "talentBonuses": {
+      "ampMult": 0.375,
+      "atkPct": 0.24,
+      "ampRate": 0.2
+    },
+    "ultMax": 100,
+    "ultReactorRefund": 5,
+    "normalReactorRefund": 0,
+    "weaponResource": {
+      "mode": "fast_clock",
+      "name": "甜度",
+      "max": 100,
+      "initial": 100,
+      "regenPerSec": 6.0
+    },
+    "constellations": [
+      {
+        "level": 1,
+        "name": "初升的新月",
+        "desc": "【甜度过量】可使敌人受到的伤害提升7.5%。"
+      },
+      {
+        "level": 2,
+        "name": "到月下的城邦去",
+        "desc": "馨西亚的绝技准备效率提升30%。释放二级蓄力技能后，绝技的持续时间增加至8秒，并对被命中的敌人持续施加【甜度过量】。"
+      },
+      {
+        "level": 3,
+        "name": "被捕获的月亮",
+        "desc": "馨西亚释放绝技后，全队角色的攻击力提升20%，持续40秒。"
+      },
+      {
+        "level": 4,
+        "name": "投下孤单的月影",
+        "desc": "馨西亚的绝技伤害提升50%。"
+      },
+      {
+        "level": 5,
+        "name": "拂去月面前尘",
+        "desc": "馨西亚释放奇袭技后，全队角色的全属性伤害提升15%，持续40秒。"
+      },
+      {
+        "level": 6,
+        "name": "引导狼嗥的月光",
+        "desc": "馨西亚发动蓄力攻击时，自身受到的伤害降低50%，且不会被敌人的攻击打断。蓄力攻击命中带有【甜度过量】的敌人时，额外造成1次100%的纯化属性伤害，并对周围的敌人施加牵引效果。"
+      }
+    ]
+  }
+]

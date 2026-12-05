@@ -1,0 +1,470 @@
+import { computed, reactive, ref, watch } from 'vue'
+import {
+  ACTION_MAP,
+  CHARACTER_MAP,
+  ENEMY_MAP,
+  SUBSTAT_UNIT_VALUES,
+  compactRotationSteps,
+  computeTeamStats,
+  createDefaultFormulaConfig,
+  createDefaultTeam,
+  createStarterPlayerBox,
+  evaluateTeamStrategies,
+  generateDefaultStrategiesForTeam,
+  getDefaultEnemy,
+  getEffectiveDurationTicks,
+  getHudStateAtTick,
+  optimizeFromPlayerBox,
+  simulateStrategy,
+  simulateTimeline,
+} from '@sp-lab/engine'
+import type {
+  FormulaConfig,
+  OptimizerRequest,
+  OptimizerResult,
+  PlayerBoxSnapshot,
+  RotationStep,
+  StrategySimulationResult,
+  SubstatAllocation,
+  TeamMemberBuild,
+  TeamStrategy,
+  TimelineResult,
+} from '@sp-lab/engine'
+import { storage, type SavedRotationPlan } from '../storage/storageAdapter'
+
+export type NavPage = 'build' | 'timeline' | 'strategy' | 'optimizer' | 'catalog'
+
+let workerInstance: Worker | null = null
+let workerSeq = 1
+const pendingCalls = new Map<number, { resolve: (v: any) => void; reject: (e: any) => void }>()
+
+function getWorker(): Worker | null {
+  if (typeof Worker === 'undefined') return null
+  if (!workerInstance) {
+    try {
+      workerInstance = new Worker(new URL('../workers/engine.worker.ts', import.meta.url), {
+        type: 'module',
+      })
+      workerInstance.onmessage = (ev) => {
+        const { id, ok, result, error } = ev.data
+        const entry = pendingCalls.get(id)
+        if (!entry) return
+        pendingCalls.delete(id)
+        if (ok) entry.resolve(result)
+        else entry.reject(new Error(error))
+      }
+    } catch {
+      return null
+    }
+  }
+  return workerInstance
+}
+
+async function callWorker<T>(type: string, payload: unknown, fallback: () => T): Promise<T> {
+  const w = getWorker()
+  if (!w) return fallback()
+  const id = workerSeq++
+  return new Promise<T>((resolve, reject) => {
+    pendingCalls.set(id, { resolve, reject })
+    w.postMessage({ id, type, payload: JSON.parse(JSON.stringify(payload)) })
+  })
+}
+
+const activePage = ref<NavPage>('build')
+const theme = ref<'light' | 'dark'>(
+  typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+)
+const settingsOpen = ref(false)
+
+const team = ref<TeamMemberBuild[]>(createDefaultTeam())
+const enemyId = ref<string>('thought_exp_max')
+const formulaConfig = ref<FormulaConfig>(createDefaultFormulaConfig())
+
+// Initialize starter rotation from default strategy so the site has live data immediately on load!
+const initialStrategies = generateDefaultStrategiesForTeam(team.value, 45)
+const initialSim = initialStrategies[0]
+  ? simulateStrategy(team.value, initialStrategies[0], getDefaultEnemy(), formulaConfig.value)
+  : null
+
+const steps = ref<RotationStep[]>(initialSim?.steps ?? [])
+const undoStack = ref<RotationStep[][]>([])
+const redoStack = ref<RotationStep[][]>([])
+const cursorTick = ref<number>(0)
+const selectedStepId = ref<string | null>(steps.value[0]?.id ?? null)
+
+// Snapshot comparison baseline
+const baselineSnapshot = ref<{ label: string; dps: number; totalDamage: number } | null>(null)
+
+// Strategy state
+const strategyTargetSec = ref<number>(60)
+const strategies = ref<TeamStrategy[]>(generateDefaultStrategiesForTeam(team.value, 60))
+const activeStrategyIndex = ref<number>(0)
+const strategyResults = ref<StrategySimulationResult[]>([])
+const strategyRunning = ref<boolean>(false)
+
+// Local Player Box & Optimizer state
+const boxes = ref<PlayerBoxSnapshot[]>([createStarterPlayerBox()])
+const activeBoxId = ref<string>('box_default')
+const savedPlans = ref<SavedRotationPlan[]>([])
+const optimizerRunning = ref<boolean>(false)
+const optimizerResult = ref<OptimizerResult | null>(null)
+const optimizerOptions = reactive({
+  lockedCharacterIds: [] as string[],
+  bannedCharacterIds: [] as string[],
+  targetDurationSec: 45,
+  enforceUniqueGear: true,
+  topK: 6,
+})
+
+const initialized = ref(false)
+
+export function useLabStore() {
+  const enemy = computed(() => ENEMY_MAP.get(enemyId.value) ?? getDefaultEnemy())
+
+  const teamStats = computed(() => computeTeamStats(team.value, enemy.value))
+
+  const timelineResult = computed<TimelineResult>(() =>
+    simulateTimeline(team.value, steps.value, enemy.value, formulaConfig.value),
+  )
+
+  const cursorHud = computed(() => getHudStateAtTick(timelineResult.value, cursorTick.value))
+
+  const activeBox = computed<PlayerBoxSnapshot>(
+    () => boxes.value.find((b) => b.id === activeBoxId.value) ?? boxes.value[0],
+  )
+
+  const activeStrategy = computed<TeamStrategy | null>(
+    () => strategies.value[activeStrategyIndex.value] ?? strategies.value[0] ?? null,
+  )
+
+  function setTheme(next: 'light' | 'dark') {
+    theme.value = next
+    document.documentElement.dataset.theme = next
+    document.documentElement.style.colorScheme = next
+    try {
+      localStorage.setItem('sp-lab-theme', next)
+    } catch {
+      // ignore
+    }
+  }
+
+  function pushUndo() {
+    undoStack.value.push(JSON.parse(JSON.stringify(steps.value)))
+    if (undoStack.value.length > 40) undoStack.value.shift()
+    redoStack.value = []
+  }
+
+  function undo() {
+    const prev = undoStack.value.pop()
+    if (!prev) return
+    redoStack.value.push(JSON.parse(JSON.stringify(steps.value)))
+    steps.value = prev
+  }
+
+  function redo() {
+    const next = redoStack.value.pop()
+    if (!next) return
+    undoStack.value.push(JSON.parse(JSON.stringify(steps.value)))
+    steps.value = next
+  }
+
+  function insertActionAtCursor(slot: number, actionId: string) {
+    const act = ACTION_MAP.get(actionId)
+    if (!act) return
+    pushUndo()
+    const dur = getEffectiveDurationTicks(act, formulaConfig.value)
+    const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    const startTick = Math.max(0, Math.round(cursorTick.value))
+    steps.value = [...steps.value, { id, slot, actionId, startTick }].sort((a, b) => a.startTick - b.startTick)
+    selectedStepId.value = id
+    cursorTick.value = startTick + dur
+  }
+
+  function insertComboAtCursor(slot: number, actionIds: string[]) {
+    if (!actionIds.length) return
+    pushUndo()
+    let tick = Math.max(0, Math.round(cursorTick.value))
+    const added: RotationStep[] = []
+    for (const actionId of actionIds) {
+      const act = ACTION_MAP.get(actionId)
+      if (!act) continue
+      const dur = getEffectiveDurationTicks(act, formulaConfig.value)
+      const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      added.push({ id, slot, actionId, startTick: tick })
+      tick += dur
+    }
+    steps.value = [...steps.value, ...added].sort((a, b) => a.startTick - b.startTick)
+    if (added.length) selectedStepId.value = added[added.length - 1].id
+    cursorTick.value = tick
+  }
+
+  function deleteStep(stepId: string) {
+    pushUndo()
+    steps.value = steps.value.filter((s) => s.id !== stepId)
+    if (selectedStepId.value === stepId) selectedStepId.value = steps.value[0]?.id ?? null
+  }
+
+  function updateStep(stepId: string, patch: Partial<RotationStep>) {
+    pushUndo()
+    steps.value = steps.value
+      .map((s) => (s.id === stepId ? { ...s, ...patch } : s))
+      .sort((a, b) => a.startTick - b.startTick)
+  }
+
+  function compactSteps() {
+    pushUndo()
+    steps.value = compactRotationSteps(steps.value, formulaConfig.value)
+  }
+
+  function clearSteps() {
+    pushUndo()
+    steps.value = []
+    cursorTick.value = 0
+    selectedStepId.value = null
+  }
+
+  function refreshStrategiesForCurrentTeam() {
+    strategies.value = generateDefaultStrategiesForTeam(team.value, strategyTargetSec.value)
+    activeStrategyIndex.value = 0
+  }
+
+  async function runAllStrategies() {
+    strategyRunning.value = true
+    try {
+      const res = await callWorker<StrategySimulationResult[]>(
+        'evaluate_strategies',
+        {
+          team: team.value,
+          enemyId: enemyId.value,
+          formulaConfig: formulaConfig.value,
+          targetDurationSec: strategyTargetSec.value,
+        },
+        () => evaluateTeamStrategies(team.value, enemy.value, formulaConfig.value, strategyTargetSec.value),
+      )
+      strategyResults.value = res
+      strategies.value = res.map((r) => r.strategy)
+      activeStrategyIndex.value = 0
+    } finally {
+      strategyRunning.value = false
+    }
+  }
+
+  async function runActiveStrategy() {
+    if (!activeStrategy.value) return
+    strategyRunning.value = true
+    try {
+      const strat = activeStrategy.value
+      const res = await callWorker<StrategySimulationResult>(
+        'simulate_strategy',
+        {
+          team: team.value,
+          strategy: strat,
+          enemyId: enemyId.value,
+          formulaConfig: formulaConfig.value,
+        },
+        () => simulateStrategy(team.value, strat, enemy.value, formulaConfig.value),
+      )
+      const list = [...strategyResults.value]
+      const idx = list.findIndex((r) => r.strategy.id === strat.id)
+      if (idx >= 0) list[idx] = res
+      else list.unshift(res)
+      strategyResults.value = list
+    } finally {
+      strategyRunning.value = false
+    }
+  }
+
+  function applyStrategyToManualTimeline(sim: StrategySimulationResult) {
+    pushUndo()
+    steps.value = JSON.parse(JSON.stringify(sim.steps))
+    cursorTick.value = 0
+    selectedStepId.value = steps.value[0]?.id ?? null
+    activePage.value = 'timeline'
+  }
+
+  async function runBoxOptimizer() {
+    optimizerRunning.value = true
+    try {
+      const req: OptimizerRequest = {
+        box: activeBox.value,
+        enemyId: enemyId.value,
+        lockedCharacterIds: optimizerOptions.lockedCharacterIds,
+        bannedCharacterIds: optimizerOptions.bannedCharacterIds,
+        targetDurationSec: optimizerOptions.targetDurationSec,
+        enforceUniqueGear: optimizerOptions.enforceUniqueGear,
+        topK: optimizerOptions.topK,
+        formulaConfig: formulaConfig.value,
+      }
+      optimizerResult.value = await callWorker<OptimizerResult>('optimize_box', req, () =>
+        optimizeFromPlayerBox(req),
+      )
+    } finally {
+      optimizerRunning.value = false
+    }
+  }
+
+  function loadCandidateIntoWorkspace(candidateIndex: number, goTo: 'build' | 'timeline' = 'timeline') {
+    const cand = optimizerResult.value?.candidates[candidateIndex]
+    if (!cand) return
+    team.value = JSON.parse(JSON.stringify(cand.team))
+    pushUndo()
+    steps.value = JSON.parse(JSON.stringify(cand.steps))
+    cursorTick.value = 0
+    selectedStepId.value = steps.value[0]?.id ?? null
+    strategies.value = generateDefaultStrategiesForTeam(team.value, strategyTargetSec.value)
+    activePage.value = goTo
+  }
+
+  function computeSlotSubstatWeights(slot: number): Array<{
+    key: keyof SubstatAllocation
+    label: string
+    dpsGain: number
+    normalized: number
+  }> {
+    const baseDps = timelineResult.value.dps
+    if (baseDps <= 0) return []
+    const items: Array<{ key: keyof SubstatAllocation; label: string; dpsGain: number; normalized: number }> = []
+    for (const key of Object.keys(SUBSTAT_UNIT_VALUES) as Array<keyof SubstatAllocation>) {
+      const cloned = team.value.map((m) =>
+        m.slot === slot ? { ...m, substats: { ...m.substats, [key]: (m.substats[key] ?? 0) + 3 } } : m,
+      )
+      const sim = simulateTimeline(cloned, steps.value, enemy.value, formulaConfig.value)
+      const gain = Math.max(0, sim.dps - baseDps)
+      items.push({ key, label: SUBSTAT_UNIT_VALUES[key].label, dpsGain: gain, normalized: 0 })
+    }
+    const maxGain = Math.max(...items.map((i) => i.dpsGain), 0)
+    return items
+      .map((i) => ({ ...i, normalized: maxGain > 0 ? Number(((i.dpsGain / maxGain) * 100).toFixed(1)) : 0 }))
+      .sort((a, b) => b.dpsGain - a.dpsGain)
+  }
+
+  async function persistActiveBox() {
+    const box = activeBox.value
+    if (!box) return
+    box.updatedAt = new Date().toISOString()
+    await storage.saveBox(box)
+  }
+
+  async function saveCurrentPlan(title: string, note = '') {
+    const plan: SavedRotationPlan = {
+      id: `plan_${Date.now()}`,
+      title: title.trim() || '未命名排轴方案',
+      note,
+      enemyId: enemyId.value,
+      team: JSON.parse(JSON.stringify(team.value)),
+      steps: JSON.parse(JSON.stringify(steps.value)),
+      dps: timelineResult.value.dps,
+      totalDamage: timelineResult.value.totalDamage,
+      updatedAt: new Date().toISOString(),
+    }
+    await storage.savePlan(plan)
+    savedPlans.value = await storage.loadPlans()
+  }
+
+  function loadSavedPlan(plan: SavedRotationPlan) {
+    enemyId.value = plan.enemyId
+    team.value = JSON.parse(JSON.stringify(plan.team))
+    pushUndo()
+    steps.value = JSON.parse(JSON.stringify(plan.steps))
+    cursorTick.value = 0
+    activePage.value = 'timeline'
+  }
+
+  async function deleteSavedPlan(id: string) {
+    await storage.deletePlan(id)
+    savedPlans.value = await storage.loadPlans()
+  }
+
+  async function persistFormulaConfig() {
+    await storage.saveFormulaConfig(formulaConfig.value)
+  }
+
+  async function initFromIndexedDb() {
+    if (initialized.value) return
+    initialized.value = true
+    const [loadedBoxes, loadedPlans, loadedCfg] = await Promise.all([
+      storage.loadBoxes(),
+      storage.loadPlans(),
+      storage.loadFormulaConfig(),
+    ])
+    if (loadedBoxes.length > 0) {
+      boxes.value = loadedBoxes
+      activeBoxId.value = loadedBoxes[0].id
+    } else {
+      await storage.saveBox(boxes.value[0])
+    }
+    savedPlans.value = loadedPlans
+    if (loadedCfg) {
+      formulaConfig.value = { ...createDefaultFormulaConfig(), ...loadedCfg }
+    }
+    // Pre-populate initial strategy comparison
+    strategyResults.value = evaluateTeamStrategies(
+      team.value,
+      enemy.value,
+      formulaConfig.value,
+      strategyTargetSec.value,
+    )
+  }
+
+  // Keep strategy templates synced when team character composition changes
+  watch(
+    () => team.value.map((m) => m.characterId).join(','),
+    () => {
+      refreshStrategiesForCurrentTeam()
+    },
+  )
+
+  return {
+    activePage,
+    theme,
+    setTheme,
+    settingsOpen,
+    team,
+    enemyId,
+    enemy,
+    formulaConfig,
+    teamStats,
+    steps,
+    undoStack,
+    redoStack,
+    undo,
+    redo,
+    cursorTick,
+    selectedStepId,
+    timelineResult,
+    cursorHud,
+    baselineSnapshot,
+    insertActionAtCursor,
+    insertComboAtCursor,
+    deleteStep,
+    updateStep,
+    compactSteps,
+    clearSteps,
+    strategyTargetSec,
+    strategies,
+    activeStrategyIndex,
+    activeStrategy,
+    strategyResults,
+    strategyRunning,
+    runAllStrategies,
+    runActiveStrategy,
+    applyStrategyToManualTimeline,
+    boxes,
+    activeBoxId,
+    activeBox,
+    persistActiveBox,
+    savedPlans,
+    saveCurrentPlan,
+    loadSavedPlan,
+    deleteSavedPlan,
+    optimizerOptions,
+    optimizerRunning,
+    optimizerResult,
+    runBoxOptimizer,
+    loadCandidateIntoWorkspace,
+    computeSlotSubstatWeights,
+    persistFormulaConfig,
+    initFromIndexedDb,
+    CHARACTER_MAP,
+  }
+}
