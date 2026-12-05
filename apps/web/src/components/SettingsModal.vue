@@ -45,36 +45,9 @@ async function resetOverrides() {
 
       <div class="setting-block">
         <strong>计算引擎与战斗口径参数</strong>
-        <label class="setting-row">
-          <span>绝技充能后台队友分享比例（《导论》§4.2 与解包表均未写明后台分享系数，默认 0%，支持 0%–100% 手动校准）</span>
-          <div style="display: flex; align-items: center; gap: 8px">
-            <input
-              v-model.number="store.formulaConfig.value.offFieldUltShareRatio"
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              @change="onConfigChange"
-            />
-            <strong>{{ Math.round(store.formulaConfig.value.offFieldUltShareRatio * 100) }}%</strong>
-          </div>
-        </label>
-
-        <label class="setting-row">
-          <span>开局初始反应釜能量（默认 0 点空釜起手，可按需校准 0–200）</span>
-          <div style="display: flex; align-items: center; gap: 8px">
-            <input
-              :value="store.formulaConfig.value.initialReactorEnergy ?? 0"
-              type="range"
-              min="0"
-              max="200"
-              step="5"
-              @input="store.formulaConfig.value.initialReactorEnergy = Number(($event.target as HTMLInputElement).value)"
-              @change="onConfigChange"
-            />
-            <strong>{{ Math.round(store.formulaConfig.value.initialReactorEnergy ?? 0) }} / 200</strong>
-          </div>
-        </label>
+        <p class="muted" style="margin: 6px 0 0; font-size: 12px">
+          绝技充能默认按全队 100% 分享计算（各角色仍分别乘以自身「绝技准备效率」）；开局反应釜默认 0 / 200 空釜起手。
+        </p>
 
         <label class="setting-check">
           <input

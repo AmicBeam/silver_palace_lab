@@ -294,7 +294,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const enemy = getDefaultEnemy()
     const config = createDefaultFormulaConfig()
 
-    // Battle starts at 0 reactor energy!
+    // Battle starts at 0 reactor energy and defaults to 100% team-wide ult energy sharing!
+    expect(config.offFieldUltShareRatio).toBe(1.0)
     const emptySim = simulateTimeline(team, [], enemy, config)
     expect(getHudStateAtTick(emptySim, 0)?.reactorEnergy).toBe(0)
 

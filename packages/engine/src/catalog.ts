@@ -199,7 +199,7 @@ export function createPresetSubstats(tier: 'starter' | 'standard' | 'endgame'): 
 
 export function createDefaultFormulaConfig(): FormulaConfig {
   return {
-    offFieldUltShareRatio: 0, // PDF §4.2 & unpacked tables do not specify off-field ult share; configurable 0.0~1.0
+    offFieldUltShareRatio: 1.0, // Full-team 100% ult energy sharing
     useEnhancedAmplitude: false,
     includeHitstopInDuration: false,
     initialReactorEnergy: 0, // Battle starts with 0/200 reactor energy (builds up via hits)

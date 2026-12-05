@@ -508,7 +508,12 @@ export function useLabStore() {
     }
     savedPlans.value = loadedPlans
     if (loadedCfg) {
-      formulaConfig.value = { ...createDefaultFormulaConfig(), ...loadedCfg }
+      formulaConfig.value = {
+        ...createDefaultFormulaConfig(),
+        ...loadedCfg,
+        offFieldUltShareRatio: 1.0,
+        initialReactorEnergy: 0,
+      }
     }
     // Pre-populate initial strategy comparison
     strategyResults.value = evaluateTeamStrategies(
