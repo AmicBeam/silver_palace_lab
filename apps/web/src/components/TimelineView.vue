@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ACTION_MAP,
   CHARACTER_MAP,
@@ -18,6 +18,9 @@ const showShortcutModal = ref(false)
 const exportModalOpen = ref(false)
 const saveTitle = ref('假想实验排轴方案')
 const DEFAULT_PX_PER_TICK = 9 // 0.1s = 9px => 1s = 90px
+const MIN_PX_PER_TICK = 3
+const MAX_PX_PER_TICK = 22
+const TRACK_FIXED_WIDTH = 260
 const pxPerTick = ref<number>(DEFAULT_PX_PER_TICK)
 const tracksScrollRef = ref<HTMLElement | null>(null)
 const tracksCanvasRef = ref<HTMLElement | null>(null)
@@ -29,12 +32,13 @@ const zoomPct = computed(() => Math.round((pxPerTick.value / DEFAULT_PX_PER_TICK
 let scrollObserver: ResizeObserver | undefined
 let thumbGrab: number | null = null
 
-// Horizontal zoom-pan bar state (left-drag = pan, right-drag = zoom, double right-click = reset default zoom)
-interface ZoomDragState {
+type ZoomDragState = {
   originClientX: number
-  originPxPerTick: number
   moved: boolean
-}
+} & (
+  | { source: 'ruler'; originPxPerTick: number }
+  | { source: 'scrollbar'; barWidth: number; viewportWidth: number; thumbRight: number; leftTick: number }
+)
 const zoomDrag = ref<ZoomDragState | null>(null)
 let lastRightClickAt = 0
 
@@ -42,7 +46,7 @@ function resetDefaultZoom() {
   pxPerTick.value = DEFAULT_PX_PER_TICK
 }
 
-function onZoomAreaPointerDown(ev: PointerEvent) {
+function onZoomAreaPointerDown(ev: PointerEvent, source: 'ruler' | 'scrollbar' = 'ruler') {
   if (ev.button !== 2) return
   ev.preventDefault()
   const now = Date.now()
@@ -51,7 +55,37 @@ function onZoomAreaPointerDown(ev: PointerEvent) {
     lastRightClickAt = 0
     return
   }
-  zoomDrag.value = { originClientX: ev.clientX, originPxPerTick: pxPerTick.value, moved: false }
+  const start = { originClientX: ev.clientX, moved: false }
+  if (source === 'ruler') {
+    zoomDrag.value = { ...start, source, originPxPerTick: pxPerTick.value }
+    return
+  }
+  const bar = scrollbarRef.value?.getBoundingClientRect()
+  const viewport = tracksScrollRef.value
+  if (!bar?.width || !viewport?.scrollWidth) return
+  zoomDrag.value = {
+    ...start,
+    source,
+    barWidth: bar.width,
+    viewportWidth: viewport.clientWidth,
+    thumbRight: (viewport.scrollLeft + viewport.clientWidth) * bar.width / viewport.scrollWidth,
+    leftTick: viewport.scrollLeft / pxPerTick.value,
+  }
+}
+
+function zoomFromScrollbar(drag: Extract<ZoomDragState, { source: 'scrollbar' }>, dx: number) {
+  const viewport = tracksScrollRef.value
+  if (!viewport || (drag.thumbRight >= drag.barWidth && dx >= 0)) return
+  const right = Math.max(0, Math.min(1, (drag.thumbRight + dx) / drag.barWidth))
+  // Keep the leftmost visible tick fixed and solve for the scale that puts the thumb at the pointer.
+  const scale = (drag.viewportWidth - right * TRACK_FIXED_WIDTH) / (right * timelineSpanTicks.value - drag.leftTick)
+  pxPerTick.value = right * timelineSpanTicks.value <= drag.leftTick
+    ? MAX_PX_PER_TICK
+    : Math.max(MIN_PX_PER_TICK, Math.min(MAX_PX_PER_TICK, scale))
+  void nextTick(() => {
+    viewport.scrollLeft = drag.leftTick * pxPerTick.value
+    syncScrollbar()
+  })
 }
 
 function syncScrollbar() {
@@ -70,7 +104,7 @@ function moveScrollbar(clientX: number) {
 }
 
 function onScrollbarPointerDown(ev: PointerEvent) {
-  if (ev.button === 2) return onZoomAreaPointerDown(ev)
+  if (ev.button === 2) return onZoomAreaPointerDown(ev, 'scrollbar')
   if (ev.button !== 0 || !scrollbarRef.value) return
   const bar = scrollbarRef.value.getBoundingClientRect()
   const thumbWidth = bar.width * thumbRatio.value
@@ -169,6 +203,7 @@ const teamElements = computed<ElementType[]>(() => {
   }
   return Array.from(set)
 })
+const sameElementResonances = computed(() => store.teamStats.value.elementResonances.filter((resonance) => resonance.isSameElementGroup))
 
 // Real Boss HP (if finite maxHp configured) OR cumulative dealt damage vs total rotation damage!
 const bossBarMetrics = computed(() => {
@@ -307,7 +342,8 @@ function onGlobalPointerMove(ev: PointerEvent) {
     const dx = ev.clientX - zd.originClientX
     if (!zd.moved && Math.abs(dx) >= 3) zd.moved = true
     if (zd.moved) {
-      pxPerTick.value = Math.max(3, Math.min(22, Number((zd.originPxPerTick + dx * 0.045).toFixed(2))))
+      if (zd.source === 'scrollbar') zoomFromScrollbar(zd, dx)
+      else pxPerTick.value = Math.max(MIN_PX_PER_TICK, Math.min(MAX_PX_PER_TICK, zd.originPxPerTick + dx * 0.045))
     }
     return
   }
@@ -602,7 +638,6 @@ function openStrategyModal() {
             </span>
           </div>
 
-          <!-- Element Resonance Gauges (Left) & Live Multipliers (Right) -->
           <div class="boss-sub-row">
             <div class="boss-res-icons">
               <div
@@ -623,10 +658,10 @@ function openStrategyModal() {
                 <span class="res-val">{{ Math.round(store.cursorHud.value.enemyResonance[el] ?? 0) }}</span>
               </div>
             </div>
-            <div class="boss-mult-badges">
+            <div v-if="sameElementResonances.length || store.cursorHud.value.phaseTransitionActive" class="boss-mult-badges">
               <span v-if="store.cursorHud.value.phaseTransitionActive" class="mult-tag mult-phase">相变 ×142.7%</span>
               <span
-                v-for="er in store.teamStats.value.elementResonances.filter((x) => x.isSameElementGroup)"
+                v-for="er in sameElementResonances"
                 :key="er.element"
                 class="mult-tag mult-same"
                 :title="`${er.element}同色 ×${er.count}：${er.effectName} 均爆发 ${er.avgResonanceBurst.toFixed(2)}×`"
@@ -634,13 +669,13 @@ function openStrategyModal() {
                 {{ er.element }}×{{ er.count }}·{{ er.effectName }}
               </span>
             </div>
-          </div>
-          <div
-            class="boss-vulnerability"
-            :class="{ active: store.cursorHud.value.enemyStunned }"
-            title="破韧累积时预览易伤倍率，进入晕眩后生效"
-          >
-            失衡期易伤 ×{{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%
+            <div
+              class="boss-vulnerability"
+              :class="{ active: store.cursorHud.value.enemyStunned }"
+              title="破韧累积时预览倍率，进入晕眩后生效"
+            >
+              晕眩易伤 ×{{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%
+            </div>
           </div>
         </div>
 
@@ -724,7 +759,7 @@ function openStrategyModal() {
 
         <!-- Unified Scrollable Multi-Track Canvas with FROZEN Left Character Status Column -->
         <div ref="tracksScrollRef" id="rotation-tracks" class="tracks-scroll" @scroll="syncScrollbar">
-          <div ref="tracksCanvasRef" class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + 260}px` }">
+          <div ref="tracksCanvasRef" class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + TRACK_FIXED_WIDTH}px` }">
             <!-- Time Ruler (Left-click moves cursor, Right-drag zooms, Double right-click resets zoom) -->
             <div class="ruler-row">
               <div class="track-label ruler-corner muted">
@@ -896,13 +931,14 @@ function openStrategyModal() {
         <div
           ref="scrollbarRef"
           class="timeline-scrollbar"
+          :class="{ resizing: zoomDrag?.source === 'scrollbar' && zoomDrag.moved }"
           role="scrollbar"
           aria-label="时间轴横向滚动条"
           aria-controls="rotation-tracks"
           aria-orientation="horizontal"
           :aria-valuenow="Math.round(scrollFraction * 100)"
           tabindex="0"
-          title="左键拖动平移 · 右键拖动缩放 · 右键双击重置"
+          title="左键拖动平移 · 右键向左拖放大、向右拖缩小 · 右键双击重置"
           @pointerdown="onScrollbarPointerDown"
           @contextmenu.prevent
           @keydown="onScrollbarKeyDown"
@@ -1251,6 +1287,7 @@ function openStrategyModal() {
   gap: 6px;
 }
 .boss-bar-center {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1330,14 +1367,24 @@ function openStrategyModal() {
   color: var(--text-primary);
 }
 .boss-sub-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+  grid-template-areas: 'resonance multipliers vulnerability';
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   margin-top: 2px;
-  flex-wrap: wrap;
+}
+@container (max-width: 460px) {
+  .boss-sub-row {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: 'resonance vulnerability' 'multipliers multipliers';
+  }
+  .boss-sub-row:not(:has(.boss-mult-badges)) {
+    grid-template-areas: 'resonance vulnerability';
+  }
 }
 .boss-res-icons {
+  grid-area: resonance;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1377,7 +1424,10 @@ function openStrategyModal() {
   color: var(--text-secondary);
 }
 .boss-mult-badges {
+  grid-area: multipliers;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 5px;
 }
 .mult-tag {
@@ -1387,7 +1437,9 @@ function openStrategyModal() {
   border-radius: 6px;
 }
 .boss-vulnerability {
-  align-self: flex-end;
+  grid-area: vulnerability;
+  justify-self: end;
+  white-space: nowrap;
   color: #555b64;
   background: #f7f8fa;
   border-radius: 6px;
@@ -1479,6 +1531,10 @@ function openStrategyModal() {
 }
 .scrollbar-thumb:active {
   cursor: grabbing;
+}
+.timeline-scrollbar.resizing,
+.timeline-scrollbar.resizing .scrollbar-thumb {
+  cursor: ew-resize;
 }
 .tracks-scroll {
   overflow-x: auto;
