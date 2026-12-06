@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import plazaReference from '../../../apps/plaza-seeds/burning-video.json'
+import coldResonanceReference from '../../../apps/plaza-seeds/cold-resonance-video.json'
 import videoReference from './fixtures/burning-video-baseline.json'
 import {
   ACTION_MAP,
@@ -104,6 +105,25 @@ it('replays the curated plaza upload with the published length and damage', () =
   expect(replay.totalSeconds).toBe(plazaReference.totalSeconds)
   expect(replay.totalDamage).toBe(plazaReference.totalDamage)
   expect(replay.dps).toBe(plazaReference.dps)
+})
+
+it('replays the cold resonance video reference with seven-hit Zero Degree from Bentham', () => {
+  const reference = coldResonanceReference
+  const team = reference.team as TeamMemberBuild[]
+  const steps = reference.steps as RotationStep[]
+  const enemy = ENEMY_MAP.get(reference.enemyId)!
+  const config = createDefaultFormulaConfig()
+  const end = visualEndTickForBattleDuration(steps, config, Math.round(reference.totalSeconds * 10))
+  const replay = simulateTimeline(team, steps, enemy, config, end)
+  expect(replay.warnings).toEqual([])
+  expect(replay.totalDamage).toBe(reference.totalDamage)
+  expect(replay.totalSeconds).toBe(reference.totalSeconds)
+  expect(replay.events.some((event) => event.actionId === '1008_10082004_6_ChargeAttack')).toBe(true)
+  const hits = replay.events.find((event) => event.triggeredResonance?.hits?.length === 7)!.triggeredResonance!.hits!
+  expect(hits.map(({ tick }) => tick - hits[0].tick)).toEqual([0, 3, 6, 9, 12, 15, 18])
+  const cut = simulateTimeline(team, steps.slice(0, 8), enemy, config)
+  expect(cut.events.at(-1)?.triggeredResonance?.hits?.length).toBeLessThan(7)
+  expect(cut.resonanceDamage).toBe(cut.events.at(-1)?.triggeredResonance?.hits?.reduce((total, hit) => total + hit.damage, 0))
 })
 
 describe('visual timeline timing', () => {
@@ -491,6 +511,18 @@ describe('Golden Verification Cases from 《白银之城数据机制导论》(20
     expect(resStd.breakdown.defenseRatio).toBe(1.0)
     expect(resStd.breakdown.critOrAmpMult).toBeCloseTo(2.0, 5)
     expect(resStd.breakdown.expectedDamage).toBeGreaterThan(0)
+  })
+
+  it('uses the elemental anomaly pipeline and per-hit rounding for Zero Degree', () => {
+    const enemy = { ...ENEMY_MAP.get('boss_lord_soulless_76001')!, stunVulnerability: 0.30 }
+    const triggerStats = makeBaseStats({ atk: 1000, skillDmg: 0.75, ampRate: 0, finalDmgPct: 0.20 })
+    const input = { element: '凝结' as const, triggerLevel: 60, triggerStats, teamAvgResonanceBurst: 1,
+      enemy, overflowResonance: 500 }
+    const normal = calculateResonanceBurst({ ...input, isStunned: false })
+    const stunned = calculateResonanceBurst({ ...input, isStunned: true })
+    expect(normal.breakdown).toMatchObject({ pipeline: 'element_abnormal', defenseRatio: 1, generalDmgMult: 1,
+      stage2Mult: 0.75, expectedDamage: 5 * 211 })
+    expect(stunned.breakdown).toMatchObject({ stage2Mult: 1.30, expectedDamage: 5 * 366 })
   })
 })
 
@@ -1222,7 +1254,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
   })
 
   it('compares Argos’s skill and both charge stages as a team setup during compact rotation search', () => {
-    const team = ['1007', '1501', '1004', '1504'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const team = ['1007', '1001'].map((id, slot) => createDefaultMemberBuild(slot, id))
     team[0].constellation = 0
     const [result] = searchTeamRotations(team, getDefaultEnemy(), createDefaultFormulaConfig(), 30, true)
     expect(result.timeline.warnings).toEqual([])

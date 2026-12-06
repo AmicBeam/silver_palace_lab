@@ -9,6 +9,7 @@ import {
 } from '@sp-lab/engine'
 import type { ElementType, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
 import burningVideoSeed from '../../../plaza-seeds/burning-video.json'
+import coldResonanceVideoSeed from '../../../plaza-seeds/cold-resonance-video.json'
 
 export interface PlazaRotationItem {
   id: string
@@ -40,6 +41,7 @@ export interface PlazaRotationItem {
   isCuratedSeed?: boolean
   isOwner?: boolean
   sourcePlanId?: string
+  notes?: string
   videoTiming?: {
     stunCycles: Array<{ startSec: number; lastObservedSec: number; recoveryComplete: boolean; vulnerability: string }>
     reactor?: { firstPipSec: number; firstCycleChains: Array<{ timeSec: number; character: string }> }
@@ -102,13 +104,13 @@ function ownerHeaders(create = false): Record<string, string> {
     return {}
   }
 }
-const burningVideo: PlazaRotationItem = {
-  ...burningVideoSeed,
-  steps: burningVideoSeed.steps.map((step) => ({ ...step,
+const videoReferences: PlazaRotationItem[] = [burningVideoSeed, coldResonanceVideoSeed].map((seed) => ({
+  ...seed,
+  steps: seed.steps.map((step) => ({ ...step,
     timeBasis: step.timeBasis === 'visual' || step.timeBasis === 'display' ? step.timeBasis : undefined,
   })),
-  elements: burningVideoSeed.elements as ElementType[],
-  team: burningVideoSeed.team.map((member) => ({
+  elements: seed.elements as ElementType[],
+  team: seed.team.map((member) => ({
     ...member,
     suitPieceCount: member.suitPieceCount === 4 ? 4 : member.suitPieceCount === 2 ? 2 : 0,
     revelationStudyLevels: [
@@ -117,7 +119,7 @@ const burningVideo: PlazaRotationItem = {
       member.revelationStudyLevels[2] ?? 0,
     ],
   })),
-}
+}))
 
 function buildCuratedSeeds(): PlazaRotationItem[] {
   const enemy = getDefaultEnemy()
@@ -234,7 +236,7 @@ function buildCuratedSeeds(): PlazaRotationItem[] {
       isCuratedSeed: true,
     })
   }
-  return [burningVideo, ...out]
+  return [...videoReferences, ...out]
 }
 
 function loadLocalItems(): PlazaRotationItem[] {
@@ -243,15 +245,19 @@ function loadLocalItems(): PlazaRotationItem[] {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const index = parsed.findIndex((item) => item.id === burningVideo.id)
-        if (index >= 0) {
+        let added = false
+        for (const reference of videoReferences) {
+          const index = parsed.findIndex((item) => item.id === reference.id)
+          if (index < 0) {
+            parsed.unshift(reference)
+            added = true
+            continue
+          }
           const { likeCount, importCount } = parsed[index]
-          parsed[index] = { ...burningVideo, likeCount, importCount }
-          return parsed
+          parsed[index] = { ...reference, likeCount, importCount }
         }
-        const withReference = [burningVideo, ...parsed]
-        saveLocalItems(withReference)
-        return withReference
+        if (added) saveLocalItems(parsed)
+        return parsed
       }
     }
   } catch {

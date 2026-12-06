@@ -10,6 +10,7 @@ import {
   REACTOR_PIP_COST,
   TEAM_STAMINA_MAX,
   TEAM_STAMINA_REGEN_PER_SEC,
+  ZERO_DEGREE_HIT_COUNT,
   getRevelationAffix,
 } from './catalog'
 import { calculateHitDamage, calculateResonanceBurst } from './damage'
@@ -567,6 +568,12 @@ export function simulateTimeline(
   const buffs: RuntimeBuff[] = []
   const buffSpans: TimelineBuffSpan[] = []
   const pendingCheckpoints = new Set<number>()
+  const gunaSlot = team.find(({ characterId }) => characterId === '1016')?.slot
+  let illumination = 0
+  const researchNotes = team.filter(({ revelationId }) => revelationId === '72805295')
+    .map(({ slot }) => ({ slot, expiries: [] as number[] }))
+  const pomegranateKiss = new Set<number>()
+  const zeroDegreeProcs: Array<{ eventIndex: number; triggerTick: number; hitCount: number; normalDamage: number; stunnedDamage: number }> = []
   let pendingBuffs: RuntimeBuff[] = []
   const registerBuff = (buff: RuntimeBuff, tick: number) => {
     if (buff.startTick > tick) {
@@ -638,7 +645,22 @@ export function simulateTimeline(
       add('lorin_basic_dmg', '以退为进', 50, { basicDmg: 0.40 }, '普攻伤害+40% · 5秒')
     }
     if (char.id === '1003' && action.skillId === '10032011') {
-      add('firtho_needle_team_atk', '第二心脏 · 满蓄', 400, { atkPct: 0.12 }, '全队攻击力+12% · 40秒', 'team')
+      const ampRate = build.constellation >= 2 ? 0.16 : 0
+      add('firtho_needle_team_atk', '第二心脏 · 满蓄', 400, { atkPct: 0.12, ampRate },
+        `全队攻击力+12%${ampRate ? ' · 振幅系数+16%' : ''} · 40秒`, 'team')
+    }
+    if (char.id === '1016' && (action.skillType === 'ChainSkill' || action.skillType === 'SelfSkill')) {
+      illumination = Math.min(2, illumination + 1)
+    }
+    if (char.id === '1008') {
+      const assets = action.skillType === 'ChainSkill' && build.constellation >= 1 ? 4
+        : action.skillId === '10083001' && build.constellation >= 3 ? 6
+        : action.skillId === '10084002' && build.constellation >= 3 ? 1
+        : hit && action.skillId === '10081041' && build.constellation >= 1 ? 1 : 0
+      if (assets) {
+        weapon.apply({ ...action, weaponResources: [{ track: 'primary', delta: assets, tick: endTick - startTick }] },
+          slot, startTick, endTick - startTick)
+      }
     }
     if (char.id === '1006' && action.skillId === '10061051' && build.constellation >= 3) {
       add('lorin_a5_stun', '劳伦·普攻五段', 50, { stunDmgBonus: 0.05 }, '晕眩效率伤害加深+5% · 5秒')
@@ -847,6 +869,11 @@ export function simulateTimeline(
       pendingCheckpoints.add(endTick)
       continue
     }
+    if (activeSlot !== step.slot) {
+      for (const buff of [...buffs, ...buffSpans]) {
+        if (buff.id === 'guna_illumination' && buff.targetSlot === activeSlot && buff.endTick > startTick) buff.endTick = startTick
+      }
+    }
     activeSlot = step.slot
     weapon.setActiveSlot(step.slot)
     const pendingQuenchEnd = ashleyQuenchEndTicks[step.slot]
@@ -923,6 +950,43 @@ export function simulateTimeline(
     if (!stepWarnings.length && !successfulParry) {
       const { reactorRefund } = triggerBuiltinBuffs(buffs, (buff) => registerBuff(buff, startTick), startTick, endTick, step.slot, build, action, teamElementSet, computed)
       motiveBuffs.onCast(step.slot, action, startTick)
+      if (action.skillType === 'ChainSkill' && gunaSlot !== undefined && step.slot !== gunaSlot && illumination > 0) {
+        illumination--
+        registerBuff({ id: 'guna_illumination', name: '光照', sourceSlot: gunaSlot, sourceName: '古科', targetSlot: step.slot,
+          startTick, endTick: startTick + 160, effects: { ampRate: 0.10 }, summary: '振幅系数+10% · 16秒 · 离场移除' }, startTick)
+      }
+      if (ch.id === '1008') {
+        const previous = buffs.find((buff) => buff.id === 'bentham_standard_schedule' && buff.sourceSlot === step.slot &&
+          startTick >= buff.startTick && startTick < buff.endTick)
+        const ampMult = action.skillType === 'ChainSkill' ? 0.4 : action.skillType === 'SelfSkill' && previous
+          ? Math.min(0.8, (previous.effects.ampMult ?? 0.4) + 0.1) : 0
+        if (ampMult) registerBuff({
+          id: 'bentham_standard_schedule', name: '标准日程', sourceSlot: step.slot, sourceName: ch.name, targetSlot: step.slot,
+          startTick, endTick: startTick + 60, effects: { ampMult }, summary: `振幅倍率+${Math.round(ampMult * 100)}% · 6秒`,
+        }, startTick)
+      }
+      const equipsDancer = build.revelationId === '72805235'
+      if (equipsDancer && ['BasicAttack', 'ChargeAttack', 'SelfSkill'].includes(action.skillType)) {
+        const prior = buffs.find((buff) => buff.id === 'silk_dance' && buff.sourceSlot === step.slot && buff.endTick > startTick)
+        const stacksBefore = Math.round((prior?.effects.elemDmg?.凝结 ?? 0) / 0.015)
+        const stacks = Math.min(10, stacksBefore + 1)
+        if (stacksBefore === 9) pomegranateKiss.add(step.slot)
+        registerBuff({ id: 'silk_dance', name: '纱舞', sourceSlot: step.slot, sourceName: '杀死汝爱', targetSlot: step.slot,
+          startTick, endTick: startTick + 160, effects: { elemDmg: { 凝结: stacks * 0.015 } },
+          summary: `凝结伤害+${Number((stacks * 1.5).toFixed(1))}% · ${stacks}层 · 16秒` }, startTick)
+      }
+      for (const notes of researchNotes) {
+        notes.expiries = notes.expiries.filter((expiry) => expiry > startTick)
+        if (notes.slot === step.slot && ['SelfSkill', 'ChainSkill', 'Ultimate'].includes(action.skillType)) {
+          notes.expiries.push(startTick + 400)
+          if (notes.expiries.length > 3) notes.expiries.shift()
+        }
+        if (action.skillType === 'ChainSkill' && notes.expiries.shift() !== undefined) {
+          registerBuff({ id: `research_notes_${step.slot}`, name: '实验记录', sourceSlot: notes.slot,
+            sourceName: '苏生的怪物', targetSlot: step.slot, startTick, endTick: startTick + 160,
+            effects: { ampMult: 0.415 }, summary: '振幅倍率+41.5% · 16秒' }, startTick)
+        }
+      }
       if (reactorRefund > 0) {
         reactorEnergy = clamp(reactorEnergy + reactorRefund, 0, REACTOR_MAX)
       }
@@ -933,6 +997,7 @@ export function simulateTimeline(
 
     // Compute live runtime stats
     const { stats: liveStats, activeInfos, catalystMods, targetDamageTakenPct } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
+    if (computed.activeSuitId === '2' && !computed.suitThresholdMet && liveStats.ampRate > 0.5) liveStats.ampMult += 0.42
     if (isAshleyFinisher) {
       ashleyQuenchEndTicks[step.slot] = undefined
       for (const buff of [...buffs, ...buffSpans]) {
@@ -948,13 +1013,16 @@ export function simulateTimeline(
     const resonanceMultiplier = canBuildResonance
       ? getResonanceEfficiencyMultiplier((liveStats.resonanceEfficiency ?? 0) + catalystMods.resonanceRateBonus)
       : 1
-    let resonanceGain = 0
+    const resonanceHits: Array<{ gain: number; tick: number }> = []
     let weightedDefenseLoss = 0
     let hitWeight = 0
     if (canBuildPursuit) {
       for (const [index, [pursuit, resonance, weight]] of (action.buildupHits ?? [[0, action.resonanceGain, 1]]).entries()) {
         if (canBuildResonance && resonance > 0) {
-          resonanceGain += getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? enemyPursuit : 1)
+          const offset = action.buildupHitTicks?.[index] ?? 0
+          const tick = visualSpan ? calculationTick(step.startTick + offset) : startTick + offset
+          resonanceHits.push({ gain: getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? enemyPursuit : 1),
+            tick: Math.min(endTick, tick) })
         }
         enemyPursuit = addPursuit(enemyPursuit, liveStats.breakBoost, pursuit)
         if (isStunned) {
@@ -986,6 +1054,9 @@ export function simulateTimeline(
     })
 
     const hitDamage = action.hitCount > 0 ? breakdown.expectedDamage : 0
+    if (!stepWarnings.length && hitDamage > 0 && action.skillType === 'Ultimate' && action.element === '凝结' && pomegranateKiss.delete(step.slot)) {
+      if (!catalystMods.blockStunAndResonance) resonanceHits.push({ gain: 100, tick: startTick })
+    }
     if (action.hitCount === 0) {
       breakdown.expectedDamage = 0
       breakdown.critDamage = 0
@@ -1039,15 +1110,15 @@ export function simulateTimeline(
 
     // Enemy Element Resonance build-up & Level-5 burst trigger
     let triggeredResonance: TimelineEventResult['triggeredResonance']
-    if (resonanceGain > 0) {
-      enemyResonance[action.element] += resonanceGain
+    for (const { gain, tick: triggerTick } of resonanceHits) {
+      enemyResonance[action.element] += gain
       if (enemyResonance[action.element] >= enemy.resonanceThreshold) {
         const overflow = enemyResonance[action.element] - enemy.resonanceThreshold
         enemyResonance[action.element] = 0
         if (catalystMods.reactorGainOnResonance > 0) {
           reactorEnergy = clamp(reactorEnergy + catalystMods.reactorGainOnResonance, 0, REACTOR_MAX)
         }
-        const resBurst = calculateResonanceBurst({
+        const burstInput = {
           element: action.element,
           triggerLevel: build.level,
           triggerStats: liveStats,
@@ -1057,17 +1128,32 @@ export function simulateTimeline(
           overflowResonance: overflow,
           targetDamageTakenPct,
           useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
-        })
-        const rDmg = resBurst.breakdown.expectedDamage
+        }
+        const zeroDegree = action.element === '凝结'
+        const resBurst = calculateResonanceBurst(zeroDegree ? { ...burstInput, isStunned: false, zeroDegreeHitCount: 1 } : burstInput)
+        const rDmg = zeroDegree ? 0 : resBurst.breakdown.expectedDamage
+        if (zeroDegree) {
+          zeroDegreeProcs.push({
+            eventIndex: events.length, triggerTick, hitCount: ZERO_DEGREE_HIT_COUNT + (ch.id === '1008' ? 2 : 0),
+            normalDamage: resBurst.breakdown.expectedDamage,
+            stunnedDamage: calculateResonanceBurst({ ...burstInput, isStunned: true, zeroDegreeHitCount: 1 }).breakdown.expectedDamage,
+          })
+          if (ch.id === '1008' && build.constellation >= 5) {
+            registerBuff({ id: 'bentham_zero_degree_team', name: '看不见的手', sourceSlot: step.slot, sourceName: ch.name,
+              targetSlot: 'team', startTick: triggerTick, endTick: triggerTick + 400, effects: { elemDmg: { 凝结: 0.15 } },
+              summary: '全队凝结伤害+15% · 40秒' }, startTick)
+          }
+        }
         resonanceDamage += rDmg
         resonanceCount += 1
         slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + rDmg
         if (isStunned) stunWindowDamage += rDmg
-        triggeredResonance = {
+        triggeredResonance ??= {
           element: action.element,
           effectName: resBurst.effectName,
-          damage: rDmg,
+          damage: 0,
         }
+        triggeredResonance.damage += rDmg
       }
     }
 
@@ -1130,6 +1216,24 @@ export function simulateTimeline(
     recordSnapshot(lastEndTick)
   }
 
+  for (const { eventIndex, triggerTick, hitCount, normalDamage, stunnedDamage } of zeroDegreeProcs) {
+    const event = events[eventIndex]
+    const resonance = event.triggeredResonance!
+    resonance.hits ??= []
+    for (let hit = 0; hit < hitCount; hit++) {
+      const tick = triggerTick + 5 + 3 * hit
+      if (tick > lastEndTick) break
+      const isStunned = getHudStateAtTick({ snapshots }, tick)?.enemyStunned ?? false
+      const damage = isStunned ? stunnedDamage : normalDamage
+      resonance.hits.push({ tick, damage, isStunned })
+      resonance.damage += damage
+      event.damage += damage
+      slotDamage[event.slot] += damage
+      resonanceDamage += damage
+      if (isStunned) stunWindowDamage += damage
+    }
+  }
+
   const totalDamage = directDamage + resonanceDamage
   const totalSeconds = Math.max(0.1, Number((lastEndTick / 10).toFixed(1)))
   const dps = lastEndTick > 0 ? Math.round(totalDamage / totalSeconds) : 0
@@ -1165,7 +1269,7 @@ export function simulateTimeline(
 }
 
 /** Read the latest action state and advance the stun timer to the cursor, including gaps. */
-export function getHudStateAtTick(result: TimelineResult, tick: number, visualTick?: number): CursorHudState | null {
+export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tick: number, visualTick?: number): CursorHudState | null {
   if (!result.snapshots.length) return null
   let best = result.snapshots[0]
   for (const snap of result.snapshots) {

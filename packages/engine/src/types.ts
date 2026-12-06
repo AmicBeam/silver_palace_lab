@@ -215,6 +215,7 @@ export interface ActionDef {
   stunHits?: number[]
   /** DT_DamageInfo per-hit pursuit coefficient, base resonance and damage weight. */
   buildupHits?: Array<[pursuit: number, resonance: number, weight: number]>
+  buildupHitTicks?: number[]
   requiresStunned: boolean
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
@@ -403,6 +404,7 @@ export interface TimelineEventResult {
     element: ElementType
     effectName: string
     damage: number
+    hits?: Array<{ tick: number; damage: number; isStunned: boolean }>
   }
   warnings: string[]
   weaponResourceBlocked?: boolean

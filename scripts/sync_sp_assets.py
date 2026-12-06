@@ -529,6 +529,7 @@ def parse_revelation(rid: str, raw: dict[str, Any]) -> dict[str, Any]:
     raw_passive_key = {
         "ATK_BasicAttackDamage_Add_Rate": "basicDmg",
         "ATK_GravityDamage_Add_Rate": "elemDmg_重力",
+        "ATK_IceDamage_Add_Rate": "elemDmg_凝结",
         "ATK_Pursue_BreakDEF": "breakBoost",
     }.get(raw.get("AffixAttributeType"))
     if raw_passive_key:
@@ -1049,6 +1050,41 @@ def apply_character_resource_actions(actions: list[dict[str, Any]], damage_rows:
     for skill, tick, gain in (("10081001", 4, 2), ("10081011", 3, 1.5), ("10081021", 5, 3.2),
                               ("10081031", 7, 6), ("10081041", 11, 10)):
         gains(f"1008_{skill}_BasicAttack", "secondary", [(tick, gain)])
+
+    # The three enforcers attack every 0.2s after their 2.6s / 3.7s delays.
+    # The five-second summon lifetime yields 11 + 11 + 6 shots on full overlap.
+    by_id["1008_10083001_Ultimate"].update(
+        action_hit_stats(damage_rows, hitstop, ["1008300101"] * 28, hitstop_ids=[])
+    )
+
+    # Normal 10082004 enters the rule field and holds its left-click branch. The
+    # enhanced loop adds three projectile rows and consumes one asset per cycle.
+    base_kicks = ["1008200121", "1008200122", "1008200123"]
+    enhanced_kicks = ["1008200121", "1008200124", "1008200122", "1008200125", "1008200123", "1008200126"]
+    for assets in range(7):
+        loops = max(1, assets)
+        source_ids = enhanced_kicks * loops if assets else base_kicks
+        offsets = [5 + 5 * i + offset for i in range(loops) for offset in
+                   ((1, 1, 3, 3, 4, 4) if assets else (1, 3, 4))]
+        if assets == 6:
+            source_ids += ["1008200141", "1008200142"]
+            offsets += [37, 37]
+        changes = [dict(track="primary", min=assets, max=assets)]
+        for i in range(assets):
+            changes.append(dict(track="primary", delta=-1, tick=5 + 5 * i))
+        for i in range(loops):
+            for offset in (1, 3, 4):
+                changes.append(dict(track="secondary", delta=0.3 if not assets else 0.6, tick=5 + 5 * i + offset))
+        actions.append(dict(
+            by_id["1008_10082001_ChargeAttack"],
+            id=f"1008_10082004_{assets}_ChargeAttack", skillId="10082004",
+            name="蓄力连踢" if not assets else f"蓄力连踢 · {assets}资产",
+            shortName="蓄力连踢", inputKey="长按 LMB", isComboStarter=True, requiredPrevSkillIds=[],
+            durationTicks=5 + loops * 5 + (19 if assets == 6 else 7), chargeTicks=5 + loops * 5,
+            durationSource="unpacked_estimate",
+            cooldownTicks=0, weaponResources=changes, buildupHitTicks=offsets,
+            **action_hit_stats(damage_rows, hitstop, source_ids, hitstop_ids=[]),
+        ))
 
     # Lisa's E/Q command IDs are paired to the damage prefix used by the corresponding runtime.
     by_id["1009_10093011_SelfSkill"]["skillId"] = "10094001"

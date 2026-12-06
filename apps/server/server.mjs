@@ -141,10 +141,15 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
 }
 
 const burningVideo = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/burning-video.json', import.meta.url), 'utf8'))
-insertPlazaRotation(burningVideo, burningVideo.id, burningVideo.publishedAt, true)
+const coldResonanceVideo = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/cold-resonance-video.json', import.meta.url), 'utf8'))
+const videoReferences = new Map([burningVideo, coldResonanceVideo].map((item) => [item.id, item]))
+for (const reference of videoReferences.values()) {
+  insertPlazaRotation(reference, reference.id, reference.publishedAt, true)
+}
 
 function rowToDto(row, ownerHash = null) {
   const isOwner = Boolean(ownerHash && row.owner_hash === ownerHash && row.source_plan_id)
+  const reference = videoReferences.get(row.id)
   return {
     id: row.id,
     title: row.title,
@@ -175,7 +180,8 @@ function rowToDto(row, ownerHash = null) {
     isCuratedSeed: row.id.startsWith('seed_'),
     isOwner,
     ...(isOwner ? { sourcePlanId: row.source_plan_id } : {}),
-    ...(row.id === burningVideo.id ? { videoTiming: burningVideo.videoTiming } : {}),
+    ...(reference?.videoTiming ? { videoTiming: reference.videoTiming } : {}),
+    ...(reference?.notes ? { notes: reference.notes } : {}),
   }
 }
 
@@ -240,7 +246,11 @@ const server = http.createServer(async (req, res) => {
       const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
         .filter((row) => !reference || row.id !== burningVideo.sourcePublicationId || row.owner_hash === ownerHash ||
           row.enemy_id !== reference.enemy_id || row.team_json !== reference.team_json || row.steps_json !== reference.steps_json)
-      if (reference && !rows.some((row) => row.id === reference.id)) rows.push(reference)
+      for (const id of videoReferences.keys()) {
+        if (rows.some((row) => row.id === id)) continue
+        const seeded = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)
+        if (seeded) rows.push(seeded)
+      }
       if (ownerHash) {
         const listedIds = new Set(rows.map((row) => row.id))
         const owned = db.prepare('SELECT * FROM plaza_rotations WHERE owner_hash = ?').all(ownerHash)

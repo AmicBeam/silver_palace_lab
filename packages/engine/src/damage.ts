@@ -1,4 +1,4 @@
-import { RESONANCE_SPECS } from './catalog'
+import { RESONANCE_SPECS, ZERO_DEGREE_HIT_COUNT, ZERO_DEGREE_HIT_SCALE } from './catalog'
 import { clamp, computeDefenseRatio, finalizeDamage, rateMultiplier, trunc4 } from './fixed'
 import type {
   DamageBreakdown,
@@ -18,7 +18,7 @@ export interface HitDamageInput {
   scaleFlatAdd?: number
   flatSkillDamage?: number
   element: ElementType | '无属性'
-  skillType: SkillType
+  skillType: SkillType | 'AbnAttack'
   isAssistantAttack?: boolean
   stats: StatMap
   enemy: EnemyDef
@@ -42,7 +42,7 @@ export interface HitDamageInput {
   unStunnedDmgReducePct?: number
 }
 
-function getSkillTypeDmgBonus(stats: StatMap, skillType: SkillType, isAssistant: boolean): number {
+function getSkillTypeDmgBonus(stats: StatMap, skillType: HitDamageInput['skillType'], isAssistant: boolean): number {
   if (isAssistant || skillType === 'AssistantAttack') return stats.assistantDmg
   switch (skillType) {
     case 'BasicAttack':
@@ -279,6 +279,7 @@ export function calculateResonanceBurst(params: {
   overflowResonance: number
   targetDamageTakenPct?: number
   useEnhancedAmplitude?: boolean
+  zeroDegreeHitCount?: number
 }): { effectName: string; breakdown: DamageBreakdown } {
   const spec = RESONANCE_SPECS[params.element]
   const overflowBonus =
@@ -286,19 +287,28 @@ export function calculateResonanceBurst(params: {
       ? Math.floor(params.overflowResonance / 200) * 0.01
       : 0
 
-  const effectiveScale = spec.totalScale * params.teamAvgResonanceBurst * (1 + overflowBonus)
+  const zeroDegree = params.element === '凝结'
+  const hits = zeroDegree ? params.zeroDegreeHitCount ?? ZERO_DEGREE_HIT_COUNT : 1
+  const effectiveScale = (zeroDegree ? ZERO_DEGREE_HIT_SCALE : spec.totalScale) *
+    params.teamAvgResonanceBurst * (1 + overflowBonus)
   const breakdown = calculateHitDamage({
     pipeline: spec.isDot ? 'abnormal_dot' : 'element_abnormal',
     attackerLevel: params.triggerLevel,
     sourceStat: params.triggerStats.atk,
     baseScale: effectiveScale,
     element: params.element,
-    skillType: 'SelfSkill',
+    skillType: 'AbnAttack',
     stats: params.triggerStats,
     enemy: params.enemy,
     isStunned: params.isStunned,
     targetDamageTakenPct: params.targetDamageTakenPct,
     useEnhancedAmplitude: params.useEnhancedAmplitude,
   })
+  if (zeroDegree) {
+    breakdown.effectiveScale *= hits
+    breakdown.expectedDamage *= hits
+    breakdown.nonCritDamage *= hits
+    breakdown.critDamage *= hits
+  }
   return { effectName: spec.name, breakdown }
 }

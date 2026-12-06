@@ -7984,6 +7984,1965 @@
     ]
   },
   {
+    "id": "1008_10082004_0_ChargeAttack",
+    "skillId": "10082004",
+    "characterId": "1008",
+    "name": "蓄力连踢",
+    "shortName": "蓄力连踢",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      0.1872,
+      0.2022,
+      0.2184,
+      0.2358,
+      0.2547,
+      0.2751,
+      0.297,
+      0.321,
+      0.3465,
+      0.3744,
+      0.4041,
+      0.4365,
+      0.4716,
+      0.5091,
+      0.5499,
+      0.594,
+      0.6414,
+      0.6927,
+      0.7482,
+      0.8082
+    ],
+    "durationTicks": 17,
+    "baseValidHitTimeSec": 1.75,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 7.0,
+    "ultGain": 3.5,
+    "resonanceGain": 117,
+    "stunGain": 84,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008200121",
+      "1008200122",
+      "1008200123"
+    ],
+    "stunHits": [
+      28,
+      28,
+      28
+    ],
+    "buildupHits": [
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ]
+    ],
+    "chargeTicks": 10,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 0,
+        "max": 0
+      },
+      {
+        "track": "secondary",
+        "delta": 0.3,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 0.3,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 0.3,
+        "tick": 9
+      }
+    ],
+    "buildupHitTicks": [
+      6,
+      8,
+      9
+    ]
+  },
+  {
+    "id": "1008_10082004_1_ChargeAttack",
+    "skillId": "10082004",
+    "characterId": "1008",
+    "name": "蓄力连踢 · 1资产",
+    "shortName": "蓄力连踢",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 6,
+    "scalesLv1To20": [
+      0.3744,
+      0.4044,
+      0.4368,
+      0.4716,
+      0.5094,
+      0.5502,
+      0.594,
+      0.642,
+      0.693,
+      0.7488,
+      0.8082,
+      0.873,
+      0.9432,
+      1.0182,
+      1.0998,
+      1.188,
+      1.2828,
+      1.3854,
+      1.4964,
+      1.6164
+    ],
+    "durationTicks": 17,
+    "baseValidHitTimeSec": 3.5,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 14.0,
+    "ultGain": 7.0,
+    "resonanceGain": 234,
+    "stunGain": 168,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126"
+    ],
+    "stunHits": [
+      28,
+      28,
+      28,
+      28,
+      28,
+      28
+    ],
+    "buildupHits": [
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ]
+    ],
+    "chargeTicks": 10,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 5
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 9
+      }
+    ],
+    "buildupHitTicks": [
+      6,
+      6,
+      8,
+      8,
+      9,
+      9
+    ]
+  },
+  {
+    "id": "1008_10082004_2_ChargeAttack",
+    "skillId": "10082004",
+    "characterId": "1008",
+    "name": "蓄力连踢 · 2资产",
+    "shortName": "蓄力连踢",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 12,
+    "scalesLv1To20": [
+      0.7488,
+      0.8088,
+      0.8736,
+      0.9432,
+      1.0188,
+      1.1004,
+      1.188,
+      1.284,
+      1.386,
+      1.4976,
+      1.6164,
+      1.746,
+      1.8864,
+      2.0364,
+      2.1996,
+      2.376,
+      2.5656,
+      2.7708,
+      2.9928,
+      3.2328
+    ],
+    "durationTicks": 22,
+    "baseValidHitTimeSec": 7.0,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 28.001,
+    "ultGain": 14.0,
+    "resonanceGain": 468,
+    "stunGain": 336,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126"
+    ],
+    "stunHits": [
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28
+    ],
+    "buildupHits": [
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ]
+    ],
+    "chargeTicks": 15,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 2,
+        "max": 2
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 5
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 10
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 9
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 11
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 13
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 14
+      }
+    ],
+    "buildupHitTicks": [
+      6,
+      6,
+      8,
+      8,
+      9,
+      9,
+      11,
+      11,
+      13,
+      13,
+      14,
+      14
+    ]
+  },
+  {
+    "id": "1008_10082004_3_ChargeAttack",
+    "skillId": "10082004",
+    "characterId": "1008",
+    "name": "蓄力连踢 · 3资产",
+    "shortName": "蓄力连踢",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 18,
+    "scalesLv1To20": [
+      1.1232,
+      1.2132,
+      1.3104,
+      1.4148,
+      1.5282,
+      1.6506,
+      1.782,
+      1.926,
+      2.079,
+      2.2464,
+      2.4246,
+      2.619,
+      2.8296,
+      3.0546,
+      3.2994,
+      3.564,
+      3.8484,
+      4.1562,
+      4.4892,
+      4.8492
+    ],
+    "durationTicks": 27,
+    "baseValidHitTimeSec": 10.499,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 42.001,
+    "ultGain": 21.001,
+    "resonanceGain": 702,
+    "stunGain": 504,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126"
+    ],
+    "stunHits": [
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28
+    ],
+    "buildupHits": [
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ]
+    ],
+    "chargeTicks": 20,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 3,
+        "max": 3
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 5
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 10
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 15
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 9
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 11
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 13
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 14
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 16
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 18
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 19
+      }
+    ],
+    "buildupHitTicks": [
+      6,
+      6,
+      8,
+      8,
+      9,
+      9,
+      11,
+      11,
+      13,
+      13,
+      14,
+      14,
+      16,
+      16,
+      18,
+      18,
+      19,
+      19
+    ]
+  },
+  {
+    "id": "1008_10082004_4_ChargeAttack",
+    "skillId": "10082004",
+    "characterId": "1008",
+    "name": "蓄力连踢 · 4资产",
+    "shortName": "蓄力连踢",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 24,
+    "scalesLv1To20": [
+      1.4976,
+      1.6176,
+      1.7472,
+      1.8864,
+      2.0376,
+      2.2008,
+      2.376,
+      2.568,
+      2.772,
+      2.9952,
+      3.2328,
+      3.492,
+      3.7728,
+      4.0728,
+      4.3992,
+      4.752,
+      5.1312,
+      5.5416,
+      5.9856,
+      6.4656
+    ],
+    "durationTicks": 32,
+    "baseValidHitTimeSec": 13.999,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 56.002,
+    "ultGain": 28.001,
+    "resonanceGain": 936,
+    "stunGain": 672,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126"
+    ],
+    "stunHits": [
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28
+    ],
+    "buildupHits": [
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ]
+    ],
+    "chargeTicks": 25,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 4,
+        "max": 4
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 5
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 10
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 15
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 20
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 9
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 11
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 13
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 14
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 16
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 18
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 19
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 21
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 23
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 24
+      }
+    ],
+    "buildupHitTicks": [
+      6,
+      6,
+      8,
+      8,
+      9,
+      9,
+      11,
+      11,
+      13,
+      13,
+      14,
+      14,
+      16,
+      16,
+      18,
+      18,
+      19,
+      19,
+      21,
+      21,
+      23,
+      23,
+      24,
+      24
+    ]
+  },
+  {
+    "id": "1008_10082004_5_ChargeAttack",
+    "skillId": "10082004",
+    "characterId": "1008",
+    "name": "蓄力连踢 · 5资产",
+    "shortName": "蓄力连踢",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 30,
+    "scalesLv1To20": [
+      1.872,
+      2.022,
+      2.184,
+      2.358,
+      2.547,
+      2.751,
+      2.97,
+      3.21,
+      3.465,
+      3.744,
+      4.041,
+      4.365,
+      4.716,
+      5.091,
+      5.499,
+      5.94,
+      6.414,
+      6.927,
+      7.482,
+      8.082
+    ],
+    "durationTicks": 37,
+    "baseValidHitTimeSec": 17.499,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 70.002,
+    "ultGain": 35.001,
+    "resonanceGain": 1170,
+    "stunGain": 840,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126"
+    ],
+    "stunHits": [
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28
+    ],
+    "buildupHits": [
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ]
+    ],
+    "chargeTicks": 30,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 5,
+        "max": 5
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 5
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 10
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 15
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 20
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 25
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 9
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 11
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 13
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 14
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 16
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 18
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 19
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 21
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 23
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 24
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 26
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 28
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 29
+      }
+    ],
+    "buildupHitTicks": [
+      6,
+      6,
+      8,
+      8,
+      9,
+      9,
+      11,
+      11,
+      13,
+      13,
+      14,
+      14,
+      16,
+      16,
+      18,
+      18,
+      19,
+      19,
+      21,
+      21,
+      23,
+      23,
+      24,
+      24,
+      26,
+      26,
+      28,
+      28,
+      29,
+      29
+    ]
+  },
+  {
+    "id": "1008_10082004_6_ChargeAttack",
+    "skillId": "10082004",
+    "characterId": "1008",
+    "name": "蓄力连踢 · 6资产",
+    "shortName": "蓄力连踢",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "凝结",
+    "isAssistantAttack": false,
+    "hitCount": 38,
+    "scalesLv1To20": [
+      2.8884,
+      3.1197,
+      3.3695,
+      3.6383,
+      3.9298,
+      4.2445,
+      4.5827,
+      4.9522,
+      5.3462,
+      5.7761,
+      6.2351,
+      6.7347,
+      7.2758,
+      7.8551,
+      8.4844,
+      9.1644,
+      9.8961,
+      10.6877,
+      11.5437,
+      12.4688
+    ],
+    "durationTicks": 54,
+    "baseValidHitTimeSec": 21.999,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 88.002,
+    "ultGain": 44.001,
+    "resonanceGain": 1797,
+    "stunGain": 1080,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
+    "sourceIds": [
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200121",
+      "1008200124",
+      "1008200122",
+      "1008200125",
+      "1008200123",
+      "1008200126",
+      "1008200141",
+      "1008200142"
+    ],
+    "stunHits": [
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      50,
+      22
+    ],
+    "buildupHits": [
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        328.125,
+        39,
+        0.0624
+      ],
+      [
+        612.5,
+        275,
+        0.4494
+      ],
+      [
+        262.5,
+        118,
+        0.1926
+      ]
+    ],
+    "chargeTicks": 35,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 6,
+        "max": 6
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 5
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 10
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 15
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 20
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 25
+      },
+      {
+        "track": "primary",
+        "delta": -1,
+        "tick": 30
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 8
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 9
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 11
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 13
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 14
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 16
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 18
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 19
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 21
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 23
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 24
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 26
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 28
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 29
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 31
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 33
+      },
+      {
+        "track": "secondary",
+        "delta": 0.6,
+        "tick": 34
+      }
+    ],
+    "buildupHitTicks": [
+      6,
+      6,
+      8,
+      8,
+      9,
+      9,
+      11,
+      11,
+      13,
+      13,
+      14,
+      14,
+      16,
+      16,
+      18,
+      18,
+      19,
+      19,
+      21,
+      21,
+      23,
+      23,
+      24,
+      24,
+      26,
+      26,
+      28,
+      28,
+      29,
+      29,
+      31,
+      31,
+      33,
+      33,
+      34,
+      34,
+      37,
+      37
+    ]
+  },
+  {
     "id": "1008_10082001_BasicAttack",
     "skillId": "10082001",
     "characterId": "1008",
@@ -8498,41 +10457,41 @@
     "pipeline": "normal_direct",
     "element": "凝结",
     "isAssistantAttack": false,
-    "hitCount": 1,
+    "hitCount": 28,
     "scalesLv1To20": [
-      0.1171,
-      0.1265,
-      0.1366,
-      0.1476,
-      0.1594,
-      0.1721,
-      0.1859,
-      0.2008,
-      0.2168,
-      0.2342,
-      0.2529,
-      0.2731,
-      0.295,
-      0.3186,
-      0.3441,
-      0.3716,
-      0.4013,
-      0.4334,
-      0.4681,
-      0.5056
+      3.2788,
+      3.542,
+      3.8248,
+      4.1328,
+      4.4632,
+      4.8188,
+      5.2052,
+      5.6224,
+      6.0704,
+      6.5576,
+      7.0812,
+      7.6468,
+      8.26,
+      8.9208,
+      9.6348,
+      10.4048,
+      11.2364,
+      12.1352,
+      13.1068,
+      14.1568
     ],
     "durationTicks": 7,
-    "baseValidHitTimeSec": 0.023,
-    "hitstopSec": 0.0,
+    "baseValidHitTimeSec": 0.65,
+    "hitstopSec": 0,
     "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
     "cooldownTicks": 150,
-    "reactorGain": 0.272,
+    "reactorGain": 7.602,
     "ultGain": 0.0,
-    "resonanceGain": 72.0,
-    "stunGain": 18,
+    "resonanceGain": 2016,
+    "stunGain": 504,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8540,6 +10499,33 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Ultimate01.png",
     "sourceIds": [
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
+      "1008300101",
       "1008300101"
     ],
     "buildupHits": [
@@ -8547,10 +10533,175 @@
         223.2143,
         72,
         0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
+      ],
+      [
+        223.2143,
+        72,
+        0.1171
       ]
     ],
     "cinematicPauseSec": 2.6833333,
-    "timeStopMaskTicks": 26.0
+    "timeStopMaskTicks": 26.0,
+    "stunHits": [
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18
+    ]
   },
   {
     "id": "1008_10084001_SelfSkill",

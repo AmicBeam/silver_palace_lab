@@ -39,7 +39,7 @@ const likedIds = ref<Set<string>>(getLikedPlazaIds())
 const selected = ref<RotationCard | null>(null)
 const detailDialog = ref<HTMLDialogElement | null>(null)
 const videoNote = computed(() => {
-  const match = /^(视频教学[：:]\s*)(https:\/\/www\.bilibili\.com\/video\/BV[a-zA-Z0-9]+\/?)$/.exec(selected.value?.description ?? '')
+  const match = /^(视频教学[：:]\s*)(https:\/\/(?:www\.bilibili\.com\/video\/BV[a-zA-Z0-9]+|www\.taptap\.cn\/moment\/\d+)\/?)$/.exec(selected.value?.description ?? '')
   return match ? { label: match[1], href: match[2] } : null
 })
 
@@ -483,6 +483,7 @@ onMounted(loadPlaza)
           </template>
           <template v-else>{{ selected.description }}</template>
         </p>
+        <p v-if="selected.notes" class="detail-description">{{ selected.notes }}</p>
         <section v-if="selected.videoTiming" class="video-timing" aria-label="录像与模拟时间">
           <strong>录像战斗计时</strong>
           <div v-for="(cycle, index) in selected.videoTiming.stunCycles" :key="cycle.startSec">

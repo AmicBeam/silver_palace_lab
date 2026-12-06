@@ -1,0 +1,441 @@
+{
+  "id": "seed_cbt2_cold_resonance_video",
+  "title": "二测冷凝谐振队 v2.0 · 视频参考轴",
+  "description": "视频教学：https://www.taptap.cn/moment/842570250921709045",
+  "notes": "按首场无魂勋爵录像整理。开场法索 Q、蓄力 E，古科 Q、E，边沁 E 接普攻和二段 E 攒资产，长按普攻清空，Q 补满再清空；雾宁补输出，轮流续法索和古科增益。配装页可见的启示和套装按录像录入，未展示的装等、研读、催化剂按参考值配置。录像中的古科为 Lv.20，使用少年的烦恼；作者另推荐苏生的怪物。绝技扫射按解包全命中估算。",
+  "authorName": "缥缈群星",
+  "tags": [
+    "冷凝谐振队",
+    "二分法测试",
+    "手法模拟"
+  ],
+  "enemyId": "boss_lord_soulless_76001",
+  "enemyName": "无魂勋爵（重装型）",
+  "team": [
+    {
+      "slot": 0,
+      "characterId": "1008",
+      "level": 60,
+      "constellation": 3,
+      "skillLevels": {
+        "basic": 1,
+        "skill": 1,
+        "ultimate": 1,
+        "chain": 1
+      },
+      "motiveId": "12043001",
+      "motiveRefinement": 3,
+      "suitId": "2",
+      "suitPieceCount": 4,
+      "revelationId": "72805235",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [
+        "21501016",
+        "21501007"
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603021",
+        "71603022",
+        "71603023",
+        "71603024"
+      ]
+    },
+    {
+      "slot": 1,
+      "characterId": "1016",
+      "level": 20,
+      "constellation": 1,
+      "skillLevels": {
+        "basic": 1,
+        "skill": 1,
+        "ultimate": 1,
+        "chain": 1
+      },
+      "motiveId": "12045001",
+      "motiveRefinement": 1,
+      "suitId": "1",
+      "suitPieceCount": 3,
+      "revelationId": "72205035",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [
+        "21501013"
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71203011",
+        "71203012",
+        "71203013"
+      ]
+    },
+    {
+      "slot": 2,
+      "characterId": "1001",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12051001",
+      "motiveRefinement": 1,
+      "suitId": "11",
+      "suitPieceCount": 4,
+      "revelationId": "72605095",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [],
+      "enableTalents": true,
+      "gearIds": [
+        "71603111",
+        "71603112",
+        "71603113",
+        "71603114"
+      ]
+    },
+    {
+      "slot": 3,
+      "characterId": "1003",
+      "level": 60,
+      "constellation": 2,
+      "skillLevels": {
+        "basic": 1,
+        "skill": 1,
+        "ultimate": 1,
+        "chain": 1
+      },
+      "motiveId": "12042004",
+      "motiveRefinement": 1,
+      "suitId": "5",
+      "suitPieceCount": 4,
+      "revelationId": "72805295",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [],
+      "enableTalents": true,
+      "gearIds": [
+        "71603051",
+        "71603052",
+        "71603053",
+        "71603054"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "cold_1",
+      "slot": 3,
+      "actionId": "1003_10033001_Ultimate",
+      "startTick": 0,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_2",
+      "slot": 3,
+      "actionId": "1003_10032011_SelfSkill",
+      "startTick": 2,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_3",
+      "slot": 1,
+      "actionId": "1016_10163001_Ultimate",
+      "startTick": 9,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_4",
+      "slot": 1,
+      "actionId": "1016_10164101_SelfSkill",
+      "startTick": 25,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_5",
+      "slot": 0,
+      "actionId": "1008_10084001_SelfSkill",
+      "startTick": 37,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_6",
+      "slot": 0,
+      "actionId": "1008_10081031_BasicAttack",
+      "startTick": 48,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_7",
+      "slot": 0,
+      "actionId": "1008_10081041_BasicAttack",
+      "startTick": 58,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_8",
+      "slot": 0,
+      "actionId": "1008_10084002_SelfSkill",
+      "startTick": 76,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_9",
+      "slot": 0,
+      "actionId": "1008_10082004_6_ChargeAttack",
+      "startTick": 92,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_10",
+      "slot": 0,
+      "actionId": "1008_10083001_Ultimate",
+      "startTick": 146,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_11",
+      "slot": 0,
+      "actionId": "1008_10082004_6_ChargeAttack",
+      "startTick": 153,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_12",
+      "slot": 2,
+      "actionId": "1001_10017001_ChainSkill",
+      "startTick": 190,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_13",
+      "slot": 2,
+      "actionId": "1001_10014001_SelfSkill",
+      "startTick": 208,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_14",
+      "slot": 2,
+      "actionId": "1001_10012101_ChargeAttack",
+      "startTick": 232,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_15",
+      "slot": 2,
+      "actionId": "1001_10012101_ChargeAttack",
+      "startTick": 244,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_16",
+      "slot": 2,
+      "actionId": "1001_10013001_Ultimate",
+      "startTick": 256,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_17",
+      "slot": 0,
+      "actionId": "1008_10082101_ChainSkill",
+      "startTick": 263,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_18",
+      "slot": 0,
+      "actionId": "1008_10084001_SelfSkill",
+      "startTick": 285,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_19",
+      "slot": 0,
+      "actionId": "1008_10081031_BasicAttack",
+      "startTick": 296,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_20",
+      "slot": 0,
+      "actionId": "1008_10081041_BasicAttack",
+      "startTick": 306,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_21",
+      "slot": 0,
+      "actionId": "1008_10084002_SelfSkill",
+      "startTick": 324,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_22",
+      "slot": 0,
+      "actionId": "1008_10082004_6_ChargeAttack",
+      "startTick": 340,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_23",
+      "slot": 0,
+      "actionId": "1008_10083001_Ultimate",
+      "startTick": 394,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_24",
+      "slot": 0,
+      "actionId": "1008_10082004_6_ChargeAttack",
+      "startTick": 401,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_25",
+      "slot": 3,
+      "actionId": "1003_10031101_ChainSkill",
+      "startTick": 438,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_26",
+      "slot": 3,
+      "actionId": "1003_10033001_Ultimate",
+      "startTick": 450,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_27",
+      "slot": 3,
+      "actionId": "1003_10032011_SelfSkill",
+      "startTick": 457,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_28",
+      "slot": 1,
+      "actionId": "1016_10167001_ChainSkill",
+      "startTick": 464,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_29",
+      "slot": 1,
+      "actionId": "1016_10164101_SelfSkill",
+      "startTick": 483,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_30",
+      "slot": 1,
+      "actionId": "1016_10163001_Ultimate",
+      "startTick": 513,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_31",
+      "slot": 0,
+      "actionId": "1008_10082101_ChainSkill",
+      "startTick": 515,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_32",
+      "slot": 0,
+      "actionId": "1008_10084001_SelfSkill",
+      "startTick": 537,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_33",
+      "slot": 0,
+      "actionId": "1008_10081031_BasicAttack",
+      "startTick": 548,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_34",
+      "slot": 0,
+      "actionId": "1008_10081041_BasicAttack",
+      "startTick": 558,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_35",
+      "slot": 0,
+      "actionId": "1008_10082004_6_ChargeAttack",
+      "startTick": 576,
+      "timeBasis": "display"
+    },
+    {
+      "id": "cold_36",
+      "slot": 2,
+      "actionId": "1001_10017001_ChainSkill",
+      "startTick": 613,
+      "timeBasis": "display"
+    }
+  ],
+  "charIds": [
+    "1008",
+    "1016",
+    "1001",
+    "1003"
+  ],
+  "elements": [
+    "凝结",
+    "纯化",
+    "重力",
+    "辐射"
+  ],
+  "phaseTransition": true,
+  "goldCost": 2,
+  "maxConstellation": 3,
+  "fiveStarCharCount": 1,
+  "fiveStarMotiveCount": 1,
+  "limitedGold": 0,
+  "standardGold": 0,
+  "dps": 12047,
+  "totalSeconds": 63,
+  "totalDamage": 758950,
+  "directDamage": 204916,
+  "resonanceDamage": 554034,
+  "stunWindowDamage": 146609,
+  "stunCount": 1,
+  "resonanceCount": 13,
+  "slotShare": {
+    "0": 74.8,
+    "1": 0.5,
+    "2": 22.2,
+    "3": 2.6
+  },
+  "likeCount": 0,
+  "importCount": 0,
+  "publishedAt": "2026-12-06T11:00:00.000Z",
+  "isCuratedSeed": true,
+  "videoTiming": {
+    "stunCycles": [
+      {
+        "startSec": 39.1,
+        "lastObservedSec": 54.2,
+        "recoveryComplete": true,
+        "vulnerability": "114%–120%"
+      }
+    ]
+  }
+}

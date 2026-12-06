@@ -387,6 +387,9 @@ export function computeTeamStats(
     if (rev?.id === '72805175') {
       addStat('atkPct', Math.max(0, stats.critRate - 1) * 0.8, `启示·${rev.name}（暴击溢出转化）`)
     }
+    if (rev?.id === '72605095') {
+      addStat('critDmg', Math.min(1.25, Math.max(0, stats.critRate - 0.50) * 2.5), `启示·${rev.name}（暴击率转化）`)
+    }
 
     // Final exact 10^-4 aggregation matching Guide §1.3 Case 1 & §7.2 Case 2:
     const extraHp = trunc4(stats.baseHp * stats.hpPct + stats.flatHp)
@@ -428,6 +431,13 @@ export function computeTeamStats(
         targetInfo.stats.critDmg += 0.18
         targetInfo.activeSources.push('队友比银河更早的光·暴击伤害+18%')
         if (targetInfo.statSources) recordStatSource(targetInfo.statSources, 'critDmg', `队友·${CHARACTER_MAP.get(info.characterId)!.name} · 比银河更早的光`, 0.18)
+      } else if (info.activeSuitId === '5') {
+        const { stats } = targetInfo
+        stats.atkPct += 0.08
+        stats.atk = trunc4(stats.baseAtk + trunc4(stats.baseAtk * stats.atkPct + stats.flatAtk))
+        targetInfo.displayPanel.atk = Math.floor(stats.atk)
+        targetInfo.activeSources.push('队友医者的宣誓·攻击力+8%')
+        if (targetInfo.statSources) recordStatSource(targetInfo.statSources, 'atkPct', `队友·${CHARACTER_MAP.get(info.characterId)!.name} · 医者的宣誓`, 0.08)
       }
     }
   }

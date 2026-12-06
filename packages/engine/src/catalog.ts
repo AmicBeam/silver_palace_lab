@@ -158,6 +158,9 @@ export interface ResonanceEffectSpec {
   description: string
 }
 
+export const ZERO_DEGREE_HIT_SCALE = 0.46816
+export const ZERO_DEGREE_HIT_COUNT = 5
+
 /** Authoritative 8-Resonance specification from 《白银之城数据机制导论》§2.3 */
 export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   燃烧: {
@@ -172,8 +175,8 @@ export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   凝结: {
     element: '凝结',
     name: '零度',
-    totalScale: 0.46816 * 5,
-    isDot: true,
+    totalScale: ZERO_DEGREE_HIT_SCALE * ZERO_DEGREE_HIT_COUNT,
+    isDot: false, // DT_DamageInfo 10123 is AbnElement_Damage, including the delayed hits.
     durationSec: 1.7,
     supportsOverflowBonus: false,
     description: '减速 + 5 次穿透合计 2.3408（约 1.7s 跳完）。',
