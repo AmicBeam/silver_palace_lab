@@ -35,10 +35,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "critDmg": 0.375,
-      "critRate": 0.3,
-      "elemDmg_重力": 0.12
+    "talentAttributes": {
+      "critDmg": [
+        0.075,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "critRate": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "elemDmg_重力": [
+        0.06,
+        0.06
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 5,
@@ -123,10 +138,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "critDmg": 0.375,
-      "critRate": 0.3,
-      "elemDmg_重力": 0.12
+    "talentAttributes": {
+      "critDmg": [
+        0.075,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "critRate": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "elemDmg_重力": [
+        0.06,
+        0.06
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 5,
@@ -211,9 +241,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "ultChargeEff": 0.15,
-      "hpPct": 0.24
+    "talentAttributes": {
+      "ultChargeEff": [
+        0.03,
+        0.03,
+        0.03,
+        0.03,
+        0.03
+      ],
+      "hpPct": [
+        0.048,
+        0.048,
+        0.048,
+        0.048,
+        0.048
+      ],
+      "healBonus": [
+        0.065,
+        0.065
+      ]
     },
     "ultMax": 100,
     "ultReactorRefund": 0,
@@ -295,11 +341,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 400.0
     },
-    "talentBonuses": {
-      "atkPct": 0.12,
-      "critRate": 0.3,
-      "stunDmgBonus": 0.25,
-      "resonanceEfficiency": 0.075
+    "talentAttributes": {
+      "atkPct": [
+        0.024,
+        0.024,
+        0.024,
+        0.024,
+        0.024
+      ],
+      "critRate": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "stunDmgBonus": [
+        0.125,
+        0.125
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 10,
@@ -381,10 +441,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "elemDmg_电激": 0.09,
-      "hpPct": 0.24,
-      "atkPct": 0.16
+    "talentAttributes": {
+      "elemDmg_电激": [
+        0.018,
+        0.018,
+        0.018,
+        0.018,
+        0.018
+      ],
+      "hpPct": [
+        0.048,
+        0.048,
+        0.048,
+        0.048,
+        0.048
+      ],
+      "atkPct": [
+        0.08,
+        0.08
+      ]
     },
     "ultMax": 100,
     "ultReactorRefund": 0,
@@ -466,10 +541,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 400.0
     },
-    "talentBonuses": {
-      "breakBoost": 0.006,
-      "stunDmgBonus": 0.375,
-      "atkPct": 0.16
+    "talentAttributes": {
+      "breakBoost": [
+        12,
+        12,
+        12,
+        12,
+        12
+      ],
+      "stunDmgBonus": [
+        0.075,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "atkPct": [
+        0.08,
+        0.08
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 5,
@@ -555,10 +645,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "critDmg": 0.375,
-      "hpPct": 0.24,
-      "ultChargeEff": 0.2
+    "talentAttributes": {
+      "critDmg": [
+        0.075,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "hpPct": [
+        0.048,
+        0.048,
+        0.048,
+        0.048,
+        0.048
+      ],
+      "ultChargeEff": [
+        0.1,
+        0.1
+      ]
     },
     "ultMax": 100,
     "ultReactorRefund": 15,
@@ -640,10 +745,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "atkPct": 0.12,
-      "ampRate": 0.3,
-      "elemDmg_凝结": 0.12
+    "talentAttributes": {
+      "atkPct": [
+        0.024,
+        0.024,
+        0.024,
+        0.024,
+        0.024
+      ],
+      "ampRate": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "elemDmg_凝结": [
+        0.06,
+        0.06
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 0,
@@ -729,10 +849,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 400.0
     },
-    "talentBonuses": {
-      "elemDmg_辐射": 0.09,
-      "breakBoost": 0.012,
-      "atkPct": 0.16
+    "talentAttributes": {
+      "elemDmg_辐射": [
+        0.018,
+        0.018,
+        0.018,
+        0.018,
+        0.018
+      ],
+      "breakBoost": [
+        24,
+        24,
+        24,
+        24,
+        24
+      ],
+      "atkPct": [
+        0.08,
+        0.08
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 0,
@@ -818,10 +953,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "elemDmg_纯化": 0.09,
-      "hpPct": 0.24,
-      "atkPct": 0.16
+    "talentAttributes": {
+      "elemDmg_纯化": [
+        0.018,
+        0.018,
+        0.018,
+        0.018,
+        0.018
+      ],
+      "hpPct": [
+        0.048,
+        0.048,
+        0.048,
+        0.048,
+        0.048
+      ],
+      "atkPct": [
+        0.08,
+        0.08
+      ]
     },
     "ultMax": 100,
     "ultReactorRefund": 5,
@@ -903,10 +1053,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "critDmg": 0.375,
-      "elemDmg_燃烧": 0.18,
-      "critRate": 0.2
+    "talentAttributes": {
+      "critDmg": [
+        0.075,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "elemDmg_燃烧": [
+        0.036,
+        0.036,
+        0.036,
+        0.036,
+        0.036
+      ],
+      "critRate": [
+        0.1,
+        0.1
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 5,
@@ -997,10 +1162,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "elemDmg_凝结": 0.09,
-      "ultChargeEff": 0.3,
-      "hpPct": 0.16
+    "talentAttributes": {
+      "elemDmg_凝结": [
+        0.018,
+        0.018,
+        0.018,
+        0.018,
+        0.018
+      ],
+      "ultChargeEff": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "hpPct": [
+        0.08,
+        0.08
+      ]
     },
     "ultMax": 100,
     "ultReactorRefund": 0,
@@ -1083,10 +1263,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "ampMult": 0.375,
-      "elemDmg_电激": 0.18,
-      "ampRate": 0.2
+    "talentAttributes": {
+      "ampMult": [
+        0.075,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "elemDmg_电激": [
+        0.036,
+        0.036,
+        0.036,
+        0.036,
+        0.036
+      ],
+      "ampRate": [
+        0.1,
+        0.1
+      ]
     },
     "ultMax": 130,
     "ultReactorRefund": 0,
@@ -1172,10 +1367,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "elemDmg_燃烧": 0.09,
-      "hpPct": 0.24,
-      "critDmg": 0.5
+    "talentAttributes": {
+      "elemDmg_燃烧": [
+        0.018,
+        0.018,
+        0.018,
+        0.018,
+        0.018
+      ],
+      "hpPct": [
+        0.048,
+        0.048,
+        0.048,
+        0.048,
+        0.048
+      ],
+      "critDmg": [
+        0.25,
+        0.25
+      ]
     },
     "ultMax": 100,
     "ultReactorRefund": 0,
@@ -1262,10 +1472,25 @@
       "ultChargeEff": 1.0,
       "breakBoost": 100.0
     },
-    "talentBonuses": {
-      "ampMult": 0.375,
-      "atkPct": 0.24,
-      "ampRate": 0.2
+    "talentAttributes": {
+      "ampMult": [
+        0.075,
+        0.075,
+        0.075,
+        0.075,
+        0.075
+      ],
+      "atkPct": [
+        0.048,
+        0.048,
+        0.048,
+        0.048,
+        0.048
+      ],
+      "ampRate": [
+        0.1,
+        0.1
+      ]
     },
     "ultMax": 100,
     "ultReactorRefund": 5,

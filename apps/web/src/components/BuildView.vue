@@ -24,6 +24,7 @@ import {
   getMotiveBaseStats,
   getMotiveRefinement,
   getStandardSuitGear,
+  getTalentLevel,
   SUITS,
   computeMemberCatalystPower,
   computeTeamCatalystPower,
@@ -49,6 +50,7 @@ const draggedCatalyst = ref<string | null>(null)
 const catalystOptimizerRunning = ref(false)
 const catalystOptimizerStatus = ref('')
 const showLoadoutRank = ref(false)
+const showTalents = ref(false)
 const exportModalOpen = ref(false)
 const comparisonOpen = ref(false)
 const selectedMetric = ref<PanelMetric | null>(null)
@@ -85,6 +87,33 @@ const currentMember = computed(() => store.team.value[activeSlot.value])
 const currentChar = computed(() =>
   currentMember.value?.characterId ? CHARACTER_MAP.get(currentMember.value.characterId) ?? null : null,
 )
+const currentTalents = computed(() => {
+  const member = currentMember.value
+  return Object.entries(currentChar.value?.talentAttributes ?? {}).map(([key, nodes]) => {
+    const max = nodes.length
+    const level = getTalentLevel(member, key, max)
+    let bonus = 0
+    const options = nodes.map((value, index) => {
+      bonus += value
+      return `${index + 1}/${max} · ${formatGearAttribute({ key, value: bonus }).valueText}`
+    })
+    return {
+      key, max, level, label: formatGearAttribute({ key, value: 0 }).label,
+      options: [`0/${max}`, ...options],
+    }
+  })
+})
+const talentProgress = computed(() => {
+  const selected = currentTalents.value.reduce((total, { level }) => total + level, 0)
+  const available = currentTalents.value.reduce((total, { max }) => total + max, 0)
+  return `${selected}/${available}`
+})
+
+function setTalentLevel(key: string, level: number) {
+  const member = currentMember.value
+  member.talentLevels = { ...member.talentLevels, [key]: level }
+}
+
 const currentComputed = computed(() => store.teamStats.value.members.get(activeSlot.value) ?? null)
 const currentRev = computed(() =>
   currentMember.value?.revelationId ? REVELATION_MAP.get(currentMember.value.revelationId) ?? null : null,
@@ -171,7 +200,10 @@ function onCharacterChange(slot: number, nextId: string | null) {
     member.characterId = null
     return
   }
-  if (member.characterId !== nextId) member.revelationAffixId = null
+  if (member.characterId !== nextId) {
+    member.revelationAffixId = null
+    delete member.talentLevels
+  }
   member.characterId = nextId
   const ch = CHARACTER_MAP.get(nextId)
   if (ch) {
@@ -773,7 +805,7 @@ function clearAllTeamCatalysts() {
 
         <template v-if="currentChar">
           <!-- Skill Levels -->
-          <div class="form-row-4">
+          <div class="skill-level-row">
             <label>
               <span class="field-label">普攻等级</span>
               <input v-model.number="currentMember.skillLevels.basic" type="number" min="1" max="20" class="field-input" />
@@ -789,6 +821,19 @@ function clearAllTeamCatalysts() {
             <label>
               <span class="field-label">奇袭技等级</span>
               <input v-model.number="currentMember.skillLevels.chain" type="number" min="1" max="20" class="field-input" />
+            </label>
+            <button v-if="currentTalents.length" type="button" class="btn btn-sm talent-toggle"
+              :aria-expanded="showTalents" aria-controls="talent-levels" @click="showTalents = !showTalents">
+              天赋树 <span class="muted">{{ talentProgress }}</span>
+            </button>
+          </div>
+          <div v-if="currentTalents.length" v-show="showTalents" id="talent-levels" class="talent-levels">
+            <label v-for="talent in currentTalents" :key="talent.key" class="talent-level">
+              <span>{{ talent.label }}</span>
+              <select :value="talent.level" class="field-select"
+                @change="setTalentLevel(talent.key, Number(($event.target as HTMLSelectElement).value))">
+                <option v-for="(option, level) in talent.options" :key="level" :value="level">{{ option }}</option>
+              </select>
             </label>
           </div>
 
@@ -1255,10 +1300,36 @@ function clearAllTeamCatalysts() {
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
-.form-row-4 {
+.skill-level-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(91px, 1fr));
+  gap: 6px 10px;
+  align-items: end;
+}
+.talent-toggle {
+  min-height: 34px;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.talent-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: -7px;
+}
+.talent-level {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.talent-level .field-select {
+  width: auto;
+  min-width: 0;
+  padding: 4px 5px;
+  font-size: inherit;
 }
 .threshold-box {
   display: flex;

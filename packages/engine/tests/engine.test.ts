@@ -330,7 +330,7 @@ it('inserts a useful ultimate into an already closed warehouse rotation and reta
     strategy: { id: 'warehouse', name: '仓库寻优', description: '', targetDurationSec: battleEndTick / 10, archetype: 'custom', rules: [] },
   }
   const { best } = compareUltimateInsertions(team, before, enemy, config)
-  expect(before.timeline.dps).toBe(28_819)
+  expect(before.timeline.dps).toBe(28_955)
   expect(best.timeline.dps).toBeGreaterThan(before.timeline.dps)
   expect(best.timeline.rotationBalance?.sustainable).toBe(true)
   expect(best.timeline.events.some(({ actionId }) => actionId === '1009_10094001_Ultimate')).toBe(true)
@@ -1318,6 +1318,21 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     equipGear(combined, piecesFor(suitId!))
     expect(combinedDps).toBe(replay(combined))
     expect(getEquippedGear(member).map(({ level, rarity }) => [level, rarity])).toEqual(profile)
+  })
+
+  it('applies individual talent levels while retaining the defaults of older builds', () => {
+    const member = createDefaultMemberBuild(0, '1009')
+    const enemy = getDefaultEnemy()
+    const stats = (build: TeamMemberBuild) => computeTeamStats([build], enemy, { withStatSources: true }).members.get(0)!
+    const full = stats(member)
+    const disabled = stats({ ...member, enableTalents: false })
+    const partial = stats({ ...member, talentLevels: { atkPct: 0, breakBoost: 2 } })
+    expect(full.stats.breakBoost - disabled.stats.breakBoost).toBe(120)
+    expect(partial.stats.breakBoost - disabled.stats.breakBoost).toBe(48)
+    expect(partial.stats.atkPct).toBe(disabled.stats.atkPct)
+    expect(partial.stats.elemDmg.辐射).toBe(full.stats.elemDmg.辐射)
+    expect(partial.statSources?.breakBoost).toContainEqual({ label: '天赋属性节点（2/5）', value: 48 })
+    expect(stats({ ...member, talentLevels: { breakBoost: 100 } }).stats.breakBoost).toBe(full.stats.breakBoost)
   })
 
   it('applies suit 7’s cast stacks only above its amplitude threshold', () => {

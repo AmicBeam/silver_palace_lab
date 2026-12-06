@@ -126,7 +126,7 @@ export interface CharacterDef {
     ultChargeEff: number
     breakBoost: number
   }
-  talentBonuses: Record<string, number>
+  talentAttributes: Record<string, number[]>
   nonBreakCoefficient: number
   ultMax: number
   ultReactorRefund: number
@@ -335,6 +335,9 @@ export interface TeamMemberBuild {
   gearIds?: string[]
   /** Legacy saved builds carried manual rolls. */
   substats?: Partial<SubstatAllocation>
+  /** Number of unlocked nodes for each talent attribute. */
+  talentLevels?: Record<string, number>
+  /** Default for attribute counts absent from older builds. */
   enableTalents: boolean
 }
 

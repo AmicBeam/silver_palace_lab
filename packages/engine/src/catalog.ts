@@ -43,6 +43,14 @@ export const PROFESSION_ICON_MAP: Record<string, string> = {
 }
 
 export const CHARACTERS = charactersRaw as unknown as CharacterDef[]
+
+export function getTalentLevel(member: TeamMemberBuild, key: string, maxLevel: number): number {
+  const level = member.talentLevels?.[key]
+  return typeof level === 'number' && Number.isFinite(level)
+    ? Math.max(0, Math.min(maxLevel, Math.trunc(level)))
+    : member.enableTalents ? maxLevel : 0
+}
+
 export const MOTIVES = motivesRaw as unknown as MotiveDef[]
 export const SUITS = suitsRaw as unknown as SuitDef[]
 export const REVELATIONS = revelationsRaw as unknown as RevelationDef[]
@@ -258,7 +266,8 @@ export function createDefaultMemberBuild(slot: number, characterId: string | nul
   // Compute baseline critRate from character + talents + motive to pick a non-overflowing Revelation
   let preRevCrit = 0.05
   if (ch) {
-    preRevCrit = ch.statsLv80.critRate + (ch.talentBonuses.critRate ?? 0)
+    const talentCrit = ch.talentAttributes.critRate?.reduce((total, value) => total + value, 0) ?? 0
+    preRevCrit = ch.statsLv80.critRate + talentCrit
     if (motive?.refinements[0]?.passiveBonuses?.critRate) {
       preRevCrit += motive.refinements[0].passiveBonuses.critRate
     }

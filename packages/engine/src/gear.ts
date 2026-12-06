@@ -105,5 +105,7 @@ export function formatGearAttribute({ key, value, compact = false }: { key: stri
   const fixed = key.startsWith('flat') || key === 'breakBoost'
   const displayed = fixed ? value : value * 100
   const digits = fixed ? (compact ? 0 : 2) : (compact ? 1 : 4)
-  return { label: statLabels[key as GearStatKey] ?? key, valueText: `+${Number(displayed.toFixed(digits))}${fixed ? '' : '%'}` }
+  const label = statLabels[key as GearStatKey] ??
+    (key.startsWith('elemDmg_') ? `${key.slice('elemDmg_'.length)}伤害加成` : key)
+  return { label, valueText: `+${Number(displayed.toFixed(digits))}${fixed ? '' : '%'}` }
 }

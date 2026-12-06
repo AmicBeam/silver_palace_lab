@@ -205,9 +205,30 @@ def clean_lines(html_str: str) -> list[str]:
     return [re.sub(r"\s+", " ", line).strip() for line in s.splitlines() if line.strip()]
 
 
-def parse_character(cid: int) -> dict[str, Any]:
+def build_talent_attributes(rows: list[dict[str, Any]]) -> dict[int, dict[str, list[float]]]:
+    stat_keys = {
+        "MAXHP_Multi": "hpPct", "ATK_Multi": "atkPct", "Liquid_AbsorbRate": "ultChargeEff",
+        "ATK_CriticalChance": "critRate", "ATK_CriticalDamage": "critDmg",
+        "ATK_Abn_CriticalChance": "ampRate", "ATK_Abn_CriticalDamage": "ampMult",
+        "ATK_Pursue_BreakDEF": "breakBoost", "ATK_NonBreakDamage": "stunDmgBonus", "ATK_Heal_Add_Rate": "healBonus",
+        **{f"ATK_{name}Damage_Add_Rate": f"elemDmg_{element}" for name, element in zip(
+            ["Fire", "Ice", "Thunder", "Gravity", "Radiation", "Silver", "BlackIron"],
+            ["燃烧", "凝结", "电激", "重力", "辐射", "纯化", "腐化"],
+        )},
+    }
+    talents: dict[int, dict[str, list[float]]] = {}
+    for row in sorted(rows, key=lambda row: (row["CharacterID"], row["NodeID"])):
+        if row["CharacterID"] not in CHAR_IDS:
+            continue
+        stat = stat_keys[row["AttributeType"]]
+        raw_value = row["AttributeValue"]
+        value = raw_value if stat == "breakBoost" else raw_value / 10000
+        talents.setdefault(row["CharacterID"], {}).setdefault(stat, []).append(value)
+    return talents
+
+
+def parse_character(cid: int, talent_attributes: dict[str, list[float]]) -> dict[str, Any]:
     page = fetch_url(f"{WIKI_BASE}/characters/{cid}/")
-    talents_page = fetch_url(f"{WIKI_BASE}/characters/{cid}/talents/")
     meta = CHAR_META[cid]
 
     # Parse <template id="char-{cid}-data">
@@ -249,19 +270,6 @@ def parse_character(cid: int) -> dict[str, Any]:
                     constellations[-1]["name"] = line
                 else:
                     constellations[-1]["desc"] = (constellations[-1]["desc"] + " " + line).strip()
-
-    # Talent stat nodes from talents_page
-    t_lines = clean_lines(talents_page)
-    talent_bonuses: dict[str, float] = {}
-    for i, line in enumerate(t_lines):
-        if re.match(r"^天赋\s+#\d+$", line) and i + 1 < len(t_lines):
-            stat_line = t_lines[i + 1]
-            m_st = re.match(r"^(.+?)\s+([\d.,]+%?)$", stat_line)
-            if m_st:
-                label, val_s = m_st.group(1).strip(), m_st.group(2)
-                key = STAT_LABEL_MAP.get(label)
-                if key:
-                    talent_bonuses[key] = round(talent_bonuses.get(key, 0.0) + parse_num(val_s), 6)
 
     hp80 = parse_num(lv80[0])
     atk80 = parse_num(lv80[1])
@@ -322,7 +330,7 @@ def parse_character(cid: int) -> dict[str, Any]:
             "ultChargeEff": parse_num(lv80[8]),
             "breakBoost": parse_num(lv80[9]),
         },
-        "talentBonuses": talent_bonuses,
+        "talentAttributes": talent_attributes,
         "nonBreakCoefficient": NON_BREAK_COEFFICIENTS[cid],
         "ultMax": meta["ultMax"],
         "ultReactorRefund": meta["ultReactorRefund"],
@@ -1831,9 +1839,12 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
 
-    print("1/5 Syncing 15 playable characters from sp-cbt2.csxylic.com...")
+    print("1/5 Syncing 15 playable characters and their extracted talent attributes...")
+    talent_attributes = build_talent_attributes(
+        gh_fetch_json("TableData/Binary/Client/p/talentattributecontenttable.json")
+    )
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        characters = list(ex.map(parse_character, CHAR_IDS))
+        characters = list(ex.map(parse_character, CHAR_IDS, (talent_attributes[cid] for cid in CHAR_IDS)))
 
     print("2/5 Syncing 40 motives...")
     motives_index = fetch_url(f"{WIKI_BASE}/motives/")

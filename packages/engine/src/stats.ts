@@ -7,6 +7,7 @@ import {
   REVELATION_MAP,
   SUIT_MAP,
   getRevelationAffix,
+  getTalentLevel,
 } from './catalog'
 import { trunc4 } from './fixed'
 import { getEquippedGear } from './gear'
@@ -291,11 +292,12 @@ export function computeTeamStats(
     }
 
     // 1. Character Talent stat nodes
-    if (member.enableTalents) {
-      for (const [k, v] of Object.entries(ch.talentBonuses)) {
-        addStat(k, v, '天赋属性节点')
-      }
-      activeSources.push('天赋属性节点')
+    for (const [key, values] of Object.entries(ch.talentAttributes)) {
+      const level = getTalentLevel(member, key, values.length)
+      if (level === 0) continue
+      const bonus = values.slice(0, level).reduce((total, value) => total + value, 0)
+      addStat(key, bonus, `天赋属性节点（${level}/${values.length}）`)
+      if (!activeSources.includes('天赋属性节点')) activeSources.push('天赋属性节点')
     }
 
     // 2. Motive refinement passive
