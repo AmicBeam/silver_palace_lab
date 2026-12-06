@@ -5,6 +5,7 @@ import videoReference from './fixtures/burning-video-baseline.json'
 import {
   ACTION_MAP,
   ACTIONS_BY_CHAR,
+  buildTimelineCardLayout,
   buildVisualTimeline,
   calculationTickFromVisual,
   CATALYSTS,
@@ -39,6 +40,7 @@ import {
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
+  getDamageAtVisualTick,
   getStandardSuitGear,
   moveSelectedStepEarlier,
   normalizeRotationSteps,
@@ -56,6 +58,75 @@ import {
 } from '../src/index'
 import type { EnemyDef, RotationStep, StatMap, TeamMemberBuild } from '../src/types'
 import { addPursuit, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
+
+it('keeps five display ticks for a short Q without overlapping the next skill or claiming a time stop', () => {
+  const team = [createDefaultMemberBuild(0, '1007')]
+  const config = createDefaultFormulaConfig()
+  const q = { id: 'q', slot: 0, actionId: '1007_10073001_Ultimate', startTick: 0, timeBasis: 'display' } as const
+  const skill = { id: 'e', slot: 0, actionId: '1007_10074001_SelfSkill', startTick: 4, timeBasis: 'display' } as const
+  const rotation = simulateTimeline(team, [q, skill], getDefaultEnemy(), config)
+  const layout = buildTimelineCardLayout(rotation.events)
+  expect(rotation.timeStopIntervals).toEqual([])
+  expect(rotation.events[1].startTick).toBe(4)
+  expect(layout.cards.get('q')).toEqual({ start: 0, width: 5 })
+  expect(layout.cards.get('e')?.start).toBe(5)
+  expect(layout.fromCanvas(5)).toBe(4)
+})
+
+it('stops on the lethal resonance hit and caps credited damage at the target HP', () => {
+  const team = [createDefaultMemberBuild(0, '1008')]
+  const config = createDefaultFormulaConfig()
+  const enemy = { ...getDefaultEnemy(), resonanceThreshold: 1, maxStun: 100000 }
+  const first = { id: 'first', slot: 0, actionId: '1008_10081011_BasicAttack', startTick: 0 }
+  const uncapped = simulateTimeline(team, [first], enemy, config, 40)
+  const event = uncapped.events[0]
+  const firstHit = event.triggeredResonance!.hits![0]
+  const hp = event.breakdown.expectedDamage + Math.ceil(firstHit.damage / 2)
+  const later = { ...first, id: 'later', startTick: 30 }
+  const result = replayRotation(team, [first, later], { ...enemy, maxHp: hp }, config, 40, {
+    mode: 'single', stopAtKill: true,
+  })
+  expect(result.enemyKill).toEqual({ maxHp: hp, tick: firstHit.tick })
+  expect(result.totalTicks).toBe(firstHit.tick)
+  expect(result.totalDamage).toBe(hp)
+  expect(result.events.map(({ stepId }) => stepId)).toEqual(['first'])
+  expect(getDamageAtVisualTick(result, firstHit.tick - 1)).toBe(event.breakdown.expectedDamage)
+  expect(getDamageAtVisualTick(result, firstHit.tick)).toBe(hp)
+})
+
+it('ends automated and warehouse kill searches at lethal damage', () => {
+  const team = [createDefaultMemberBuild(0, '1001')]
+  const config = createDefaultFormulaConfig()
+  const enemy = { ...getDefaultEnemy(), maxHp: 1 }
+  const [rotation] = searchTeamRotations(team, enemy, config, 'kill', true)
+  expect(rotation.steps).toHaveLength(1)
+  expect(rotation.timeline.enemyKill).toEqual({ maxHp: 1, tick: 0 })
+  expect(rotation.timeline.totalDamage).toBe(1)
+  expect(rotation.timeline.totalSeconds).toBe(0.1)
+  const box = createStarterPlayerBox()
+  box.characters = box.characters.filter(({ characterId }) => characterId === '1001')
+  box.availableCatalystIds = []
+  box.motives = []
+  box.revelations = []
+  box.availableSuitIds = []
+  const [candidate] = optimizeFromPlayerBox({
+    box, enemyId: 'thought_exp_max', lockedCharacterIds: ['1001'], bannedCharacterIds: [],
+    duration: 'kill', topK: 1, enforceUniqueGear: true, formulaConfig: config,
+  }).candidates
+  expect(candidate.rotationSettings?.stopAtKill).toBe(true)
+  expect(candidate.timeline.enemyKill?.maxHp).toBe(getDefaultEnemy().maxHp)
+})
+
+it('counts each confirmed motive in its banner while the detective and detective constellations are free', () => {
+  const team = [
+    { ...createDefaultMemberBuild(0, '1001'), constellation: 6, motiveId: '12051001', motiveRefinement: 2 },
+    { ...createDefaultMemberBuild(1, '1501'), constellation: 1, motiveId: '12053001', motiveRefinement: 3 },
+    { ...createDefaultMemberBuild(2, '1502'), constellation: 0, motiveId: '12052002', motiveRefinement: 1 },
+  ]
+  expect(computeTeamInvestmentCost(team)).toMatchObject({
+    goldCost: 8, limitedGold: 5, standardGold: 3, unclassifiedMotiveCount: 1,
+  })
+})
 
 it('carries actual buff effects across a cycle and opens with the configured resources', () => {
   const team = ['1001', '1003'].map((id, slot) => createDefaultMemberBuild(slot, id))

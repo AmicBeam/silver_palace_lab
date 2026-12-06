@@ -13,6 +13,7 @@ import {
   computeTeamCatalystPower,
   ensureDefaultBoxOwnership,
   getBoxCharacterLevelLimit,
+  getFiniteEnemyHp,
   getTeamCatalystPowerLimit,
   resolveOwnedGear,
   MOTIVES,
@@ -554,17 +555,23 @@ async function importBoxJson() {
             <option v-for="mode in ROTATION_MODES" :key="mode.id" :value="mode.id">{{ mode.label }}</option>
           </select>
         </label>
-        <template v-if="store.optimizerOptions.rotationSettings.mode !== 'repeatable'">
-          <label>
-            <span class="muted">模拟时长（0 为一轮眩晕）</span>
-            <input v-model.number="store.optimizerOptions.cycleSeconds" type="number" min="0" max="180"
-              class="field-input" style="width: 80px" :disabled="store.optimizerRunning.value" />
-          </label>
-          <RotationStartResources v-if="store.optimizerOptions.rotationSettings.mode === 'cycle'"
-            v-model="store.optimizerOptions.rotationSettings.startResources"
-            :character-ids="store.activeBox.value.characters.map(({ characterId }) => characterId)"
-            :full-ultimate="store.enemy.value.initialFullUlt" :disabled="store.optimizerRunning.value" />
-        </template>
+        <label>
+          <span class="muted">模拟时长</span>
+          <select v-model="store.optimizerOptions.durationMode" class="field-select" :disabled="store.optimizerRunning.value">
+            <option v-if="getFiniteEnemyHp(store.enemy.value) !== undefined" value="kill">击杀敌人</option>
+            <option value="stun_cycle">整套眩晕循环</option>
+            <option value="fixed">固定秒数</option>
+          </select>
+        </label>
+        <label v-if="store.optimizerOptions.durationMode === 'fixed'">
+          <span class="muted">固定秒数</span>
+          <input v-model.number="store.optimizerOptions.targetSeconds" type="number" min="5" max="180"
+            class="field-input" style="width: 80px" :disabled="store.optimizerRunning.value" />
+        </label>
+        <RotationStartResources v-if="store.optimizerOptions.rotationSettings.mode === 'cycle'"
+          v-model="store.optimizerOptions.rotationSettings.startResources"
+          :character-ids="store.activeBox.value.characters.map(({ characterId }) => characterId)"
+          :full-ultimate="store.enemy.value.initialFullUlt" :disabled="store.optimizerRunning.value" />
         <label>
           <span class="muted">榜单数量</span>
           <input
@@ -646,7 +653,10 @@ async function importBoxJson() {
                     {{ cand.timeline.resonanceCount }} 次
                     · 催化剂功率 {{ computeTeamCatalystPower(cand.team) }} / {{ catalystPowerLimit }}
                   </div>
-                  <div v-if="cand.stunCycleCompleted !== undefined" class="muted">
+                  <div v-if="cand.timeline.enemyKill" class="muted">
+                    {{ cand.timeline.enemyKill.tick === null ? '180 秒内未击杀' : '已击杀' }}
+                  </div>
+                  <div v-else-if="cand.stunCycleCompleted !== undefined" class="muted">
                     {{ cand.stunCycleCompleted ? '首轮回韧结束' : '搜索上限内未完成首轮回韧' }}
                   </div>
                 </div>

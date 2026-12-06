@@ -344,6 +344,7 @@ export type RotationStartResources = Record<string, Partial<Record<RotationResou
 export interface RotationSettings {
   mode: RotationMode
   startResources?: RotationStartResources
+  stopAtKill?: boolean
 }
 
 export interface RotationResourceBalance {
@@ -507,6 +508,7 @@ export interface TimelineResult {
   buffSpans: TimelineBuffSpan[]
   snapshots: CursorHudState[]
   warnings: Array<{ tick: number; stepId?: string; message: string }>
+  enemyKill?: { maxHp: number; tick: number | null }
   initialCooldowns?: Array<Partial<Record<SkillType, number>>>
   rotationBalance?: { resources: RotationResourceBalance[]; sustainable: boolean; carryoverStable?: boolean }
 }
@@ -630,7 +632,7 @@ export interface PlayerBoxSnapshot {
   exactGears: OwnedSuitGearItem[]
 }
 
-export type RotationSearchDuration = number | 'stun_cycle'
+export type RotationSearchDuration = number | 'stun_cycle' | 'kill'
 export type RotationSearchPolicy = 'damage' | 'break' | 'swap'
 
 export interface OptimizerRequest {

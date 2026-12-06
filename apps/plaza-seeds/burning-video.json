@@ -438,7 +438,7 @@
     "燃烧"
   ],
   "phaseTransition": false,
-  "goldCost": 6,
+  "goldCost": 5,
   "maxConstellation": 0,
   "dps": 17465,
   "totalDamage": 827836,

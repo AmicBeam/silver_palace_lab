@@ -19,6 +19,27 @@ const DATA_DIR = path.join(__dirname, 'data')
 fs.mkdirSync(DATA_DIR, { recursive: true })
 const DB_PATH = process.env.PLAZA_DB_PATH || path.join(DATA_DIR, 'plaza.db')
 const PORT = Number(process.env.PORT || 8787)
+const characterGoldBanners = new Map(JSON.parse(fs.readFileSync(
+  new URL('../../packages/engine/src/data/characters.json', import.meta.url), 'utf8',
+)).filter(({ rarity, banner }) => rarity >= 5 && (banner === 'limited' || banner === 'standard'))
+  .map(({ id, banner }) => [id, banner]))
+const motiveGoldBanners = JSON.parse(fs.readFileSync(
+  new URL('../../packages/engine/src/data/motiveBanners.json', import.meta.url), 'utf8',
+))
+
+function countPlazaGold(team) {
+  const gold = { limited: 0, standard: 0 }
+  for (const member of team) {
+    if (!member.characterId) continue
+    const characterBanner = characterGoldBanners.get(member.characterId)
+    if (characterBanner) gold[characterBanner] += 1 + Math.max(0, Math.trunc(Number(member.constellation) || 0))
+    const motiveBanner = motiveGoldBanners[member.motiveId]
+    if (motiveBanner === 'limited' || motiveBanner === 'standard') {
+      gold[motiveBanner] += Math.max(1, Math.trunc(Number(member.motiveRefinement) || 0))
+    }
+  }
+  return { goldCost: gold.limited + gold.standard, limitedGold: gold.limited, standardGold: gold.standard }
+}
 
 const db = new DatabaseSync(DB_PATH)
 db.exec(`
@@ -71,8 +92,10 @@ function requestOwnerHash(req) {
 function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHash = null, sourcePlanId = null) {
   const mode = body.rotationSettings?.mode
   const resources = body.rotationSettings?.startResources
-  const rotationSettings = mode === 'repeatable' || mode === 'cycle' ? {
-    mode,
+  const stopAtKill = body.rotationSettings?.stopAtKill === true
+  const rotationSettings = mode === 'repeatable' || mode === 'cycle' || stopAtKill ? {
+    mode: mode === 'repeatable' || mode === 'cycle' ? mode : 'single',
+    ...(stopAtKill && { stopAtKill }),
     ...(mode === 'cycle' && resources && { startResources: Object.fromEntries(
       [...new Set(body.team.map(({ characterId }) => characterId).filter((id) => typeof id === 'string'))].sort()
         .flatMap((id) => {
@@ -137,7 +160,7 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
     JSON.stringify(body.charIds || []),
     JSON.stringify(body.elements || []),
     body.phaseTransition ? 1 : 0,
-    Number(body.goldCost || 0),
+    countPlazaGold(body.team).goldCost,
     Number(body.maxConstellation || 0),
     Math.round(Number(body.dps || 0)),
     Math.round(Number(body.totalDamage || 0)),
@@ -167,6 +190,7 @@ for (const reference of videoReferences.values()) {
 function rowToDto(row, ownerHash = null) {
   const isOwner = Boolean(ownerHash && row.owner_hash === ownerHash && row.source_plan_id)
   const reference = videoReferences.get(row.id)
+  const team = JSON.parse(row.team_json)
   return {
     id: row.id,
     title: row.title,
@@ -175,13 +199,13 @@ function rowToDto(row, ownerHash = null) {
     tags: JSON.parse(row.tags_json || '[]'),
     enemyId: row.enemy_id,
     enemyName: row.enemy_name,
-    team: JSON.parse(row.team_json),
+    team,
     steps: JSON.parse(row.steps_json),
     ...(row.rotation_settings_json && { rotationSettings: JSON.parse(row.rotation_settings_json) }),
     charIds: JSON.parse(row.char_ids_json),
     elements: JSON.parse(row.elements_json),
     phaseTransition: Boolean(row.phase_transition),
-    goldCost: row.gold_cost,
+    ...countPlazaGold(team),
     maxConstellation: row.max_constellation,
     dps: row.dps,
     totalDamage: row.total_damage,

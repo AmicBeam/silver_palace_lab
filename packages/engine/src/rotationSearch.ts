@@ -1,6 +1,7 @@
 import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, REACTOR_PIP_COST } from './catalog'
 import { computeTeamStats } from './stats'
 import { estimateActionStunGain, getFirstStunRecoveryEndTick } from './stun'
+import { clipTimelineToEnemyKill, getEnemyKillTick, getFiniteEnemyHp } from './enemyKill'
 import {
   ASHLEY_FINISHER_ID,
   ASHLEY_QUENCH_ACTION_ID,
@@ -77,6 +78,12 @@ function canSchedule(action: ActionDef): boolean {
 }
 
 export function compareRotationResults(a: StrategySimulationResult, b: StrategySimulationResult): number {
+  const aKill = a.timeline.enemyKill
+  const bKill = b.timeline.enemyKill
+  if (aKill && bKill) {
+    const byTime = (aKill.tick ?? Number.MAX_SAFE_INTEGER) - (bKill.tick ?? Number.MAX_SAFE_INTEGER)
+    if (byTime) return byTime
+  }
   return Number(b.stunCycleCompleted ?? false) - Number(a.stunCycleCompleted ?? false) || b.timeline.dps - a.timeline.dps
 }
 
@@ -90,8 +97,10 @@ export function searchTeamRotations(
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
   if (!members.length) return []
 
-  const untilRecovery = duration === 'stun_cycle'
-  const seconds = untilRecovery ? STUN_CYCLE_LIMIT_SEC : Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : 60
+  const killHp = duration === 'kill' ? getFiniteEnemyHp(enemy) : undefined
+  const untilRecovery = duration === 'stun_cycle' || (duration === 'kill' && killHp === undefined)
+  const seconds = untilRecovery || killHp !== undefined ? STUN_CYCLE_LIMIT_SEC
+    : typeof duration === 'number' && Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : 60
   const limit = Math.round(seconds * 10)
   const ashleySlot = members.find((member) => member.characterId === '1501')?.slot
   const finisherDuration = getEffectiveDurationTicks(ACTION_MAP.get(ASHLEY_FINISHER_ID)!, config)
@@ -179,6 +188,7 @@ export function searchTeamRotations(
       : 0
     let recoveryEnd = recoveryBoundary()
     while (wait < limit && steps.length < limit) {
+      if (killHp !== undefined && getEnemyKillTick(timeline, killHp) !== undefined) break
       const horizon = Math.min(recoveryEnd || limit, limit)
       const last = timeline.events.at(-1)
       const previous = last && ACTION_MAP.get(last.actionId)
@@ -258,7 +268,13 @@ export function searchTeamRotations(
       })
       const ranked = (canSave ? options.filter(({ savesResource }) => savesResource) : options)
         .sort((a, b) => b.score - a.score).slice(0, compact ? 2 : 4)
-      let best: { step: RotationStep; result: typeof timeline; score: number } | undefined
+      if (killHp !== undefined) {
+        const remaining = killHp - timeline.totalDamage
+        const lethal = options.filter(({ action, slot }) => (actionDamage.get(`${slot}:${action.id}`) ?? 0) >= remaining)
+          .sort((a, b) => a.start - b.start || b.score - a.score)[0]
+        if (lethal && !ranked.includes(lethal)) ranked.splice(compact ? 1 : 3, 1, lethal)
+      }
+      let best: { step: RotationStep; result: typeof timeline; score: number; killTick?: number } | undefined
       for (const option of ranked) {
         const step = makeStep(steps.length, option.slot, option.action.id, option.start)
         const result = simulateTimeline(team, [...steps, step], enemy, config)
@@ -268,7 +284,10 @@ export function searchTeamRotations(
         const vulnerability = getHudStateAtTick(timeline, event.startTick)?.enemyVulnerabilityPct ?? 100
         const preview = (actionDamage.get(`${step.slot}:${step.actionId}`) ?? 0) * (event.isStunnedHit ? vulnerability / 100 : 1)
         const score = option.score + (event.damage - preview) / elapsed
-        if (!best || score > best.score) best = { step, result, score }
+        const killTick = killHp === undefined ? undefined : getEnemyKillTick(result, killHp)
+        const goal = killTick ?? Number.MAX_SAFE_INTEGER
+        const bestGoal = best?.killTick ?? Number.MAX_SAFE_INTEGER
+        if (!best || goal < bestGoal || (goal === bestGoal && score > best.score)) best = { step, result, score, killTick }
       }
       if (!best) {
         wait += 5
@@ -298,6 +317,16 @@ export function searchTeamRotations(
   function projectResult(result: StrategySimulationResult): StrategySimulationResult {
     let steps = toVisualRotationSteps(result.steps, config)
     const projected = simulateTimeline(team, steps, enemy, config)
+    if (killHp !== undefined) {
+      const included = new Set(projected.events.filter((event) => event.startTick <= limit).map(({ stepId }) => stepId))
+      steps = steps.filter(({ id }) => included.has(id))
+      const uncut = simulateTimeline(team, steps, enemy, config, visualEndTickForBattleDuration(steps, config, limit))
+      const timeline = clipTimelineToEnemyKill(uncut, killHp)
+      const participants = new Set(timeline.events.map(({ stepId }) => stepId))
+      return { ...result, timeline, steps: steps.filter(({ id }) => participants.has(id)),
+        rotationSettings: { mode: 'single', stopAtKill: true },
+        strategy: { ...result.strategy, targetDurationSec: timeline.totalSeconds } }
+    }
     const recoveryEnd = untilRecovery ? getFirstStunRecoveryEndTick(projected.snapshots) : 0
     const end = Math.min(recoveryEnd || limit, limit)
     const included = new Set(projected.events.filter((event) => event.endTick <= end).map(({ stepId }) => stepId))

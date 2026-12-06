@@ -1,4 +1,5 @@
 import { CHARACTER_MAP } from './catalog'
+import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { getFirstStunRecoveryEndTick } from './stun'
 import { getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from './timeline'
 import type { TimelineCarryover } from './timeline'
@@ -49,13 +50,15 @@ export function replayRotation(
   prefixEnd?: number,
 ): TimelineResult {
   const effectiveConfig = configForRotation(config, settings)
-  if (settings.mode === 'single') return simulateTimeline(team, steps, enemy, effectiveConfig, endTick)
+  const killHp = settings.stopAtKill ? getFiniteEnemyHp(enemy) : undefined
+  const clip = (timeline: TimelineResult) => killHp === undefined ? timeline : clipTimelineToEnemyKill(timeline, killHp)
+  if (settings.mode === 'single') return clip(simulateTimeline(team, steps, enemy, effectiveConfig, endTick))
   let result: TimelineResult
   let carryoverStable: boolean | undefined
   if (settings.mode === 'repeatable') {
     result = simulateTimeline(team, steps, enemy, effectiveConfig, endTick)
     const recovery = getFirstStunRecoveryEndTick(result.snapshots)
-    if (recovery > result.totalTicks) {
+    if (killHp === undefined && recovery > result.totalTicks) {
       result = simulateTimeline(team, steps, enemy, effectiveConfig, visualEndTickForBattleDuration(steps, effectiveConfig, recovery))
     }
   } else {
@@ -83,6 +86,7 @@ export function replayRotation(
       return simulateTimeline(team, prefix, enemy, effectiveConfig, 0, false, { cyclic: true, carryover: applied })
     }
   }
+  result = clip(result)
   const resources = resourceBalance(team, result)
   return {
     ...result,
@@ -110,7 +114,7 @@ export function replenishRotation(
 ): { steps: RotationStep[]; timeline: TimelineResult } {
   const effectiveConfig = configForRotation(config, settings)
   const result = replayRotation(team, steps, enemy, config, endTick, settings)
-  if (!steps.length || !result.rotationBalance || result.rotationBalance.sustainable) {
+  if (settings.stopAtKill || !steps.length || !result.rotationBalance || result.rotationBalance.sustainable) {
     return { steps, timeline: result }
   }
 

@@ -2,10 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ACTION_MAP,
+  buildTimelineCardLayout,
   calculationTickFromVisual,
   CHARACTER_MAP,
   ELEMENT_ICON_MAP,
   getRotationInsertableActions,
+  getFiniteEnemyHp,
+  getDamageAtVisualTick,
   resourceShortfall,
   ROTATION_MODES,
   getChargeDurationTicks,
@@ -49,23 +52,13 @@ function isPointBar(event: TimelineEventResult): boolean {
   return event.skillType !== 'Ultimate' && barSpan(event) === 0
 }
 
-function barWidth(event: TimelineEventResult): number {
-  const minimum = event.skillType === 'Ultimate' || isPointBar(event) ? 5 * pxPerTick.value : 1
-  return Math.max(minimum, barSpan(event) * pxPerTick.value - 2)
-}
+const cardLayout = computed(() => buildTimelineCardLayout(store.timelineResult.value.events))
 
-const stackedUltimateIds = computed(() => {
-  const events = store.timelineResult.value.events
-  const ids = events.filter((event) => {
-    if (event.skillType !== 'Ultimate' || barSpan(event) >= 5) return false
-    const start = event.visualStartTick ?? event.startTick
-    return events.some((following) => {
-      const nextStart = following.visualStartTick ?? following.startTick
-      return following.stepId !== event.stepId && following.slot === event.slot && nextStart >= start && nextStart < start + 5
-    })
-  }).map(({ stepId }) => stepId)
-  return new Set(ids)
-})
+function barWidth(event: TimelineEventResult): number {
+  const width = cardLayout.value.cards.get(event.stepId)?.width ?? barSpan(event)
+  const minimum = event.skillType === 'Ultimate' || isPointBar(event) ? 5 * pxPerTick.value : 1
+  return Math.max(minimum, width * pxPerTick.value - 2)
+}
 
 function weaponGauges(charId: string, slot: number) {
   const resource = CHARACTER_MAP.get(charId)?.weaponResource
@@ -274,12 +267,23 @@ const selectedStep = computed(() =>
 )
 
 const timeStopIntervals = computed(() => store.timelineResult.value.timeStopIntervals ?? [])
-const toVisualTick = (tick: number) => visualTickFromCalculation(tick, timeStopIntervals.value)
+const toVisualTick = (tick: number) => cardLayout.value.toCanvas(visualTickFromCalculation(tick, timeStopIntervals.value))
+const rulerTick = (tick: number) => cardLayout.value.toCanvas(
+  visualTickFromCalculation(tick, timeStopIntervals.value, 'before'), -Infinity,
+)
+const cursorCanvasTick = computed(() => {
+  const tick = store.cursorTick.value
+  const step = store.steps.value.find(({ id }) => id === store.selectedStepId.value)
+  const card = step?.startTick === tick ? cardLayout.value.cards.get(step.id) : undefined
+  return card?.start ?? cardLayout.value.toCanvas(tick)
+})
 const cursorClock = computed(() => calculationTickFromVisual(store.cursorTick.value, timeStopIntervals.value))
-const timelineSpanTicks = computed(() => Math.max(150, (store.timelineResult.value.visualTotalTicks ?? store.timelineResult.value.totalTicks) + 30))
+const timelineSpanTicks = computed(() => Math.max(150, cardLayout.value.toCanvas(
+  (store.timelineResult.value.visualTotalTicks ?? store.timelineResult.value.totalTicks) + 30,
+)))
 
 const rulerSeconds = computed(() => {
-  const maxSec = Math.floor(calculationTickFromVisual(timelineSpanTicks.value, timeStopIntervals.value) / 10)
+  const maxSec = Math.floor(calculationTickFromVisual(cardLayout.value.fromCanvas(timelineSpanTicks.value), timeStopIntervals.value) / 10)
   return Array.from({ length: maxSec + 1 }, (_, i) => i)
 })
 
@@ -295,10 +299,8 @@ const sameElementResonances = computed(() => store.teamStats.value.elementResona
 
 // Real Boss HP (if finite maxHp configured) OR cumulative dealt damage vs total rotation damage!
 const bossBarMetrics = computed(() => {
-  const dealt = store.timelineResult.value.events
-    .filter((ev) => (ev.visualStartTick ?? ev.startTick) <= store.cursorTick.value)
-    .reduce((acc, ev) => acc + ev.damage, 0)
-  const finiteMaxHp = store.enemy.value.maxHp && store.enemy.value.maxHp > 0 ? store.enemy.value.maxHp : 0
+  const dealt = getDamageAtVisualTick(store.timelineResult.value, store.cursorTick.value)
+  const finiteMaxHp = getFiniteEnemyHp(store.enemy.value) ?? 0
   if (finiteMaxHp > 0) {
     const remain = Math.max(0, finiteMaxHp - dealt)
     const pct = Math.max(0, Math.min(100, (remain / finiteMaxHp) * 100))
@@ -377,7 +379,7 @@ function onLaneContextMenu(ev: MouseEvent, slot: number) {
   const target = ev.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   const x = Math.max(0, ev.clientX - rect.left)
-  const tick = Math.max(0, Math.round(x / pxPerTick.value))
+  const tick = Math.max(0, Math.round(cardLayout.value.fromCanvas(x / pxPerTick.value)))
   openInsertMenuAt(slot, tick, ev.clientX, ev.clientY)
 }
 
@@ -396,7 +398,7 @@ function onRulerClick(ev: MouseEvent) {
   const target = ev.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   const x = Math.max(0, ev.clientX - rect.left)
-  store.cursorTick.value = Math.max(0, Math.round(x / pxPerTick.value))
+  store.cursorTick.value = Math.max(0, Math.round(cardLayout.value.fromCanvas(x / pxPerTick.value)))
 }
 
 function selectEvent(stepId: string, startTick: number) {
@@ -442,8 +444,8 @@ function onGlobalPointerMove(ev: PointerEvent) {
   const dx = ev.clientX - d.originClientX
   if (!d.moved && Math.abs(dx) < 4) return
   d.moved = true
-  const deltaTicks = Math.round(dx / pxPerTick.value)
-  d.previewTick = Math.max(0, d.originTick + deltaTicks)
+  const origin = cardLayout.value.cards.get(d.stepId)?.start ?? cardLayout.value.toCanvas(d.originTick)
+  d.previewTick = Math.max(0, Math.round(cardLayout.value.fromCanvas(origin + dx / pxPerTick.value)))
   store.cursorTick.value = d.previewTick
 }
 
@@ -469,9 +471,9 @@ function onGlobalPointerUp() {
 
 function getBarStartTick(stepId: string, defaultStartTick: number): number {
   if (dragState.value?.stepId === stepId && dragState.value.moved) {
-    return dragState.value.previewTick
+    return cardLayout.value.toCanvas(dragState.value.previewTick)
   }
-  return defaultStartTick
+  return cardLayout.value.cards.get(stepId)?.start ?? cardLayout.value.toCanvas(defaultStartTick)
 }
 
 function onBuffEnter(ev: MouseEvent, seg: MergedBuffSegment) {
@@ -590,7 +592,7 @@ function onKeyDown(ev: KeyboardEvent) {
   if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
     ev.preventDefault()
     const next = store.cursorTick.value + (ev.key === 'ArrowLeft' ? -delta : delta)
-    store.cursorTick.value = Math.max(0, Math.min(timelineSpanTicks.value, next))
+    store.cursorTick.value = Math.max(0, Math.min(cardLayout.value.fromCanvas(timelineSpanTicks.value), next))
     return
   }
   if ((key === 'q' || key === 'e') && selectedStep.value) {
@@ -679,6 +681,10 @@ function openStrategyModal() {
         v-model="store.rotationSettings.value.startResources"
         :character-ids="store.team.value.flatMap(({ characterId }) => characterId ? [characterId] : [])"
         :full-ultimate="store.enemy.value.initialFullUlt" />
+      <label v-if="getFiniteEnemyHp(store.enemy.value) !== undefined">
+        <input v-model="store.rotationSettings.value.stopAtKill" type="checkbox" />
+        截到击杀
+      </label>
       <template v-if="balance && store.steps.value.length">
         <span role="status" class="muted">
           {{ balance.sustainable ? '轮末资源覆盖起始值' : '本轮尚未闭合' }}
@@ -873,11 +879,11 @@ function openStrategyModal() {
                   v-for="sec in rulerSeconds"
                   :key="sec"
                   class="ruler-mark"
-                  :style="{ left: `${toVisualTick(sec * 10) * pxPerTick}px` }"
+                  :style="{ left: `${rulerTick(sec * 10) * pxPerTick}px` }"
                 >
                   {{ sec }}s
                 </div>
-                <div class="cursor-line" :style="{ left: `${store.cursorTick.value * pxPerTick}px` }" />
+                <div class="cursor-line" :style="{ left: `${cursorCanvasTick * pxPerTick}px` }" />
               </div>
             </div>
 
@@ -969,9 +975,10 @@ function openStrategyModal() {
                 <div
                   v-for="interval in timeStopIntervals"
                   :key="interval.stepId"
+                  v-show="dragState?.stepId !== interval.stepId || !dragState?.moved"
                   class="time-stop-band"
                   :data-mask-ticks="interval.endTick - interval.startTick"
-                  :style="{ left: `${interval.startTick * pxPerTick}px`, width: `${(interval.endTick - interval.startTick) * pxPerTick}px` }"
+                  :style="{ left: `${(cardLayout.cards.get(interval.stepId)?.start ?? cardLayout.toCanvas(interval.startTick)) * pxPerTick}px`, width: `${(interval.endTick - interval.startTick) * pxPerTick}px` }"
                 />
                 <!-- NTE-style Single Merged Horizontal Buff Line -->
                 <div
@@ -1004,12 +1011,11 @@ function openStrategyModal() {
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
                       'point-action': isPointBar(ev),
-                      'stacked-ultimate': stackedUltimateIds.has(ev.stepId),
                     },
                   ]"
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick}px`,
-                    top: isPointBar(ev) || stackedUltimateIds.has(ev.stepId) ? '24px' : '36px',
+                    top: isPointBar(ev) ? '24px' : '36px',
                     width: `${barWidth(ev)}px`,
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
@@ -1034,7 +1040,7 @@ function openStrategyModal() {
                   </template>
                 </button>
 
-                <div class="cursor-line" :style="{ left: `${store.cursorTick.value * pxPerTick}px` }" />
+                <div class="cursor-line" :style="{ left: `${cursorCanvasTick * pxPerTick}px` }" />
               </div>
             </div>
           </div>
@@ -1851,9 +1857,6 @@ function openStrategyModal() {
   white-space: nowrap;
   z-index: 8;
   user-select: none;
-}
-.action-bar.stacked-ultimate {
-  z-index: 9;
 }
 .action-bar:active,
 .action-bar.dragging {

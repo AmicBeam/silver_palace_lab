@@ -15,6 +15,7 @@ import {
   ensureDefaultBoxOwnership,
   getDefaultEnemy,
   getEffectiveDurationTicks,
+  getFiniteEnemyHp,
   getHudStateAtTick,
   moveSelectedStepEarlier,
   normalizeRotationSteps,
@@ -211,7 +212,11 @@ const ignoreStunWindowForEfficiency = ref(true)
 
 // Strategy state
 const strategyTargetSec = ref<number>(60)
-const strategyDurationMode = ref<'stun_cycle' | 'fixed'>('stun_cycle')
+type DurationMode = 'stun_cycle' | 'fixed' | 'kill'
+function defaultDurationMode(id: string): DurationMode {
+  return getFiniteEnemyHp(ENEMY_MAP.get(id) ?? getDefaultEnemy()) === undefined ? 'stun_cycle' : 'kill'
+}
+const strategyDurationMode = ref<DurationMode>(defaultDurationMode(enemyId.value))
 const strategyResults = ref<StrategySimulationResult[]>([])
 const strategyRunning = ref<boolean>(false)
 
@@ -225,11 +230,17 @@ const optimizerOptions = reactive({
   lockedCharacterIds: [] as string[],
   bannedCharacterIds: [] as string[],
   rotationSettings: { mode: 'single' } as RotationSettings,
-  cycleSeconds: 0,
+  targetSeconds: 45,
+  durationMode: defaultDurationMode(enemyId.value),
   enforceUniqueGear: true,
   twoTeams: false,
   rotationPolicy: 'damage' as RotationSearchPolicy,
   topK: 6,
+})
+
+watch(enemyId, (id) => {
+  strategyDurationMode.value = defaultDurationMode(id)
+  optimizerOptions.durationMode = defaultDurationMode(id)
 })
 
 const initialized = ref(false)
@@ -685,7 +696,7 @@ export function useLabStore() {
     if (strategyRunning.value) return
     strategyRunning.value = true
     strategyResults.value = []
-    const duration = strategyDurationMode.value === 'fixed' ? strategyTargetSec.value : 'stun_cycle'
+    const duration = strategyDurationMode.value === 'fixed' ? strategyTargetSec.value : strategyDurationMode.value
     try {
       const res = await callWorker<StrategySimulationResult[]>(
         'evaluate_strategies',
@@ -706,6 +717,7 @@ export function useLabStore() {
   function applyStrategyToManualTimeline(sim: StrategySimulationResult, destination: 'build' | 'timeline' = 'timeline') {
     pushUndo()
     steps.value = toVisualRotationSteps(sim.steps, formulaConfig.value)
+    rotationSettings.value = { ...rotationSettings.value, stopAtKill: sim.rotationSettings?.stopAtKill }
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, sim.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
@@ -721,8 +733,7 @@ export function useLabStore() {
         enemyId: enemyId.value,
         lockedCharacterIds: optimizerOptions.lockedCharacterIds,
         bannedCharacterIds: optimizerOptions.bannedCharacterIds,
-        duration: optimizerOptions.rotationSettings.mode !== 'repeatable' && optimizerOptions.cycleSeconds > 0
-          ? optimizerOptions.cycleSeconds : 'stun_cycle',
+        duration: optimizerOptions.durationMode === 'fixed' ? optimizerOptions.targetSeconds : optimizerOptions.durationMode,
         rotationSettings: optimizerOptions.rotationSettings,
         enforceUniqueGear: optimizerOptions.enforceUniqueGear,
         twoTeams: optimizerOptions.twoTeams,

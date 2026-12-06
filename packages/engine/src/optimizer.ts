@@ -16,6 +16,7 @@ import {
 import { evaluateTeamStrategies } from './strategy'
 import { compareRotationResults, searchTeamRotations, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
 import { configForRotation, replenishRotation, replayRotation, resourceShortfall } from './rotationModes'
+import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { visualEndTickForBattleDuration } from './timelineTiming'
 import { getFirstStunRecoveryEndTick } from './stun'
 import { simulateTimeline } from './timeline'
@@ -308,9 +309,12 @@ function clipToStunCycle(
 function replayWithLoadout(
   team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
 ): StrategySimulationResult {
-  if (rotation.rotationSettings && rotation.rotationSettings.mode !== 'single') {
+  if (rotation.rotationSettings && (rotation.rotationSettings.mode !== 'single' || rotation.rotationSettings.stopAtKill)) {
     const end = visualEndTickForBattleDuration(rotation.steps, config, rotation.timeline.totalTicks)
-    return { ...rotation, timeline: replayRotation(team, rotation.steps, enemy, config, end, rotation.rotationSettings) }
+    const timeline = replayRotation(team, rotation.steps, enemy, config, end, rotation.rotationSettings)
+    const included = new Set(timeline.events.map(({ stepId }) => stepId))
+    return { ...rotation, timeline, steps: timeline.enemyKill?.tick != null
+      ? rotation.steps.filter(({ id }) => included.has(id)) : rotation.steps }
   }
   const useStunCycle = rotation.stunCycleCompleted !== undefined
   const end = useStunCycle ? 0 : visualEndTickForBattleDuration(rotation.steps, config, rotation.timeline.totalTicks)
@@ -351,7 +355,7 @@ function improveGearFromBox(
       const build = { ...current.build, ...patch }
       const team = equipped.map((entry, slot) => slot === index ? build : entry.build)
       const replay = replayWithLoadout(team, rotation, enemy, formulaConfig)
-      const improves = rotation.stunCycleCompleted === undefined && !rotation.timeline.rotationBalance
+      const improves = rotation.stunCycleCompleted === undefined && !rotation.timeline.rotationBalance && !rotation.timeline.enemyKill
         ? replay.timeline.totalDamage > bestReplay.timeline.totalDamage
         : compareWarehouseRotations(replay, bestReplay) < 0
       if (!replay.timeline.warnings.length && improves) {
@@ -418,7 +422,9 @@ function generateUpgradeHints(
   const baseDps = baseline.timeline.dps
   if (baseDps <= 0) return hints
   const estimate = (upgraded: TeamMemberBuild[]) => {
-    if (duration !== 'stun_cycle') return evaluateTeamStrategies(upgraded, enemy, formulaConfig, duration)[0]
+    if (typeof duration === 'number' && !baseline.timeline.rotationBalance) {
+      return evaluateTeamStrategies(upgraded, enemy, formulaConfig, duration)[0]
+    }
     const replay = replayWithLoadout(upgraded, baseline, enemy, formulaConfig)
     if (!replay.timeline.warnings.length && replay.stunCycleCompleted === baseline.stunCycleCompleted) return replay
   }
@@ -501,9 +507,12 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const elapsed = () => Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0)
   const enemy = ENEMY_MAP.get(req.enemyId) ?? getDefaultEnemy()
-  const settings = req.rotationSettings
+  const requestedDuration = req.duration ?? req.targetDurationSec ?? 'stun_cycle'
+  const killHp = requestedDuration === 'kill' ? getFiniteEnemyHp(enemy) : undefined
+  const duration = requestedDuration === 'kill' && killHp === undefined ? 'stun_cycle' : requestedDuration
+  const settings = killHp === undefined ? req.rotationSettings
+    : { ...(req.rotationSettings ?? { mode: 'single' as const }), stopAtKill: true }
   const searchConfig = configForRotation(req.formulaConfig, settings)
-  const duration = req.duration ?? req.targetDurationSec ?? 'stun_cycle'
   const useStunCycle = duration === 'stun_cycle'
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
@@ -519,11 +528,12 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   function preview(sq: OwnedCharacterItem[], box = req.box) {
     const equipped = assignBestGearFromBox(sq, box, req.enforceUniqueGear)
     const team = equipped.map((entry) => entry.build)
-    const sims = evaluateTeamStrategies(team, enemy, searchConfig, useStunCycle ? STUN_CYCLE_LIMIT_SEC : duration)
+    const sims = evaluateTeamStrategies(team, enemy, searchConfig, typeof duration === 'number' ? duration : STUN_CYCLE_LIMIT_SEC)
     evaluatedStrategies += sims.length
     const [sim] = useStunCycle
       ? sims.map((entry) => clipToStunCycle(team, entry, enemy, searchConfig)).sort(compareRotationResults)
-      : sims
+      : killHp !== undefined ? sims.map((entry) => ({ ...entry, timeline: clipTimelineToEnemyKill(entry.timeline, killHp) }))
+        .sort(compareRotationResults) : sims
     return { equipped, sim }
   }
 

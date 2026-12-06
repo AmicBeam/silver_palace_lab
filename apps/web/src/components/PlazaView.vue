@@ -25,6 +25,7 @@ type RotationCard = PlazaRotationItem & {
   source: Source
   limitedGold: number
   standardGold: number
+  unclassifiedMotiveCount: number
   maxLevel: number
   plan?: SavedRotationPlan
 }
@@ -44,7 +45,7 @@ const videoNote = computed(() => {
 })
 
 const TOTAL_GOLD_LIMIT = 48
-const BANNER_GOLD_LIMIT = 28
+const BANNER_GOLD_LIMIT = TOTAL_GOLD_LIMIT
 const selectedCharIds = ref<string[]>([])
 const filterEnemyId = ref('')
 const filterElement = ref('')
@@ -62,9 +63,9 @@ function resolveDisplayChar(charId: string | null) {
 }
 
 function toCard(item: PlazaRotationItem, source: Source, plan?: SavedRotationPlan): RotationCard {
-  const { limitedGold, standardGold } = computeTeamInvestmentCost(item.team)
+  const { goldCost, limitedGold, standardGold, unclassifiedMotiveCount } = computeTeamInvestmentCost(item.team)
   const maxLevel = Math.max(0, ...item.team.filter(({ characterId }) => characterId).map(({ level }) => level || 0))
-  return { ...item, limitedGold, standardGold, maxLevel, source, plan }
+  return { ...item, goldCost, limitedGold, standardGold, unclassifiedMotiveCount, maxLevel, source, plan }
 }
 
 const localPlans = computed(() => store.savedPlans.value.map((plan) => {
@@ -298,15 +299,15 @@ onMounted(loadPlaza)
         </label>
       </div>
       <div class="plaza-ranges">
-        <label class="plaza-range" title="总金包含五星角色、本性和动机">
+        <label class="plaza-range" title="总金为限定金与常驻金之和，侦探角色不计金">
           <span>总金上限 <strong>{{ filterMaxGold === TOTAL_GOLD_LIMIT ? '不限' : filterMaxGold }}</strong></span>
           <input v-model.number="filterMaxGold" type="range" min="0" :max="TOTAL_GOLD_LIMIT" aria-label="总金上限" />
         </label>
-        <label class="plaza-range" title="按限定五星角色及本性计算">
+        <label class="plaza-range" title="按限定五星角色、本性和动机共感计算">
           <span>限定金上限 <strong>{{ filterLimitedGold === BANNER_GOLD_LIMIT ? '不限' : filterLimitedGold }}</strong></span>
           <input v-model.number="filterLimitedGold" type="range" min="0" :max="BANNER_GOLD_LIMIT" aria-label="限定金上限" />
         </label>
-        <label class="plaza-range" title="按常驻五星角色及本性计算">
+        <label class="plaza-range" title="按常驻五星角色、本性和动机共感计算">
           <span>常驻金上限 <strong>{{ filterStandardGold === BANNER_GOLD_LIMIT ? '不限' : filterStandardGold }}</strong></span>
           <input v-model.number="filterStandardGold" type="range" min="0" :max="BANNER_GOLD_LIMIT" aria-label="常驻金上限" />
         </label>
@@ -335,8 +336,11 @@ onMounted(loadPlaza)
               <div class="pz-title-line">
                 <strong>{{ item.title }}</strong>
                 <span class="pill pill-gold">{{ item.goldCost }} 总金</span>
-                <span class="pill" title="限定角色及本性">{{ item.limitedGold }} 限定</span>
-                <span class="pill" title="常驻角色及本性">{{ item.standardGold }} 常驻</span>
+                <span class="pill" title="限定五星角色、本性及动机">{{ item.limitedGold }} 限定</span>
+                <span class="pill" title="常驻五星角色、本性及动机">{{ item.standardGold }} 常驻</span>
+                <span v-if="item.unclassifiedMotiveCount" class="pill" title="当前卡池资料未列出这些五星动机">
+                  {{ item.unclassifiedMotiveCount }} 动机待定
+                </span>
                 <span v-if="item.source === 'local'" class="pill pill-accent">本地</span>
                 <span class="pill">最高本性 {{ item.maxConstellation }} 阶</span>
                 <span v-if="item.maxLevel" class="pill">最高等级 Lv.{{ item.maxLevel }}</span>

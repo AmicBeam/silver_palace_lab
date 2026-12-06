@@ -8,6 +8,7 @@ import {
 import { equipGear, getEquippedGear, getSuitGearMatchingLoadout } from './gear'
 import { computeTeamStats, getMotiveRefinement } from './stats'
 import { replayRotation } from './rotationModes'
+import motiveBanners from './data/motiveBanners.json'
 import type {
   EnemyDef,
   FormulaConfig,
@@ -220,7 +221,7 @@ export function rankLoadoutForSlot(params: {
   }
 }
 
-/** Count five-star characters and motives, with separate totals for known character banners. */
+/** Count copies of five-star characters and motives by their confirmed banners. */
 export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
   goldCost: number
   maxConstellation: number
@@ -228,13 +229,14 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
   fiveStarMotiveCount: number
   limitedGold: number
   standardGold: number
+  unclassifiedMotiveCount: number
 } {
-  let goldCost = 0
   let maxConstellation = 0
   let fiveStarCharCount = 0
   let fiveStarMotiveCount = 0
   let limitedGold = 0
   let standardGold = 0
+  let unclassifiedMotiveCount = 0
   for (const m of team) {
     if (!m.characterId) continue
     const ch = CHARACTER_MAP.get(m.characterId)
@@ -242,8 +244,7 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
       maxConstellation = Math.max(maxConstellation, m.constellation)
       if (ch.rarity >= 5) {
         fiveStarCharCount += 1
-        const characterGold = 1 + m.constellation
-        goldCost += characterGold
+        const characterGold = 1 + Math.max(0, Math.trunc(m.constellation || 0))
         if (ch.banner === 'limited') limitedGold += characterGold
         if (ch.banner === 'standard') standardGold += characterGold
       }
@@ -252,9 +253,14 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
       const mot = MOTIVE_MAP.get(m.motiveId)
       if (mot && mot.rarity >= 5) {
         fiveStarMotiveCount += 1
-        goldCost += Math.max(1, m.motiveRefinement)
+        const banner = (motiveBanners as Record<string, string>)[mot.id]
+        const motiveGold = Math.max(1, Math.trunc(m.motiveRefinement || 0))
+        if (banner === 'limited') limitedGold += motiveGold
+        else if (banner === 'standard') standardGold += motiveGold
+        else unclassifiedMotiveCount++
       }
     }
   }
-  return { goldCost, maxConstellation, fiveStarCharCount, fiveStarMotiveCount, limitedGold, standardGold }
+  return { goldCost: limitedGold + standardGold, maxConstellation, fiveStarCharCount, fiveStarMotiveCount,
+    limitedGold, standardGold, unclassifiedMotiveCount }
 }
