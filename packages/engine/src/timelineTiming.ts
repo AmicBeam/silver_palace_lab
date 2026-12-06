@@ -167,14 +167,15 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
   return { cards, toCanvas, fromCanvas }
 }
 
-export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0): number {
+export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0, useCoaxialWindows = true): number {
   let earliest = requested
   let previous: VisualSpan | undefined
   for (const span of layout.spans.values()) {
-    earliest = Math.max(earliest, span.step.slot === slot ? span.endTick : span.releaseTick)
+    const locksUntilEnd = span.step.slot === slot || (!useCoaxialWindows && ACTION_MAP.get(span.step.actionId)?.coaxialWindows)
+    earliest = Math.max(earliest, locksUntilEnd ? span.endTick : span.releaseTick)
     previous = span
   }
-  if (previous && previous.step.slot !== slot && earliest < previous.endTick) {
+  if (useCoaxialWindows && previous && previous.step.slot !== slot && earliest < previous.endTick) {
     const action = ACTION_MAP.get(previous.step.actionId)
     if (action?.coaxialWindows) {
       const start = previous.endTick - previous.duration

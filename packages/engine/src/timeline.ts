@@ -1769,17 +1769,15 @@ export function normalizeRotationSteps(
     if (visual) {
       const layout = buildVisualTimeline([], formulaConfig)
       for (const step of ordered) {
-        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick)
+        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, prioritySet.size > 0)
         appendVisualStep(layout, step, formulaConfig)
       }
       return
     }
     const slotBlockingEnd = new Map<number, number>()
     const foregroundLocks: number[] = []
-    let prevSlot: number | null = null
-    let prevStartTick: number | null = null
+    let previous: RotationStep | undefined
     let prevDuration = 0
-    let prevAction: ActionDef | undefined
 
     for (const step of ordered) {
       const act = ACTION_MAP.get(step.actionId)
@@ -1798,20 +1796,22 @@ export function normalizeRotationSteps(
       }
 
       // 3. Minimum stagger between different characters' action starts
-      if (prevSlot !== null && prevSlot !== step.slot && prevStartTick !== null && prevDuration > 0) {
-        start = Math.max(start, prevStartTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
-        if (prevAction?.coaxialWindows) {
-          start = prevStartTick + getForegroundReleaseTicks(prevAction, prevDuration, start - prevStartTick)
+      if (previous && previous.slot !== step.slot && prevDuration > 0) {
+        start = Math.max(start, previous.startTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
+        // Preserve the recorded timing of legacy axes, checking the runtime window for edited pairs.
+        if (prioritySet.has(step.id) || prioritySet.has(previous.id)) {
+          const previousAction = ACTION_MAP.get(previous.actionId)
+          if (previousAction?.coaxialWindows) {
+            start = previous.startTick + getForegroundReleaseTicks(previousAction, prevDuration, start - previous.startTick)
+          }
         }
       }
 
       step.startTick = start
       const end = start + dur
       slotBlockingEnd.set(step.slot, end)
-      prevSlot = step.slot
-      prevStartTick = start
+      previous = step
       prevDuration = dur
-      prevAction = act
       const lockTicks = getForegroundLockTicks(act, dur)
       if (lockTicks > 0) {
         foregroundLocks.push(start + lockTicks)

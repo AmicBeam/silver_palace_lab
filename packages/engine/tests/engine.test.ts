@@ -724,7 +724,7 @@ describe('verified skill hits and state', () => {
       expect(prepareInsertionTick(prior, config, 1, 27)).toBe(end)
       expect(prepareInsertionTick(prior, config, 0, 24)).toBe(end)
     }
-    expect(normalizeRotationSteps([pump, { ...swap, startTick: 27 }], config)[1].startTick).toBe(end)
+    expect(normalizeRotationSteps([pump, { ...swap, startTick: 27 }], config, [swap.id])[1].startTick).toBe(end)
     const move = moveSelectedStepEarlier([pump, swap], config, swap.id)!
     expect(move.steps.map(({ startTick }) => startTick)).toEqual([0, 24])
     const simulation = simulateTimeline(team, move.steps, getDefaultEnemy(), config)
