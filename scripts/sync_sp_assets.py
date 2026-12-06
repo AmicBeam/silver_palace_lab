@@ -95,6 +95,13 @@ CHAR_META: dict[int, dict[str, Any]] = {
     },
 }
 
+NON_BREAK_COEFFICIENTS = {
+    # 《白银之城数据机制导论》2026/12/06 深度实证修订版 §1.7.
+    1001: 0.5724, 1002: 0.5724, 1003: 0.8750, 1004: 0.8424, 1005: 1.3291,
+    1006: 2.4068, 1007: 0.8668, 1008: 0.8424, 1009: 1.6374, 1016: 1.3125,
+    1501: 0.5408, 1502: 0.7936, 1503: 0.8258, 1504: 0.8495, 1505: 1.2742,
+}
+
 STAT_LABEL_MAP = {
     "生命值": "flatHp",
     "生命值百分比": "hpPct",
@@ -109,6 +116,7 @@ STAT_LABEL_MAP = {
     "晕眩效率伤害加深": "stunDmgBonus",
     "提升绝技准备效率": "ultChargeEff",
     "击破增势": "breakBoost",
+    "谐振效率": "resonanceEfficiency",
     "伤害加成": "allDmg",
     "通用伤害加成": "allDmg",
     "重力伤害加成": "elemDmg_重力",
@@ -314,6 +322,7 @@ def parse_character(cid: int) -> dict[str, Any]:
             "breakBoost": parse_num(lv80[9]),
         },
         "talentBonuses": talent_bonuses,
+        "nonBreakCoefficient": NON_BREAK_COEFFICIENTS[cid],
         "ultMax": meta["ultMax"],
         "ultReactorRefund": meta["ultReactorRefund"],
         "normalReactorRefund": meta["normalReactorRefund"],
@@ -761,7 +770,8 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     # Ashley_Ultimate2 scans every 0.15s in [0, 0.6667) and [1.75, 2.3333), with no target protection.
     # Count from window entry and assume the target stays in the attack area for the full trace.
     save({**open_ult, **hit_stats(["1501300102"] * 5 + ["1501300103"] * 4 + ["1501300104"],
-                                hitstop_ids=["1501300102", "1501300103", "1501300104"]),
+                                hitstop_ids=["1501300102", "1501300103", "1501300104"],
+                                reactor_refund=CHAR_META[1501]["ultReactorRefund"]),
           "id": "1501_15013002_Ultimate", "skillId": "15013002", "name": "共燃于烬",
           "shortName": "共燃于烬", "ultCost": 0, "cooldownTicks": 0, "durationTicks": 36,
           "ashleyMode": "flare", "cinematicPauseSec": 3.6166666,
@@ -1319,6 +1329,7 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
     apply_burning_team_actions(actions, dmg_raw, ae_map)
     apply_character_resource_actions(actions)
     attach_stun_hits(actions, dmg_raw)
+    attach_buildup_hits(actions, dmg_raw)
     return actions
 
 
@@ -1328,6 +1339,16 @@ def attach_stun_hits(actions: list[dict[str, Any]], damage_rows: dict) -> None:
                 if hit_id in damage_rows and damage_rows[hit_id]["Stun_Hit"] > 0]
         if len(hits) > 1 and sum(hits) == action["stunGain"]:
             action["stunHits"] = hits
+
+
+def attach_buildup_hits(actions: list[dict[str, Any]], damage_rows: dict) -> None:
+    for action in actions:
+        rows = [damage_rows[hit_id] for hit_id in action["sourceIds"] if hit_id in damage_rows]
+        if rows:
+            action["buildupHits"] = [
+                [row["Purse_Rate"], (row["BloodDamageElement"] or [0])[0], (row["Lev_DamageScales"] or [0])[0]]
+                for row in rows
+            ]
 
 
 def build_enemies() -> list[dict[str, Any]]:
@@ -1399,6 +1420,7 @@ def build_enemies() -> list[dict[str, Any]]:
             "def": 950,
             "tenacity": 70,
             "maxStun": 10000,
+            "unstunnedDamageReduction": 0.25,  # 2026/12/06 guide §1.7
             "stunDurationSec": 5.0,
             "stunRecoverDelaySec": 20.0,
             "stunRecoveryPerSec": 1334,
@@ -1508,7 +1530,7 @@ def main() -> None:
         "sources": [
             "https://sp-cbt2.csxylic.com/",
             "https://github.com/mc-ctrl/SilverPalaceAssets",
-            "白银之城数据机制导论 (2026/12/06)",
+            "白银之城数据机制导论 (2026/12/06，击破增势与晕眩效率伤害加深深度实证修订版)",
         ],
     }
 

@@ -96,6 +96,7 @@
     "def": 950,
     "tenacity": 70,
     "maxStun": 10000,
+    "unstunnedDamageReduction": 0.25,
     "stunDurationSec": 5.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,

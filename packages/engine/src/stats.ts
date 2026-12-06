@@ -129,6 +129,9 @@ function applyStatBonus(stats: StatMap, key: string, value: number, charElement:
     case 'breakBoost':
       stats.breakBoost += value
       break
+    case 'resonanceEfficiency':
+      stats.resonanceEfficiency = (stats.resonanceEfficiency ?? 0) + value
+      break
     case 'allDmg':
       stats.allDmg += value
       break

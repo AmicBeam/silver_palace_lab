@@ -1,7 +1,7 @@
 {
   "id": "seed_cbt2_burning_video",
   "title": "二测燃烧队 v2.75 · 视频参考轴",
-  "description": "手法模拟参考。阿芙两次 EE 派生后均接蓄力重击，第一发接红蔷薇绝技。厄什栗扫射蓄热后开一段绝技，打两次强化重击，继续普攻直到淬火结束自动释放二段。录像约 38 秒、94 秒进入晕眩。本轴模拟 38 秒晕眩槽约 89.3%，57.2 秒首次晕眩，68.2 秒结束首轮回韧。配装按片头字幕首推，角色、动机、行装和启示均为 Lv.60，行装五星，启示研读 3/3/3，红蔷薇用暴伤附记达成套装门槛。",
+  "description": "录像开场按阿芙两次 EE 派生接重击与厄什栗完整淬火排入。录像约 38 秒、94 秒进入晕眩。本轴按新版导论计算，38 秒晕眩槽约 48.6%，后段接续模拟至 82.2 秒首次晕眩、93.2 秒结束首轮回韧。配装按片头字幕首推，角色、动机、行装和启示均为 Lv.60，行装五星，启示研读 3/3/3，红蔷薇用暴伤附记达成套装门槛。",
   "authorName": "视频手法整理",
   "tags": [
     "燃烧队",
@@ -425,6 +425,114 @@
       "slot": 2,
       "actionId": "1004_10041021_BasicAttack",
       "startTick": 665
+    },
+    {
+      "id": "post_video_49",
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 673
+    },
+    {
+      "id": "post_video_50",
+      "slot": 2,
+      "actionId": "1004_10042011_ChainSkill",
+      "startTick": 678
+    },
+    {
+      "id": "post_video_51",
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 696
+    },
+    {
+      "id": "post_video_52",
+      "slot": 2,
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 704
+    },
+    {
+      "id": "post_video_53",
+      "slot": 2,
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 715
+    },
+    {
+      "id": "post_video_54",
+      "slot": 2,
+      "actionId": "1004_10042001_full_ChargeAttack",
+      "startTick": 737
+    },
+    {
+      "id": "post_video_55",
+      "slot": 1,
+      "actionId": "1501_15014002_SelfSkill",
+      "startTick": 760
+    },
+    {
+      "id": "post_video_56",
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 791
+    },
+    {
+      "id": "post_video_57",
+      "slot": 2,
+      "actionId": "1004_10042011_ChainSkill",
+      "startTick": 796
+    },
+    {
+      "id": "post_video_58",
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 814
+    },
+    {
+      "id": "post_video_59",
+      "slot": 2,
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 822
+    },
+    {
+      "id": "post_video_60",
+      "slot": 2,
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 833
+    },
+    {
+      "id": "post_video_61",
+      "slot": 2,
+      "actionId": "1004_10042001_full_ChargeAttack",
+      "startTick": 855
+    },
+    {
+      "id": "post_video_62",
+      "slot": 0,
+      "actionId": "1001_10011051_BasicAttack",
+      "startTick": 878
+    },
+    {
+      "id": "post_video_63",
+      "slot": 0,
+      "actionId": "1001_10011061_SelfSkill",
+      "startTick": 886
+    },
+    {
+      "id": "post_video_64",
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 894
+    },
+    {
+      "id": "post_video_65",
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 913
+    },
+    {
+      "id": "post_video_66",
+      "slot": 0,
+      "actionId": "1001_10011011_BasicAttack",
+      "startTick": 924
     }
   ],
   "charIds": [
@@ -440,19 +548,19 @@
   "phaseTransition": false,
   "goldCost": 6,
   "maxConstellation": 0,
-  "dps": 7763,
-  "totalDamage": 529462,
-  "directDamage": 454778,
-  "resonanceDamage": 74684,
-  "stunWindowDamage": 32798,
-  "totalSeconds": 68.2,
+  "dps": 7484,
+  "totalDamage": 697472,
+  "directDamage": 617560,
+  "resonanceDamage": 79912,
+  "stunWindowDamage": 54674,
+  "totalSeconds": 93.2,
   "stunCount": 1,
-  "resonanceCount": 8,
+  "resonanceCount": 10,
   "slotShare": {
-    "0": 24.9,
-    "1": 61.8,
-    "2": 11.5,
-    "3": 1.8
+    "0": 25.9,
+    "1": 55.5,
+    "2": 17.1,
+    "3": 1.5
   },
   "likeCount": 0,
   "importCount": 0,

@@ -46,7 +46,7 @@ export function searchTeamRotations(
       return cat?.effects.blockStunAndResonance && (cat.element === '通用' || distinctElements.includes(cat.element))
     })).map(({ slot }) => slot))
   const stunGain = (action: InsertableActionItem['action'], slot: number) =>
-    estimateActionStunGain(action, computedMembers.get(slot)?.stats.breakBoost ?? 0, enemy)
+    estimateActionStunGain(action, computedMembers.get(slot)?.stats.stunGainRate ?? 0, enemy)
   const actionDamage = new Map<string, number>()
   const buildsSecondaryResource = new Set<string>()
   const followUpDamage = new Map<string, number>()

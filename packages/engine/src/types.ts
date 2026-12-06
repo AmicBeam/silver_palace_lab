@@ -55,6 +55,8 @@ export interface StatMap {
   resPen: Partial<Record<ElementType, number>>
   elemDmg: Record<ElementType, number>
   resonanceBurst: number
+  resonanceEfficiency?: number
+  stunGainRate?: number
   dropletEff: number
   healBonus?: number
 }
@@ -116,6 +118,7 @@ export interface CharacterDef {
     breakBoost: number
   }
   talentBonuses: Record<string, number>
+  nonBreakCoefficient: number
   ultMax: number
   ultReactorRefund: number
   normalReactorRefund: number
@@ -209,6 +212,8 @@ export interface ActionDef {
   resonanceGain: number
   stunGain: number
   stunHits?: number[]
+  /** DT_DamageInfo per-hit pursuit coefficient, base resonance and damage weight. */
+  buildupHits?: Array<[pursuit: number, resonance: number, weight: number]>
   requiresStunned: boolean
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
@@ -257,6 +262,8 @@ export interface EnemyDef {
   maxStun: number
   /** DEF_Stun_Sub_Rate, normalized to a fraction. */
   stunResistance?: number
+  stunVulnerability?: number
+  unstunnedDamageReduction?: number
   stunDurationSec: number
   stunRecoverDelaySec: number
   stunRecoveryPerSec?: number

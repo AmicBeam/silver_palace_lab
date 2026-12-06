@@ -659,7 +659,7 @@ export function simulateStrategy(
         }
       }
       if (!isStunned && act.stunGain > 0 && computed && curTick >= slotStunBlockUntil[pickedRule.slot]) {
-        enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(act, computed.stats.breakBoost, enemy))
+        enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(act, computed.stats.stunGainRate ?? 0, enemy))
         if (enemyStun >= enemy.maxStun) {
           enemyStunnedUntilTick = curTick + dur + Math.round(enemy.stunDurationSec * 10)
           executedInCurrentStun = false

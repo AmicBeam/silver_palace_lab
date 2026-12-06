@@ -12,12 +12,12 @@ import {
   TEAM_STAMINA_REGEN_PER_SEC,
   getRevelationAffix,
 } from './catalog'
-import { calculateHitDamage, calculateResonanceBurst, getStunVulnerabilityBonus } from './damage'
+import { calculateHitDamage, calculateResonanceBurst } from './damage'
 import { clamp, trunc4 } from './fixed'
 import { createMotiveBuffTracker } from './motiveBuffs'
 import { computeTeamStats, createZeroElemMap } from './stats'
 import type { ComputedMemberStats } from './stats'
-import { estimateActionStunGain, getStunRecoveryEndTick } from './stun'
+import { addPursuit, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier, getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
 import type {
@@ -520,6 +520,8 @@ export function simulateTimeline(
   let reactorEnergy = clamp(formulaConfig.initialReactorEnergy ?? 0, 0, REACTOR_MAX)
   let teamStamina = TEAM_STAMINA_MAX
   let enemyStun = 0
+  // §2.5: Both target modifiers start at 100% and receive identical increments.
+  let enemyPursuit = 1
   let enemyStunStartTick = -1
   let enemyStunEndTick = -1
   let enemyStunRecoveryEndTick = -1
@@ -636,6 +638,7 @@ export function simulateTimeline(
       enemyStunRecoveryEndTick = -1
       stunLockEndTick = -1
       enemyStun = 0
+      enemyPursuit = 1
       executedInCurrentStun = false
     }
     prevTick = toTick
@@ -646,11 +649,6 @@ export function simulateTimeline(
     const isRecovering = isStunned && tick >= enemyStunEndTick
     const isStunLocked = isStunned && tick < stunLockEndTick
     const remainTicks = isStunned ? Math.max(0, enemyStunEndTick - Math.max(tick, stunLockEndTick)) : 0
-    const baseForegroundStats = members.get(activeSlot)?.stats
-    const foregroundStats = baseForegroundStats && buffs.some((b) => b.effects.stunDmgBonus)
-      ? buildRuntimeStats(baseForegroundStats, buffs, activeSlot, tick).stats
-      : baseForegroundStats
-    const fullVulnerability = foregroundStats ? getStunVulnerabilityBonus(foregroundStats, true) : 0
     const activeBuffInfos: ActiveBuffInfo[] = buffs
       .filter((b) => tick >= b.startTick && tick < b.endTick)
       .map((b) => ({
@@ -678,7 +676,7 @@ export function simulateTimeline(
       enemyStunLockEndTick: stunLockEndTick,
       enemyStunRemainSec: Number((remainTicks / 10).toFixed(1)),
       enemyStunRecoveryRemainSec: isRecovering ? (enemyStunRecoveryEndTick - tick) / 10 : 0,
-      enemyVulnerabilityPct: 100 * (1 + fullVulnerability * (isStunned ? 1 : enemyStun / enemy.maxStun)),
+      enemyVulnerabilityPct: enemyPursuit * 100,
       enemyResonance: { ...enemyResonance },
       enemyResonanceThreshold: enemy.resonanceThreshold,
       reactorEnergy: Number(reactorEnergy.toFixed(1)),
@@ -843,6 +841,27 @@ export function simulateTimeline(
       }
     }
     const baseScale = getActionScaleAtSkillLevel(action, build)
+    const canBuildPursuit = !stepWarnings.length && (action.pipeline === 'normal_direct' ||
+      action.pipeline === 'followup_direct' || action.pipeline === 'true_damage')
+    const canBuildResonance = canBuildPursuit && !catalystMods.blockStunAndResonance && action.resonanceGain > 0
+    const resonanceMultiplier = canBuildResonance
+      ? getResonanceEfficiencyMultiplier((liveStats.resonanceEfficiency ?? 0) + catalystMods.resonanceRateBonus)
+      : 1
+    let resonanceGain = 0
+    let weightedDefenseLoss = 0
+    let hitWeight = 0
+    if (canBuildPursuit) {
+      for (const [pursuit, resonance, weight] of action.buildupHits ?? [[0, action.resonanceGain, 1]]) {
+        if (canBuildResonance && resonance > 0) {
+          resonanceGain += getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? enemyPursuit : 1)
+        }
+        enemyPursuit = addPursuit(enemyPursuit, liveStats.breakBoost, pursuit)
+        if (isStunned) {
+          weightedDefenseLoss += enemyPursuit * weight
+          hitWeight += weight
+        }
+      }
+    }
 
     // Calculate Direct Action Damage
     const breakdown = calculateHitDamage({
@@ -856,6 +875,8 @@ export function simulateTimeline(
       stats: liveStats,
       enemy,
       isStunned,
+      nonBreakCoefficient: ch.nonBreakCoefficient,
+      targetDefenseLoss: hitWeight > 0 ? weightedDefenseLoss / hitWeight : enemyPursuit,
       isCrit: 'expected',
       useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
     })
@@ -896,7 +917,7 @@ export function simulateTimeline(
 
     // Enemy Stun build-up
     if (enemyStunStartTick < 0 && !stepWarnings.length && !catalystMods.blockStunAndResonance && action.stunGain > 0) {
-      enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(action, liveStats.breakBoost, enemy))
+      enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(action, liveStats.stunGainRate ?? 0, enemy))
       if (enemyStun >= enemy.maxStun) {
         stunCount += 1
         enemyStunStartTick = endTick
@@ -908,9 +929,8 @@ export function simulateTimeline(
 
     // Enemy Element Resonance build-up & Level-5 burst trigger
     let triggeredResonance: TimelineEventResult['triggeredResonance']
-    if (!catalystMods.blockStunAndResonance && action.resonanceGain > 0) {
-      const resRateMult = (isStunned ? 1.5 : 1.0) * (1 + catalystMods.resonanceRateBonus)
-      enemyResonance[action.element] += action.resonanceGain * resRateMult
+    if (resonanceGain > 0) {
+      enemyResonance[action.element] += resonanceGain
       if (enemyResonance[action.element] >= enemy.resonanceThreshold) {
         const overflow = enemyResonance[action.element] - enemy.resonanceThreshold
         enemyResonance[action.element] = 0

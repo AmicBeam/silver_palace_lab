@@ -35,6 +35,9 @@ export interface HitDamageInput {
   extraDefIgnorePct?: number
   extraResPenPct?: number
   nonBreakExtraDmgPct?: number
+  nonBreakCoefficient?: number
+  targetDefenseLoss?: number
+  targetStunVulnerability?: number
   unStunnedDmgReducePct?: number
 }
 
@@ -58,13 +61,8 @@ function getSkillTypeDmgBonus(stats: StatMap, skillType: SkillType, isAssistant:
   }
 }
 
-export function getStunVulnerabilityBonus(stats: StatMap, usesDefense: boolean): number {
-  const breakBonus = usesDefense ? Math.min(0.5, stats.breakBoost / 500) : 0
-  return Math.min(1.3, stats.stunDmgBonus + breakBonus)
-}
-
 /**
- * Exact 7-pipeline 3-stage damage settlement matching 《白银之城数据机制导论》(2026/12/05).
+ * Seven damage pipelines. Stun modifiers follow the revised guide §1.7.
  */
 export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   const {
@@ -93,7 +91,10 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     extraDefIgnorePct = 0,
     extraResPenPct = 0,
     nonBreakExtraDmgPct = 0,
-    unStunnedDmgReducePct = 0,
+    nonBreakCoefficient = 0,
+    targetDefenseLoss = 1,
+    targetStunVulnerability = enemy.stunVulnerability ?? 0,
+    unStunnedDmgReducePct = enemy.unstunnedDamageReduction ?? 0,
   } = input
 
   // True Damage pipeline (Guide §1.1 2026/11/29 errata):
@@ -172,11 +173,6 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   const resNetMult = 1 + Math.max(pen - targetRes, -1.0)
   cur = trunc4(cur * resNetMult)
 
-  // Stage 1.6: Non-break extra dmg (only direct/followup when not stunned)
-  if (usesDefense && !isStunned && nonBreakExtraDmgPct !== 0) {
-    cur = trunc4(cur * rateMultiplier(nonBreakExtraDmgPct))
-  }
-
   // Stage 1.7: Abnormal universal 50% damage reduction (element_abnormal & abnormal_dot)
   const isAbnormal = pipeline === 'element_abnormal' || pipeline === 'abnormal_dot'
   if (isAbnormal) {
@@ -193,11 +189,14 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     const cr = clamp(stats.critRate, 0, 1)
     const netCritDmg = Math.max(0, stats.critDmg - enemy.critRes)
     const critFactor = rateMultiplier(netCritDmg)
-    nonCritVal = cur
-    critVal = trunc4(cur * critFactor)
+    const nonBreakBonus = isStunned ? 0 :
+      trunc4(cur * trunc4(nonBreakCoefficient * stats.stunDmgBonus + nonBreakExtraDmgPct))
+    nonCritVal = cur + nonBreakBonus
+    critVal = trunc4(cur * critFactor) + nonBreakBonus
     critOrAmpMult =
       isCrit === true ? critFactor : isCrit === false ? 1.0 : 1 + cr * netCritDmg
-    expectedVal = isCrit === true ? critVal : isCrit === false ? nonCritVal : trunc4(cur * critOrAmpMult)
+    expectedVal = isCrit === true ? critVal : isCrit === false ? nonCritVal :
+      trunc4(cur * critOrAmpMult) + nonBreakBonus
   } else if (isAbnormal) {
     // Resonance Amplitude Track (Guide §2.4): p = clamp(ampRate - enemy.critRes, 0, 1)
     // Standard tier E[N]=2.0, Enhanced tier E[N]=3.0
@@ -214,8 +213,7 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   let stage2Mult = 1.0
   if (pipeline !== 'abnormal_dot') {
     if (isStunned) {
-      // Stunned: direct/followup read breakBoost + stunDmgBonus; element_abnormal reads stunDmgBonus only
-      stage2Mult = 1 + getStunVulnerabilityBonus(stats, usesDefense)
+      stage2Mult = (1 + targetStunVulnerability) * (usesDefense ? targetDefenseLoss : 1)
     } else if (unStunnedDmgReducePct > 0) {
       stage2Mult = Math.max(0, 1 - unStunnedDmgReducePct)
     }
