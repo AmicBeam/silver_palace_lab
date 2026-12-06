@@ -23,6 +23,7 @@ import {
   searchTeamRotations,
   simulateStrategy,
   simulateTimeline,
+  summarizeRotation,
 } from '@sp-lab/engine'
 import type {
   CharacterLoadoutRankingResult,
@@ -31,6 +32,7 @@ import type {
   OptimizerResult,
   PlayerBoxSnapshot,
   RotationStep,
+  RotationStatistics,
   StrategySimulationResult,
   TeamMemberBuild,
   TimelineResult,
@@ -150,8 +152,22 @@ const redoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
 const cursorTick = ref<number>(0)
 const selectedStepId = ref<string | null>(steps.value[0]?.id ?? null)
 
-// Snapshot comparison baseline
-const baselineSnapshot = ref<{ label: string; dps: number; totalDamage: number } | null>(null)
+interface ComparisonSnapshot {
+  savedAt: number
+  statistics: RotationStatistics
+}
+
+const comparisonStorageKey = 'sp-lab-rotation-comparison-v1'
+const baselineSnapshot = ref<ComparisonSnapshot | null>(null)
+try {
+  const saved = JSON.parse(localStorage.getItem(comparisonStorageKey) ?? 'null') as ComparisonSnapshot | null
+  if (saved && Number.isFinite(saved.savedAt) && Array.isArray(saved.statistics?.members)) {
+    baselineSnapshot.value = saved
+  }
+} catch {
+  // The comparison can still be used in memory.
+}
+const ignoreStunWindowForEfficiency = ref(true)
 
 // Strategy state
 const strategyTargetSec = ref<number>(60)
@@ -183,6 +199,25 @@ export function useLabStore() {
   const timelineResult = computed<TimelineResult>(() =>
     simulateTimeline(team.value, steps.value, enemy.value, formulaConfig.value, rotationEndTick.value),
   )
+  const rotationStatistics = computed(() => summarizeRotation(team.value, timelineResult.value))
+
+  function setComparisonSnapshot(snapshot: ComparisonSnapshot | null) {
+    baselineSnapshot.value = snapshot
+    try {
+      if (snapshot) localStorage.setItem(comparisonStorageKey, JSON.stringify(snapshot))
+      else localStorage.removeItem(comparisonStorageKey)
+    } catch {
+      // The current in-memory snapshot remains available.
+    }
+  }
+
+  function saveComparisonSnapshot() {
+    setComparisonSnapshot({ savedAt: Date.now(), statistics: rotationStatistics.value })
+  }
+
+  function clearComparisonSnapshot() {
+    setComparisonSnapshot(null)
+  }
 
   const cursorHud = computed(() => getHudStateAtTick(timelineResult.value, cursorTick.value))
 
@@ -789,6 +824,10 @@ export function useLabStore() {
     timelineResult,
     cursorHud,
     baselineSnapshot,
+    rotationStatistics,
+    ignoreStunWindowForEfficiency,
+    saveComparisonSnapshot,
+    clearComparisonSnapshot,
     insertActionAtCursor,
     insertComboAtCursor,
     deleteStep,

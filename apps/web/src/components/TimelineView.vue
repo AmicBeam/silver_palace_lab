@@ -11,6 +11,7 @@ import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
+import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
 
 const store = useLabStore()
 
@@ -32,6 +33,7 @@ const insertSlot = ref(0)
 const showUnavailableActions = ref(false)
 const showShortcutModal = ref(false)
 const exportModalOpen = ref(false)
+const statisticsOpen = ref(false)
 const DEFAULT_PX_PER_TICK = 9 // 0.1s = 9px => 1s = 90px
 const MIN_PX_PER_TICK = 3
 const MAX_PX_PER_TICK = 22
@@ -473,7 +475,7 @@ function selectAdjacentStep(dir: 'w' | 'a' | 's' | 'd') {
 
 function onKeyDown(ev: KeyboardEvent) {
   if (store.activePage.value !== 'timeline') return
-  if (store.settingsOpen.value || store.strategyModalOpen.value || store.publishModalOpen.value || exportModalOpen.value) {
+  if (store.settingsOpen.value || store.strategyModalOpen.value || store.publishModalOpen.value || exportModalOpen.value || statisticsOpen.value) {
     return
   }
   if (ev.key === 'Escape') {
@@ -703,6 +705,7 @@ function openStrategyModal() {
         </div>
 
         <div class="boss-hud-side boss-hud-right">
+          <button type="button" class="btn btn-sm" @click="statisticsOpen = true">排轴统计</button>
           <button type="button" class="btn btn-sm btn-primary" @click="openStrategyModal">
             ⚡ 智能排轴
           </button>
@@ -1207,6 +1210,7 @@ function openStrategyModal() {
 
     <!-- Smart Strategy Modal -->
     <StrategyModal />
+    <RotationStatisticsDialog v-if="statisticsOpen" mode="timeline" @close="statisticsOpen = false" />
 
     <!-- Build + Compact Rotation PNG Export Modal -->
     <BuildExportModal v-model:open="exportModalOpen" :slot-index="insertSlot" />

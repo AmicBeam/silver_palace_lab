@@ -387,6 +387,8 @@ export interface TimelineEventResult {
   ultAfter: number
   stunBefore: number
   stunAfter: number
+  stunApplied: number
+  stunPotentialWhileStunned: number
   triggeredResonance?: {
     element: ElementType
     effectName: string

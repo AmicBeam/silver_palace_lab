@@ -766,6 +766,7 @@ export function simulateTimeline(
         },
         isStunnedHit: false, reactorBefore, reactorAfter: reactorBefore, ultBefore, ultAfter: ultBefore,
         stunBefore: Math.round(stunBefore), stunAfter: Math.round(stunBefore),
+        stunApplied: 0, stunPotentialWhileStunned: 0,
         warnings: [resourceWarning], weaponResourceBlocked: true, activeBuffs: [],
       })
       pendingCheckpoints.add(endTick)
@@ -918,8 +919,13 @@ export function simulateTimeline(
     }
 
     // Enemy Stun build-up
-    if (enemyStunStartTick < 0 && !stepWarnings.length && !catalystMods.blockStunAndResonance && action.stunGain > 0) {
-      enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(action, liveStats.stunGainRate ?? 0, enemy))
+    const stunPotential = !stepWarnings.length && !catalystMods.blockStunAndResonance && action.stunGain > 0
+      ? estimateActionStunGain(action, liveStats.stunGainRate ?? 0, enemy)
+      : 0
+    let stunApplied = 0
+    if (enemyStunStartTick < 0 && stunPotential > 0) {
+      stunApplied = Math.min(enemy.maxStun - enemyStun, stunPotential)
+      enemyStun += stunApplied
       if (enemyStun >= enemy.maxStun) {
         stunCount += 1
         enemyStunStartTick = endTick
@@ -996,6 +1002,8 @@ export function simulateTimeline(
       ultAfter: Number(slotUlt[step.slot].toFixed(1)),
       stunBefore: Math.round(stunBefore),
       stunAfter: Math.round(isStunned ? stunBefore : enemyStun),
+      stunApplied,
+      stunPotentialWhileStunned: isStunned ? stunPotential : 0,
       triggeredResonance,
       warnings: stepWarnings,
       matchedRuleId: step.matchedRuleId,

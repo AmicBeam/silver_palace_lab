@@ -1,0 +1,228 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import type { MemberContribution, RotationStatistics } from '@sp-lab/engine'
+import { useLabStore } from '../composables/useLabStore'
+import ComparisonValue from './ComparisonValue.vue'
+
+const props = defineProps<{ mode: 'build' | 'timeline' }>()
+const emit = defineEmits<{ close: [] }>()
+const store = useLabStore()
+const dialog = ref<HTMLDialogElement | null>(null)
+const statistics = store.rotationStatistics
+const snapshot = store.baselineSnapshot
+const baseline = computed(() => snapshot.value?.statistics)
+const ignoreStunWindow = store.ignoreStunWindowForEfficiency
+const memberId = ref('')
+
+onMounted(() => dialog.value?.showModal())
+
+const percent = (part: number, total: number) => total > 0 ? part / total * 100 : 0
+const rate = (amount: number, seconds: number) => seconds > 0 ? amount / seconds : null
+const damageRate = (member?: MemberContribution) => rate(member?.damage ?? 0, member?.fieldSeconds ?? 0)
+const stunRate = (member?: MemberContribution) => ignoreStunWindow.value
+  ? rate(member?.stunApplied ?? 0, member?.normalFieldSeconds ?? 0)
+  : rate((member?.stunApplied ?? 0) + (member?.stunPotentialWhileStunned ?? 0), member?.fieldSeconds ?? 0)
+
+function comparisonRows<T extends { id: string; name: string }>(current: T[], previous: T[] = []) {
+  const now = new Map(current.map((item) => [item.id, item]))
+  const before = new Map(previous.map((item) => [item.id, item]))
+  return [...new Set([...now.keys(), ...before.keys()])].map((id) => ({
+    id,
+    name: now.get(id)?.name ?? before.get(id)!.name,
+    current: now.get(id),
+    previous: before.get(id),
+  }))
+}
+
+const members = computed(() => comparisonRows(statistics.value.members, baseline.value?.members))
+const person = computed(() => members.value.find(({ id }) => id === memberId.value))
+const actions = computed(() => comparisonRows(person.value?.current?.actions ?? [], person.value?.previous?.actions)
+  .sort((a, b) => (b.current?.damage ?? b.previous?.damage ?? 0) - (a.current?.damage ?? a.previous?.damage ?? 0)))
+const title = computed(() => props.mode === 'build' ? '配装对比' : '排轴统计')
+
+const damageParts = [
+  { label: '直伤', amount: (s: RotationStatistics | MemberContribution) => s.directDamage },
+  { label: '谐振', amount: (s: RotationStatistics | MemberContribution) => s.resonanceDamage },
+  { label: '晕眩期间', amount: (s: RotationStatistics | MemberContribution) => s.stunWindowDamage },
+  { label: '非晕眩期间', amount: (s: RotationStatistics | MemberContribution) => s.damage - s.stunWindowDamage },
+]
+const damageScope = computed(() => person.value ? person.value.current : statistics.value)
+const baselineScope = computed(() => person.value ? person.value.previous : baseline.value)
+</script>
+
+<template>
+  <Teleport to="body">
+    <dialog ref="dialog" class="modal-panel statistics-dialog" aria-labelledby="rotation-statistics-title" @close="emit('close')">
+      <header class="card-title stats-header">
+        <h2 id="rotation-statistics-title">{{ title }}</h2>
+        <div class="stats-controls">
+          <span v-if="snapshot" class="muted">快照 {{ new Date(snapshot.savedAt).toLocaleTimeString('zh-CN') }}</span>
+          <button type="button" class="btn btn-sm btn-primary" @click="store.saveComparisonSnapshot()">
+            {{ snapshot ? '更新快照' : '保存为对比快照' }}
+          </button>
+          <button v-if="snapshot" type="button" class="btn btn-sm" @click="store.clearComparisonSnapshot()">清除快照</button>
+          <button type="button" class="btn btn-sm" @click="dialog?.close()">关闭</button>
+        </div>
+      </header>
+
+      <div class="stats-scroll">
+        <div class="stats-controls scope-controls" role="group" aria-label="统计范围">
+          <button type="button" class="btn btn-sm" :aria-pressed="!person" :class="{ 'btn-primary': !person }" @click="memberId = ''">
+            队伍
+          </button>
+          <button
+            v-for="entry in members"
+            :key="entry.id"
+            type="button"
+            class="btn btn-sm"
+            :aria-pressed="person?.id === entry.id"
+            :class="{ 'btn-primary': person?.id === entry.id }"
+            @click="memberId = entry.id"
+          >{{ entry.name }}</button>
+        </div>
+
+        <div class="stats-summary" aria-label="统计总览">
+          <div class="stat-tile">
+            <span>总伤害</span>
+            <ComparisonValue :value="damageScope?.damage ?? 0" :baseline="baseline ? baselineScope?.damage ?? 0 : undefined" />
+          </div>
+          <div v-if="!person" class="stat-tile">
+            <span>DPS</span>
+            <ComparisonValue :value="statistics.dps" :baseline="baseline?.dps" />
+          </div>
+          <div class="stat-tile">
+            <span>实际削韧</span>
+            <ComparisonValue :value="damageScope?.stunApplied ?? 0" :baseline="baseline ? baselineScope?.stunApplied ?? 0 : undefined" />
+          </div>
+          <div class="stat-tile">
+            <span>{{ person ? '站场时间' : '轴长' }}</span>
+            <ComparisonValue
+              :value="person ? person.current?.fieldSeconds ?? 0 : statistics.duration"
+              :baseline="baseline ? (person ? person.previous?.fieldSeconds ?? 0 : baseline.duration) : undefined"
+              :digits="1"
+              unit=" 秒"
+            />
+          </div>
+        </div>
+
+        <section class="damage-parts" aria-label="伤害构成">
+          <div v-for="part in damageParts" :key="part.label" class="stat-tile">
+            <span>{{ part.label }}</span>
+            <meter min="0" max="100" :value="damageScope ? percent(part.amount(damageScope), damageScope.damage) : 0" :aria-label="part.label" />
+            <ComparisonValue
+              :value="damageScope ? percent(part.amount(damageScope), damageScope.damage) : 0"
+              :baseline="baseline ? (baselineScope ? percent(part.amount(baselineScope), baselineScope.damage) : 0) : undefined"
+              :digits="1"
+              unit="%"
+            />
+          </div>
+        </section>
+
+        <section v-if="!person" aria-labelledby="team-contribution-heading">
+          <div class="contribution-heading">
+            <h3 id="team-contribution-heading">角色贡献</h3>
+            <label class="stun-option">
+              <input v-model="ignoreStunWindow" type="checkbox" />
+              晕眩期间不计入削韧效率
+            </label>
+          </div>
+          <p class="muted contribution-note">
+            每秒伤害按角色总伤和站场时间计算。回韧计入晕眩期。
+            {{ ignoreStunWindow ? '削韧效率扣除晕眩期间的站场时间。' : '削韧效率计入晕眩期间的理论削韧值。' }}
+          </p>
+          <div class="table-scroll">
+            <table aria-label="角色贡献">
+              <thead>
+                <tr>
+                  <th scope="col">角色</th>
+                  <th scope="col">伤害占比</th>
+                  <th scope="col">晕眩贡献占比</th>
+                  <th scope="col">站场时间</th>
+                  <th scope="col">每秒站场伤害</th>
+                  <th scope="col">每秒站场削韧</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="entry in members" :key="entry.id">
+                  <th scope="row"><button type="button" class="member-link" @click="memberId = entry.id">{{ entry.name }}</button></th>
+                  <td><ComparisonValue :value="percent(entry.current?.damage ?? 0, statistics.damage)" :baseline="baseline && percent(entry.previous?.damage ?? 0, baseline.damage)" :digits="1" unit="%" /></td>
+                  <td><ComparisonValue :value="percent(entry.current?.stunApplied ?? 0, statistics.stunApplied)" :baseline="baseline && percent(entry.previous?.stunApplied ?? 0, baseline.stunApplied)" :digits="1" unit="%" /></td>
+                  <td><ComparisonValue :value="entry.current?.fieldSeconds ?? 0" :baseline="baseline && (entry.previous?.fieldSeconds ?? 0)" :digits="1" unit=" 秒" /></td>
+                  <td><ComparisonValue :value="damageRate(entry.current)" :baseline="baseline && damageRate(entry.previous)" :digits="1" /></td>
+                  <td><ComparisonValue :value="stunRate(entry.current)" :baseline="baseline && stunRate(entry.previous)" :digits="1" /></td>
+                </tr>
+                <tr v-if="!members.length"><td colspan="6" class="muted">队伍为空</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section v-else aria-labelledby="action-contribution-heading">
+          <div class="contribution-heading"><h3 id="action-contribution-heading">动作贡献</h3></div>
+          <div class="table-scroll">
+            <table aria-label="动作贡献">
+              <thead>
+                <tr>
+                  <th scope="col">动作</th>
+                  <th scope="col">次数</th>
+                  <th scope="col">伤害</th>
+                  <th scope="col">伤害占比</th>
+                  <th scope="col">直伤</th>
+                  <th scope="col">谐振</th>
+                  <th scope="col">削韧</th>
+                  <th scope="col">削韧占比</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="entry in actions" :key="entry.id">
+                  <th scope="row">{{ entry.name }}</th>
+                  <td><ComparisonValue :value="entry.current?.count ?? 0" :baseline="baseline && (entry.previous?.count ?? 0)" /></td>
+                  <td><ComparisonValue :value="entry.current?.damage ?? 0" :baseline="baseline && (entry.previous?.damage ?? 0)" /></td>
+                  <td><ComparisonValue :value="percent(entry.current?.damage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(entry.previous?.damage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
+                  <td><ComparisonValue :value="entry.current?.directDamage ?? 0" :baseline="baseline && (entry.previous?.directDamage ?? 0)" /></td>
+                  <td><ComparisonValue :value="entry.current?.resonanceDamage ?? 0" :baseline="baseline && (entry.previous?.resonanceDamage ?? 0)" /></td>
+                  <td><ComparisonValue :value="entry.current?.stunApplied ?? 0" :baseline="baseline && (entry.previous?.stunApplied ?? 0)" /></td>
+                  <td><ComparisonValue :value="percent(entry.current?.stunApplied ?? 0, person.current?.stunApplied ?? 0)" :baseline="baseline && percent(entry.previous?.stunApplied ?? 0, person.previous?.stunApplied ?? 0)" :digits="1" unit="%" /></td>
+                </tr>
+                <tr v-if="!actions.length"><td colspan="8" class="muted">此角色没有动作记录</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </dialog>
+  </Teleport>
+</template>
+
+<style scoped>
+.statistics-dialog {
+  box-sizing: border-box;
+  width: min(1120px, 94vw);
+  max-width: 94vw;
+  max-height: 90vh;
+  margin: auto;
+  padding: 0;
+  color: var(--text-primary);
+}
+.statistics-dialog[open] { display: flex; flex-direction: column; }
+.statistics-dialog::backdrop { background: rgb(5 12 25 / 58%); }
+.stats-header { flex-wrap: wrap; gap: 10px; padding: 14px 18px; margin: 0; border-bottom: 1px solid var(--border-subtle); }
+h2, h3 { margin: 0; font-size: 1rem; }
+.stats-scroll { display: grid; gap: 16px; overflow: auto; padding: 16px 18px 20px; }
+.stats-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.stats-summary, .damage-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.damage-parts meter { display: block; width: 100%; height: 0.55rem; margin: 4px 0; accent-color: var(--accent); }
+.stat-tile :deep(.comparison-value > span) { color: var(--text-primary); font-size: 1rem; font-weight: 650; }
+.contribution-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.stun-option { display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; }
+.contribution-note { margin: 6px 0 0; font-size: 0.77rem; }
+.table-scroll { overflow-x: auto; margin-top: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th, td { padding: 8px; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
+th { white-space: nowrap; }
+.member-link { border: 0; padding: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .stats-summary, .damage-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  th, td { padding: 7px 10px; }
+}
+</style>

@@ -37,6 +37,7 @@ import {
   rankLoadoutForSlot,
   searchTeamRotations,
   simulateTimeline,
+  summarizeRotation,
   trunc4,
 } from '../src/index'
 import type { EnemyDef, StatMap, TeamMemberBuild } from '../src/types'
@@ -543,6 +544,34 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(generated.length).toBeGreaterThan(0)
     expect(generated.every(({ steps }) => steps.length && !steps.some(({ actionId }) =>
       ACTION_MAP.get(actionId)?.skillType === 'Parry'))).toBe(true)
+  })
+
+  it('reconciles action damage and capped stun with each character’s foreground time', () => {
+    const team = [createDefaultMemberBuild(0, '1004'), createDefaultMemberBuild(1, '1504')]
+    const enemy = {
+      ...getDefaultEnemy(), maxStun: 40, stunDurationSec: 1, stunRecoveryPerSec: 400, resonanceThreshold: 1,
+    }
+    const timeline = simulateTimeline(team, [
+      { id: 'a1', slot: 0, actionId: '1004_10041011_BasicAttack', startTick: 0, durationTicksOverride: 4 },
+      { id: 'r1', slot: 1, actionId: '1504_15041011_BasicAttack', startTick: 6, durationTicksOverride: 4 },
+      { id: 'a2', slot: 0, actionId: '1004_10041011_BasicAttack', startTick: 20, durationTicksOverride: 4 },
+    ], enemy, createDefaultFormulaConfig(), 25)
+
+    const summary = summarizeRotation(team, timeline)
+    const [alf, rosy] = summary.members
+    expect(summary.duration).toBe(2.5)
+    expect(alf).toMatchObject({ fieldSeconds: 1.1, normalFieldSeconds: 0.8, stunApplied: 80 })
+    expect(rosy).toMatchObject({ fieldSeconds: 1.4, normalFieldSeconds: 0.5, stunApplied: 0 })
+    expect(summary.stunApplied).toBe(80)
+    expect(rosy.stunPotentialWhileStunned).toBeGreaterThan(0)
+    expect(alf.actions).toHaveLength(1)
+    expect(alf.actions[0]).toMatchObject({
+      count: 2, damage: alf.damage, directDamage: alf.directDamage, resonanceDamage: alf.resonanceDamage, stunApplied: 80,
+    })
+    expect(rosy.stunWindowDamage).toBeCloseTo(rosy.damage)
+    expect(summary.stunWindowDamage).toBeCloseTo(rosy.damage)
+    expect(summary.damage).toBeCloseTo(alf.damage + rosy.damage)
+    expect(summary.damage).toBeCloseTo(summary.directDamage + summary.resonanceDamage)
   })
 
   it('defaults starter player box to own all 3-star motives, all revelations, and all suits', () => {

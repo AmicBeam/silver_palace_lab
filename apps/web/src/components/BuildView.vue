@@ -32,6 +32,8 @@ import { useLabStore } from '../composables/useLabStore'
 import AssetPicker, { type AssetPickerOption } from './AssetPicker.vue'
 import LoadoutRankPanel from './LoadoutRankPanel.vue'
 import BuildExportModal from './BuildExportModal.vue'
+import ComparisonValue from './ComparisonValue.vue'
+import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
 import reactorIcon from '../assets/icon_submodule_jeweled_team_jeweled.png'
 
 const store = useLabStore()
@@ -42,6 +44,7 @@ const reactorElemFilter = ref<string>('全部')
 const draggedCatalyst = ref<string | null>(null)
 const showLoadoutRank = ref(false)
 const exportModalOpen = ref(false)
+const comparisonOpen = ref(false)
 
 function selectMemberSlot(slot: number) {
   activeSlot.value = slot
@@ -55,7 +58,7 @@ function openReactorPanel() {
 
 function onBuildKeyDown(ev: KeyboardEvent) {
   if (store.activePage.value !== 'build') return
-  if (store.settingsOpen.value || exportModalOpen.value) return
+  if (store.settingsOpen.value || exportModalOpen.value || comparisonOpen.value) return
   const target = ev.target as HTMLElement | null
   if (target && (target.tagName === 'TEXTAREA' || target.isContentEditable)) return
   const mod = ev.ctrlKey || ev.metaKey
@@ -208,18 +211,7 @@ function selectGearPiece(slot: GearSlot, id: string | null) {
   equipGear(currentMember.value, piece?.slot === slot ? [...preserved, piece] : preserved)
 }
 
-function takeSnapshot() {
-  store.baselineSnapshot.value = {
-    label: `快照 ${new Date().toLocaleTimeString()}`,
-    dps: store.timelineResult.value.dps,
-    totalDamage: store.timelineResult.value.totalDamage,
-  }
-}
-
-const snapshotRatioPct = computed(() => {
-  if (!store.baselineSnapshot.value || store.baselineSnapshot.value.dps <= 0) return null
-  return ((store.timelineResult.value.dps / store.baselineSnapshot.value.dps) * 100).toFixed(1)
-})
+const comparisonBaseline = computed(() => store.baselineSnapshot.value?.statistics)
 
 const teamElementSet = computed(() => new Set(store.teamStats.value.distinctElements))
 
@@ -916,17 +908,17 @@ function clearAllTeamCatalysts() {
         <div class="card-title">
           <span>当前排轴伤害总览</span>
           <div style="display: flex; gap: 6px">
-            <button type="button" class="btn btn-sm" @click="takeSnapshot">基线快照</button>
+            <button type="button" class="btn btn-sm" @click="comparisonOpen = true">配装对比</button>
           </div>
         </div>
         <div class="stat-grid">
           <div class="stat-tile">
             <span>期望 DPS</span>
-            <strong style="color: var(--accent)">{{ store.timelineResult.value.dps.toLocaleString() }}</strong>
+            <strong style="color: var(--accent)"><ComparisonValue :value="store.timelineResult.value.dps" :baseline="comparisonBaseline?.dps" /></strong>
           </div>
           <div class="stat-tile">
             <span>总伤害（{{ store.timelineResult.value.totalSeconds }}s）</span>
-            <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong>
+            <strong><ComparisonValue :value="store.timelineResult.value.totalDamage" :baseline="comparisonBaseline?.damage" /></strong>
           </div>
           <div class="stat-tile">
             <span>直伤 / 谐振伤害</span>
@@ -939,14 +931,6 @@ function clearAllTeamCatalysts() {
             <span>破韧 / 谐振次数</span>
             <strong>{{ store.timelineResult.value.stunCount }} 次 / {{ store.timelineResult.value.resonanceCount }} 次</strong>
           </div>
-        </div>
-
-        <div v-if="store.baselineSnapshot.value" class="snapshot-bar">
-          <span>基线对比（{{ store.baselineSnapshot.value.dps.toLocaleString() }} DPS）：</span>
-          <strong :style="{ color: Number(snapshotRatioPct) >= 100 ? 'var(--success)' : 'var(--danger)' }">
-            {{ snapshotRatioPct }}%
-          </strong>
-          <button type="button" class="btn btn-sm" @click="store.baselineSnapshot.value = null">清除</button>
         </div>
 
         <div class="share-list">
@@ -971,6 +955,7 @@ function clearAllTeamCatalysts() {
     </aside>
 
     <BuildExportModal v-model:open="exportModalOpen" :slot-index="activeSlot" />
+    <RotationStatisticsDialog v-if="comparisonOpen" mode="build" @close="comparisonOpen = false" />
   </div>
 </template>
 
@@ -1384,16 +1369,6 @@ function clearAllTeamCatalysts() {
   margin-top: 5px;
   font-size: 11px;
   color: var(--text-muted);
-}
-.snapshot-bar {
-  margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
 }
 .share-list {
   margin-top: 12px;
