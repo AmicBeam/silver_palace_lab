@@ -122,6 +122,7 @@ export function searchTeamRotations(
 
   const killHp = duration === 'kill' ? getFiniteEnemyHp(enemy) : undefined
   const repeatable = duration === 'repeatable' || (duration === 'kill' && killHp === undefined)
+  const compareExecution = repeatable || killHp !== undefined
   const usesStunWindow = teamUsesStunWindow(members)
   const resourceRound = repeatable && !usesStunWindow
   const untilRecovery = (repeatable && usesStunWindow) || duration === 'stun_cycle'
@@ -228,7 +229,8 @@ export function searchTeamRotations(
       const restoring = resourceRound && plan === 'recover' && firstSpendTick !== undefined
       const expiry = ashleySlot === undefined ? undefined : getPendingAshleyFinisherTick(timeline.events, ashleySlot)
       const finishAt = expiry === undefined ? undefined : Math.min(expiry, horizon - finisherDuration)
-      const options: MoveOption[] = []
+      const moves: MoveOption[] = []
+      const probes: MoveOption[] = []
       for (const member of members) {
         if (expiry !== undefined && member.slot !== ashleySlot) continue
         const switches = Boolean(last && last.slot !== member.slot)
@@ -240,7 +242,7 @@ export function searchTeamRotations(
         const earliestHud = getHudStateAtTick(timeline, earliest)!
         const starts = [earliest]
         const scheduledStun = earliestHud.enemyStunStartTick
-        if (wantsSetup && finishAt === undefined && scheduledStun > earliest && scheduledStun < horizon) {
+        if ((wantsSetup || (compareExecution && visit)) && finishAt === undefined && scheduledStun > earliest && scheduledStun < horizon) {
           starts.push(prepareInsertionTick(steps, config, member.slot, scheduledStun))
         }
         for (const start of starts) {
@@ -252,7 +254,10 @@ export function searchTeamRotations(
               buff.id === id && buff.endTick >= Math.min(horizon, start + 50))))
           for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
             const action = item.action
-            if (!item.allowed || !canSchedule(action) || start + item.durationTicks > horizon) continue
+            const actionHorizon = compareExecution && action.skillType === 'Execution' && recoveryEnd
+              ? Math.min(limit, horizon + item.durationTicks) : horizon
+            if (!item.allowed || !canSchedule(action) || start + item.durationTicks > actionHorizon) continue
+            if (!wantsSetup && start !== earliest && action.skillType !== 'Execution') continue
             if ((warehouse?.conserveUltimate || plan === 'save_ultimate') && action.ultCost > 0) continue
             if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
             if (finishAt !== undefined) {
@@ -283,7 +288,8 @@ export function searchTeamRotations(
               (action.reactorCost > 0 && hud.reactorEnergy - action.reactorCost + action.reactorGain < REACTOR_PIP_COST - 0.2) ||
               spendsWeaponResource(action, hud, member.slot)
             )
-            options.push({ ...item, slot: member.slot, start, score, stunGain: gain,
+            const candidates = !wantsSetup && start !== earliest ? probes : moves
+            candidates.push({ ...item, slot: member.slot, start, score, stunGain: gain,
               stunRemaining: hud.enemyMaxStun - hud.enemyStun,
               preparesTeam: Boolean(setup) || resourceGain > 0 ||
                 (action.ultGain > 0 && hud.slotUlt[member.slot] + action.ultGain >= hud.slotUltMax[member.slot] &&
@@ -293,10 +299,10 @@ export function searchTeamRotations(
         }
       }
 
-      if (visit?.({ steps, timeline }, options, horizon) === false) break
+      if (visit?.({ steps, timeline }, probes.length ? [...moves, ...probes] : moves, horizon) === false) break
       // Estimate whether ordinary attacks can reach the next window before the search horizon.
       // This gate only builds alternative rotations. Completed, replayed rotations still compete on actual damage.
-      const canSave = wantsSetup && !resourceRound && options.some((option) => {
+      const canSave = wantsSetup && !resourceRound && moves.some((option) => {
         if (!option.savesResource || option.stunGain <= 0) return false
         const readyIn = (option.start + option.durationTicks - (last?.startTick ?? 0)) *
           Math.max(1, option.stunRemaining / option.stunGain)
@@ -304,9 +310,9 @@ export function searchTeamRotations(
       })
       const beforeBreak = !timeline.stunCount && !recoveryEnd
       const canBreak = (option: MoveOption) => option.stunGain > 0 && option.stunGain >= option.stunRemaining
-      if (plan === 'delay' && beforeBreak && options.some(canBreak)) firstBreakOpportunity ??= last?.endTick ?? 0
+      if (plan === 'delay' && beforeBreak && moves.some(canBreak)) firstBreakOpportunity ??= last?.endTick ?? 0
       const setupBeforeBreak = plan === 'delay' && beforeBreak && firstBreakOpportunity !== undefined
-        ? options.filter((option) => option.start < firstBreakOpportunity! + 40 && option.preparesTeam && !canBreak(option))
+        ? moves.filter((option) => option.start < firstBreakOpportunity! + 40 && option.preparesTeam && !canBreak(option))
         : []
       const rush = plan === 'rush' && beforeBreak
       const rank = (option: MoveOption) => {
@@ -319,12 +325,12 @@ export function searchTeamRotations(
         return option.score
       }
       const available = setupBeforeBreak.length ? setupBeforeBreak
-        : rush || !canSave || (plan === 'delay' && firstBreakOpportunity !== undefined) ? options
-          : options.filter(({ savesResource }) => savesResource)
+        : rush || !canSave || (plan === 'delay' && firstBreakOpportunity !== undefined) ? moves
+          : moves.filter(({ savesResource }) => savesResource)
       const ranked = available.sort((a, b) => rank(b) - rank(a) || b.score - a.score).slice(0, compact ? 2 : 4)
       if (killHp !== undefined) {
         const remaining = killHp - timeline.totalDamage
-        const lethal = options.filter(({ action, slot }) => (actionDamage.get(`${slot}:${action.id}`) ?? 0) >= remaining)
+        const lethal = moves.filter(({ action, slot }) => (actionDamage.get(`${slot}:${action.id}`) ?? 0) >= remaining)
           .sort((a, b) => a.start - b.start || b.score - a.score)[0]
         if (lethal && !ranked.includes(lethal)) ranked.splice(compact ? 1 : 3, 1, lethal)
       }
@@ -358,7 +364,7 @@ export function searchTeamRotations(
       if (best.step.startTick - (last?.endTick ?? 0) >= 5 && !rush && !restoring) {
         const { step: nextStep, result: nextResult } = best
         const planned = nextResult.events.find(({ stepId }) => stepId === nextStep.id)!
-        const gapOptions = options.filter(({ action, start, durationTicks, slot }) =>
+        const gapOptions = moves.filter(({ action, start, durationTicks, slot }) =>
           action.ultCost === 0 && action.reactorCost === 0 && start < nextStep.startTick &&
           start + (slot === nextStep.slot ? durationTicks : getForegroundReleaseTicks(action, durationTicks)) <= nextStep.startTick,
         ).sort((a, b) => b.score - a.score).slice(0, 3)
@@ -533,8 +539,26 @@ export function searchTeamRotations(
       if (alternative) results.push(projectResult(alternative))
       continue
     }
-    const base = simulatePolicy(policy, openingBranch, 'immediate', (prefix, options, horizon) =>
-      collectSetups(prefix, options, horizon, branches, overlaps))
+    const executions = new Map<string, { prefix: SearchBranch; option: MoveOption; position: number; plan: SearchPlan }>()
+    function collectExecutions(prefix: SearchBranch, options: MoveOption[], plan: SearchPlan = 'immediate') {
+      if (!compareExecution || prefix.timeline.events.some(({ skillType }) => skillType === 'Execution')) return
+      for (const option of options) {
+        if (option.action.skillType !== 'Execution') continue
+        const hud = getHudStateAtTick(prefix.timeline, option.start)!
+        const age = option.start - hud.enemyStunStartTick
+        const remaining = hud.enemyStunEndTick - option.start
+        const nearOpening = age <= remaining
+        const key = nearOpening ? 'opening' : 'closing'
+        const position = nearOpening ? age : remaining
+        const previous = executions.get(key)
+        if (previous && (position > previous.position || (position === previous.position && option.score <= previous.option.score))) continue
+        executions.set(key, { prefix: { steps: [...prefix.steps], timeline: prefix.timeline }, option, position, plan })
+      }
+    }
+    const base = simulatePolicy(policy, openingBranch, 'immediate', (prefix, options, horizon) => {
+      collectSetups(prefix, options, horizon, branches, overlaps)
+      collectExecutions(prefix, options)
+    })
     const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage)
       .filter(({ branch }) => !base || !sharesPrefix(base.steps, branch.steps))
     const uniqueBranches = [...new Set(ranked.filter(({ hasSetup }) => !hasSetup).map(({ branch }) => branch))]
@@ -563,7 +587,7 @@ export function searchTeamRotations(
       : base?.timeline.stunCount ? (compact ? ['reserve'] : ['prepare', 'reserve'])
       : teamBuffActions.size > 1 ? ['prepare'] : []
     for (const plan of plans) {
-      consider(simulatePolicy(policy, openingBranch, plan))
+      consider(simulatePolicy(policy, openingBranch, plan, (prefix, options) => collectExecutions(prefix, options, plan)))
     }
     const firstSetup = candidates.values().next().value
     for (const branch of candidates) {
@@ -576,7 +600,14 @@ export function searchTeamRotations(
     if (combined) consider(simulatePolicy(policy, combined.branch))
     if (repeatable && best?.timeline.rotationBalance?.resources.some(
       (resource) => resource.resource === 'ultimate' && resourceShortfall(resource) > 0,
-    )) consider(simulatePolicy(policy, openingBranch, 'save_ultimate'))
+    )) consider(simulatePolicy(policy, openingBranch, 'save_ultimate',
+      (prefix, options) => collectExecutions(prefix, options, 'save_ultimate')))
+    if (!best?.timeline.events.some(({ skillType }) => skillType === 'Execution')) {
+      for (const { prefix, option, plan } of executions.values()) {
+        const branch = extend(prefix, makeStep(prefix.steps.length, option.slot, option.action.id, option.start))
+        if (branch) consider(simulatePolicy(policy, branch, plan))
+      }
+    }
     if (best) results.push(best)
   }
   return results.sort(compareRotationResults)

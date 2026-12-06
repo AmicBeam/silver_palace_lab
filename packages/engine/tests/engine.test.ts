@@ -205,6 +205,26 @@ it('can prefer a later break when the fast opening cannot restore its resources'
   expect(result.timeline.warnings).toEqual([])
 }, 25000)
 
+it('compares a legal execution as part of the whole round even when the ordinary search skips it', () => {
+  const team = ['1503', '1502', '1007'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const enemy = { ...getDefaultEnemy(), maxHp: 175_000, maxStun: 2100 }
+  const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'repeatable', true)
+  const executions = result.timeline.events.filter(({ skillType }) => skillType === 'Execution')
+  expect(executions).toHaveLength(1)
+  expect(executions[0].isStunnedHit).toBe(true)
+  expect(result.timeline.warnings).toEqual([])
+  expect(result.timeline.dps).toBeGreaterThan(4088)
+})
+
+it('can finish a kill during the stun window without forcing execution', () => {
+  const team = ['1004', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const enemy = { ...getDefaultEnemy(), maxHp: 175_000, maxStun: 800 }
+  const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'kill', true)
+  expect(result.timeline.enemyKill?.tick).toBe(123)
+  expect(result.timeline.stunCount).toBe(1)
+  expect(result.timeline.events.some(({ skillType }) => skillType === 'Execution')).toBe(false)
+})
+
 it('tries another member’s entry attack when it can activate a catalyst in the warehouse', () => {
   const lockedCharacterIds = ['1001', '1008']
   const box = createStarterPlayerBox()
