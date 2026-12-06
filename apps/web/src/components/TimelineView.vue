@@ -24,6 +24,7 @@ import ResonanceInspector from './ResonanceInspector.vue'
 import { SKILL_COLORS } from './rotationPresentation'
 
 const store = useLabStore()
+const defenseLossPct = computed(() => Math.round(store.cursorHud.value?.enemyVulnerabilityPct ?? 100))
 const replenishTip = ref('')
 const balance = computed(() => store.timelineResult.value.rotationBalance)
 const deficits = computed(() => balance.value?.resources.filter((item) => resourceShortfall(item) > 0) ?? [])
@@ -917,9 +918,9 @@ function openStrategyModal() {
             <div
               class="boss-vulnerability"
               :class="{ active: store.cursorHud.value.enemyStunned }"
-              title="显示防御损耗与谐振累积速率的较高值。晕眩时，防御损耗放大直伤，谐振累积速率加快叠槽。"
+              :title="`谐振累积速率 ${defenseLossPct}%。晕眩和回韧期间生效。`"
             >
-              <span>易伤 {{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%</span>
+              <span>防御损耗 {{ defenseLossPct }}%</span>
             </div>
           </div>
         </div>
