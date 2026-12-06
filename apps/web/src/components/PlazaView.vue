@@ -877,7 +877,7 @@ onMounted(loadPlaza)
   flex-wrap: wrap;
   gap: 6px;
 }
-.pz-actions button {
+.pz-actions :deep(button) {
   position: relative;
   z-index: 2;
 }
