@@ -1160,7 +1160,7 @@ function openStrategyModal() {
           </div>
 
           <div v-if="selectedEvent.triggeredResonance" class="res-trigger-box">
-            ⚡ 触发 5 级谐振「{{ selectedEvent.triggeredResonance.effectName }}」：+{{
+            ⚡ 满槽触发谐振「{{ selectedEvent.triggeredResonance.effectName }}」 · +{{
               selectedEvent.triggeredResonance.damage.toLocaleString()
             }}
           </div>
