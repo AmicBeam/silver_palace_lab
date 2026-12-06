@@ -949,8 +949,12 @@ function clearAllTeamCatalysts() {
       <section class="card">
         <div class="card-title">
           <span>当前排轴伤害总览</span>
-          <div style="display: flex; gap: 6px">
+          <div class="snapshot-actions">
             <button type="button" class="btn btn-sm" @click="comparisonOpen = true">配装对比</button>
+            <button type="button" class="btn btn-sm" @click="store.saveComparisonSnapshot()">
+              {{ comparisonBaseline ? '更新快照' : '基线快照' }}
+            </button>
+            <button v-if="comparisonBaseline" type="button" class="btn btn-sm" @click="store.clearComparisonSnapshot()">清除快照</button>
           </div>
         </div>
         <div class="stat-grid">
@@ -1002,6 +1006,11 @@ function clearAllTeamCatalysts() {
 </template>
 
 <style scoped>
+.snapshot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .build-grid {
   display: grid;
   grid-template-columns: 315px minmax(0, 1fr) 340px;

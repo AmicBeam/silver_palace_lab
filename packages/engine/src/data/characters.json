@@ -46,7 +46,7 @@
     "weaponResource": {
       "mode": "ammo_energy",
       "name": "重力势能",
-      "max": 20,
+      "max": 100,
       "initial": 0,
       "regenPerSec": 0,
       "secondaryName": "子弹",
@@ -134,7 +134,7 @@
     "weaponResource": {
       "mode": "ammo_energy",
       "name": "重力势能",
-      "max": 20,
+      "max": 100,
       "initial": 0,
       "regenPerSec": 0,
       "secondaryName": "子弹",
@@ -220,10 +220,10 @@
     "normalReactorRefund": 5,
     "weaponResource": {
       "mode": "hit_build",
-      "name": "锯刃能量",
+      "name": "特制针剂",
       "max": 10,
-      "initial": 0,
-      "regenPerSec": 0
+      "initial": 10,
+      "regenPerSec": 1
     },
     "constellations": [
       {
@@ -306,7 +306,7 @@
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "ammo",
-      "name": "专属弹药",
+      "name": "备用弹药",
       "max": 6,
       "initial": 6,
       "regenPerSec": 0.2
@@ -740,7 +740,7 @@
     "weaponResource": {
       "mode": "clock_pressure",
       "name": "压力值",
-      "max": 30,
+      "max": 90,
       "initial": 30,
       "regenPerSec": 0,
       "secondaryName": "气泵电量",
@@ -918,10 +918,10 @@
       "max": 12,
       "initial": 0,
       "regenPerSec": -1.0,
-      "secondaryName": "机枪热量",
+      "secondaryName": "热能",
       "secondaryMax": 120,
       "secondaryInitial": 0,
-      "auxiliaryName": "机枪弹药",
+      "auxiliaryName": "复仇之火",
       "auxiliaryMax": 80,
       "auxiliaryInitial": 80,
       "auxiliaryRegenPerSec": 1,

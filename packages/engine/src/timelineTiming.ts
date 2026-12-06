@@ -2,13 +2,17 @@ import { ACTION_MAP } from './catalog'
 import type { ActionDef, FormulaConfig, RotationStep, TimeStopInterval } from './types'
 
 export const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2
-const MIN_TIME_STOP_TICKS = 5
+const LEGACY_MIN_MASK_TICKS = 5
+const legacyMaskLimits = new Map([
+  ['1504_15041005_Ultimate', 40], ['1501_15013001_Ultimate', 30], ['1501_15013002_Ultimate', 36],
+  ['1501_15013003_Ultimate', 36],
+])
 
 export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConfig, stepOverride?: number): number {
   if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.round(stepOverride)
   const override = config.durationOverrides[action.id]
   if (Number.isFinite(override) && override > 0) return Math.round(override)
-  if (action.durationSource === 'measured') return action.durationTicks
+  if (action.durationSource === 'measured' || action.durationSource === 'unpacked_clock') return action.durationTicks
   const hitstopTicks = config.includeHitstopInDuration ? Math.round(action.hitstopSec * 10) : 0
   return Math.max(2, action.durationTicks + hitstopTicks)
 }
@@ -36,24 +40,27 @@ export interface VisualTimeline {
 }
 
 export function usesVisualTimeline(steps: readonly RotationStep[]): boolean {
-  return steps.some((step) => step.timeBasis === 'visual')
+  return steps.some((step) => step.timeBasis !== undefined)
 }
 
 export function appendVisualStep(layout: VisualTimeline, step: RotationStep, config: FormulaConfig, nextStart = Infinity) {
   const action = ACTION_MAP.get(step.actionId)
   const duration = action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10
   const start = step.startTick
-  const maxMask = action?.timeStopMaskTicks ?? 0
+  const legacy = step.timeBasis === 'visual'
+  const maxMask = (legacy ? legacyMaskLimits.get(step.actionId) : action?.timeStopMaskTicks) ?? 0
+  const minimum = legacy ? LEGACY_MIN_MASK_TICKS : 0
   let mask = 0
   if (maxMask > 0) {
-    let covered = MIN_TIME_STOP_TICKS
+    let covered = minimum
     for (const span of layout.spans.values()) {
-      if (span.step.slot !== step.slot && span.step.startTick < start && !ACTION_MAP.get(span.step.actionId)?.timeStopMaskTicks) {
+      const priorMask = legacy ? legacyMaskLimits.has(span.step.actionId) : ACTION_MAP.get(span.step.actionId)?.timeStopMaskTicks
+      if (span.step.slot !== step.slot && span.step.startTick < start && !priorMask) {
         covered = Math.max(covered, span.endTick - start)
       }
     }
-    mask = Math.min(maxMask, covered, Math.max(MIN_TIME_STOP_TICKS, nextStart - start))
-    layout.intervals.push({ stepId: step.id, startTick: start, endTick: start + mask })
+    mask = Math.min(maxMask, covered, Math.max(minimum, nextStart - start))
+    if (mask > 0) layout.intervals.push({ stepId: step.id, startTick: start, endTick: start + mask })
   }
   const span = {
     step,
@@ -73,11 +80,14 @@ export function buildVisualTimeline(steps: readonly RotationStep[], config: Form
 
 /** Legacy axes and search results use battle ticks. Only the editor's visual coordinates are saved on new axes. */
 export function toVisualRotationSteps(steps: readonly RotationStep[], config: FormulaConfig): RotationStep[] {
-  if (usesVisualTimeline(steps)) return steps.map((step) => ({ ...step, timeBasis: 'visual' }))
+  if (steps.some(({ timeBasis }) => timeBasis === 'display')) return steps.map((step) => ({ ...step, timeBasis: 'display' }))
+  const legacyIntervals = usesVisualTimeline(steps) ? buildVisualTimeline(steps, config).intervals : []
   const layout: VisualTimeline = { spans: new Map(), intervals: [] }
   let displayOffset = 0
   return [...steps].sort((a, b) => a.startTick - b.startTick).map((step) => {
-    const projected: RotationStep = { ...step, timeBasis: 'visual', startTick: step.startTick + displayOffset }
+    const projected: RotationStep = {
+      ...step, timeBasis: 'display', startTick: calculationTickFromVisual(step.startTick, legacyIntervals) + displayOffset,
+    }
     const previousCount = layout.intervals.length
     appendVisualStep(layout, projected, config)
     if (layout.intervals.length > previousCount) {
@@ -127,16 +137,28 @@ export function getEarliestVisualStart(layout: VisualTimeline, slot: number): nu
 
 export function moveSelectedStepEarlier(
   steps: RotationStep[], config: FormulaConfig, selectedId: string | null,
-): { steps: RotationStep[]; shift: number; startTick: number } | null {
+): { steps: RotationStep[]; shift: number; startTick: number; endShift: number } | null {
   if (!selectedId) return null
   const ordered = [...steps].sort((a, b) => a.startTick - b.startTick)
   const index = ordered.findIndex((step) => step.id === selectedId)
   if (index < 0) return null
   const selected = ordered[index]
   const prefix = ordered.slice(0, index)
-  const startTick = getEarliestVisualStart(buildVisualTimeline(prefix, config), selected.slot)
+  const layout = buildVisualTimeline(prefix, config)
+  const startTick = getEarliestVisualStart(layout, selected.slot)
   const shift = selected.startTick - startTick
   if (shift <= 0) return null
-  const moved = ordered.slice(index).map((step) => ({ ...step, startTick: step.startTick - shift }))
-  return { steps: [...prefix, ...moved], shift, startTick }
+  const previousMasks = new Map(buildVisualTimeline(ordered, config).intervals
+    .map((interval) => [interval.stepId, interval.endTick - interval.startTick]))
+  let endShift = -shift
+  const moved = ordered.slice(index).map((step) => {
+    const movedStep = { ...step, startTick: step.startTick + endShift }
+    const count = layout.intervals.length
+    appendVisualStep(layout, movedStep, config)
+    const last = layout.intervals.at(-1)
+    const width = layout.intervals.length > count && last ? last.endTick - last.startTick : 0
+    endShift += width - (previousMasks.get(step.id) ?? 0)
+    return movedStep
+  })
+  return { steps: [...prefix, ...moved], shift, startTick, endShift }
 }

@@ -377,7 +377,7 @@ export function useLabStore() {
     const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const startTick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value)
     const normalized = normalizeRotationSteps(
-      [...steps.value, { id, slot, actionId, startTick, timeBasis: 'visual' }],
+      [...steps.value, { id, slot, actionId, startTick, timeBasis: 'display' }],
       formulaConfig.value,
       [id],
     )
@@ -396,7 +396,7 @@ export function useLabStore() {
       if (!act) continue
       const dur = getEffectiveDurationTicks(act, formulaConfig.value)
       const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-      added.push({ id, slot, actionId, startTick: tick, timeBasis: 'visual' })
+      added.push({ id, slot, actionId, startTick: tick, timeBasis: 'display' })
       tick += dur
     }
     const addedIds = added.map((a) => a.id)
@@ -458,7 +458,7 @@ export function useLabStore() {
       ...JSON.parse(JSON.stringify(clipboardStep.value)),
       id,
       startTick,
-      timeBasis: 'visual',
+      timeBasis: 'display',
     }
     const normalized = normalizeRotationSteps([...steps.value, next], formulaConfig.value, [id])
     steps.value = normalized
@@ -605,7 +605,7 @@ export function useLabStore() {
     if (!result) return false
     pushUndo()
     const selected = steps.value.find((step) => step.id === selectedStepId.value)!
-    if (rotationEndTick.value >= selected.startTick) rotationEndTick.value -= result.shift
+    if (rotationEndTick.value >= selected.startTick) rotationEndTick.value += result.endShift
     steps.value = result.steps
     cursorTick.value = result.startTick
     return true
@@ -748,8 +748,9 @@ export function useLabStore() {
     team.value = JSON.parse(JSON.stringify(plan.team))
     pushUndo()
     steps.value = toVisualRotationSteps(plan.steps, formulaConfig.value)
-    rotationEndTick.value = plan.steps.some((step) => step.timeBasis === 'visual') ? plan.endTick ?? 0
-      : visualEndTickForBattleDuration(steps.value, formulaConfig.value, plan.endTick ?? 0)
+    const visualSteps = plan.steps.filter((step) => step.timeBasis)
+    const battleEnd = calculationTickFromVisual(plan.endTick ?? 0, buildVisualTimeline(visualSteps, formulaConfig.value).intervals)
+    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, battleEnd)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = 'timeline'

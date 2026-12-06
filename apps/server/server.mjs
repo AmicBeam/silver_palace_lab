@@ -83,7 +83,7 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
       ...(m.revelationAffixId ? { ra: m.revelationAffixId } : {}),
     })),
     steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null,
-      ...(s.timeBasis === 'visual' ? [s.timeBasis] : [])]),
+      ...(s.timeBasis === 'visual' || s.timeBasis === 'display' ? [s.timeBasis] : [])]),
   })
   const dedupeHash = crypto.createHash('sha256').update(dedupeSource).digest('hex')
   const columns = [

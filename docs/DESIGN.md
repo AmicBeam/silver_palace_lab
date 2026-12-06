@@ -12,10 +12,10 @@
 - **装备槽位**：`动机`（武器，1 槽）+ `演绎`（头部 / 项链 / 副武器 / 饰品，4 槽，13 套装）+ `启示`（5 号位核心书册，1 槽，3 条副属性独立研读 0–5 级）。
 - **核心词条**：`忽略防御力影响`、`XX抗性穿透`、`振幅系数` / `振幅倍率`、`击破增势`、`提升绝技准备效率`、`晕眩效率伤害加深`、`辅助攻击`、`化解` / `格挡`。
 - **动作时长与时停遮罩**：
-  - 轴面保存和编辑外显时间。解包能确认完全停表的绝技可遮罩仍在执行的后台动作，最大遮罩长度取绝技的解包停表帧。没有后台动作可遮罩时，绝技保留 5 刻显示长度。
+  - 轴面保存和编辑外显时间。解包能确认完全停表的绝技可遮罩仍在执行的后台动作，最大遮罩长度取绝技的解包停表帧。没有后台动作可遮罩时，动作只占未停表部分的时长。计时为零的动作保留 5 刻宽的可点击标记。
   - 伤害、冷却、资源和晕眩按**战斗计时器实际流逝时间**结算。完全暂停的部分计零，时缓只计计时器实际走过的时间。已经按计时器校准的耗时不再叠加自身顿帧。
   - 前移只计算选中动作能前移的距离，并将其后续动作按同一距离平移一次。已允许脱手的前置动作可以合轴。
-  - 从 `SilverPalaceAssets/SPSkill/*/*_Runtime.json` 自动抽取 60 FPS 基础帧时长、最小衔接窗（`ANConfigBlockSkillGroup`）、不可切人锁（`ANConfigAtomicState`）、合轴窗（`ANConfigSetCoaxialWindow`）及出伤帧（`ANConfigFieldAttack`），并从 `DT_AttackEffect_*.json` 读取每段自身顿帧时长（`HitFrozenFrameDuration_Self`）；由于仓库未导出 `Curve/` 倍率曲线，保留**每动作计时器实测修正口**，方便按实战录屏秒校准。
+  - 从 `SilverPalaceAssets/SPSkill/*/*_Runtime.json` 自动抽取 60 FPS 基础帧时长、最小衔接窗（`ANConfigBlockSkillGroup`）、不可切人锁（`ANConfigAtomicState`）、合轴窗（`ANConfigSetCoaxialWindow`）及出伤帧（`ANConfigFieldAttack`），并从 `DT_AttackEffect_*.json` 读取每段自身顿帧时长（`HitFrozenFrameDuration_Self`）。绝技停表段优先按 `ANConfigTimeDilation_UltimateSpec` 和补充的 `TimeDilation.7z` 曲线计算，录屏用于校验。仅作用于角色的曲线不直接用于战斗计时。
 - **默认浅色主题 + 设置切夜间模式**：首次进入固定为浅色（银白雾灰底 + 纯白卡片），设置中切换深色夜间模式（`<head>` 内联脚本零闪烁持久化）。
 
 ---

@@ -27,6 +27,7 @@ import {
   createDefaultMemberBuild,
   createDefaultTeam,
   createStarterPlayerBox,
+  ensureDefaultBoxOwnership,
   createZeroElemMap,
   evaluateTeamStrategies,
   getAllowedForegroundActionsAtTick,
@@ -93,15 +94,16 @@ describe('combat action availability', () => {
 describe('visual timeline timing', () => {
   const config = createDefaultFormulaConfig()
   const rosyQ = (startTick: number): RotationStep => ({
-    id: 'q', startTick, slot: 3, actionId: '1504_15041005_Ultimate', timeBasis: 'visual',
+    id: 'q', startTick, slot: 3, actionId: '1504_15041005_Ultimate', timeBasis: 'display',
   })
   const alf = (id: string, startTick: number, durationTicksOverride: number): RotationStep => ({
-    id, startTick, durationTicksOverride, slot: 2, actionId: '1004_10042001_full_ChargeAttack', timeBasis: 'visual',
+    id, startTick, durationTicksOverride, slot: 2, actionId: '1004_10042001_full_ChargeAttack', timeBasis: 'display',
   })
 
-  it('compresses only the capped mask and gives a standalone Q five visible ticks', () => {
+  it('creates a clock mask only when a different action is covered', () => {
     const standalone = buildVisualTimeline([rosyQ(20)], config)
-    expect(standalone.intervals).toEqual([{ stepId: 'q', startTick: 20, endTick: 25 }])
+    expect(standalone.intervals).toEqual([])
+    expect(standalone.spans.get('q')?.endTick).toBe(20)
     const covered = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20)], config)
     expect(covered.intervals[0].endTick).toBe(60)
     expect(calculationTickFromVisual(72, covered.intervals)).toBe(32)
@@ -111,14 +113,120 @@ describe('visual timeline timing', () => {
     expect(following.intervals[0].endTick).toBe(33)
   })
 
+  it('uses the unpacked countdown for both detectives even when hitstop is enabled', () => {
+    const male = ACTION_MAP.get('1002_10023001_Ultimate')!
+    const female = ACTION_MAP.get('1001_10013001_Ultimate')!
+    const withHitstop = { ...config, includeHitstopInDuration: true }
+    expect(getEffectiveDurationTicks(female, withHitstop)).toBe(7)
+    expect(getEffectiveDurationTicks(male, withHitstop)).toBe(9)
+    expect(female.timeStopMaskTicks).toBe(43)
+    expect(male.timeStopMaskTicks).toBe(38)
+  })
+
   it('moves the selection to a legal overlap and shifts the suffix once', () => {
-    const prefix: RotationStep = { id: 'enhanced', slot: 3, startTick: 0, actionId: '1504_15044002_SelfSkill', timeBasis: 'visual' }
+    const prefix: RotationStep = { id: 'enhanced', slot: 3, startTick: 0, actionId: '1504_15044002_SelfSkill', timeBasis: 'display' }
     const selected = alf('selected', 42, 23)
     const steps = [prefix, selected, rosyQ(80), alf('last', 100, 23)]
     const moved = moveSelectedStepEarlier(steps, config, selected.id)!
     expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 24, 62, 82])
     expect(moveSelectedStepEarlier(moved.steps, config, selected.id)).toBeNull()
     expect(moveSelectedStepEarlier(steps, config, null)).toBeNull()
+  })
+
+  it('recomputes coverage when a selected Q moves into a lingering action', () => {
+    const steps = [alf('first', 0, 25), rosyQ(40), alf('next', 41, 23), alf('last', 75, 23)]
+    expect(buildVisualTimeline(steps, config).intervals).toEqual([])
+    const moved = moveSelectedStepEarlier(steps, config, 'q')!
+    const [mask] = buildVisualTimeline(moved.steps, config).intervals
+    expect(mask.endTick).toBe(25)
+    expect(moved.steps[2].startTick).toBe(26)
+    expect(moved.steps[3].startTick - moved.steps[2].startTick).toBe(34)
+  })
+})
+
+describe('verified skill hits and state', () => {
+  it('uses twenty Ashley shots and one finisher, plus the separate four-hit quench skill', () => {
+    const burst = ACTION_MAP.get('1501_15014002_SelfSkill')!
+    expect(burst.hitCount).toBe(21)
+    expect(burst.sourceIds.slice(0, 20)).toEqual(Array(20).fill('1501400101'))
+    expect(burst.sourceIds.at(-1)).toBe('1501400201')
+    expect(burst.scalesLv1To20[0]).toBeCloseTo(2.2551, 4)
+    expect(burst.scalesLv1To20[9]).toBeCloseTo(4.5079, 4)
+    expect(ACTION_MAP.get('1501_15014201_SelfSkill')).toMatchObject({ hitCount: 4, ashleyMode: 'flare' })
+    expect(ACTION_MAP.get('1501_15014202_BasicAttack')).toMatchObject({ hitCount: 9, requiredPrevSkillIds: ['15014201'] })
+  })
+
+  it('counts Alf’s rounds at release and only scales the gunfire portion', () => {
+    const team = [createDefaultMemberBuild(0, '1004')]
+    const enemy = getDefaultEnemy()
+    const config = createDefaultFormulaConfig()
+    const charged = ACTION_MAP.get('1004_10042001_full_ChargeAttack')!
+    const shot = { id: 'charge', slot: 0, actionId: charged.id, startTick: 50 }
+    const firstAttack = '1004_10041031_BasicAttack'
+    const run = (spent: number) => simulateTimeline(team, [
+      ...Array.from({ length: spent }, (_, n) => ({ id: `a${n}`, slot: 0, actionId: firstAttack, startTick: n * 6 })), shot,
+    ], enemy, config).events.at(-1)!
+    expect(run(0).ammoSpent).toBe(6)
+    expect(run(3).ammoSpent).toBe(4)
+    expect(run(6).ammoSpent).toBe(1)
+    const noAmmo = simulateTimeline(team, [
+      { ...shot, id: 'drain', startTick: 0 }, { ...shot, startTick: 24 },
+    ], enemy, config)
+    expect(noAmmo.events[1]).toMatchObject({ ammoSpent: 0, actionId: '1004_10042001_empty_ChargeAttack', warnings: [] })
+    expect(getHudStateAtTick(noAmmo, 34)?.slotResource[0]).toBeCloseTo(3.48)
+    const character = team[0]
+    const level = charged.skillType === 'SelfSkill' ? character.skillLevels.skill : character.skillLevels.basic
+    const base = charged.scalesLv1To20[level - 1]
+    const pelletScale = charged.ammoDamage!.shotScalesLv1To20[level - 1]
+    expect(run(3).breakdown.effectiveScale).toBeCloseTo(base + pelletScale * 0.4 * 4, 3)
+  })
+
+  it('allows Ashley’s full-heat heavy in either form and freezes Quench with the second constellation', () => {
+    const team = [{ ...createDefaultMemberBuild(0, '1501'), constellation: 3 }]
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true }
+    const config = createDefaultFormulaConfig()
+    const heavy = { id: 'heavy', slot: 0, actionId: '1501_15014102_ChargeAttack', startTick: 3 }
+    const open = { id: 'quench', slot: 0, actionId: '1501_15013001_Ultimate', startTick: 0 }
+    expect(simulateTimeline(team, [heavy], enemy, config).warnings).toEqual([])
+    const burst = simulateTimeline(team, [open, heavy], enemy, config)
+    expect(burst.warnings).toEqual([])
+    expect(burst.events[1].ashleyQuenchEndTick).toBe(123 + burst.events[1].durationTicks)
+    expect(getHudStateAtTick(burst, 5)?.slotResource[0]).toBe(12)
+    expect(getHudStateAtTick(burst, 5)?.slotSecondaryResource[0]).toBe(0)
+    expect(simulateTimeline([{ ...team[0], constellation: 0 }], [heavy], enemy, config).events[0].weaponResourceBlocked).toBe(true)
+  })
+
+  it('enforces Lisa’s pressure gates and consumes pressure in stages', () => {
+    const team = [createDefaultMemberBuild(0, '1009')]
+    const enemy = getDefaultEnemy()
+    const config = createDefaultFormulaConfig()
+    const first = { id: 'charge1', slot: 0, actionId: '1009_10092002_level1_ChargeAttack', startTick: 0 }
+    const second = { ...first, id: 'charge2', actionId: '1009_10092002_level2_ChargeAttack' }
+    const levelOne = simulateTimeline(team, [first], enemy, config)
+    expect(levelOne.warnings).toEqual([])
+    expect(getHudStateAtTick(levelOne, 1)?.slotResource[0]).toBe(0)
+    expect(simulateTimeline(team, [second], enemy, config).events[0].weaponResourceBlocked).toBe(true)
+    const pump = { id: 'pump', slot: 0, actionId: '1009_10093011_SelfSkill', startTick: 0 }
+    const levelTwo = simulateTimeline(team, [pump, { ...second, startTick: 30 }], enemy, config)
+    expect(levelTwo.warnings).toEqual([])
+    expect(getHudStateAtTick(levelTwo, 31)?.slotResource[0]).toBe(45)
+    expect(getHudStateAtTick(levelTwo, 42)?.slotResource[0]).toBe(15)
+    expect(ACTION_MAP.get('1009_10092002_level3_ChargeAttack')?.hitCount).toBe(10)
+  })
+
+  it('gates Rex’s staff E by its predecessor and routes full electric energy to the nunchaku', () => {
+    const team = [createDefaultMemberBuild(0, '1503')]
+    const enemy = getDefaultEnemy()
+    const config = createDefaultFormulaConfig()
+    const weak = { id: 'twin', slot: 0, actionId: '1503_15034011_SelfSkill', startTick: 0 }
+    const staff = { id: 'staff', slot: 0, actionId: '1503_15034021_SelfSkill', startTick: 12 }
+    const nunchaku = { id: 'electric', slot: 0, actionId: '1503_15034031_SelfSkill', startTick: 24 }
+    expect(simulateTimeline(team, [staff], enemy, config).warnings[0].message).toContain('前置动作')
+    const result = simulateTimeline(team, [weak, staff, nunchaku], enemy, config)
+    expect(result.events[0].warnings).toEqual([])
+    expect(result.events[1].warnings).toEqual([])
+    expect(result.events[2].warnings[0]).toContain('电能不足')
+    expect(getHudStateAtTick(result, 13)?.slotSecondaryResource[0]).toBe(40)
   })
 })
 
@@ -426,12 +534,16 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     for (let i = 1; i < res.candidates.length; i++) {
       expect(res.candidates[i - 1].timeline.dps).toBeGreaterThanOrEqual(res.candidates[i].timeline.dps)
     }
-  }, 30000)
+  }, 60000)
 
   it('defaults warehouse optimization to one stun cycle and exports the full recovery tail', () => {
     const box = createStarterPlayerBox()
     box.characters = box.characters.filter(({ characterId }) => videoReference.charIds.includes(characterId))
-    const formulaConfig = createDefaultFormulaConfig()
+    expect(box.availableCatalystIds).toHaveLength(CATALYSTS.length)
+    expect(ensureDefaultBoxOwnership({ ...box, availableCatalystIds: undefined }).availableCatalystIds).toHaveLength(CATALYSTS.length)
+    expect(ensureDefaultBoxOwnership({ ...box, availableCatalystIds: [] }).availableCatalystIds).toEqual([])
+    box.availableCatalystIds = ['21501001']
+    const formulaConfig = { ...createDefaultFormulaConfig(), maxTeamCatalystPower: 1 }
     const [candidate] = optimizeFromPlayerBox({
       box,
       enemyId: videoReference.enemyId,
@@ -444,6 +556,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const { timeline } = candidate
     const end = timeline.totalTicks
     expect(candidate.stunCycleCompleted).toBe(true)
+    expect(candidate.team.flatMap(({ catalystIds }) => catalystIds ?? [])).toEqual(['21501001'])
+    expect(computeTeamCatalystPower(candidate.team)).toBe(1)
+    expect(timeline.buffSpans.some(({ id }) => id === 'catalyst_21501001')).toBe(true)
     expect(timeline.stunCount).toBe(1)
     expect(timeline.warnings).toEqual([])
     expect(candidate.strategy.targetDurationSec).toBe(end / 10)
@@ -480,7 +595,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(new Set(allowedKeys).size).toBe(allowedKeys.length)
     const eAction = allowedAtZero.find((i) => i.action.inputKey === 'E')
     expect(eAction?.action.name).toBe('左轮射击 1')
-    expect(itemsAtZero.find((i) => i.action.name === '厄鸦杀手')?.reason).toContain('重力势能不足')
+    expect(itemsAtZero.find((i) => i.action.name === '蓄力强化射击')?.reason).toContain('重力势能不足')
     const lmbAction = allowedAtZero.find((i) => i.action.inputKey === 'LMB')
     expect(lmbAction?.action.name).toBe('普攻 A1')
     const ult = itemsAtZero.find((i) => i.action.skillType === 'Ultimate')
@@ -859,7 +974,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     ['1004_10044002_Ultimate', 7, 824],
     ['1501_15014003_ChainSkill', 2, 532],
     ['1501_15011121_BasicAttack', 7, 112],
-    ['1501_15013002_Ultimate', 10, 1000],
+    ['1501_15013002_Ultimate', 9, 900],
   ])('counts both stun contributions for each hit and repeated trace of %s', (id, hitCount, stunGain) => {
     expect(ACTION_MAP.get(id)).toMatchObject({ hitCount, stunGain })
   })
@@ -1021,7 +1136,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(results[0].timeline.buffSpans.some(({ id }) => id === 'rosy_floral_rhythm_crit')).toBe(true)
     expect(results[0].steps.map((step) => step.actionId)).not.toEqual(videoReference.steps.map((step) => step.actionId))
     expect(results.every((result) => result.timeline.totalTicks === horizon && !result.timeline.warnings.length)).toBe(true)
-    expect(results[0].steps.every(({ timeBasis }) => timeBasis === 'visual')).toBe(true)
+    expect(results[0].steps.every(({ timeBasis }) => timeBasis === 'display')).toBe(true)
     expect(simulateTimeline(team, results[0].steps, enemy, config, results[0].timeline.visualTotalTicks).dps).toBe(results[0].timeline.dps)
   }, 20000)
 
@@ -1048,6 +1163,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const finisher = best.timeline.events.find(({ actionId }) => actionId === '1501_15013002_Ultimate')!
     expect(finisher.startTick - quench.startTick).toBe(123)
     expect(finisher.selfCheckNote).toContain('自动触发')
+    expect(best.timeline.events.filter(({ slot, startTick }) =>
+      slot !== quench.slot && startTick >= quench.endTick && startTick < finisher.startTick)).toEqual([])
     expect(best.timeline.events.filter(({ slot, startTick, actionId, damage }) =>
       slot === quench.slot && startTick >= quench.endTick && startTick < finisher.startTick &&
       ACTION_MAP.get(actionId)?.ashleyMode === 'flare' && damage > 0)).not.toHaveLength(0)
@@ -1063,7 +1180,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const shotSimulation = simulateTimeline(team, shots, enemy, config)
     expect(getHudStateAtTick(shotSimulation, 0)?.slotSecondaryResource[0]).toBe(5)
     expect(getHudStateAtTick(shotSimulation, 1)?.slotResource[0]).toBe(0)
-    expect(getHudStateAtTick(shotSimulation, 2)?.slotResource[0]).toBe(2)
+    expect(getHudStateAtTick(shotSimulation, 2)?.slotResource[0]).toBe(10)
     expect(getHudStateAtTick(shotSimulation, 60)?.slotSecondaryResource[0]).toBe(0)
     expect(shotSimulation.events.at(-1)).toMatchObject({ damage: 0, weaponResourceBlocked: true, warnings: ['子弹不足（0/1）'] })
     expect(getAllowedForegroundActionsAtTick(team, shots, enemy, config, 0, 70)

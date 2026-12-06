@@ -10,6 +10,7 @@ export interface CatalystOptimizationRequest {
   enemy: EnemyDef
   formulaConfig: FormulaConfig
   endTick: number
+  availableCatalystIds?: readonly string[]
 }
 
 export interface CatalystRecommendation {
@@ -19,9 +20,13 @@ export interface CatalystRecommendation {
   warnings: number
 }
 
-export function optimizeTeamCatalysts({ team, steps, enemy, formulaConfig, endTick }: CatalystOptimizationRequest): CatalystRecommendation {
+export function optimizeTeamCatalysts({
+  team, steps, enemy, formulaConfig, endTick, availableCatalystIds,
+}: CatalystOptimizationRequest): CatalystRecommendation {
   const elements = new Set(team.map((member) => CHARACTER_MAP.get(member.characterId ?? '')?.element))
-  const candidates = CATALYSTS.filter((item) => item.element === '通用' || elements.has(item.element))
+  const owned = availableCatalystIds && new Set(availableCatalystIds)
+  const candidates = CATALYSTS.filter((item) => (!owned || owned.has(item.id)) &&
+    (item.element === '通用' || elements.has(item.element)))
   const limit = getTeamCatalystPowerLimit(formulaConfig.maxTeamCatalystPower)
   const chainSlots = new Set(steps.filter((step) => ACTION_MAP.get(step.actionId)?.skillType === 'ChainSkill').map((step) => step.slot))
   const owners = team.flatMap((member, index) => member.characterId && chainSlots.has(member.slot) ? [index] : [])

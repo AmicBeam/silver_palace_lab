@@ -27,6 +27,7 @@ export function createWeaponResources(team: TeamMemberBuild[]) {
   const values = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
   const maxima = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
   const rates = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
+  const regenSuppressedUntil = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
   const auxiliaryForeground = [0, 0, 0, 0]
   const auxiliaryBackstage = [0, 0, 0, 0]
   for (const member of team) {
@@ -53,7 +54,8 @@ export function createWeaponResources(team: TeamMemberBuild[]) {
     const elapsed = (toTick - tick) / 10
     if (elapsed <= 0) return
     for (const track of tracks) {
-      values[track] = advanceWeaponResource(values[track], rates[track], maxima[track], elapsed)
+      values[track] = values[track].map((value, slot) => clamp(value + rates[track][slot] *
+        Math.max(0, toTick - Math.max(tick, regenSuppressedUntil[track][slot])) / 10, 0, maxima[track][slot]))
     }
     tick = toTick
   }
@@ -70,6 +72,10 @@ export function createWeaponResources(team: TeamMemberBuild[]) {
   }
 
   function apply(action: ActionDef, slot: number, start: number, duration: number) {
+    if (action.suppressRegenTrack) {
+      const suppressed = regenSuppressedUntil[action.suppressRegenTrack]
+      suppressed[slot] = Math.max(suppressed[slot], start + duration)
+    }
     for (const change of action.weaponResources ?? []) {
       if (change.delta === undefined && change.set === undefined) continue
       pending.push({ tick: start + Math.min(duration, change.tick ?? 0), slot, change })
@@ -78,12 +84,35 @@ export function createWeaponResources(team: TeamMemberBuild[]) {
     advanceThrough(start)
   }
 
+  function valueAt(track: WeaponResourceTrack, slot: number, target: number): number {
+    let value = values[track][slot]
+    let at = tick
+    const regen = rates[track][slot] / 10
+    const max = maxima[track][slot]
+    const since = (end: number) => Math.max(0, end - Math.max(at, regenSuppressedUntil[track][slot]))
+    for (const { tick: next, slot: nextSlot, change } of pending) {
+      if (next > target) break
+      if (nextSlot !== slot || change.track !== track) continue
+      value = clamp(change.set ?? (clamp(value + since(next) * regen, 0, max) + (change.delta ?? 0)), 0, max)
+      at = next
+    }
+    return clamp(value + since(target) * regen, 0, max)
+  }
+
+  function ratesAt(at: number) {
+    return {
+      primary: rates.primary.map((rate, slot) => at < regenSuppressedUntil.primary[slot] ? 0 : rate),
+      secondary: rates.secondary.map((rate, slot) => at < regenSuppressedUntil.secondary[slot] ? 0 : rate),
+      auxiliary: rates.auxiliary.map((rate, slot) => at < regenSuppressedUntil.auxiliary[slot] ? 0 : rate),
+    }
+  }
+
   function setActiveSlot(activeSlot: number) {
     rates.auxiliary = auxiliaryBackstage.map((rate, slot) => slot === activeSlot ? auxiliaryForeground[slot] : rate)
   }
 
   setActiveSlot(team.find((member) => member.characterId)?.slot ?? 0)
-  return { values, maxima, rates, apply, advanceThrough, setActiveSlot }
+  return { values, maxima, rates, apply, advanceThrough, setActiveSlot, valueAt, ratesAt }
 }
 
 export function advanceWeaponResource(values: number[], rates: number[], maxima: number[], elapsed: number): number[] {

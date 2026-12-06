@@ -4,9 +4,7 @@ import { estimateActionStunGain, getFirstStunRecoveryEndTick } from './stun'
 import {
   ASHLEY_FINISHER_ID,
   ASHLEY_QUENCH_ACTION_ID,
-  ASHLEY_QUENCH_BUFF_ID,
   getAllowedForegroundActionsFromTimeline,
-  getChargeDurationTicks,
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getPendingAshleyFinisherTick,
@@ -14,7 +12,7 @@ import {
   simulateTimeline,
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
-import { toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
+import { getForegroundReleaseTicks, toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
 import type { ActionDef, EnemyDef, FormulaConfig, RotationSearchDuration, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
@@ -56,6 +54,8 @@ export function searchTeamRotations(
   const untilRecovery = duration === 'stun_cycle'
   const seconds = untilRecovery ? STUN_CYCLE_LIMIT_SEC : Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : 60
   const limit = Math.round(seconds * 10)
+  const ashleySlot = members.find((member) => member.characterId === '1501')?.slot
+  const finisherDuration = getEffectiveDurationTicks(ACTION_MAP.get(ASHLEY_FINISHER_ID)!, config)
   const opening = simulateTimeline(team, [], enemy, config)
   const { members: computedMembers, distinctElements } = computeTeamStats(team, enemy)
   const blockingCatalystSlots = new Set(members.filter((member) =>
@@ -119,7 +119,6 @@ export function searchTeamRotations(
     policy: typeof policies[number],
     initial: SearchBranch,
     visit?: (branch: SearchBranch, options: MoveOption[], horizon: number) => void,
-    keepQuenchSlot?: number,
   ): StrategySimulationResult | undefined {
     const steps = [...initial.steps]
     let timeline = initial.timeline
@@ -133,14 +132,14 @@ export function searchTeamRotations(
       const last = timeline.events.at(-1)
       const previous = last && ACTION_MAP.get(last.actionId)
       if ((last?.startTick ?? 0) + wait >= horizon) break
-      const pendingFinisher = keepQuenchSlot === undefined ? undefined : getPendingAshleyFinisherTick(timeline.events, keepQuenchSlot)
-      const finishAt = pendingFinisher !== undefined && pendingFinisher + finisherDuration <= horizon ? pendingFinisher : undefined
+      const expiry = ashleySlot === undefined ? undefined : getPendingAshleyFinisherTick(timeline.events, ashleySlot)
+      const finishAt = expiry === undefined ? undefined : Math.min(expiry, horizon - finisherDuration)
       const options: MoveOption[] = []
       for (const member of members) {
+        if (expiry !== undefined && member.slot !== ashleySlot) continue
         const switches = Boolean(last && last.slot !== member.slot)
-        const charge = last && getChargeDurationTicks(previous, last.durationTicks)
-        const release = switches && last && (charge || previous?.foregroundReleaseTicks !== undefined)
-          ? last.startTick + (charge || Math.min(previous?.foregroundReleaseTicks ?? 0, last.durationTicks))
+        const release = switches && last
+          ? last.startTick + getForegroundReleaseTicks(previous, last.durationTicks)
           : last?.endTick ?? 0
         const target = finishAt !== undefined && release <= finishAt ? Math.min(release + wait, finishAt) : release + wait
         const start = prepareInsertionTick(steps, config, member.slot, target)
@@ -150,8 +149,9 @@ export function searchTeamRotations(
         for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
           const action = item.action
           if (!item.allowed || !canSchedule(action) || start + item.durationTicks > horizon) continue
+          if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
           if (finishAt !== undefined) {
-            const isFinisher = member.slot === keepQuenchSlot && action.id === ASHLEY_FINISHER_ID
+            const isFinisher = action.id === ASHLEY_FINISHER_ID
             if (isFinisher ? start !== finishAt : start + item.durationTicks > finishAt || start >= finishAt) continue
           }
           const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
@@ -165,12 +165,10 @@ export function searchTeamRotations(
           const entersMode = action.ashleyMode === 'normal' && action.ultCost > 0 &&
             action.weaponResources?.some((change) => change.track === 'primary' && (change.set ?? 0) > 0)
           const modeChange = entersMode ? Math.min(typicalDps * 2, modeFollowUpDamage.get(member.slot) ?? 0) : 0
-          const spendsExpiringMode = action.ashleyMode === 'flare' && action.skillType === 'Ultimate' &&
-            hud.slotResource[member.slot] <= 2.5
           const swapValue = switches && (action.reactorCost > 0 || release < (last?.endTick ?? 0)) ? policy.switchWeight : 0
           const durationSec = (start + item.durationTicks - (last?.startTick ?? 0)) / 10
           const extra = continuation + modeChange + typicalDps *
-            (breakValue + reactorValue + executeValue + resourceGain + swapValue + (spendsExpiringMode ? 0.6 : 0))
+            (breakValue + reactorValue + executeValue + resourceGain + swapValue)
           const score = (direct * (hud.enemyStunned ? hud.enemyVulnerabilityPct / 100 : 1) + extra) / (0.3 + durationSec)
           options.push({ ...item, slot: member.slot, start, score })
         }
@@ -215,7 +213,6 @@ export function searchTeamRotations(
   }
 
   const results: StrategySimulationResult[] = []
-  const finisherDuration = getEffectiveDurationTicks(ACTION_MAP.get(ASHLEY_FINISHER_ID)!, config)
   for (const policy of compact ? policies.slice(0, 1) : policies) {
     // A setup can cost immediate damage but raise damage across many later actions.
     // Replan the full tail from legal team-buff setups and keep it only if the simulated result improves.
@@ -259,26 +256,6 @@ export function searchTeamRotations(
     for (const branch of candidates) {
       const result = simulatePolicy(policy, branch)
       if (result && (!best || compareRotationResults(result, best) < 0)) best = result
-    }
-    if (best) {
-      const earlyFinisher = best.timeline.events.find((event) => event.actionId === ASHLEY_FINISHER_ID &&
-        event.activeBuffs.some((buff) => buff.id === ASHLEY_QUENCH_BUFF_ID &&
-          buff.sourceSlot === event.slot && buff.endTick + finisherDuration <= limit))
-      if (earlyFinisher) {
-        const prefix = best.steps.slice(0, best.steps.findIndex((step) => step.id === earlyFinisher.stepId))
-        const beforeFinisher = { steps: prefix, timeline: simulateTimeline(team, prefix, enemy, config) }
-        const fullQuench = simulatePolicy(policy, beforeFinisher, undefined, earlyFinisher.slot)
-        if (fullQuench) {
-          const last = beforeFinisher.timeline.events.at(-1)
-          const expiry = getPendingAshleyFinisherTick(beforeFinisher.timeline.events, earlyFinisher.slot)
-          const releasedAtExpiry = fullQuench.timeline.events.some((event) => event.slot === earlyFinisher.slot &&
-            event.actionId === ASHLEY_FINISHER_ID && event.startTick === expiry && event.selfCheckNote)
-          // Keep the transformation when the alternative to a full, playable window is canceling it on entry.
-          const avoidsImmediateCancel = last?.slot === earlyFinisher.slot && last.actionId === ASHLEY_QUENCH_ACTION_ID &&
-            releasedAtExpiry && (!best.stunCycleCompleted || fullQuench.stunCycleCompleted)
-          if (avoidsImmediateCancel || compareRotationResults(fullQuench, best) < 0) best = fullQuench
-        }
-      }
     }
     if (best) {
       let steps = toVisualRotationSteps(best.steps, config)

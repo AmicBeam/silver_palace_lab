@@ -10,12 +10,16 @@ import {
   SUITS,
   getCharacterComboGuides,
   getEffectiveDurationTicks,
+  type ActionDef,
+  type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
 const tab = ref<'combos' | 'durations' | 'characters' | 'motives' | 'suits' | 'revelations'>('combos')
 const filterCharId = ref<string>(store.activeDetectiveId.value)
+const skillLevel = ref(10)
+const multiplierFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 watch(
   () => store.activeDetectiveId.value,
@@ -41,6 +45,35 @@ const selectedCharCombos = computed(() =>
 const selectedCharActions = computed(() =>
   visibleActions.value.filter((action) => action.characterId === selectedComboChar.value?.id),
 )
+
+function resourceName(track: WeaponResourceTrack): string {
+  const resource = selectedComboChar.value?.weaponResource
+  if (track === 'secondary') return resource?.secondaryName ?? ''
+  if (track === 'auxiliary') return resource?.auxiliaryName ?? ''
+  return resource?.name ?? ''
+}
+
+function resourceChanges(action: ActionDef) {
+  const resources = new Map<WeaponResourceTrack, { replacement?: string; delta: number; events: string[] }>()
+  for (const { track, set, delta, tick } of action.weaponResources ?? []) {
+    if (set === undefined && !delta) continue
+    const resource = resources.get(track) ?? { delta: 0, events: [] }
+    const change = set === 0 ? '清空' : set !== undefined ? `设为 ${set}` : signedResource(delta ?? 0)
+    if (set !== undefined) resource.replacement = change
+    resource.delta += delta ?? 0
+    resource.events.push(`${((tick ?? 0) / 10).toFixed(1)} 秒 ${change}`)
+    resources.set(track, resource)
+  }
+  return [...resources].map(([track, { replacement, delta, events }]) => ({
+    track,
+    summary: [resourceName(track), replacement, delta ? signedResource(delta) : ''].filter(Boolean).join(' '),
+    detail: events.join('\n'),
+  }))
+}
+
+function signedResource(value: number): string {
+  return `${value > 0 ? '+' : ''}${Number(value.toFixed(2))}`
+}
 
 function resolveSkillNames(charId: string, skillIds: string[]): string[] {
   const list = ACTIONS_BY_CHAR.get(charId) ?? []
@@ -144,13 +177,24 @@ async function setOverride(actionId: string, secStr: string) {
         </div>
 
         <div class="combo-panel">
-          <h3 style="margin: 0 0 8px; font-size: 14px">动作与派生条件</h3>
+          <div class="action-catalog-heading">
+            <h3>动作与派生条件</h3>
+            <label>技能等级
+              <select v-model.number="skillLevel" class="field-select">
+                <option v-for="level in 20" :key="level" :value="level">{{ level }}</option>
+              </select>
+            </label>
+            <a :href="`https://sp-cbt2.csxylic.com/characters/${selectedComboChar.id}/`" target="_blank" rel="noopener">角色 Wiki</a>
+          </div>
           <table class="data-table">
             <thead>
               <tr>
                 <th>动作</th>
                 <th>按键</th>
                 <th>起手 / 前置连段</th>
+                <th>资源变化</th>
+                <th>命中数</th>
+                <th>倍率合计</th>
                 <th>数据源</th>
               </tr>
             </thead>
@@ -165,16 +209,28 @@ async function setOverride(actionId: string, secStr: string) {
                   <span v-if="!a.isComboStarter && a.requiredPrevSkillIds.length" class="pill pill-gold">
                     接在 {{ resolveSkillNames(selectedComboChar.id, a.requiredPrevSkillIds).join(' / ') }} 之后
                   </span>
-                  <span v-else-if="a.ashleyMode === 'flare'" class="pill pill-gold">淬火状态</span>
-                  <span v-else-if="a.comboSource === 'dt_command' && !a.weaponResources?.some((change) => change.min !== undefined || change.max !== undefined)" class="pill pill-success">可独立起手</span>
+                  <span v-else-if="a.comboSource === 'dt_command' && !a.ashleyMode && !a.stateGate && !a.weaponResources?.some((change) => change.min !== undefined || change.max !== undefined)" class="pill pill-success">可独立起手</span>
+                  <span v-if="a.ashleyMode" class="pill pill-gold">{{ a.ashleyMode === 'flare' ? '淬火状态' : '常态' }}</span>
+                  <span v-if="a.stateGate" class="pill pill-gold">
+                    {{ a.stateGate.active ? a.stateGate.name : `无${a.stateGate.name}` }}
+                  </span>
                   <template v-for="(change, index) in a.weaponResources" :key="index">
                     <span v-if="change.min !== undefined || change.max !== undefined" class="pill">
-                      {{ change.track === 'secondary' ? selectedComboChar.weaponResource.secondaryName
-                        : change.track === 'auxiliary' ? selectedComboChar.weaponResource.auxiliaryName
-                          : selectedComboChar.weaponResource.name }}
-                      {{ change.min !== undefined ? `≥ ${change.min}` : `≤ ${change.max}` }}
+                      {{ resourceName(change.track) }}
+                      {{ change.min === 0.001 ? '> 0' : change.min !== undefined ? `≥ ${change.min}` : change.max === 29.999 ? '< 30' : `≤ ${change.max}` }}
                     </span>
                   </template>
+                </td>
+                <td>
+                  <template v-if="a.ammoDamage">清空当前备用弹药</template>
+                  <template v-else>
+                    <div v-for="change in resourceChanges(a)" :key="change.track" :title="change.detail">{{ change.summary }}</div>
+                  </template>
+                </td>
+                <td>{{ a.hitCount || '—' }}</td>
+                <td class="action-multiplier" :title="a.ammoDamage ? '射击部分按击发时的备用弹药加成' : undefined">
+                  {{ a.hitCount ? `${multiplierFormat.format((a.scalesLv1To20[skillLevel - 1] ?? a.scalesLv1To20.at(-1) ?? 0) * 100)}%` : '—' }}
+                  <small v-if="a.ammoDamage" class="muted">基础</small>
                 </td>
                 <td class="muted">{{ a.comboSource === 'dt_command' ? '解包指令表' : '待核对' }}</td>
               </tr>
@@ -223,7 +279,11 @@ async function setOverride(actionId: string, secStr: string) {
               <td>{{ a.baseValidHitTimeSec.toFixed(2) }}s</td>
               <td>{{ a.hitstopSec.toFixed(2) }}s</td>
               <td class="muted">+{{ a.reactorGain }} / +{{ a.ultGain }} / {{ a.stunGain }} / {{ a.resonanceGain }}</td>
-              <td><strong>{{ (getEffectiveDurationTicks(a, store.formulaConfig.value) / 10).toFixed(1) }}s</strong></td>
+              <td>
+                <strong>{{ (getEffectiveDurationTicks(a, store.formulaConfig.value) / 10).toFixed(1) }}s</strong>
+                <small v-if="store.formulaConfig.value.durationOverrides[a.id]" class="muted"> · 自定义</small>
+                <small v-else-if="a.durationSource === 'unpacked_clock'" class="muted"> · 解包计时</small>
+              </td>
               <td>
                 <input
                   type="number"
@@ -366,6 +426,26 @@ async function setOverride(actionId: string, secStr: string) {
 </template>
 
 <style scoped>
+.action-catalog-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 8px;
+}
+.action-catalog-heading h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.action-catalog-heading label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.action-multiplier {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .char-strip {
   display: flex;
   flex-wrap: wrap;

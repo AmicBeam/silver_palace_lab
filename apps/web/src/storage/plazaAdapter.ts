@@ -105,7 +105,7 @@ function ownerHeaders(create = false): Record<string, string> {
 const burningVideo: PlazaRotationItem = {
   ...burningVideoSeed,
   steps: burningVideoSeed.steps.map((step) => ({ ...step,
-    timeBasis: step.timeBasis === 'visual' ? 'visual' : undefined,
+    timeBasis: step.timeBasis === 'visual' || step.timeBasis === 'display' ? step.timeBasis : undefined,
   })),
   elements: burningVideoSeed.elements as ElementType[],
   team: burningVideoSeed.team.map((member) => ({
@@ -370,7 +370,7 @@ function localRotationSignature(payload: PublishPlazaPayload) {
     team: payload.team.map((m) => [m.characterId, m.level, m.motiveId, m.motiveRefinement, m.suitId, m.revelationId,
       m.constellation, m.gearIds ? [...m.gearIds].sort() : null, m.revelationAffixId ?? null]),
     steps: payload.steps.map((step) => [step.slot, step.actionId, step.startTick, step.durationTicksOverride ?? null,
-      ...(step.timeBasis === 'visual' ? [step.timeBasis] : [])]),
+      ...(step.timeBasis === 'visual' || step.timeBasis === 'display' ? [step.timeBasis] : [])]),
   })
 }
 

@@ -35,19 +35,19 @@ CHAR_IDS = [
 CHAR_META: dict[int, dict[str, Any]] = {
     1001: {
         "code": "Munin", "displayName": "侦探（女）", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "ammo_energy", "name": "重力势能", "max": 20, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
+        "resource": {"mode": "ammo_energy", "name": "重力势能", "max": 100, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
     },
     1002: {
         "code": "Hugin", "displayName": "侦探（男）", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "ammo_energy", "name": "重力势能", "max": 20, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
+        "resource": {"mode": "ammo_energy", "name": "重力势能", "max": 100, "initial": 0, "regenPerSec": 0, "secondaryName": "子弹", "secondaryMax": 6, "secondaryInitial": 6},
     },
     1003: {
         "code": "Firtho", "displayName": "法索", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 5,
-        "resource": {"mode": "hit_build", "name": "锯刃能量", "max": 10, "initial": 0, "regenPerSec": 0},
+        "resource": {"mode": "hit_build", "name": "特制针剂", "max": 10, "initial": 10, "regenPerSec": 1},
     },
     1004: {
         "code": "Alf", "displayName": "阿芙", "ultMax": 130, "ultReactorRefund": 10, "normalReactorRefund": 0,
-        "resource": {"mode": "ammo", "name": "专属弹药", "max": 6, "initial": 6, "regenPerSec": 0.2},
+        "resource": {"mode": "ammo", "name": "备用弹药", "max": 6, "initial": 6, "regenPerSec": 0.2},
     },
     1005: {
         "code": "Grimm", "displayName": "格林", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
@@ -67,7 +67,7 @@ CHAR_META: dict[int, dict[str, Any]] = {
     },
     1009: {
         "code": "Lisa", "displayName": "咯噔队长", "ultMax": 130, "ultReactorRefund": 0, "normalReactorRefund": 0,
-        "resource": {"mode": "clock_pressure", "name": "压力值", "max": 30, "initial": 30, "regenPerSec": 0, "secondaryName": "气泵电量", "secondaryMax": 60, "secondaryInitial": 60, "secondaryRegenPerSec": 10.0},
+        "resource": {"mode": "clock_pressure", "name": "压力值", "max": 90, "initial": 30, "regenPerSec": 0, "secondaryName": "气泵电量", "secondaryMax": 60, "secondaryInitial": 60, "secondaryRegenPerSec": 10.0},
     },
     1016: {
         "code": "Guna", "displayName": "古科", "ultMax": 100, "ultReactorRefund": 5, "normalReactorRefund": 0,
@@ -75,7 +75,7 @@ CHAR_META: dict[int, dict[str, Any]] = {
     },
     1501: {
         "code": "Ashley", "displayName": "厄什栗", "banner": "limited", "ultMax": 130, "ultReactorRefund": 5, "normalReactorRefund": 0,
-        "resource": {"mode": "decay_timer", "name": "淬火状态", "max": 12, "initial": 0, "regenPerSec": -1.0, "secondaryName": "机枪热量", "secondaryMax": 120, "secondaryInitial": 0, "auxiliaryName": "机枪弹药", "auxiliaryMax": 80, "auxiliaryInitial": 80, "auxiliaryRegenPerSec": 1, "auxiliaryBackstageRegenPerSec": 4},
+        "resource": {"mode": "decay_timer", "name": "淬火状态", "max": 12, "initial": 0, "regenPerSec": -1.0, "secondaryName": "热能", "secondaryMax": 120, "secondaryInitial": 0, "auxiliaryName": "复仇之火", "auxiliaryMax": 80, "auxiliaryInitial": 80, "auxiliaryRegenPerSec": 1, "auxiliaryBackstageRegenPerSec": 4},
     },
     1502: {
         "code": "Gratia", "displayName": "库拉蒂", "banner": "standard", "ultMax": 100, "ultReactorRefund": 0, "normalReactorRefund": 0,
@@ -615,6 +615,22 @@ def get_hit_stun(row: dict[str, Any]) -> int:
     return row["Stun_Hit"] + row["Stun_Ailments"]
 
 
+def action_hit_stats(damage_rows, hitstop, ids, *, hitstop_ids=None, reactor_refund=0):
+    hits = [damage_rows[key] for key in ids]
+    return {
+        "hitCount": len(hits),
+        "sourceIds": list(ids),
+        "scalesLv1To20": [round(sum(levels), 5) for levels in zip(*(row["Lev_DamageScales"] for row in hits))],
+        "baseValidHitTimeSec": round(sum(row["ValidHitTime"] for row in hits), 3),
+        # Simultaneous pellets and repeated traces keep the existing action-level timing estimate.
+        "hitstopSec": round(sum(hitstop.get(key, 0) for key in (ids if hitstop_ids is None else hitstop_ids)), 3),
+        "reactorGain": round(sum(row["LightBleed_EnergyAmount"] for row in hits) + reactor_refund, 3),
+        "ultGain": round(sum(row["HitPermanentLiquid"] for row in hits), 3),
+        "resonanceGain": round(sum((row["BloodDamageElement"] or [0])[0] for row in hits), 1),
+        "stunGain": sum(get_hit_stun(row) for row in hits),
+    }
+
+
 def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict, hitstop: dict) -> None:
     """Preserve the command branches used in the CBT2 burning-team rotation."""
     by_id = {action["id"]: action for action in actions}
@@ -622,20 +638,8 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     def label(action_id, name, short, **fields):
         by_id[action_id].update(name=name, shortName=short, **fields)
 
-    def hit_stats(ids, *, hitstop_ids=None, reactor_refund=0):
-        hits = [damage_rows[key] for key in ids]
-        return {
-            "hitCount": len(hits),
-            "sourceIds": list(ids),
-            "scalesLv1To20": [round(sum(levels), 5) for levels in zip(*(row["Lev_DamageScales"] for row in hits))],
-            "baseValidHitTimeSec": round(sum(row["ValidHitTime"] for row in hits), 3),
-            # Simultaneous pellets and repeated traces keep the existing action-level timing estimate.
-            "hitstopSec": round(sum(hitstop.get(key, 0) for key in (ids if hitstop_ids is None else hitstop_ids)), 3),
-            "reactorGain": round(sum(row["LightBleed_EnergyAmount"] for row in hits) + reactor_refund, 3),
-            "ultGain": round(sum(row["HitPermanentLiquid"] for row in hits), 3),
-            "resonanceGain": round(sum((row["BloodDamageElement"] or [0])[0] for row in hits), 1),
-            "stunGain": sum(get_hit_stun(row) for row in hits),
-        }
+    def hit_stats(ids, **kwargs):
+        return action_hit_stats(damage_rows, hitstop, ids, **kwargs)
 
     def save(action):
         if action["id"] in by_id:
@@ -649,6 +653,38 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
 
     no_hits = dict(hitCount=0, sourceIds=[], scalesLv1To20=[0] * 20, baseValidHitTimeSec=0,
                    hitstopSec=0, reactorGain=0, ultGain=0, resonanceGain=0, stunGain=0)
+
+    # Firtho has eight-digit damage IDs which the generic ten-digit grouping skips.
+    firtho = by_id["1003_10032001_ChargeAttack"]
+    for index, frames, hit_ids in (
+        (1, 30, ["10031004"]), (2, 48, ["10031005", "10031011"]),
+        (3, 28, ["10031006"]), (4, 103, ["10031019", "10031007"]),
+    ):
+        skill_id = f"100310{index}1"
+        prev_ids = [] if index == 1 else [f"100310{index - 1}1"]
+        save({**firtho, **hit_stats(hit_ids), "id": f"1003_{skill_id}_BasicAttack", "skillId": skill_id,
+              "name": f"普攻 A{index}", "shortName": f"A{index}", "skillType": "BasicAttack", "inputKey": "LMB",
+              "durationTicks": round(frames / 6), "isComboStarter": not prev_ids,
+              "requiredPrevSkillIds": prev_ids, "comboSource": "dt_command"})
+    save({**firtho, **hit_stats(["10031009"], reactor_refund=CHAR_META[1003]["ultReactorRefund"]),
+          "id": "1003_10033001_Ultimate", "skillId": "10033001", "name": "绝技 Q", "shortName": "Q",
+          "iconUrl": f"{WIKI_BASE}/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Ultimate01.png",
+          "skillType": "Ultimate", "inputKey": "Q", "ultCost": CHAR_META[1003]["ultMax"], "cooldownTicks": 150,
+          "isComboStarter": True, "requiredPrevSkillIds": [], "comboSource": "dt_command"})
+    for sid, key, short, ticks, cost, hit_id in (
+        ("10032010", "E", "点按E", 8, 5, "10031015"), ("10032011", "长按 E", "蓄力E", 21, 10, "10031016"),
+    ):
+        save({**firtho, **hit_stats([hit_id]), "id": f"1003_{sid}_SelfSkill", "skillId": sid,
+              "name": f"第二心脏 · {short}", "shortName": short, "skillType": "SelfSkill", "inputKey": key,
+              "durationTicks": ticks, "cooldownTicks": 0, "isComboStarter": True, "requiredPrevSkillIds": [],
+              "comboSource": "dt_command", "weaponResources": [resource("primary", minimum=cost, delta=-cost)]})
+
+    grimm_skill = by_id["1005_10054001_SelfSkill"]
+    # Grimm_Self's actual depot entry and spend are both 15 in this unpack.
+    save({**grimm_skill, **hit_stats(["1005400101"]), "id": "1005_10053002_SelfSkill", "skillId": "10053002",
+          "name": "拍摄存证 · 点按", "shortName": "点按E", "inputKey": "E", "durationTicks": 7,
+          "cooldownTicks": 0, "comboSource": "dt_command", "isComboStarter": True,
+          "requiredPrevSkillIds": [], "weaponResources": [resource("primary", minimum=15, delta=-15)]})
 
     for prefix, shot_ids, melee_id, prev_ids in (
         ("1001", ["10011051_BasicAttack", "10011061_SelfSkill", "10011071_SelfSkill"],
@@ -665,21 +701,22 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
                   inputKey="E", isComboStarter=not predecessors, requiredPrevSkillIds=predecessors,
                   skillType="SelfSkill", cooldownTicks=0, durationTicks=8 if index < 3 else 10,
                   comboSource="dt_command", weaponResources=[
-                      resource("secondary", minimum=1, delta=-1), resource("primary", delta=index * 2, tick=2),
+                      resource("secondary", minimum=1, delta=-1), resource("primary", delta=index * 10, tick=2),
                   ])
         label(f"{prefix}_{melee_id}", "普攻 A5", "A5", **hit_stats(
             [f"{prefix}105101"] if prefix == "1001" else [f"{prefix}10510{i}" for i in (1, 2, 3)]),
               inputKey="LMB", skillType="BasicAttack", cooldownTicks=0, durationTicks=16,
-              weaponResources=[resource("secondary", delta=1, tick=6 if prefix == "1001" else 8)])
+              weaponResources=[resource("secondary", delta=2, tick=6 if prefix == "1001" else 8)])
         for suffix, tick in (("1031_BasicAttack", 3), ("2102_ChargeAttack", 12)):
             by_id[f"{prefix}_{prefix}{suffix}"]["weaponResources"] = [resource("secondary", delta=1, tick=tick)]
+        by_id[f"{prefix}_{prefix}2102_ChargeAttack"]["weaponResources"].append(resource("primary", delta=15, tick=12))
         by_id[f"{prefix}_{prefix}7001_ChainSkill"]["weaponResources"] = [
-            resource("primary", delta=24, tick=10),
+            resource("primary", fill=100, tick=10),
         ]
-        label(f"{prefix}_{prefix}4001_SelfSkill", "厄鸦杀手", "厄鸦杀手",
+        label(f"{prefix}_{prefix}4001_SelfSkill", "蓄力强化射击", "蓄力强化",
               **hit_stats([f"{prefix}400101", f"{prefix}400102"]),
               inputKey="长按 E", cooldownTicks=0, comboSource="dt_command",
-              weaponResources=[resource("primary", minimum=20, fill=0)])
+              weaponResources=[resource("primary", minimum=100, fill=0)])
     label("1001_10011091_BasicAttack", "极限闪反追击", "闪反追击", inputKey="Shift+LMB",
           weaponResources=[resource("secondary", delta=1, tick=6)])
     by_id["1002_10021051_BasicAttack"].update(isComboStarter=False, requiredPrevSkillIds=["10021041", "10021071"])
@@ -702,7 +739,15 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
                                  hitstop_ids=["1004400401", "1004400412", "1004400402"]),
           "id": "1004_10042001_full_ChargeAttack", "skillId": "10042001", "name": "蓄力重击", "shortName": "蓄力重击",
           "inputKey": "长按 LMB", "isComboStarter": True, "requiredPrevSkillIds": [], "foregroundReleaseTicks": 8,
-          "weaponResources": [resource("primary", minimum=1, fill=0, tick=10)]})
+          "weaponResources": [resource("primary", minimum=1, fill=0, tick=10)],
+          # The slide is a body hit. Per-round scaling applies only to the seven pellets.
+          "ammoDamage": {"bonusPerRound": 0.4,
+                         "shotScalesLv1To20": hit_stats(["1004400412"] + ["1004400402"] * 6)["scalesLv1To20"]}})
+    save({**alf_heavy, **hit_stats(["1004400401", *(["1004103102"] * 3)],
+                                 hitstop_ids=["1004400401", "1004103102"]),
+          "id": "1004_10042001_empty_ChargeAttack", "skillId": "10042001", "name": "蓄力重击 · 空仓头槌",
+          "shortName": "蓄力头槌", "inputKey": "长按 LMB", "isComboStarter": True, "requiredPrevSkillIds": [],
+          "foregroundReleaseTicks": 8, "weaponResources": [resource("primary", maximum=0, delta=3, tick=10)]})
     # DT_Command_Alf routes Shift/RMB to Alf_Attack5. Default State3 consumes one round and fires seven groups.
     # Keep the existing rotation ID for the follow-up used after E2.
     label(alf_heavy["id"], "侧闪派生重击", "派生重击", skillId="10048001",
@@ -710,7 +755,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
           inputKey="RMB / Shift", comboSource="dt_command", isComboStarter=False, foregroundReleaseTicks=8,
           requiredPrevSkillIds=["10041031", "10044004", "10042001", "10041001", "10041003", "10045001", "10045002"],
           weaponResources=[resource("primary", minimum=2, delta=-1, tick=5)])
-    label("1004_10042011_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("primary", fill=6)])
+    label("1004_10042011_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("primary", delta=3)])
     # Alf_UltimateNewNew scans every 0.21s in [3.0, 5.15). The 0.22s same-target protection skips every other scan.
     label("1004_10044002_Ultimate", "绝技 Q", "Q", cinematicPauseSec=3.3333333,
           **hit_stats(["1004400201"] + ["1004400202"] * 6,
@@ -729,7 +774,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
 
     # Rosy_SuperFocusReady State6 uses the last damage row in two separate attacks.
     rosy_skill_hits = [f"150420030{i}" for i in range(1, 7)]
-    label("1504_15042002_ChargeAttack", "战技 E", "E", inputKey="长按 E", cooldownTicks=0,
+    label("1504_15042002_ChargeAttack", "战技 E", "E", inputKey="E", cooldownTicks=0,
           **hit_stats(rosy_skill_hits + ["1504200306"], hitstop_ids=rosy_skill_hits),
           weaponResources=[resource("primary", minimum=6, fill=0), resource("secondary", fill=8, tick=20)])
     label("1504_15042003_SelfSkill", "化解反击重击", "化解重击", inputKey="Shift+LMB",
@@ -737,9 +782,9 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
           **hit_stats(["1504200205"]), cooldownTicks=0, durationTicks=12,
           weaponResources=[resource("primary", fill=6)])
     label("1504_15044002_SelfSkill", "强化射击", "强化射击", inputKey="长按 LMB", durationTicks=26,
-          foregroundReleaseTicks=24, comboSource="dt_command", isComboStarter=False,
+          foregroundReleaseTicks=24, comboSource="dt_command", isComboStarter=True,
           requiredPrevSkillIds=["15042002"], **hit_stats([f"150440010{i}" for i in range(1, 10)] + ["1504400201"]),
-          weaponResources=[resource("secondary", minimum=1, fill=0)])
+          weaponResources=[resource("secondary", minimum=0.001, fill=0)])
     label("1504_15044001_SelfSkill", "瞄准射击", "瞄准射击", inputKey="RMB+LMB",
           durationTicks=6, **hit_stats(["1504400101"]), weaponResources=[resource("primary", delta=2, tick=3)])
     label("1504_15042001_ChargeAttack", "蓄力攻击 Z1", "Z1",
@@ -748,20 +793,23 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     label("1504_15041031_BasicAttack", "A3", "A3", weaponResources=[resource("primary", delta=1, tick=4)])
     label("1504_15041051_BasicAttack", "A5", "A5", weaponResources=[resource("primary", delta=2, tick=6)])
 
-    # Ashley_SelfSkill State2 is a five-shot tap. State6 is a held burst.
+    # Ashley_SelfSkill fires 5 opening bullets, spends the remaining 60 at base
+    # (15 bullets), then runs State3's finisher. The fast collision scan is not a shot counter.
     sweep = by_id["1501_15014001_SelfSkill"]
+    opening_shot_ticks = (0, 2, 4, 6, 7)
     save({**sweep, **hit_stats(["1501400101"] * 5), "id": "1501_15014101_SelfSkill",
           "skillId": "15014101", "name": "机枪点射", "shortName": "点射", "inputKey": "E",
           "comboSource": "dt_command", "ashleyMode": "normal", "durationTicks": 10, "cooldownTicks": 0,
           "weaponResources": [resource("auxiliary", minimum=20)] +
-            [resource(track, delta=delta, tick=tick) for tick in (0, 2, 4, 6, 7)
+            [resource(track, delta=delta, tick=tick) for tick in opening_shot_ticks
              for track, delta in (("auxiliary", -4), ("secondary", 4.5))]})
-    label("1501_15014002_SelfSkill", "机枪扫射", "扫射", comboSource="dt_command",
-          **hit_stats(["1501400101"] * 34), skillId="15014101", inputKey="长按 E",
+    burst_shot_ticks = [*opening_shot_ticks, *(8 + round(shot * 2 / 3) for shot in range(15))]
+    label("1501_15014002_SelfSkill", "再熔炼 · 完整连射", "扫射", comboSource="dt_command",
+          **hit_stats(["1501400101"] * len(burst_shot_ticks) + ["1501400201"]), skillId="15014101", inputKey="长按 E",
           ashleyMode="normal", durationTicks=24, cooldownTicks=0,
-          weaponResources=[resource("auxiliary", minimum=72)] +
-            [resource(track, delta=delta, tick=tick) for tick in range(24)
-             for track, delta in (("auxiliary", -3), ("secondary", 6.75))])
+          weaponResources=[resource("auxiliary", minimum=80)] +
+            [resource(track, delta=delta, tick=tick) for tick in burst_shot_ticks
+             for track, delta in (("auxiliary", -4), ("secondary", 4.5))])
     label("1501_15014001_SelfSkill", "机枪点射·首发", "首发", ashleyMode="normal", inputKey="RMB+LMB",
           weaponResources=[resource("auxiliary", minimum=4, delta=-4), resource("secondary", delta=4.5)])
     save({**sweep, **hit_stats(["1501400201"]), "id": "1501_15014103_SelfSkill",
@@ -770,16 +818,24 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
           "isComboStarter": False, "requiredPrevSkillIds": ["15011041"],
           "weaponResources": [resource("auxiliary", delta=25)]})
     label("1501_15014201_SelfSkill", "淬火战技", "淬火E", ashleyMode="flare",
-          weaponResources=[resource("secondary", delta=20, tick=8)])
+          **hit_stats(["1501420101"] * 4),
+          weaponResources=[resource("secondary", delta=2.5, tick=tick) for tick in (2, 3, 4, 5)])
+    save({**sweep, **hit_stats([f"15014202{hit:02d}" for hit in range(1, 10)]),
+          "id": "1501_15014202_BasicAttack", "skillId": "15014202", "name": "淬火战技派生追击",
+          "shortName": "淬火追击", "inputKey": "LMB", "skillType": "BasicAttack", "ashleyMode": "flare",
+          "durationTicks": 9, "cooldownTicks": 0, "comboSource": "dt_command", "isComboStarter": False,
+          "requiredPrevSkillIds": ["15014201"], "enforceCombo": True,
+          "weaponResources": [resource("secondary", delta=heat, tick=tick) for tick, heat in ((2, 1.25), (6, 10), (6, 10))]})
     label("1501_15014003_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("secondary", delta=30)])
     open_ult = by_id["1501_15013001_Ultimate"]
-    label(open_ult["id"], "绝技 Q · 淬火", "淬火", **{**no_hits, "reactorGain": CHAR_META[1501]["ultReactorRefund"]},
+    label(open_ult["id"], "绝技 Q · 淬火", "淬火",
+          **hit_stats(["1501300101"], reactor_refund=CHAR_META[1501]["ultReactorRefund"]),
           ashleyMode="normal",
           # Transformation pause continues to frame 200 after the cinematic ends at frame 180.
           weaponResources=[resource("primary", fill=12, tick=3)])
-    # Ashley_Ultimate2 scans every 0.15s in [0, 0.6667) and [1.75, 2.3333), with no target protection.
-    # Count from window entry and assume the target stays in the attack area for the full trace.
-    save({**open_ult, **hit_stats(["1501300102"] * 5 + ["1501300103"] * 4 + ["1501300104"],
+    # The in-game skill details sum nine equal-strength hits. All three runtime rows
+    # have identical damage and buildup values; the two sweep windows share the first eight hits.
+    save({**open_ult, **hit_stats(["1501300102"] * 5 + ["1501300103"] * 3 + ["1501300104"],
                                 hitstop_ids=["1501300102", "1501300103", "1501300104"],
                                 reactor_refund=CHAR_META[1501]["ultReactorRefund"]),
           "id": "1501_15013002_Ultimate", "skillId": "15013002", "name": "共燃于烬",
@@ -789,19 +845,23 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     for action in actions:
         if action["characterId"] == "1501" and action["skillId"].startswith("150110"):
             action["ashleyMode"] = "normal"
+    for skill_id, gain, tick in (("15011001", 2, 4), ("15011011", 2, 3), ("15011021", 3, 5),
+                                 ("15011031", 5, 5), ("15011041", 5, 3), ("15011051", 5, 7)):
+        by_id[f"1501_{skill_id}_BasicAttack"]["weaponResources"] = [resource("auxiliary", delta=gain, tick=tick)]
 
     heavy = by_id["1501_15012001_ChargeAttack"]
-    heavy.update(**hit_stats(["1501200101"]), durationTicks=9)
+    heavy.update(**hit_stats(["1501200101"]), durationTicks=9,
+                 ashleyMode="normal", weaponResources=[resource("auxiliary", delta=10, tick=6)])
     save({**heavy, **hit_stats(["1501200103", "1501200104"]), "id": "1501_15014102_ChargeAttack",
           "skillId": "15014102", "name": "强化重击", "shortName": "强化重击", "durationTicks": 16,
-          "weaponResources": [resource("secondary", minimum=60, delta=-60)]})
+          "ashleyMode": None, "weaponResources": [resource("secondary", minimum=120, fill=0)]})
     template = by_id["1501_15011111_BasicAttack"]
-    template.update(ashleyMode="flare", weaponResources=[resource("secondary", delta=10, tick=4)], durationTicks=6)
+    template.update(ashleyMode="flare", weaponResources=[resource("secondary", delta=15, tick=4)], durationTicks=6)
     # DT_Command_Ashley_FlareMode and the matching runtime A2–A4 combos.
     for index, duration, heat, hit_count, hitstop_count, predecessors in (
-        (2, 7, 12, 7, 2, ["15011111", "15014201"]),
-        (3, 10, 20, 5, 4, ["15011121"]),
-        (4, 15, 44, 7, 3, ["15011131", "15014202"]),
+        (2, 7, 15, 7, 2, ["15011111", "15014201"]),
+        (3, 10, 30, 5, 4, ["15011121"]),
+        (4, 15, 60, 7, 3, ["15011131", "15014202"]),
     ):
         skill_id = f"150111{index}1"
         action_id = f"1501_{skill_id}_BasicAttack"
@@ -812,16 +872,103 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
               "weaponResources": [resource("secondary", delta=heat, tick=duration)],
               "durationTicks": duration, "isComboStarter": False, "requiredPrevSkillIds": predecessors})
 
+    # Count runtime hits including repeated row IDs. Cross-check the sum against
+    # the matching in-game skill-details row, while retaining the calibrated action clock.
+    verified_hits = {
+        "1001_10011001_BasicAttack": ["1001100101"],
+        "1001_10011031_BasicAttack": ["1001103101"],
+        "1002_10021001_BasicAttack": ["1002100101"] * 2,
+        "1002_10021031_BasicAttack": ["1002103101"],
+        "1002_10021041_BasicAttack": ["1002104101"],
+        "1005_10052012_ChainSkill": ["1005201201"] * 3 + ["1005201202"],
+        "1006_10069011_ChainSkill": ["1006901101"] * 6 + ["1006901102"],
+        "1007_10071011_BasicAttack": ["1007101102"],
+        "1007_10071031_BasicAttack": ["1007103101", "1007103102", "1007103103", "1007103102", "1007103103", "1007103104"],
+        "1007_10072101_ChainSkill": ["1007210101"] + ["1007210102", "1007210103"] * 4 + ["1007210104"],
+        "1008_10081041_BasicAttack": ["1008104101", "1008104102", "1008104102", "1008104103"],
+        "1009_10091031_BasicAttack": ["1009103101"] * 2,
+        "1009_10092011_ChainSkill": ["1009201101"] * 5,
+        "1016_10161011_BasicAttack": ["1016101101"],
+        "1501_15011031_BasicAttack": ["1501103101", "1501103101", "1501103102"],
+        "1501_15011041_BasicAttack": ["1501104101"] * 2,
+        "1501_15011051_BasicAttack": ["1501105101", "1501105102", "1501105102"],
+        "1502_15021041_BasicAttack": ["1502104101", "1502104101", "1502104102"],
+        "1504_15042101_ChainSkill": ["1504210101"] * 6 + ["1504210102"],
+    }
+    for action_id, hit_ids in verified_hits.items():
+        verified = hit_stats(hit_ids)
+        verified.pop("hitstopSec")
+        by_id[action_id].update(verified)
+
+    # Argos_Attack4-2 uses damage row 1007114101 and replaces A4 while the E state is active.
+    weak_point = {"id": "argos_weak_point", "name": "弱点击破"}
+    by_id["1007_10071041_BasicAttack"]["stateGate"] = {**weak_point, "active": False}
+    argos_iai = by_id["1007_10071141_BasicAttack"]
+    argos_iai.pop("combatUnavailableReason", None)
+    argos_iai.update(skillId="10071042", name="普攻 A4 · 居合斩", shortName="居合斩", durationTicks=10,
+                     inputKey="LMB", comboSource="dt_command", isComboStarter=False,
+                     requiredPrevSkillIds=["10071031"], stateGate={**weak_point, "active": True}, enforceCombo=True,
+                     **hit_stats(["1007114101"]))
+
+    rex_skill = by_id["1503_15034011_SelfSkill"]
+    rex_skill.pop("combatUnavailableReason", None)
+    for suffix, name, ticks, predecessors, hit_count in (
+        ("11", "双棍", 12, [], 4), ("21", "长棍", 12, ["15034011", "15034012", "15034013"], 3),
+        ("31", "双截棍", 20, [], 6),
+    ):
+        sid = "150340" + suffix
+        save({**rex_skill, **hit_stats([f"{sid}{i:02d}" for i in range(1, hit_count + 1)]),
+              "id": f"1503_{sid}_SelfSkill", "skillId": sid, "name": f"多形态铁律 · {name}",
+              "shortName": name, "inputKey": "E", "durationTicks": ticks, "cooldownTicks": 0,
+              "isComboStarter": not predecessors, "requiredPrevSkillIds": predecessors,
+              "enforceCombo": bool(predecessors), "comboSource": "dt_command"})
+
+    # State3 uses a small explosion. State5 launches the full-charge series.
+    cynthia_skill = by_id["1505_15054001_SelfSkill"]
+    cynthia_skill.update(**hit_stats(["1505400102", "1505400103"]),
+                         name="蓄力技能 · 一级", shortName="蓄力E1", inputKey="长按 E", cooldownTicks=0,
+                         weaponResources=[resource("primary", minimum=20, delta=-20)], suppressRegenTrack="primary")
+    save({**cynthia_skill, **hit_stats(["1505400104", "1505400105"] * 3), "id": "1505_15054001_full_SelfSkill",
+          "name": "蓄力技能 · 二级", "shortName": "蓄力E2", "inputKey": "长按 E（蓄满）", "durationTicks": 25,
+          "weaponResources": [resource("primary", minimum=100, fill=0)], "suppressRegenTrack": "primary"})
+
 
 ULTIMATE_CLOCK_STATES = {
+    "1001_10013001_Ultimate": ("Munin/Ultimate/Munin_Ultimate_Runtime", ("State2",)),
+    "1002_10023001_Ultimate": ("Hugin/Ultimate/Hugin_Ultimate_Runtime", ("State2",)),
+    "1003_10033001_Ultimate": ("Firtho/Ultimate/Firtho_Ultimate_Runtime", ("State2",)),
+    "1004_10044002_Ultimate": ("Alf/Ultimate/Alf_UltimateNewNew_Runtime", ("State2",)),
+    "1005_10053001_Ultimate": ("Grimm/Ultimate/Grimm_Ultimate_Runtime", ("State2",)),
+    "1006_10068011_Ultimate": ("Lorin/Ultimate/Lorin_Ultimate_Runtime", ("State2",)),
+    "1007_10073001_Ultimate": ("Argos/Ultimate/Argos_Ultimate_Runtime", ("State1",)),
+    "1008_10083001_Ultimate": ("Bentham/Ultimate/Bentham_Ultimate_Runtime", ("State2",)),
+    "1009_10094001_Ultimate": ("Lisa/Ultimate/Lisa_Ultimate_Runtime", ("State2",)),
+    "1016_10163001_Ultimate": ("Guna/Ultimate/Guna_Ultimate_Runtime", ("State1",)),
     "1504_15041005_Ultimate": ("Rosy/Ultimate/Rosy_Ultimate_Runtime", ("State2",)),
     "1501_15013001_Ultimate": ("Ashley/Ultimate/Ashley_Ultimate_Runtime", ("State2",)),
     "1501_15013002_Ultimate": ("Ashley/Ultimate/Ashley_Ultimate2_Runtime", ("State1", "State2")),
+    "1502_15023001_Ultimate": ("Gratia/Ultimate/Gratia_Ultimate_Runtime", ("State1",)),
+    "1503_15033001_Ultimate": ("Rex/Ultimate/Rex_Ultimate_Runtime", ("State1",)),
+    "1505_15053001_Ultimate": ("Cynthia/Ultimate/Cynthia_Ultimate_Runtime", ("State2",)),
 }
 
 
+def ultimate_clock_curve_rate() -> float:
+    # TimeDilation.7z / TimeDilation / TimeDilationCurve_Ultimate.json (CBT2).
+    # Its only key has Time=0.001 and Value=0.001, giving a constant 0.001× rate.
+    curve_dir = os.environ.get("SP_TIME_DILATION_DIR")
+    if not curve_dir:
+        return 0.001
+    with (Path(curve_dir) / "TimeDilationCurve_Ultimate.json").open(encoding="utf-8-sig") as file:
+        keys = json.load(file)[0]["Properties"]["FloatCurve"]["Keys"]
+    if len(keys) != 1:
+        raise ValueError("TimeDilationCurve_Ultimate no longer has one constant key")
+    return float(keys[0]["Value"])
+
+
 def apply_ultimate_clock_timing(actions: list[dict[str, Any]], runtimes: dict[str, list[dict]]) -> None:
-    """Use the foreground lock and the countdown-verified paused windows in each playback state."""
+    """Apply the clock-specific runtime window, separate from actor-only time dilation."""
+    clock_rate = ultimate_clock_curve_rate()
     for action in actions:
         if action["id"] not in ULTIMATE_CLOCK_STATES:
             continue
@@ -831,24 +978,29 @@ def apply_ultimate_clock_timing(actions: list[dict[str, Any]], runtimes: dict[st
         skill = next(entry for entry in runtime if entry["Type"] == "SPSkillUniData")
         tasks = {row["Key"].split("::")[-1]: row["Value"]["ConfigList"]
                  for row in skill["Properties"]["TaskConfigData"]}
-        battle_frames = 0
-        paused_frames = 0
+        battle_frames = 0.0
+        paused_frames = 0.0
         for state in states:
             records = [by_name[ref["ObjectName"].rsplit(":", 1)[1].rstrip("'")] for ref in tasks[state]]
             foreground_frames = max(entry["Properties"]["EndFrame"] for entry in records
                                     if entry["Type"] == "ANConfigAtomicState" and entry["Properties"].get("bUnSwitchable"))
-            # The reference countdown holds during these UltimateSpec windows. The outgoing hitstop
-            # is already covered by the calibrated clock and must not be added to it again.
             pause = next((entry["Properties"] for entry in records
                           if entry["Type"] == "ANConfigTimeDilation_UltimateSpec"), None)
-            frozen = max(0, min(foreground_frames, pause["EndFrame"]) - pause.get("StartFrame", 0)) if pause else 0
-            battle_frames += foreground_frames - frozen
-            paused_frames += frozen
-        action.update(durationTicks=round(battle_frames / 6), durationSource="measured",
+            clock_window = max(0, min(foreground_frames, pause["EndFrame"]) - pause.get("StartFrame", 0)) if pause else 0
+            curve_path = pause.get("DilationCurve", {}).get("ObjectPath", "") if pause else ""
+            if clock_window and (curve_path.endswith("/TimeDilationCurve_Ultimate.0") or action["id"] == "1504_15041005_Ultimate"):
+                # The curve's residual time is too short to occupy a 0.1s tick. Preserve
+                # the reference clock for Rosy's unnamed UltimateSpec window as well.
+                rate = clock_rate if curve_path else 0.0
+                paused_frames += clock_window if clock_window * rate < 3 else 0
+                battle_frames += foreground_frames - clock_window * (1 - rate)
+            else:
+                battle_frames += foreground_frames
+        action.update(durationTicks=round(battle_frames / 6), durationSource="unpacked_clock",
                       cinematicPauseSec=round(paused_frames / 60, 7), timeStopMaskTicks=paused_frames // 6)
 
 
-def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
+def apply_character_resource_actions(actions: list[dict[str, Any]], damage_rows: dict, hitstop: dict) -> None:
     by_id = {action["id"]: action for action in actions}
 
     def gains(action_id, track, events):
@@ -876,7 +1028,8 @@ def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
     by_id["1006_10063011_SelfSkill"]["skillId"] = "10062002"
     spend("1006_10063011_SelfSkill", "secondary", 80, drain=True)
     by_id["1006_10068011_Ultimate"]["skillId"] = "10063001"
-    gains("1006_10068011_Ultimate", "secondary", [(21, 80)])
+    # The +80 operation on Q is guarded by TaskEnableID 140.
+    gains("1006_10062011_ChargeAttack", "secondary", [(2, 12)])
     by_id["1006_10069011_ChainSkill"]["weaponResources"] = [dict(track="secondary", set=80)]
 
     # The Argos skill consumes depot 10072001. The E-tagged primary-skill entry is the command action.
@@ -886,19 +1039,43 @@ def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
     for skill in ("10084001", "10084002"):
         spend(f"1008_{skill}_SelfSkill", "secondary", 40)
         by_id[f"1008_{skill}_SelfSkill"]["weaponResources"].append(dict(track="primary", delta=2))
+        by_id[f"1008_{skill}_SelfSkill"]["cooldownTicks"] = 0
+    for skill, tick, gain in (("10081001", 4, 2), ("10081011", 3, 1.5), ("10081021", 5, 3.2),
+                              ("10081031", 7, 6), ("10081041", 11, 10)):
+        gains(f"1008_{skill}_BasicAttack", "secondary", [(tick, gain)])
 
     # Lisa's E/Q command IDs are paired to the damage prefix used by the corresponding runtime.
     by_id["1009_10093011_SelfSkill"]["skillId"] = "10094001"
     by_id["1009_10094001_Ultimate"]["skillId"] = "10093001"
     spend("1009_10093011_SelfSkill", "secondary", 60, drain=True)
     by_id["1009_10093011_SelfSkill"]["weaponResources"] += [
-        dict(track="primary", delta=10, tick=13), dict(track="primary", delta=5, tick=19),
+        dict(track="primary", delta=30, tick=13), dict(track="primary", delta=15, tick=19),
     ]
     for skill, events in (
-        ("10091001", [(4, 2.5)]), ("10091011", [(5, 2.5)]), ("10091021", [(5, 1.25), (9, 1.25)]),
-        ("10091031", [(4, 2.5), (9, 2.5)]), ("10091041", [(3, 2.5), (13, 2.5)]),
+        ("10091001", [(4, 5)]), ("10091011", [(5, 5)]), ("10091021", [(5, 5), (9, 5)]),
+        ("10091031", [(4, 5), (9, 5)]), ("10091041", [(3, 20), (13, 20)]),
     ):
         gains(f"1009_{skill}_BasicAttack", "primary", events)
+    lisa_charge = by_id["1009_10092001_ChargeAttack"]
+    lisa_charge.update(**action_hit_stats(damage_rows, hitstop, ["1009200101"]),
+                       durationTicks=12, weaponResources=[dict(track="primary", max=29.999, delta=5, tick=2)])
+    # The normal L3 runtime shares the first two or five spins with its lower release branches.
+    for level, spins, ticks, release, finish in (
+        (1, 2, 20, 10, "1009200102"), (2, 5, 42, 26, "1009200103"), (3, 9, 71, 34, "1009200104"),
+    ):
+        attack_ids = ["1009200105"] * spins + [finish]
+        actions.append({
+            **lisa_charge, **action_hit_stats(damage_rows, hitstop, attack_ids),
+            "id": f"1009_10092002_level{level}_ChargeAttack", "skillId": "10092002",
+            "name": f"蓄力攻击 · 强化{level}级", "shortName": f"蓄力{level}级",
+            "inputKey": f"长按 LMB（{level}级）", "comboSource": "dt_command",
+            "durationTicks": ticks, "foregroundReleaseTicks": release + 2,
+            "weaponResources": [
+                dict(track="primary", min=30 * level, delta=-30) if i == 0 else
+                dict(track="primary", delta=-30, tick=tick)
+                for i, tick in enumerate((0, 11, 27)[:level])
+            ],
+        })
 
     # Guna's four regular attacks add passion to depot 1.
     for skill, events in (
@@ -906,21 +1083,23 @@ def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
         ("10161031", [(4, 5), (8, 5)]), ("10161041", [(3, 10), (10, 10)]),
     ):
         gains(f"1016_{skill}_BasicAttack", "primary", events)
+    gains("1016_10167001_ChainSkill", "primary", [(10, 140)])
+    by_id["1016_10164101_SelfSkill"]["weaponResources"] = [dict(track="primary", set=0, tick=10)]
 
     # Gratia's sword hits replenish muscle memory, while the shield skill drains that depot.
     gains("1502_15021041_BasicAttack", "primary", [(1, 5), (2, 5), (3, 5)])
     gains("1502_15021051_BasicAttack", "primary", [(3, 9), (4, 6), (12, 10)])
-    spend("1502_15022011_SelfSkill", "primary", 100, drain=True)
+    by_id["1502_15022011_SelfSkill"]["weaponResources"] = [dict(track="primary", set=0)]
 
     # Rex uses 60 fury per staff skill. Twenty electric depot units are one charge.
-    for skill in ("15032001", "15032002"):
+    for skill in ("15034011", "15034021"):
         spend(f"1503_{skill}_SelfSkill", "primary", 60)
-        by_id[f"1503_{skill}_SelfSkill"]["weaponResources"].append(dict(track="secondary", delta=20))
+        by_id[f"1503_{skill}_SelfSkill"]["weaponResources"].append(dict(track="secondary", max=59, delta=20))
+    spend("1503_15034031_SelfSkill", "secondary", 60, drain=True)
+    for skill, tick, gain in (("15031001", 4, 4), ("15031011", 4, 4), ("15031021", 5, 12),
+                              ("15031031", 11, 14), ("15031041", 7, 20)):
+        gains(f"1503_{skill}_BasicAttack", "primary", [(tick, gain)])
     by_id["1503_15033001_Ultimate"]["weaponResources"] = [dict(track="primary", set=120)]
-
-    # The existing Cynthia skill has only the level-one attack row. Its release costs 20 sugar.
-    spend("1505_15054001_SelfSkill", "primary", 20)
-    by_id["1505_15054001_SelfSkill"].update(name="蓄力技能 · 一级", shortName="蓄力E1", inputKey="长按 E")
 
 
 def mark_unavailable_combat_actions(actions: list[dict[str, Any]]) -> None:
@@ -938,13 +1117,16 @@ def mark_unavailable_combat_actions(actions: list[dict[str, Any]]) -> None:
         "1004_10042021_SelfSkill": "这组阿芙伤害数据没有独立 E 指令，派生 E 使用霰弹战技的指令",
         "1006_10061061_BasicAttack": "劳伦常规指令表只定义五段普攻",
         "1006_10062003_BasicAttack": "劳伦摇闪反击要求摇闪状态，当前模拟未建立该状态",
-        "1007_10071141_BasicAttack": "尔阁常规指令表没有这段普攻",
         "1007_10071141_ChargeAttack": "尔阁常规指令表没有这段蓄力",
         "1016_10161051_BasicAttack": "古科的极限闪避反击要求敌人攻击触发",
         "1016_10160000_BasicAttack": "古科普攻起手由 10161011 指令触发",
         "1502_15022003_BasicAttack": "库拉蒂常规指令表没有这段普攻",
         "1503_15030001_BasicAttack": "雷可司普攻起手由 15031011 指令触发",
-        "1503_15034011_SelfSkill": "雷可司的变身战斗指令需要变身状态",
+        "1503_15032001_SelfSkill": "雷可司长棍状态的左键动作，双棍 E 使用独立指令",
+        "1503_15032002_SelfSkill": "雷可司长棍状态的左键蓄力派生，长棍 E 使用独立指令",
+        "1008_10082001_ChargeAttack": "需要规则场域和化解起手",
+        "1008_10082002_ChargeAttack": "需要规则场域和前一段化解派生",
+        "1008_10082003_ChargeAttack": "需要规则场域和前一段化解派生",
         "1504_15041115_BasicAttack": "红蔷薇常规指令表没有这段普攻",
         "1505_15051071_BasicAttack": "馨西亚二世常规指令表没有这段普攻",
         "1505_15053002_Ultimate": "馨西亚二世常规指令表没有独立二段绝技",
@@ -1407,7 +1589,7 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
         actions.extend(hero_actions)
 
     apply_burning_team_actions(actions, dmg_raw, ae_map)
-    apply_character_resource_actions(actions)
+    apply_character_resource_actions(actions, dmg_raw, ae_map)
     mark_unavailable_combat_actions(actions)
     apply_ultimate_clock_timing(actions, {
         path: gh_fetch_json(f"SPSkill/{path}.json") for path, _ in ULTIMATE_CLOCK_STATES.values()

@@ -83,6 +83,8 @@ export interface RuntimeBuff {
 export const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
 export const ASHLEY_QUENCH_ACTION_ID = '1501_15013001_Ultimate'
 export const ASHLEY_FINISHER_ID = '1501_15013002_Ultimate'
+const ALF_AMMO_CHARGE_ID = '1004_10042001_full_ChargeAttack'
+const ALF_EMPTY_CHARGE_ID = '1004_10042001_empty_ChargeAttack'
 
 function getAshleyQuenchEndTick(tick: number) {
   const countdown = ACTION_MAP.get(ASHLEY_QUENCH_ACTION_ID)?.weaponResources?.find(({ track }) => track === 'primary')
@@ -94,11 +96,19 @@ export function getPendingAshleyFinisherTick(events: readonly TimelineEventResul
     const event = events[i]
     if (event.slot !== slot || event.warnings.length) continue
     if (event.actionId === ASHLEY_FINISHER_ID) return
+    if (event.ashleyQuenchEndTick !== undefined) return event.ashleyQuenchEndTick
     if (event.actionId === ASHLEY_QUENCH_ACTION_ID) return getAshleyQuenchEndTick(event.startTick)
   }
 }
 
-function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): number {
+function stateGateWarning(action: ActionDef, buffs: readonly (Pick<RuntimeBuff, 'id' | 'sourceSlot' | 'endTick'> & { startTick?: number })[], slot: number, tick: number) {
+  const gate = action.stateGate
+  if (!gate) return
+  const active = buffs.some((buff) => buff.id === gate.id && buff.sourceSlot === slot && (buff.startTick ?? tick) <= tick && tick < buff.endTick)
+  if (active !== gate.active) return gate.active ? `需处于${gate.name}状态` : `${gate.name}状态下改用对应动作`
+}
+
+function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild, ammoSpent = 0): number {
   let category: keyof TeamMemberBuild['skillLevels'] = 'basic'
   if (action.skillType === 'SelfSkill') category = 'skill'
   else if (action.skillType === 'Ultimate') category = 'ultimate'
@@ -107,7 +117,8 @@ function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): 
   const bonus = isSkill ? getRevelationAffix(build)?.skillLevels[category] ?? 0 : 0
   const lv = build.skillLevels[category] + bonus
   const idx = Math.max(0, Math.min(action.scalesLv1To20.length - 1, lv - 1))
-  return action.scalesLv1To20[idx] ?? action.scalesLv1To20[0] ?? 1.0
+  const base = action.scalesLv1To20[idx] ?? action.scalesLv1To20[0] ?? 1.0
+  return base + (action.ammoDamage?.shotScalesLv1To20[idx] ?? 0) * (action.ammoDamage?.bonusPerRound ?? 0) * ammoSpent
 }
 
 function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], b: RuntimeBuff) {
@@ -577,6 +588,17 @@ export function simulateTimeline(
       const bonus = Math.min(0.26, 0.13 + (prev?.effects.atkPct ?? 0))
       add('detective_skill_atk', '侦探技能命中', 160, { atkPct: bonus }, `攻击力+${Math.round(bonus * 100)}% · 16秒`)
     }
+    if ((char.id === '1001' || char.id === '1002') && hit && action.inputKey === '长按 E') {
+      add('detective_charge_ultimate', '蓄力强化射击', 60, { ultDmg: 0.10 }, '绝技伤害+10% · 6秒')
+    }
+    if (char.id === '1007' && action.skillId === '10074001') {
+      add('argos_weak_point', '弱点击破', 100, {}, '弱点击破 · 10秒')
+    }
+    if (char.id === '1007' && hit && action.skillId === '10072002' && buffs.some((buff) =>
+      buff.id === 'argos_weak_point' && buff.sourceSlot === slot && startTick >= buff.startTick && startTick < buff.endTick)) {
+      const bonus = build.constellation >= 1 ? 0.20 : 0.10
+      add('argos_weak_point_team', '弱点击破 · 居合三连斩', 400, { allDmg: bonus }, `全队伤害+${bonus * 100}% · 40秒`, 'team')
+    }
     if (char.id === '1004' && hit) {
       for (const method of alfAttackMethods[action.skillId] ?? []) {
         const atkPct = build.constellation >= 3 ? 0.02 : 0
@@ -586,6 +608,9 @@ export function simulateTimeline(
     }
     if (char.id === '1006' && action.skillId === '10062002') {
       add('lorin_basic_dmg', '以退为进', 50, { basicDmg: 0.40 }, '普攻伤害+40% · 5秒')
+    }
+    if (char.id === '1003' && action.skillId === '10032011') {
+      add('firtho_needle_team_atk', '第二心脏 · 满蓄', 400, { atkPct: 0.12 }, '全队攻击力+12% · 40秒', 'team')
     }
     if (char.id === '1006' && action.skillId === '10061051' && build.constellation >= 3) {
       add('lorin_a5_stun', '劳伦·普攻五段', 50, { stunDmgBonus: 0.05 }, '晕眩效率伤害加深+5% · 5秒')
@@ -697,7 +722,7 @@ export function simulateTimeline(
       slotSecondaryResourceMax: weapon.maxima.secondary,
       slotAuxiliaryResource: [...weapon.values.auxiliary],
       slotAuxiliaryResourceMax: weapon.maxima.auxiliary,
-      slotResourceRates: { ...weapon.rates },
+      slotResourceRates: weapon.ratesAt(tick),
       activeBuffs: activeBuffInfos,
     })
   }
@@ -725,7 +750,7 @@ export function simulateTimeline(
     const build = team.find((m) => m.slot === step.slot)
     const computed = members.get(step.slot)
     const ch = build?.characterId ? CHARACTER_MAP.get(build.characterId) : null
-    const action = ACTION_MAP.get(step.actionId)
+    let action = ACTION_MAP.get(step.actionId)
     if (!build || !computed || !ch || !action) continue
 
     const visualSpan = visualTimeline?.spans.get(step.id)
@@ -749,13 +774,30 @@ export function simulateTimeline(
     const successfulParry = action.skillType === 'Parry'
     const isAshleyFinisher = action.id === ASHLEY_FINISHER_ID
     const autoFinisher = isAshleyFinisher && ashleyQuenchEndTicks[step.slot] === startTick
+    let ammoSpent: number | undefined
+    if (action.id === ALF_AMMO_CHARGE_ID || action.id === ALF_EMPTY_CHARGE_ID) {
+      const charged = ACTION_MAP.get(ALF_AMMO_CHARGE_ID)!
+      const spend = charged.weaponResources!.find((change) => change.track === 'primary' && change.set === 0)!
+      const wait = spend.tick ?? 0
+      const releaseTick = visualSpan ? calculationTick(step.startTick + wait) : startTick + wait
+      ammoSpent = Math.floor(weapon.valueAt('primary', step.slot, Math.min(endTick, releaseTick)) + 1e-8)
+      action = ammoSpent > 0 ? charged : ACTION_MAP.get(ALF_EMPTY_CHARGE_ID)!
+    }
     let blockedReason = action.combatUnavailableReason
     if (!blockedReason && !previewWeaponResources && !autoFinisher) {
-      blockedReason = weaponResourceWarning(action, {
-        primary: weapon.values.primary[step.slot],
+      blockedReason = stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
+        primary: ammoSpent ?? weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
         auxiliary: weapon.values.auxiliary[step.slot],
       })
+      if (!blockedReason && action.enforceCombo) {
+        const last = events.at(-1)
+        const prior = last && ACTION_MAP.get(last.actionId)
+        if (!last || last.slot !== step.slot || last.warnings.length || startTick - last.endTick > 15 ||
+          !prior || !action.requiredPrevSkillIds.includes(prior.skillId)) {
+          blockedReason = '需在前置动作后衔接'
+        }
+      }
     }
     if (blockedReason) {
       warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${blockedReason}` })
@@ -779,12 +821,31 @@ export function simulateTimeline(
     }
     activeSlot = step.slot
     weapon.setActiveSlot(step.slot)
-    const resourceAction = visualSpan && !action.timeStopMaskTicks && action.weaponResources?.length
+    const pendingQuenchEnd = ashleyQuenchEndTicks[step.slot]
+    const pausesQuench = action.id === '1501_15014102_ChargeAttack' && build.constellation >= 2 &&
+      pendingQuenchEnd !== undefined && startTick < pendingQuenchEnd
+    if (pausesQuench) {
+      ashleyQuenchEndTicks[step.slot] = pendingQuenchEnd + durationTicks
+      for (const buff of [...buffs, ...buffSpans]) {
+        if (buff.id === ASHLEY_QUENCH_BUFF_ID && buff.sourceSlot === step.slot && buff.endTick === pendingQuenchEnd) {
+          buff.endTick += durationTicks
+        }
+      }
+      for (const buff of pendingBuffs) {
+        if (buff.id === 'ashley_quench_end_skill' && buff.sourceSlot === step.slot && buff.startTick === pendingQuenchEnd) {
+          buff.startTick += durationTicks
+          buff.endTick += durationTicks
+          pendingCheckpoints.add(buff.startTick)
+        }
+      }
+    }
+    const durationAdjusted = visualSpan && !action.timeStopMaskTicks && action.weaponResources?.length
       ? { ...action, weaponResources: action.weaponResources.map((change) => ({
           ...change, tick: calculationTick(step.startTick + (change.tick ?? 0)) - startTick,
         })) }
       : action
-    weapon.apply(resourceAction, step.slot, startTick, durationTicks)
+    weapon.apply(pausesQuench ? { ...durationAdjusted, suppressRegenTrack: 'primary' } : durationAdjusted,
+      step.slot, startTick, durationTicks)
     const stepWarnings: string[] = []
 
     // Check prerequisites & consume costs
@@ -852,7 +913,7 @@ export function simulateTimeline(
         }
       }
     }
-    const baseScale = getActionScaleAtSkillLevel(action, build)
+    const baseScale = getActionScaleAtSkillLevel(action, build, ammoSpent)
     const canBuildPursuit = !stepWarnings.length && !successfulParry && (action.pipeline === 'normal_direct' ||
       action.pipeline === 'followup_direct' || action.pipeline === 'true_damage')
     const canBuildResonance = canBuildPursuit && !catalystMods.blockStunAndResonance && action.resonanceGain > 0
@@ -863,14 +924,16 @@ export function simulateTimeline(
     let weightedDefenseLoss = 0
     let hitWeight = 0
     if (canBuildPursuit) {
-      for (const [pursuit, resonance, weight] of action.buildupHits ?? [[0, action.resonanceGain, 1]]) {
+      for (const [index, [pursuit, resonance, weight]] of (action.buildupHits ?? [[0, action.resonanceGain, 1]]).entries()) {
         if (canBuildResonance && resonance > 0) {
           resonanceGain += getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? enemyPursuit : 1)
         }
         enemyPursuit = addPursuit(enemyPursuit, liveStats.breakBoost, pursuit)
         if (isStunned) {
-          weightedDefenseLoss += enemyPursuit * weight
-          hitWeight += weight
+          const weightedHit = index > 0 && action.ammoDamage && ammoSpent
+            ? weight * (1 + action.ammoDamage.bonusPerRound * ammoSpent) : weight
+          weightedDefenseLoss += enemyPursuit * weightedHit
+          hitWeight += weightedHit
         }
       }
     }
@@ -1004,6 +1067,8 @@ export function simulateTimeline(
       endTick,
       durationTicks,
       ...visualPosition,
+      ammoSpent,
+      ashleyQuenchEndTick: pausesQuench ? ashleyQuenchEndTicks[step.slot] : undefined,
       damage: hitDamage + (triggeredResonance?.damage ?? 0),
       breakdown,
       isStunnedHit: isStunned,
@@ -1197,7 +1262,7 @@ export function getAllowedForegroundActionsFromTimeline(
     let reason: string | undefined
 
     if (hud && !(action.id === ASHLEY_FINISHER_ID && canAutoFinishAshley)) {
-      reason = weaponResourceWarning(action, {
+      reason = stateGateWarning(action, hud.activeBuffs, slot, cursorTick) ?? weaponResourceWarning(action, {
         primary: hud.slotResource[slot],
         secondary: hud.slotSecondaryResource[slot],
         auxiliary: hud.slotAuxiliaryResource[slot],

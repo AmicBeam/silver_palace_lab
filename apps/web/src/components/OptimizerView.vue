@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
+  CATALYSTS,
+  CATALYST_MAP,
   CHARACTER_MAP,
   GEAR_MAP,
   GEAR_LEVELS,
   GEAR_PIECES,
   GEAR_RARITIES,
+  computeTeamCatalystPower,
+  ensureDefaultBoxOwnership,
+  getTeamCatalystPowerLimit,
   resolveOwnedGear,
   MOTIVES,
   MOTIVE_MAP,
@@ -20,9 +25,29 @@ const expandedCandidateIdx = ref<number | null>(0)
 const motiveProfFilter = ref<string>('全部')
 const motiveRarityFilter = ref<number>(0) // 0=全部(4★/5★), 5=仅5★, 4=仅4★
 const showRevSuitDetails = ref(false)
+const showCatalystInventory = ref(false)
 const importText = ref('')
 const showImport = ref(false)
 const statusTip = ref('')
+const ownedCatalystIds = computed(() => new Set(store.activeBox.value.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)))
+const catalystPowerLimit = computed(() => getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower))
+
+async function toggleCatalyst(id: string) {
+  const next = new Set(ownedCatalystIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  store.activeBox.value.availableCatalystIds = [...next]
+  await store.persistActiveBox()
+}
+
+async function selectAllCatalysts() {
+  store.activeBox.value.availableCatalystIds = CATALYSTS.map(({ id }) => id)
+  await store.persistActiveBox()
+}
+
+function equippedCatalystNames(ids?: string[]): string {
+  return (ids ?? []).map((id) => CATALYST_MAP.get(id)?.name).filter(Boolean).join('、') || '—'
+}
 
 const gearToAdd = ref<string | null>(null)
 const gearPickerOptions = [...GEAR_PIECES]
@@ -183,7 +208,7 @@ async function importBoxJson() {
     if (!parsed || !Array.isArray(parsed.characters)) throw new Error('无效的仓库 JSON 格式')
     parsed.id = store.activeBox.value.id
     parsed.importSource = 'json'
-    Object.assign(store.activeBox.value, parsed)
+    Object.assign(store.activeBox.value, ensureDefaultBoxOwnership(parsed))
     await store.persistActiveBox()
     showImport.value = false
     importText.value = ''
@@ -454,6 +479,32 @@ async function importBoxJson() {
           </button>
         </div>
       </div>
+      <div class="default-owned-banner">
+        <div>
+          <strong>反应釜催化剂仓库</strong>
+          <div class="muted">已拥有 {{ ownedCatalystIds.size }} / {{ CATALYSTS.length }} · 队伍功率上限 {{ catalystPowerLimit }}</div>
+        </div>
+        <div style="display: flex; gap: 6px">
+          <button type="button" class="btn btn-sm" @click="selectAllCatalysts">全选催化剂</button>
+          <button type="button" class="btn btn-sm" :aria-expanded="showCatalystInventory" @click="showCatalystInventory = !showCatalystInventory">
+            {{ showCatalystInventory ? '收起催化剂' : '编辑催化剂' }}
+          </button>
+        </div>
+      </div>
+      <div v-if="showCatalystInventory" class="rev-suit-details tag-wrap">
+        <button
+          v-for="catalyst in CATALYSTS"
+          :key="catalyst.id"
+          type="button"
+          class="btn btn-sm"
+          :class="{ 'btn-primary': ownedCatalystIds.has(catalyst.id) }"
+          :aria-pressed="ownedCatalystIds.has(catalyst.id)"
+          :title="catalyst.desc"
+          @click="toggleCatalyst(catalyst.id)"
+        >
+          {{ catalyst.name }}
+        </button>
+      </div>
     </section>
 
     <!-- Right: Optimal DPS Solver & ZZZ-Analytics-style Leaderboard -->
@@ -508,7 +559,7 @@ async function importBoxJson() {
       </div>
 
       <div v-if="!store.optimizerResult.value" class="empty-opt">
-        点击「开始计算最优 DPS 打法」，浏览器将根据左侧缓存的玩家仓库自动筛选 4 人组合、独占分配动机/演绎/启示并模拟多种打法策略，输出 Top-K 最优榜单。
+        点击「开始计算最优 DPS 打法」，按仓库中的角色、动机、演绎、启示和催化剂模拟并排名。
       </div>
 
       <div v-else>
@@ -545,6 +596,7 @@ async function importBoxJson() {
                 <div class="muted">
                   时长 {{ cand.timeline.totalSeconds }}s · 总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振
                   {{ cand.timeline.resonanceCount }} 次
+                  · 催化剂功率 {{ computeTeamCatalystPower(cand.team) }} / {{ catalystPowerLimit }}
                 </div>
                 <div v-if="cand.stunCycleCompleted !== undefined" class="muted">
                   {{ cand.stunCycleCompleted ? '首轮回韧结束' : '搜索上限内未完成首轮回韧' }}
@@ -564,6 +616,7 @@ async function importBoxJson() {
                     <th>分配动机</th>
                     <th>演绎套装</th>
                     <th>分配启示</th>
+                    <th>催化剂</th>
                     <th>伤害占比</th>
                   </tr>
                 </thead>
@@ -573,6 +626,7 @@ async function importBoxJson() {
                     <td>{{ g.motiveName }}</td>
                     <td>{{ g.suitName }}</td>
                     <td>{{ g.revelationName }}</td>
+                    <td>{{ equippedCatalystNames(cand.team.find(({ slot }) => slot === g.slot)?.catalystIds) }}</td>
                     <td>{{ cand.timeline.slotShare[g.slot] }}%</td>
                   </tr>
                 </tbody>

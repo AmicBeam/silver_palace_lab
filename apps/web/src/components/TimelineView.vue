@@ -18,6 +18,12 @@ import { SKILL_COLORS } from './rotationPresentation'
 
 const store = useLabStore()
 
+function gaugeChange(before: number, after: number, digits: number): string {
+  const format = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: digits })
+  const delta = Number((after - before).toFixed(digits))
+  return `${format(before)} → ${format(after)}（${delta > 0 ? '+' : ''}${format(delta === 0 ? 0 : delta)}）`
+}
+
 function chargeTicks(event: TimelineEventResult) {
   return getChargeDurationTicks(ACTION_MAP.get(event.actionId), event.durationTicks)
 }
@@ -935,7 +941,7 @@ function openStrategyModal() {
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick}px`,
                     top: (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick) ? '24px' : '36px',
-                    width: (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick) ? undefined
+                    width: (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick) ? `${5 * pxPerTick}px`
                       : `${Math.max(1, ((ev.visualEndTick ?? ev.endTick) - (ev.visualStartTick ?? ev.startTick)) * pxPerTick - 2)}px`,
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
@@ -1110,9 +1116,12 @@ function openStrategyModal() {
           </div>
 
           <div class="ins-meta muted">
-            <div>反应釜：{{ selectedEvent.reactorBefore }} → {{ selectedEvent.reactorAfter }}</div>
-            <div>绝技条：{{ selectedEvent.ultBefore }} → {{ selectedEvent.ultAfter }}</div>
-            <div>敌人破韧：{{ selectedEvent.stunBefore }} → {{ selectedEvent.stunAfter }}</div>
+            <div>反应釜：{{ gaugeChange(selectedEvent.reactorBefore, selectedEvent.reactorAfter, 1) }}</div>
+            <div>绝技条：{{ gaugeChange(selectedEvent.ultBefore, selectedEvent.ultAfter, 1) }}</div>
+            <div>敌人破韧：{{ gaugeChange(selectedEvent.stunBefore, selectedEvent.stunAfter, 0) }}</div>
+            <div v-if="selectedEvent.ammoSpent !== undefined">
+              备用弹药：{{ selectedEvent.ammoSpent ? `消耗 ${selectedEvent.ammoSpent} 发，射击伤害 +${selectedEvent.ammoSpent * 40}%` : '空仓，触发头槌并装填 3 发' }}
+            </div>
             <div v-if="selectedEvent.matchedRuleLabel">策略来源：{{ selectedEvent.matchedRuleLabel }}</div>
           </div>
 

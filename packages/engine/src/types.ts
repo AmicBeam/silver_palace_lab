@@ -203,7 +203,7 @@ export interface ActionDef {
   durationTicks: number
   baseValidHitTimeSec: number
   hitstopSec: number
-  durationSource: 'unpacked_estimate' | 'placeholder' | 'measured'
+  durationSource: 'unpacked_estimate' | 'unpacked_clock' | 'placeholder' | 'measured'
   reactorCost: number
   ultCost: number
   staminaCost: number
@@ -218,10 +218,14 @@ export interface ActionDef {
   requiresStunned: boolean
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
+  enforceCombo?: boolean
   combatUnavailableReason?: string
+  stateGate?: { id: string; name: string; active: boolean }
   inputKey: string
   ashleyMode?: 'normal' | 'flare'
   weaponResources?: WeaponResourceChange[]
+  ammoDamage?: { bonusPerRound: number; shotScalesLv1To20: number[] }
+  suppressRegenTrack?: WeaponResourceTrack
   chargeTicks?: number
   cinematicPauseSec?: number
   timeStopMaskTicks?: number
@@ -336,7 +340,7 @@ export interface RotationStep {
   slot: number
   actionId: string
   startTick: number
-  timeBasis?: 'visual'
+  timeBasis?: 'visual' | 'display'
   durationTicksOverride?: number
   matchedRuleId?: string
   matchedRuleLabel?: string
@@ -406,6 +410,8 @@ export interface TimelineEventResult {
   matchedRuleId?: string
   matchedRuleLabel?: string
   activeBuffs: ActiveBuffInfo[]
+  ammoSpent?: number
+  ashleyQuenchEndTick?: number
 }
 
 export interface CursorHudState {
@@ -596,6 +602,7 @@ export interface PlayerBoxSnapshot {
   motives: OwnedMotiveItem[]
   revelations: OwnedRevelationItem[]
   availableSuitIds: string[]
+  availableCatalystIds?: string[]
   exactGears: OwnedSuitGearItem[]
 }
 

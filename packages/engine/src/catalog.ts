@@ -80,6 +80,7 @@ const parryActions = CHARACTERS.map((character): ActionDef => ({
   requiresStunned: false,
   isComboStarter: true,
   requiredPrevSkillIds: [],
+  ...(['1001', '1002'].includes(character.id) && { weaponResources: [{ track: 'primary', delta: 5 }] }),
   inputKey: 'RMB',
   comboSource: 'heuristic',
   iconUrl: '',
@@ -122,6 +123,8 @@ export function getRevelationAffix(member: TeamMemberBuild): RevelationAffixDef 
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
 // Older saved rotations used a separate ID for the same finisher at quench expiry.
 ACTION_MAP.set('1501_15013003_Ultimate', ACTION_MAP.get('1501_15013002_Ultimate')!)
+ACTION_MAP.set('1503_15032001_SelfSkill', ACTION_MAP.get('1503_15034011_SelfSkill')!)
+ACTION_MAP.set('1503_15032002_SelfSkill', ACTION_MAP.get('1503_15034021_SelfSkill')!)
 export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]))
 export const CATALYST_MAP = new Map<string, CatalystDef>(CATALYSTS.map((c) => [c.id, c]))
 

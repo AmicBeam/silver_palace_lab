@@ -9,28 +9,28 @@
     "pipeline": "normal_direct",
     "element": "重力",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0.8775,
-      0.9957,
-      1.117,
-      1.1615,
-      1.2097,
-      1.2616,
-      1.3178,
-      1.3784,
-      1.4439,
-      1.5146,
-      1.5909,
-      1.6734,
-      1.7625,
-      1.8587,
-      1.9626,
-      2.0748,
-      2.196,
-      2.3269,
-      2.4682,
-      2.6209
+      0.4775,
+      0.5157,
+      0.557,
+      0.6015,
+      0.6497,
+      0.7016,
+      0.7578,
+      0.8184,
+      0.8839,
+      0.9546,
+      1.0309,
+      1.1134,
+      1.2025,
+      1.2987,
+      1.4026,
+      1.5148,
+      1.636,
+      1.7669,
+      1.9082,
+      2.0609
     ],
     "durationTicks": 7,
     "baseValidHitTimeSec": 0.667,
@@ -40,10 +40,10 @@
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 4.267,
-    "ultGain": 2.133,
-    "resonanceGain": 136.0,
-    "stunGain": 78,
+    "reactorGain": 2.667,
+    "ultGain": 1.333,
+    "resonanceGain": 136,
+    "stunGain": 48,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -51,23 +51,13 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
-      "1001100101",
-      "1001100102"
-    ],
-    "stunHits": [
-      48,
-      30
+      "1001100101"
     ],
     "buildupHits": [
       [
         583.3334,
         136,
         0.4775
-      ],
-      [
-        35000.0,
-        0,
-        0.4
       ]
     ]
   },
@@ -218,28 +208,28 @@
     "pipeline": "normal_direct",
     "element": "重力",
     "isAssistantAttack": false,
-    "hitCount": 3,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0.8403,
-      0.9406,
-      1.0445,
-      1.0972,
-      1.1542,
-      1.2158,
-      1.2823,
-      1.3541,
-      1.4317,
-      1.5155,
-      1.5897,
-      1.6697,
-      1.7562,
-      1.8494,
-      1.95,
-      2.0585,
-      2.1754,
-      2.3016,
-      2.4377,
-      2.5845
+      0.382,
+      0.4126,
+      0.4456,
+      0.4812,
+      0.5197,
+      0.5613,
+      0.6062,
+      0.6547,
+      0.7071,
+      0.7637,
+      0.8248,
+      0.8907,
+      0.962,
+      1.039,
+      1.1221,
+      1.2119,
+      1.3088,
+      1.4135,
+      1.5266,
+      1.6487
     ],
     "durationTicks": 5,
     "baseValidHitTimeSec": 0.533,
@@ -249,10 +239,10 @@
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 3.967,
-    "ultGain": 1.984,
-    "resonanceGain": 109.0,
-    "stunGain": 102,
+    "reactorGain": 2.133,
+    "ultGain": 1.067,
+    "resonanceGain": 109,
+    "stunGain": 38,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -262,9 +252,7 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
-      "1001103101",
-      "1001103102",
-      "1001103103"
+      "1001103101"
     ],
     "weaponResources": [
       {
@@ -273,26 +261,11 @@
         "tick": 3
       }
     ],
-    "stunHits": [
-      38,
-      20,
-      44
-    ],
     "buildupHits": [
       [
         466.6667,
         109,
         0.382
-      ],
-      [
-        24060.0,
-        0,
-        0.275
-      ],
-      [
-        14300.0,
-        0,
-        0.1833
       ]
     ]
   },
@@ -439,7 +412,7 @@
       },
       {
         "track": "primary",
-        "delta": 2,
+        "delta": 10,
         "tick": 2
       }
     ],
@@ -515,7 +488,7 @@
       },
       {
         "track": "primary",
-        "delta": 4,
+        "delta": 20,
         "tick": 2
       }
     ],
@@ -594,7 +567,7 @@
       },
       {
         "track": "primary",
-        "delta": 6,
+        "delta": 30,
         "tick": 2
       }
     ],
@@ -675,7 +648,7 @@
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": 1,
+        "delta": 2,
         "tick": 6
       }
     ],
@@ -889,6 +862,11 @@
         "track": "secondary",
         "delta": 1,
         "tick": 12
+      },
+      {
+        "track": "primary",
+        "delta": 15,
+        "tick": 12
       }
     ],
     "stunHits": [
@@ -947,10 +925,10 @@
       12.0314,
       12.994
     ],
-    "durationTicks": 20,
+    "durationTicks": 7,
     "baseValidHitTimeSec": 0.504,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
@@ -984,14 +962,16 @@
         83,
         0.2914
       ]
-    ]
+    ],
+    "cinematicPauseSec": 4.35,
+    "timeStopMaskTicks": 43.0
   },
   {
     "id": "1001_10014001_SelfSkill",
     "skillId": "10014001",
     "characterId": "1001",
-    "name": "厄鸦杀手",
-    "shortName": "厄鸦杀手",
+    "name": "蓄力强化射击",
+    "shortName": "蓄力强化",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -1045,12 +1025,8 @@
       {
         "track": "primary",
         "set": 0,
-        "min": 20
+        "min": 100
       }
-    ],
-    "stunHits": [
-      20,
-      640
     ],
     "buildupHits": [
       [
@@ -1063,6 +1039,10 @@
         636,
         2.2326
       ]
+    ],
+    "stunHits": [
+      20,
+      640
     ]
   },
   {
@@ -1278,7 +1258,7 @@
     "weaponResources": [
       {
         "track": "primary",
-        "delta": 24,
+        "set": 100,
         "tick": 10
       }
     ],
@@ -1368,41 +1348,41 @@
     "pipeline": "normal_direct",
     "element": "重力",
     "isAssistantAttack": false,
-    "hitCount": 1,
+    "hitCount": 2,
     "scalesLv1To20": [
-      0.2865,
-      0.3094,
-      0.3342,
-      0.3609,
-      0.3898,
-      0.421,
-      0.4547,
-      0.491,
-      0.5303,
-      0.5728,
-      0.6186,
-      0.6681,
-      0.7215,
-      0.7792,
-      0.8416,
-      0.9089,
-      0.9816,
-      1.0601,
-      1.1449,
-      1.2365
+      0.573,
+      0.6188,
+      0.6684,
+      0.7218,
+      0.7796,
+      0.842,
+      0.9094,
+      0.982,
+      1.0606,
+      1.1456,
+      1.2372,
+      1.3362,
+      1.443,
+      1.5584,
+      1.6832,
+      1.8178,
+      1.9632,
+      2.1202,
+      2.2898,
+      2.473
     ],
     "durationTicks": 4,
-    "baseValidHitTimeSec": 0.4,
+    "baseValidHitTimeSec": 0.8,
     "hitstopSec": 0.05,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 1.6,
-    "ultGain": 0.8,
-    "resonanceGain": 82.0,
-    "stunGain": 30,
+    "reactorGain": 3.2,
+    "ultGain": 1.6,
+    "resonanceGain": 164,
+    "stunGain": 60,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1410,6 +1390,7 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
+      "1002100101",
       "1002100101"
     ],
     "buildupHits": [
@@ -1417,7 +1398,16 @@
         350.0,
         82,
         0.2865
+      ],
+      [
+        350.0,
+        82,
+        0.2865
       ]
+    ],
+    "stunHits": [
+      30,
+      30
     ]
   },
   {
@@ -1632,28 +1622,28 @@
     "pipeline": "normal_direct",
     "element": "重力",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 1,
     "scalesLv1To20": [
-      1.0037,
-      1.1499,
-      1.2991,
-      1.3415,
-      1.3872,
-      1.4366,
-      1.4899,
-      1.5475,
-      1.6097,
-      1.6769,
-      1.7494,
-      1.8277,
-      1.9124,
-      2.0038,
-      2.1025,
-      2.2091,
-      2.3242,
-      2.4485,
-      2.5828,
-      2.7278
+      0.4537,
+      0.4899,
+      0.5291,
+      0.5715,
+      0.6172,
+      0.6666,
+      0.7199,
+      0.7775,
+      0.8397,
+      0.9069,
+      0.9794,
+      1.0577,
+      1.1424,
+      1.2338,
+      1.3325,
+      1.4391,
+      1.5542,
+      1.6785,
+      1.8128,
+      1.9578
     ],
     "durationTicks": 6,
     "baseValidHitTimeSec": 0.633,
@@ -1663,10 +1653,10 @@
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 4.733,
-    "ultGain": 2.367,
-    "resonanceGain": 130.0,
-    "stunGain": 86,
+    "reactorGain": 2.533,
+    "ultGain": 1.267,
+    "resonanceGain": 130,
+    "stunGain": 46,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -1676,8 +1666,7 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
-      "1002103101",
-      "1002103102"
+      "1002103101"
     ],
     "weaponResources": [
       {
@@ -1686,20 +1675,11 @@
         "tick": 3
       }
     ],
-    "stunHits": [
-      46,
-      40
-    ],
     "buildupHits": [
       [
         554.1667,
         130,
         0.4537
-      ],
-      [
-        48130.0,
-        0,
-        0.55
       ]
     ]
   },
@@ -1713,28 +1693,28 @@
     "pipeline": "normal_direct",
     "element": "重力",
     "isAssistantAttack": false,
-    "hitCount": 3,
+    "hitCount": 1,
     "scalesLv1To20": [
-      1.3791,
-      1.6334,
-      1.8889,
-      1.9056,
-      1.9236,
-      1.9431,
-      1.9642,
-      1.9869,
-      2.0114,
-      2.038,
-      2.0666,
-      2.0975,
-      2.1309,
-      2.167,
-      2.206,
-      2.2481,
-      2.2935,
-      2.3426,
-      2.3956,
-      2.4528
+      0.1791,
+      0.1934,
+      0.2089,
+      0.2256,
+      0.2436,
+      0.2631,
+      0.2842,
+      0.3069,
+      0.3314,
+      0.358,
+      0.3866,
+      0.4175,
+      0.4509,
+      0.487,
+      0.526,
+      0.5681,
+      0.6135,
+      0.6626,
+      0.7156,
+      0.7728
     ],
     "durationTicks": 4,
     "baseValidHitTimeSec": 0.25,
@@ -1744,10 +1724,10 @@
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 5.8,
-    "ultGain": 2.9,
-    "resonanceGain": 51.0,
-    "stunGain": 104,
+    "reactorGain": 1.0,
+    "ultGain": 0.5,
+    "resonanceGain": 51,
+    "stunGain": 18,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -1757,30 +1737,13 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
     "sourceIds": [
-      "1002104101",
-      "1002104102",
-      "1002104103"
-    ],
-    "stunHits": [
-      18,
-      32,
-      54
+      "1002104101"
     ],
     "buildupHits": [
       [
         218.75,
         51,
         0.1791
-      ],
-      [
-        39380.0,
-        0,
-        0.45
-      ],
-      [
-        65630.0,
-        0,
-        0.75
       ]
     ]
   },
@@ -1846,7 +1809,7 @@
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": 1,
+        "delta": 2,
         "tick": 8
       }
     ],
@@ -1935,7 +1898,7 @@
       },
       {
         "track": "primary",
-        "delta": 2,
+        "delta": 10,
         "tick": 2
       }
     ],
@@ -2011,7 +1974,7 @@
       },
       {
         "track": "primary",
-        "delta": 4,
+        "delta": 20,
         "tick": 2
       }
     ],
@@ -2089,7 +2052,7 @@
       },
       {
         "track": "primary",
-        "delta": 6,
+        "delta": 30,
         "tick": 2
       }
     ],
@@ -2234,6 +2197,11 @@
         "track": "secondary",
         "delta": 1,
         "tick": 12
+      },
+      {
+        "track": "primary",
+        "delta": 15,
+        "tick": 12
       }
     ],
     "stunHits": [
@@ -2292,10 +2260,10 @@
       12.0624,
       13.0275
     ],
-    "durationTicks": 20,
+    "durationTicks": 9,
     "baseValidHitTimeSec": 0.723,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
@@ -2329,14 +2297,16 @@
         84,
         0.2921
       ]
-    ]
+    ],
+    "cinematicPauseSec": 3.8166667,
+    "timeStopMaskTicks": 38.0
   },
   {
     "id": "1002_10024001_SelfSkill",
     "skillId": "10024001",
     "characterId": "1002",
-    "name": "厄鸦杀手",
-    "shortName": "厄鸦杀手",
+    "name": "蓄力强化射击",
+    "shortName": "蓄力强化",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "重力",
@@ -2390,12 +2360,8 @@
       {
         "track": "primary",
         "set": 0,
-        "min": 20
+        "min": 100
       }
-    ],
-    "stunHits": [
-      192,
-      640
     ],
     "buildupHits": [
       [
@@ -2408,6 +2374,10 @@
         659,
         2.3126
       ]
+    ],
+    "stunHits": [
+      192,
+      640
     ]
   },
   {
@@ -2611,7 +2581,7 @@
     "weaponResources": [
       {
         "track": "primary",
-        "delta": 24,
+        "set": 100,
         "tick": 10
       }
     ],
@@ -3724,7 +3694,7 @@
     "weaponResources": [
       {
         "track": "primary",
-        "set": 6
+        "delta": 3
       }
     ],
     "buildupHits": [
@@ -3938,10 +3908,10 @@
       5.1845,
       5.5996
     ],
-    "durationTicks": 20,
+    "durationTicks": 17,
     "baseValidHitTimeSec": 0.901,
     "hitstopSec": 0.05,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
@@ -4017,7 +3987,8 @@
         96,
         0.1856
       ]
-    ]
+    ],
+    "timeStopMaskTicks": 33.0
   },
   {
     "id": "1004_10044004_ChargeAttack",
@@ -4892,41 +4863,41 @@
     "pipeline": "normal_direct",
     "element": "电激",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 4,
     "scalesLv1To20": [
-      0.321,
-      0.3466,
-      0.3744,
-      0.4042,
-      0.4366,
-      0.4716,
-      0.5092,
-      0.55,
-      0.594,
-      0.6416,
-      0.6928,
-      0.7482,
-      0.8082,
-      0.8728,
-      0.9426,
-      1.018,
-      1.0996,
-      1.1874,
-      1.2824,
-      1.385
+      0.642,
+      0.6932,
+      0.7488,
+      0.8084,
+      0.8732,
+      0.9432,
+      1.0184,
+      1.1,
+      1.188,
+      1.2832,
+      1.3856,
+      1.4964,
+      1.6164,
+      1.7456,
+      1.8852,
+      2.036,
+      2.1992,
+      2.3748,
+      2.5648,
+      2.77
     ],
     "durationTicks": 12,
-    "baseValidHitTimeSec": 0.992,
+    "baseValidHitTimeSec": 1.983,
     "hitstopSec": 0.1,
     "durationSource": "unpacked_estimate",
     "reactorCost": 66.67,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 3.967,
-    "ultGain": 1.983,
-    "resonanceGain": 202.0,
-    "stunGain": 200,
+    "reactorGain": 7.934,
+    "ultGain": 3.967,
+    "resonanceGain": 404,
+    "stunGain": 400,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -4934,6 +4905,8 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Entry01.png",
     "sourceIds": [
+      "1005201201",
+      "1005201201",
       "1005201201",
       "1005201202"
     ],
@@ -4943,10 +4916,6 @@
         "tick": 14,
         "delta": 15
       }
-    ],
-    "stunHits": [
-      100,
-      100
     ],
     "buildupHits": [
       [
@@ -4958,7 +4927,23 @@
         1244.8,
         101,
         0.1605
+      ],
+      [
+        1244.8,
+        101,
+        0.1605
+      ],
+      [
+        1244.8,
+        101,
+        0.1605
       ]
+    ],
+    "stunHits": [
+      100,
+      100,
+      100,
+      100
     ]
   },
   {
@@ -4994,10 +4979,10 @@
       1.7644,
       1.9055
     ],
-    "durationTicks": 20,
+    "durationTicks": 12,
     "baseValidHitTimeSec": 0.0,
     "hitstopSec": 0.05,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 100,
     "staminaCost": 0,
@@ -5021,7 +5006,9 @@
         276,
         0.4415
       ]
-    ]
+    ],
+    "cinematicPauseSec": 2.9,
+    "timeStopMaskTicks": 29.0
   },
   {
     "id": "1005_10054001_SelfSkill",
@@ -5886,6 +5873,13 @@
         100,
         0.2335
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 2,
+        "delta": 12
+      }
     ]
   },
   {
@@ -6189,10 +6183,10 @@
       5.5185,
       5.96
     ],
-    "durationTicks": 20,
+    "durationTicks": 5,
     "baseValidHitTimeSec": 0.0,
     "hitstopSec": 0.1,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
@@ -6223,7 +6217,9 @@
         590,
         1.381
       ]
-    ]
+    ],
+    "cinematicPauseSec": 2.05,
+    "timeStopMaskTicks": 20.0
   },
   {
     "id": "1006_10069011_ChainSkill",
@@ -6235,41 +6231,41 @@
     "pipeline": "normal_direct",
     "element": "电激",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 7,
     "scalesLv1To20": [
-      0.1612,
-      0.1742,
-      0.188,
-      0.203,
-      0.2194,
-      0.2368,
-      0.2558,
-      0.2764,
-      0.2984,
-      0.3222,
-      0.348,
-      0.376,
-      0.406,
-      0.4384,
-      0.4736,
-      0.5114,
-      0.5524,
-      0.5966,
-      0.6442,
-      0.6958
+      0.5642,
+      0.6097,
+      0.658,
+      0.7105,
+      0.7679,
+      0.8288,
+      0.8953,
+      0.9674,
+      1.0444,
+      1.1277,
+      1.218,
+      1.316,
+      1.421,
+      1.5344,
+      1.6576,
+      1.7899,
+      1.9334,
+      2.0881,
+      2.2547,
+      2.4353
     ],
     "durationTicks": 12,
-    "baseValidHitTimeSec": 0.414,
+    "baseValidHitTimeSec": 1.45,
     "hitstopSec": 0.15,
     "durationSource": "unpacked_estimate",
     "reactorCost": 66.67,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 1.657,
-    "ultGain": 1.45,
-    "resonanceGain": 70.0,
-    "stunGain": 312,
+    "reactorGain": 5.8,
+    "ultGain": 5.076,
+    "resonanceGain": 245,
+    "stunGain": 1092,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6278,6 +6274,11 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Entry01.png",
     "sourceIds": [
       "1006901101",
+      "1006901101",
+      "1006901101",
+      "1006901101",
+      "1006901101",
+      "1006901101",
       "1006901102"
     ],
     "weaponResources": [
@@ -6285,10 +6286,6 @@
         "track": "secondary",
         "set": 80
       }
-    ],
-    "stunHits": [
-      156,
-      156
     ],
     "buildupHits": [
       [
@@ -6300,7 +6297,41 @@
         1946.4,
         35,
         0.0806
+      ],
+      [
+        1946.4,
+        35,
+        0.0806
+      ],
+      [
+        1946.4,
+        35,
+        0.0806
+      ],
+      [
+        1946.4,
+        35,
+        0.0806
+      ],
+      [
+        1946.4,
+        35,
+        0.0806
+      ],
+      [
+        1946.4,
+        35,
+        0.0806
       ]
+    ],
+    "stunHits": [
+      156,
+      156,
+      156,
+      156,
+      156,
+      156,
+      156
     ]
   },
   {
@@ -6428,28 +6459,28 @@
     "pipeline": "normal_direct",
     "element": "凝结",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0.5075,
-      0.6553,
-      0.7137,
-      0.7728,
-      0.8326,
-      0.6433,
-      0.7047,
-      0.7671,
-      0.8305,
-      0.8949,
-      0.7105,
-      0.7773,
-      0.8455,
-      0.9152,
-      0.9864,
-      0.8093,
-      0.884,
-      0.9608,
-      1.0396,
-      1.1208
+      0.0975,
+      0.1053,
+      0.1137,
+      0.1228,
+      0.1326,
+      0.1433,
+      0.1547,
+      0.1671,
+      0.1805,
+      0.1949,
+      0.2105,
+      0.2273,
+      0.2455,
+      0.2652,
+      0.2864,
+      0.3093,
+      0.334,
+      0.3608,
+      0.3896,
+      0.4208
     ],
     "durationTicks": 4,
     "baseValidHitTimeSec": 0.3,
@@ -6459,10 +6490,10 @@
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 4.2,
-    "ultGain": 6.6,
-    "resonanceGain": 94.0,
-    "stunGain": 172,
+    "reactorGain": 1.2,
+    "ultGain": 0.6,
+    "resonanceGain": 94,
+    "stunGain": 32,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6470,19 +6501,9 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
-      "1007101101",
       "1007101102"
     ],
-    "stunHits": [
-      140,
-      32
-    ],
     "buildupHits": [
-      [
-        45500.0,
-        0,
-        0.41
-      ],
       [
         375.0,
         94,
@@ -6575,41 +6596,41 @@
     "pipeline": "normal_direct",
     "element": "凝结",
     "isAssistantAttack": false,
-    "hitCount": 4,
+    "hitCount": 6,
     "scalesLv1To20": [
-      0.1876,
-      0.2028,
-      0.2192,
-      0.2364,
-      0.2556,
-      0.276,
-      0.298,
-      0.322,
-      0.3476,
-      0.3752,
-      0.4052,
-      0.438,
-      0.4728,
-      0.5108,
-      0.5516,
-      0.5956,
-      0.6432,
-      0.6948,
-      0.7504,
-      0.8104
+      0.2814,
+      0.3042,
+      0.3288,
+      0.3546,
+      0.3834,
+      0.414,
+      0.447,
+      0.483,
+      0.5214,
+      0.5628,
+      0.6078,
+      0.657,
+      0.7092,
+      0.7662,
+      0.8274,
+      0.8934,
+      0.9648,
+      1.0422,
+      1.1256,
+      1.2156
     ],
     "durationTicks": 6,
-    "baseValidHitTimeSec": 0.578,
+    "baseValidHitTimeSec": 0.866,
     "hitstopSec": 0.29,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 2.311,
-    "ultGain": 1.156,
-    "resonanceGain": 184.0,
-    "stunGain": 64,
+    "reactorGain": 3.467,
+    "ultGain": 1.733,
+    "resonanceGain": 276,
+    "stunGain": 96,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -6622,13 +6643,9 @@
       "1007103101",
       "1007103102",
       "1007103103",
+      "1007103102",
+      "1007103103",
       "1007103104"
-    ],
-    "stunHits": [
-      16,
-      16,
-      16,
-      16
     ],
     "buildupHits": [
       [
@@ -6650,7 +6667,25 @@
         180.55556,
         46,
         0.0469
+      ],
+      [
+        180.55556,
+        46,
+        0.0469
+      ],
+      [
+        180.55556,
+        46,
+        0.0469
       ]
+    ],
+    "stunHits": [
+      16,
+      16,
+      16,
+      16,
+      16,
+      16
     ]
   },
   {
@@ -6725,14 +6760,19 @@
         204,
         0.2112
       ]
-    ]
+    ],
+    "stateGate": {
+      "id": "argos_weak_point",
+      "name": "弱点击破",
+      "active": false
+    }
   },
   {
     "id": "1007_10071141_BasicAttack",
-    "skillId": "10071141",
+    "skillId": "10071042",
     "characterId": "1007",
-    "name": "普攻 A6",
-    "shortName": "A6",
+    "name": "普攻 A4 · 居合斩",
+    "shortName": "居合斩",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "凝结",
@@ -6762,7 +6802,7 @@
     ],
     "durationTicks": 10,
     "baseValidHitTimeSec": 1.0,
-    "hitstopSec": 0.35,
+    "hitstopSec": 0,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
@@ -6770,14 +6810,15 @@
     "cooldownTicks": 0,
     "reactorGain": 4.0,
     "ultGain": 2.0,
-    "resonanceGain": 469.0,
+    "resonanceGain": 469,
     "stunGain": 100,
     "requiresStunned": false,
-    "isComboStarter": true,
-    "requiredPrevSkillIds": [],
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10071031"
+    ],
     "inputKey": "LMB",
-    "comboSource": "heuristic",
-    "combatUnavailableReason": "尔阁常规指令表没有这段普攻",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007114101"
@@ -6788,7 +6829,13 @@
         469,
         0.4875
       ]
-    ]
+    ],
+    "stateGate": {
+      "id": "argos_weak_point",
+      "name": "弱点击破",
+      "active": true
+    },
+    "enforceCombo": true
   },
   {
     "id": "1007_10071141_ChargeAttack",
@@ -7069,41 +7116,41 @@
     "pipeline": "normal_direct",
     "element": "凝结",
     "isAssistantAttack": false,
-    "hitCount": 4,
+    "hitCount": 10,
     "scalesLv1To20": [
-      0.248,
-      0.268,
-      0.2892,
-      0.3124,
-      0.3376,
-      0.3644,
-      0.3936,
-      0.4252,
-      0.4592,
-      0.4956,
-      0.5356,
-      0.5784,
-      0.6244,
-      0.6744,
-      0.7284,
-      0.7868,
-      0.8496,
-      0.9176,
-      0.9912,
-      1.0704
+      0.62,
+      0.67,
+      0.723,
+      0.781,
+      0.844,
+      0.911,
+      0.984,
+      1.063,
+      1.148,
+      1.239,
+      1.339,
+      1.446,
+      1.561,
+      1.686,
+      1.821,
+      1.967,
+      2.124,
+      2.294,
+      2.478,
+      2.676
     ],
     "durationTicks": 12,
-    "baseValidHitTimeSec": 0.62,
+    "baseValidHitTimeSec": 1.55,
     "hitstopSec": 0.39,
     "durationSource": "unpacked_estimate",
     "reactorCost": 66.67,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 2.48,
-    "ultGain": 1.24,
-    "resonanceGain": 240.0,
-    "stunGain": 368,
+    "reactorGain": 6.2,
+    "ultGain": 3.1,
+    "resonanceGain": 600,
+    "stunGain": 920,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7114,13 +7161,13 @@
       "1007210101",
       "1007210102",
       "1007210103",
+      "1007210102",
+      "1007210103",
+      "1007210102",
+      "1007210103",
+      "1007210102",
+      "1007210103",
       "1007210104"
-    ],
-    "stunHits": [
-      92,
-      92,
-      92,
-      92
     ],
     "buildupHits": [
       [
@@ -7142,7 +7189,49 @@
         1131.25,
         60,
         0.062
+      ],
+      [
+        1131.25,
+        60,
+        0.062
+      ],
+      [
+        1131.25,
+        60,
+        0.062
+      ],
+      [
+        1131.25,
+        60,
+        0.062
+      ],
+      [
+        1131.25,
+        60,
+        0.062
+      ],
+      [
+        1131.25,
+        60,
+        0.062
+      ],
+      [
+        1131.25,
+        60,
+        0.062
       ]
+    ],
+    "stunHits": [
+      92,
+      92,
+      92,
+      92,
+      92,
+      92,
+      92,
+      92,
+      92,
+      92
     ]
   },
   {
@@ -7178,10 +7267,10 @@
       0.3325,
       0.3591
     ],
-    "durationTicks": 20,
+    "durationTicks": 4,
     "baseValidHitTimeSec": 0.0,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 100,
     "staminaCost": 0,
@@ -7205,7 +7294,9 @@
         81,
         0.0832
       ]
-    ]
+    ],
+    "cinematicPauseSec": 3.0166667,
+    "timeStopMaskTicks": 30.0
   },
   {
     "id": "1007_10074001_BasicAttack",
@@ -7538,6 +7629,13 @@
         211,
         0.3453
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 4,
+        "delta": 2
+      }
     ]
   },
   {
@@ -7600,6 +7698,13 @@
         121,
         0.1973
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 3,
+        "delta": 1.5
+      }
     ]
   },
   {
@@ -7676,6 +7781,13 @@
         152,
         0.2486
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 5,
+        "delta": 3.2
+      }
     ]
   },
   {
@@ -7767,6 +7879,13 @@
         76,
         0.1243
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 7,
+        "delta": 6
+      }
     ]
   },
   {
@@ -7779,41 +7898,41 @@
     "pipeline": "normal_direct",
     "element": "凝结",
     "isAssistantAttack": false,
-    "hitCount": 3,
+    "hitCount": 4,
     "scalesLv1To20": [
-      0.8288,
-      0.8951,
-      0.9667,
-      1.044,
-      1.1275,
-      1.2176,
-      1.3152,
-      1.4203,
-      1.534,
-      1.6567,
-      1.7892,
-      1.9323,
-      2.0869,
-      2.2539,
-      2.4341,
-      2.6289,
-      2.8392,
-      3.0664,
-      3.3116,
-      3.5765
+      1.036,
+      1.1189,
+      1.2084,
+      1.305,
+      1.4094,
+      1.522,
+      1.644,
+      1.7754,
+      1.9175,
+      2.0709,
+      2.2365,
+      2.4154,
+      2.6086,
+      2.8174,
+      3.0426,
+      3.2861,
+      3.549,
+      3.833,
+      4.1395,
+      4.4706
     ],
     "durationTicks": 14,
-    "baseValidHitTimeSec": 1.4,
+    "baseValidHitTimeSec": 1.75,
     "hitstopSec": 0.36,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 5.6,
-    "ultGain": 2.8,
-    "resonanceGain": 507.0,
-    "stunGain": 102,
+    "reactorGain": 7.0,
+    "ultGain": 3.5,
+    "resonanceGain": 634,
+    "stunGain": 128,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -7825,14 +7944,15 @@
     "sourceIds": [
       "1008104101",
       "1008104102",
+      "1008104102",
       "1008104103"
     ],
-    "stunHits": [
-      26,
-      26,
-      50
-    ],
     "buildupHits": [
+      [
+        306.25,
+        127,
+        0.2072
+      ],
       [
         306.25,
         127,
@@ -7848,6 +7968,19 @@
         253,
         0.4144
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "tick": 11,
+        "delta": 10
+      }
+    ],
+    "stunHits": [
+      26,
+      26,
+      26,
+      50
     ]
   },
   {
@@ -8067,7 +8200,8 @@
         118,
         0.1926
       ]
-    ]
+    ],
+    "combatUnavailableReason": "需要规则场域和化解起手"
   },
   {
     "id": "1008_10082002_ChargeAttack",
@@ -8169,7 +8303,8 @@
         236,
         0.3852
       ]
-    ]
+    ],
+    "combatUnavailableReason": "需要规则场域和前一段化解派生"
   },
   {
     "id": "1008_10082003_ChargeAttack",
@@ -8264,7 +8399,8 @@
         177,
         0.2889
       ]
-    ]
+    ],
+    "combatUnavailableReason": "需要规则场域和前一段化解派生"
   },
   {
     "id": "1008_10082101_ChainSkill",
@@ -8385,10 +8521,10 @@
       0.4681,
       0.5056
     ],
-    "durationTicks": 20,
+    "durationTicks": 7,
     "baseValidHitTimeSec": 0.023,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
@@ -8412,7 +8548,9 @@
         72,
         0.1171
       ]
-    ]
+    ],
+    "cinematicPauseSec": 2.6833333,
+    "timeStopMaskTicks": 26.0
   },
   {
     "id": "1008_10084001_SelfSkill",
@@ -8454,7 +8592,7 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "reactorGain": 3.134,
     "ultGain": 9.067,
     "resonanceGain": 570.0,
@@ -8614,7 +8752,7 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "reactorGain": 4.334,
     "ultGain": 9.667,
     "resonanceGain": 790.0,
@@ -8909,7 +9047,7 @@
       {
         "track": "primary",
         "tick": 4,
-        "delta": 2.5
+        "delta": 5
       }
     ],
     "buildupHits": [
@@ -8978,7 +9116,7 @@
       {
         "track": "primary",
         "tick": 5,
-        "delta": 2.5
+        "delta": 5
       }
     ],
     "buildupHits": [
@@ -9052,12 +9190,12 @@
       {
         "track": "primary",
         "tick": 5,
-        "delta": 1.25
+        "delta": 5
       },
       {
         "track": "primary",
         "tick": 9,
-        "delta": 1.25
+        "delta": 5
       }
     ],
     "stunHits": [
@@ -9087,41 +9225,41 @@
     "pipeline": "normal_direct",
     "element": "辐射",
     "isAssistantAttack": false,
-    "hitCount": 1,
+    "hitCount": 2,
     "scalesLv1To20": [
-      0.1841,
-      0.1989,
-      0.2148,
-      0.232,
-      0.2505,
-      0.2706,
-      0.2922,
-      0.3156,
-      0.3408,
-      0.3681,
-      0.3975,
-      0.4293,
-      0.4637,
-      0.5008,
-      0.5409,
-      0.5841,
-      0.6309,
-      0.6813,
-      0.7358,
-      0.7947
+      0.3682,
+      0.3978,
+      0.4296,
+      0.464,
+      0.501,
+      0.5412,
+      0.5844,
+      0.6312,
+      0.6816,
+      0.7362,
+      0.795,
+      0.8586,
+      0.9274,
+      1.0016,
+      1.0818,
+      1.1682,
+      1.2618,
+      1.3626,
+      1.4716,
+      1.5894
     ],
     "durationTicks": 5,
-    "baseValidHitTimeSec": 0.458,
+    "baseValidHitTimeSec": 0.917,
     "hitstopSec": 0.05,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 1.833,
-    "ultGain": 1.604,
-    "resonanceGain": 79.0,
-    "stunGain": 158,
+    "reactorGain": 3.667,
+    "ultGain": 3.208,
+    "resonanceGain": 158,
+    "stunGain": 316,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -9132,18 +9270,19 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
+      "1009103101",
       "1009103101"
     ],
     "weaponResources": [
       {
         "track": "primary",
         "tick": 4,
-        "delta": 2.5
+        "delta": 5
       },
       {
         "track": "primary",
         "tick": 9,
-        "delta": 2.5
+        "delta": 5
       }
     ],
     "buildupHits": [
@@ -9151,7 +9290,16 @@
         1964.3,
         79,
         0.1841
+      ],
+      [
+        1964.3,
+        79,
+        0.1841
       ]
+    ],
+    "stunHits": [
+      158,
+      158
     ]
   },
   {
@@ -9215,12 +9363,12 @@
       {
         "track": "primary",
         "tick": 3,
-        "delta": 2.5
+        "delta": 20
       },
       {
         "track": "primary",
         "tick": 13,
-        "delta": 2.5
+        "delta": 20
       }
     ],
     "stunHits": [
@@ -9250,41 +9398,41 @@
     "pipeline": "normal_direct",
     "element": "辐射",
     "isAssistantAttack": false,
-    "hitCount": 5,
+    "hitCount": 1,
     "scalesLv1To20": [
-      3.7711,
-      4.0728,
-      4.3986,
-      4.7504,
-      5.1306,
-      5.5408,
-      5.9844,
-      6.4629,
-      6.98,
-      7.5383,
-      8.1413,
-      8.7927,
-      9.4963,
-      10.2557,
-      11.0764,
-      11.9626,
-      12.9193,
-      13.9529,
-      15.0692,
-      16.2748
+      0.4553,
+      0.4918,
+      0.5311,
+      0.5736,
+      0.6195,
+      0.669,
+      0.7226,
+      0.7804,
+      0.8428,
+      0.9102,
+      0.983,
+      1.0617,
+      1.1466,
+      1.2383,
+      1.3374,
+      1.4444,
+      1.5599,
+      1.6847,
+      1.8195,
+      1.9651
     ],
-    "durationTicks": 30,
-    "baseValidHitTimeSec": 6.283,
-    "hitstopSec": 0.58,
+    "durationTicks": 12,
+    "baseValidHitTimeSec": 1.133,
+    "hitstopSec": 0,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 25.133,
-    "ultGain": 21.992,
-    "resonanceGain": 1612.0,
-    "stunGain": 2158,
+    "reactorGain": 4.533,
+    "ultGain": 3.967,
+    "resonanceGain": 195,
+    "stunGain": 390,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9292,45 +9440,22 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
-      "1009200101",
-      "1009200102",
-      "1009200103",
-      "1009200104",
-      "1009200105"
-    ],
-    "stunHits": [
-      390,
-      338,
-      572,
-      686,
-      172
+      "1009200101"
     ],
     "buildupHits": [
       [
         4857.1,
         195,
         0.4553
-      ],
-      [
-        4214.3,
-        248,
-        0.5798
-      ],
-      [
-        7142.9,
-        444,
-        1.039
-      ],
-      [
-        8571.4,
-        580,
-        1.3576
-      ],
-      [
-        2142.9,
-        145,
-        0.3394
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "max": 29.999,
+        "delta": 5,
+        "tick": 2
+      }
     ]
   },
   {
@@ -9406,41 +9531,41 @@
     "pipeline": "normal_direct",
     "element": "辐射",
     "isAssistantAttack": false,
-    "hitCount": 1,
+    "hitCount": 5,
     "scalesLv1To20": [
-      0.1272,
-      0.1374,
-      0.1484,
-      0.1603,
-      0.1731,
-      0.1869,
-      0.2019,
-      0.218,
-      0.2355,
-      0.2543,
-      0.2747,
-      0.2966,
-      0.3204,
-      0.346,
-      0.3737,
-      0.4036,
-      0.4359,
-      0.4707,
-      0.5084,
-      0.5491
+      0.636,
+      0.687,
+      0.742,
+      0.8015,
+      0.8655,
+      0.9345,
+      1.0095,
+      1.09,
+      1.1775,
+      1.2715,
+      1.3735,
+      1.483,
+      1.602,
+      1.73,
+      1.8685,
+      2.018,
+      2.1795,
+      2.3535,
+      2.542,
+      2.7455
     ],
     "durationTicks": 12,
-    "baseValidHitTimeSec": 0.317,
+    "baseValidHitTimeSec": 1.583,
     "hitstopSec": 0.05,
     "durationSource": "unpacked_estimate",
     "reactorCost": 66.67,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 1.267,
-    "ultGain": 1.108,
-    "resonanceGain": 55.0,
-    "stunGain": 110,
+    "reactorGain": 6.333,
+    "ultGain": 5.542,
+    "resonanceGain": 275,
+    "stunGain": 550,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9448,6 +9573,10 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Entry01.png",
     "sourceIds": [
+      "1009201101",
+      "1009201101",
+      "1009201101",
+      "1009201101",
       "1009201101"
     ],
     "buildupHits": [
@@ -9455,7 +9584,34 @@
         1357.1,
         55,
         0.1272
+      ],
+      [
+        1357.1,
+        55,
+        0.1272
+      ],
+      [
+        1357.1,
+        55,
+        0.1272
+      ],
+      [
+        1357.1,
+        55,
+        0.1272
+      ],
+      [
+        1357.1,
+        55,
+        0.1272
       ]
+    ],
+    "stunHits": [
+      110,
+      110,
+      110,
+      110,
+      110
     ]
   },
   {
@@ -9521,12 +9677,12 @@
       },
       {
         "track": "primary",
-        "delta": 10,
+        "delta": 30,
         "tick": 13
       },
       {
         "track": "primary",
-        "delta": 5,
+        "delta": 15,
         "tick": 19
       }
     ],
@@ -9580,10 +9736,10 @@
       6.1871,
       6.6821
     ],
-    "durationTicks": 20,
+    "durationTicks": 15,
     "baseValidHitTimeSec": 0.0,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
@@ -9607,7 +9763,9 @@
         662,
         1.5483
       ]
-    ]
+    ],
+    "cinematicPauseSec": 3.2166667,
+    "timeStopMaskTicks": 32.0
   },
   {
     "id": "1009_10095001_Execution",
@@ -9934,28 +10092,28 @@
     "pipeline": "normal_direct",
     "element": "纯化",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0.7085,
-      0.8333,
-      0.9592,
-      0.9722,
-      0.9863,
-      1.0015,
-      1.0179,
-      1.0357,
-      1.0548,
-      1.0755,
-      1.0978,
-      1.122,
-      1.148,
-      1.1761,
-      1.2065,
-      1.2394,
-      1.2748,
-      1.3131,
-      1.3544,
-      1.3991
+      0.1397,
+      0.1508,
+      0.1629,
+      0.1759,
+      0.19,
+      0.2052,
+      0.2216,
+      0.2394,
+      0.2585,
+      0.2792,
+      0.3015,
+      0.3257,
+      0.3517,
+      0.3798,
+      0.4102,
+      0.4431,
+      0.4785,
+      0.5168,
+      0.5581,
+      0.6028
     ],
     "durationTicks": 4,
     "baseValidHitTimeSec": 0.417,
@@ -9965,10 +10123,10 @@
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 3.942,
-    "ultGain": 3.109,
-    "resonanceGain": 131.0,
-    "stunGain": 100,
+    "reactorGain": 1.667,
+    "ultGain": 0.833,
+    "resonanceGain": 131,
+    "stunGain": 42,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9976,8 +10134,7 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
-      "1016101101",
-      "1016101103"
+      "1016101101"
     ],
     "weaponResources": [
       {
@@ -9986,20 +10143,11 @@
         "delta": 10
       }
     ],
-    "stunHits": [
-      42,
-      58
-    ],
     "buildupHits": [
       [
         520.8333,
         131,
         0.1397
-      ],
-      [
-        71090.0,
-        0,
-        0.5688
       ]
     ]
   },
@@ -10523,10 +10671,10 @@
       3.8042,
       4.1085
     ],
-    "durationTicks": 20,
+    "durationTicks": 2,
     "baseValidHitTimeSec": 0.15,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 100,
     "staminaCost": 0,
@@ -10550,7 +10698,9 @@
         891,
         0.952
       ]
-    ]
+    ],
+    "cinematicPauseSec": 4.35,
+    "timeStopMaskTicks": 43.0
   },
   {
     "id": "1016_10164101_SelfSkill",
@@ -10612,6 +10762,13 @@
         118,
         0.1257
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 0,
+        "tick": 10
+      }
     ]
   },
   {
@@ -10765,6 +10922,13 @@
         106,
         0.1129
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 10,
+        "delta": 140
+      }
     ]
   },
   {
@@ -10881,6 +11045,13 @@
         114,
         0.3316
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 2,
+        "tick": 4
+      }
     ]
   },
   {
@@ -10944,6 +11115,13 @@
         99,
         0.2874
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 2,
+        "tick": 3
+      }
     ]
   },
   {
@@ -11021,6 +11199,13 @@
         67,
         0.1935
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 3,
+        "tick": 5
+      }
     ]
   },
   {
@@ -11033,41 +11218,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 3,
     "scalesLv1To20": [
-      0.2654,
-      0.2866,
-      0.3094,
-      0.3342,
-      0.361,
-      0.3898,
-      0.421,
-      0.4546,
-      0.491,
-      0.5304,
-      0.5728,
-      0.6186,
-      0.668,
-      0.7216,
-      0.7792,
-      0.8416,
-      0.909,
-      0.9816,
-      1.0602,
-      1.145
+      0.3981,
+      0.4299,
+      0.4641,
+      0.5013,
+      0.5415,
+      0.5847,
+      0.6315,
+      0.6819,
+      0.7365,
+      0.7956,
+      0.8592,
+      0.9279,
+      1.002,
+      1.0824,
+      1.1688,
+      1.2624,
+      1.3635,
+      1.4724,
+      1.5903,
+      1.7175
     ],
     "durationTicks": 4,
-    "baseValidHitTimeSec": 0.4,
+    "baseValidHitTimeSec": 0.6,
     "hitstopSec": 0.22,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 1.6,
-    "ultGain": 1.4,
-    "resonanceGain": 92.0,
-    "stunGain": 32,
+    "reactorGain": 2.4,
+    "ultGain": 2.1,
+    "resonanceGain": 138,
+    "stunGain": 48,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -11080,13 +11265,10 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501103101",
+      "1501103101",
       "1501103102"
     ],
     "ashleyMode": "normal",
-    "stunHits": [
-      16,
-      16
-    ],
     "buildupHits": [
       [
         175.0,
@@ -11097,7 +11279,24 @@
         175.0,
         46,
         0.1327
+      ],
+      [
+        175.0,
+        46,
+        0.1327
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 5,
+        "tick": 5
+      }
+    ],
+    "stunHits": [
+      16,
+      16,
+      16
     ]
   },
   {
@@ -11110,41 +11309,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 1,
+    "hitCount": 2,
     "scalesLv1To20": [
-      0.2266,
-      0.2447,
-      0.2643,
-      0.2855,
-      0.3083,
-      0.333,
-      0.3596,
-      0.3884,
-      0.4194,
-      0.453,
-      0.4892,
-      0.5284,
-      0.5707,
-      0.6163,
-      0.6656,
-      0.7189,
-      0.7764,
-      0.8385,
-      0.9055,
-      0.978
+      0.4532,
+      0.4894,
+      0.5286,
+      0.571,
+      0.6166,
+      0.666,
+      0.7192,
+      0.7768,
+      0.8388,
+      0.906,
+      0.9784,
+      1.0568,
+      1.1414,
+      1.2326,
+      1.3312,
+      1.4378,
+      1.5528,
+      1.677,
+      1.811,
+      1.956
     ],
     "durationTicks": 4,
-    "baseValidHitTimeSec": 0.342,
+    "baseValidHitTimeSec": 0.683,
     "hitstopSec": 0.08,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 1.367,
-    "ultGain": 1.196,
-    "resonanceGain": 78.0,
-    "stunGain": 24,
+    "reactorGain": 2.733,
+    "ultGain": 2.392,
+    "resonanceGain": 156,
+    "stunGain": 48,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -11154,6 +11353,7 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
+      "1501104101",
       "1501104101"
     ],
     "ashleyMode": "normal",
@@ -11162,7 +11362,23 @@
         299.0,
         78,
         0.2266
+      ],
+      [
+        299.0,
+        78,
+        0.2266
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 5,
+        "tick": 3
+      }
+    ],
+    "stunHits": [
+      24,
+      24
     ]
   },
   {
@@ -11175,41 +11391,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 3,
     "scalesLv1To20": [
-      0.5232,
-      0.565,
-      0.6104,
-      0.6592,
-      0.7118,
-      0.7688,
-      0.8304,
-      0.8968,
-      0.9684,
-      1.046,
-      1.1296,
-      1.22,
-      1.3176,
-      1.423,
-      1.5368,
-      1.6598,
-      1.7926,
-      1.936,
-      2.0908,
-      2.2582
+      0.7848,
+      0.8475,
+      0.9156,
+      0.9888,
+      1.0677,
+      1.1532,
+      1.2456,
+      1.3452,
+      1.4526,
+      1.569,
+      1.6944,
+      1.83,
+      1.9764,
+      2.1345,
+      2.3052,
+      2.4897,
+      2.6889,
+      2.904,
+      3.1362,
+      3.3873
     ],
     "durationTicks": 8,
-    "baseValidHitTimeSec": 0.789,
+    "baseValidHitTimeSec": 1.183,
     "hitstopSec": 0.28,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 3.156,
-    "ultGain": 2.761,
-    "resonanceGain": 180.0,
-    "stunGain": 56,
+    "reactorGain": 4.733,
+    "ultGain": 4.142,
+    "resonanceGain": 270,
+    "stunGain": 84,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -11220,13 +11436,10 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
     "sourceIds": [
       "1501105101",
+      "1501105102",
       "1501105102"
     ],
     "ashleyMode": "normal",
-    "stunHits": [
-      28,
-      28
-    ],
     "buildupHits": [
       [
         345.1,
@@ -11237,7 +11450,24 @@
         345.1,
         90,
         0.2616
+      ],
+      [
+        345.1,
+        90,
+        0.2616
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 5,
+        "tick": 7
+      }
+    ],
+    "stunHits": [
+      28,
+      28,
+      28
     ]
   },
   {
@@ -11301,7 +11531,7 @@
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": 10,
+        "delta": 15,
         "tick": 4
       }
     ],
@@ -11394,7 +11624,15 @@
         143,
         0.4167
       ]
-    ]
+    ],
+    "weaponResources": [
+      {
+        "track": "auxiliary",
+        "delta": 10,
+        "tick": 6
+      }
+    ],
+    "ashleyMode": "normal"
   },
   {
     "id": "1501_15013001_Ultimate",
@@ -11406,40 +11644,40 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 0,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
+      0.0793,
+      0.0856,
+      0.0925,
+      0.0999,
+      0.1079,
+      0.1165,
+      0.1258,
+      0.1359,
+      0.1468,
+      0.1585,
+      0.1712,
+      0.1849,
+      0.1997,
+      0.2156,
+      0.2329,
+      0.2515,
+      0.2716,
+      0.2934,
+      0.3169,
+      0.3422
     ],
     "durationTicks": 3,
-    "baseValidHitTimeSec": 0,
-    "hitstopSec": 0,
-    "durationSource": "measured",
+    "baseValidHitTimeSec": 0.0,
+    "hitstopSec": 0.0,
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
     "cooldownTicks": 150,
-    "reactorGain": 5,
-    "ultGain": 0,
-    "resonanceGain": 0,
+    "reactorGain": 5.455,
+    "ultGain": 0.0,
+    "resonanceGain": 28,
     "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
@@ -11447,7 +11685,9 @@
     "inputKey": "Q",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png",
-    "sourceIds": [],
+    "sourceIds": [
+      "1501300101"
+    ],
     "ashleyMode": "normal",
     "weaponResources": [
       {
@@ -11457,7 +11697,14 @@
       }
     ],
     "cinematicPauseSec": 3.0,
-    "timeStopMaskTicks": 30
+    "timeStopMaskTicks": 30.0,
+    "buildupHits": [
+      [
+        0.0,
+        28,
+        0.0793
+      ]
+    ]
   },
   {
     "id": "1501_15014001_SelfSkill",
@@ -11537,47 +11784,47 @@
     "id": "1501_15014002_SelfSkill",
     "skillId": "15014101",
     "characterId": "1501",
-    "name": "机枪扫射",
+    "name": "再熔炼 · 完整连射",
     "shortName": "扫射",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 34,
+    "hitCount": 21,
     "scalesLv1To20": [
-      3.4,
-      3.672,
-      3.9644,
-      4.284,
-      4.6274,
-      4.9946,
-      5.3958,
-      5.8276,
-      6.2934,
-      6.7966,
-      7.3406,
-      7.9288,
-      8.5612,
-      9.248,
-      9.9858,
-      10.7848,
-      11.6484,
-      12.58,
-      13.5864,
-      14.6744
+      2.2551,
+      2.4355,
+      2.6295,
+      2.8413,
+      3.069,
+      3.3128,
+      3.5788,
+      3.8652,
+      4.1741,
+      4.5079,
+      4.8687,
+      5.2588,
+      5.6784,
+      6.1337,
+      6.6232,
+      7.1532,
+      7.7259,
+      8.3438,
+      9.0113,
+      9.7329
     ],
     "durationTicks": 24,
-    "baseValidHitTimeSec": 3.4,
-    "hitstopSec": 0.68,
+    "baseValidHitTimeSec": 2.533,
+    "hitstopSec": 0.55,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 0.391,
-    "ultGain": 0.34,
-    "resonanceGain": 1190,
-    "stunGain": 408,
+    "reactorGain": 2.363,
+    "ultGain": 1.458,
+    "resonanceGain": 788,
+    "stunGain": 268,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -11605,303 +11852,214 @@
       "1501400101",
       "1501400101",
       "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101",
-      "1501400101"
+      "1501400201"
     ],
     "ashleyMode": "normal",
     "weaponResources": [
       {
         "track": "auxiliary",
-        "min": 72
+        "min": 80
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 0
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 0
       },
       {
         "track": "auxiliary",
-        "delta": -3,
-        "tick": 1
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 1
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 2
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 2
       },
       {
         "track": "auxiliary",
-        "delta": -3,
-        "tick": 3
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 3
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 4
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 4
       },
       {
         "track": "auxiliary",
-        "delta": -3,
-        "tick": 5
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 5
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 6
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 6
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 7
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 7
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 8
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 8
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 9
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 9
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
+        "tick": 9
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 9
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
         "tick": 10
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 10
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 11
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 11
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
+        "tick": 11
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 11
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
         "tick": 12
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 12
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 13
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 13
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
+        "tick": 13
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 13
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
         "tick": 14
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 14
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 15
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 15
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
+        "tick": 15
+      },
+      {
+        "track": "secondary",
+        "delta": 4.5,
+        "tick": 15
+      },
+      {
+        "track": "auxiliary",
+        "delta": -4,
         "tick": 16
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 16
       },
       {
         "track": "auxiliary",
-        "delta": -3,
+        "delta": -4,
         "tick": 17
       },
       {
         "track": "secondary",
-        "delta": 6.75,
+        "delta": 4.5,
         "tick": 17
       },
       {
         "track": "auxiliary",
-        "delta": -3,
-        "tick": 18
+        "delta": -4,
+        "tick": 17
       },
       {
         "track": "secondary",
-        "delta": 6.75,
-        "tick": 18
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
-        "tick": 19
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 19
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
-        "tick": 20
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 20
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
-        "tick": 21
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 21
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
-        "tick": 22
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 22
-      },
-      {
-        "track": "auxiliary",
-        "delta": -3,
-        "tick": 23
-      },
-      {
-        "track": "secondary",
-        "delta": 6.75,
-        "tick": 23
+        "delta": 4.5,
+        "tick": 17
       }
-    ],
-    "stunHits": [
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12,
-      12
     ],
     "buildupHits": [
       [
@@ -12005,75 +12163,33 @@
         0.1
       ],
       [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
-      ],
-      [
-        148.6,
-        35,
-        0.1
+        330.2,
+        88,
+        0.2551
       ]
+    ],
+    "stunHits": [
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      28
     ]
   },
   {
@@ -12227,41 +12343,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 1,
+    "hitCount": 4,
     "scalesLv1To20": [
-      0.2211,
-      0.2387,
-      0.2578,
-      0.2785,
-      0.3008,
-      0.3248,
-      0.3508,
-      0.3789,
-      0.4092,
-      0.4419,
-      0.4772,
-      0.5154,
-      0.5567,
-      0.6012,
-      0.6493,
-      0.7012,
-      0.7573,
-      0.8179,
-      0.8834,
-      0.954
+      0.8844,
+      0.9548,
+      1.0312,
+      1.114,
+      1.2032,
+      1.2992,
+      1.4032,
+      1.5156,
+      1.6368,
+      1.7676,
+      1.9088,
+      2.0616,
+      2.2268,
+      2.4048,
+      2.5972,
+      2.8048,
+      3.0292,
+      3.2716,
+      3.5336,
+      3.816
     ],
     "durationTicks": 8,
-    "baseValidHitTimeSec": 0.229,
-    "hitstopSec": 0.02,
+    "baseValidHitTimeSec": 0.917,
+    "hitstopSec": 0.08,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 60,
-    "reactorGain": 0.917,
+    "reactorGain": 3.667,
     "ultGain": 0.0,
-    "resonanceGain": 76.0,
-    "stunGain": 36,
+    "resonanceGain": 304,
+    "stunGain": 144,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12269,14 +12385,32 @@
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
+      "1501420101",
+      "1501420101",
+      "1501420101",
       "1501420101"
     ],
     "ashleyMode": "flare",
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": 20,
-        "tick": 8
+        "delta": 2.5,
+        "tick": 2
+      },
+      {
+        "track": "secondary",
+        "delta": 2.5,
+        "tick": 3
+      },
+      {
+        "track": "secondary",
+        "delta": 2.5,
+        "tick": 4
+      },
+      {
+        "track": "secondary",
+        "delta": 2.5,
+        "tick": 5
       }
     ],
     "buildupHits": [
@@ -12284,7 +12418,28 @@
         434.9,
         76,
         0.2211
+      ],
+      [
+        434.9,
+        76,
+        0.2211
+      ],
+      [
+        434.9,
+        76,
+        0.2211
+      ],
+      [
+        434.9,
+        76,
+        0.2211
       ]
+    ],
+    "stunHits": [
+      36,
+      36,
+      36,
+      36
     ]
   },
   {
@@ -12758,41 +12913,41 @@
     "pipeline": "normal_direct",
     "element": "凝结",
     "isAssistantAttack": false,
-    "hitCount": 4,
+    "hitCount": 3,
     "scalesLv1To20": [
-      0.3607,
-      0.3894,
-      0.4206,
-      0.4544,
-      0.4907,
-      0.5299,
-      0.5724,
-      0.6181,
-      0.6675,
-      0.721,
-      0.7785,
-      0.841,
-      0.9082,
-      0.9808,
-      1.0593,
-      1.1441,
-      1.2356,
-      1.3345,
-      1.4412,
-      1.5565
+      0.1739,
+      0.1876,
+      0.2026,
+      0.219,
+      0.2365,
+      0.2554,
+      0.2759,
+      0.2979,
+      0.3216,
+      0.3475,
+      0.3751,
+      0.4054,
+      0.4376,
+      0.4726,
+      0.5105,
+      0.5514,
+      0.5955,
+      0.6431,
+      0.6945,
+      0.7501
     ],
     "durationTicks": 8,
-    "baseValidHitTimeSec": 0.825,
+    "baseValidHitTimeSec": 0.5,
     "hitstopSec": 0.2,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 3.3,
-    "ultGain": 1.65,
-    "resonanceGain": 349.0,
-    "stunGain": 84,
+    "reactorGain": 2.0,
+    "ultGain": 1.0,
+    "resonanceGain": 169,
+    "stunGain": 50,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -12804,9 +12959,8 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
     "sourceIds": [
       "1502104101",
-      "1502104102",
-      "1502104103",
-      "1502104104"
+      "1502104101",
+      "1502104102"
     ],
     "weaponResources": [
       {
@@ -12825,13 +12979,12 @@
         "delta": 5
       }
     ],
-    "stunHits": [
-      10,
-      30,
-      8,
-      36
-    ],
     "buildupHits": [
+      [
+        125.0,
+        34,
+        0.0348
+      ],
       [
         125.0,
         34,
@@ -12841,17 +12994,12 @@
         375.0,
         101,
         0.1043
-      ],
-      [
-        93.75,
-        38,
-        0.0391
-      ],
-      [
-        437.5,
-        176,
-        0.1825
       ]
+    ],
+    "stunHits": [
+      10,
+      10,
+      30
     ]
   },
   {
@@ -13233,7 +13381,6 @@
     "weaponResources": [
       {
         "track": "primary",
-        "min": 100,
         "set": 0
       }
     ],
@@ -13420,10 +13567,10 @@
       2.5574,
       2.762
     ],
-    "durationTicks": 20,
+    "durationTicks": 0,
     "baseValidHitTimeSec": 0.409,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 100,
     "staminaCost": 0,
@@ -13457,7 +13604,9 @@
         39,
         0.04
       ]
-    ]
+    ],
+    "cinematicPauseSec": 3.5,
+    "timeStopMaskTicks": 35.0
   },
   {
     "id": "1502_15025001_Execution",
@@ -13781,6 +13930,13 @@
         124,
         0.3256
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 4
+      }
     ]
   },
   {
@@ -13853,6 +14009,13 @@
         56,
         0.1447
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 4,
+        "delta": 4
+      }
     ]
   },
   {
@@ -13934,6 +14097,13 @@
         89,
         0.2331
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 5,
+        "delta": 12
+      }
     ]
   },
   {
@@ -14043,6 +14213,13 @@
         47,
         0.1223
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 11,
+        "delta": 14
+      }
     ]
   },
   {
@@ -14138,6 +14315,13 @@
         51,
         0.1326
       ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "tick": 7,
+        "delta": 20
+      }
     ]
   },
   {
@@ -14221,7 +14405,8 @@
         83,
         0.2171
       ]
-    ]
+    ],
+    "combatUnavailableReason": "雷可司长棍状态的左键动作，双棍 E 使用独立指令"
   },
   {
     "id": "1503_15032002_SelfSkill",
@@ -14318,7 +14503,8 @@
         126,
         0.3292
       ]
-    ]
+    ],
+    "combatUnavailableReason": "雷可司长棍状态的左键蓄力派生，长棍 E 使用独立指令"
   },
   {
     "id": "1503_15032101_ChainSkill",
@@ -14533,7 +14719,7 @@
     "durationTicks": 20,
     "baseValidHitTimeSec": 0.0,
     "hitstopSec": 0.61,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 130,
     "staminaCost": 0,
@@ -14629,14 +14815,16 @@
         26,
         0.3289
       ]
-    ]
+    ],
+    "cinematicPauseSec": 3.7,
+    "timeStopMaskTicks": 37.0
   },
   {
     "id": "1503_15034011_SelfSkill",
     "skillId": "15034011",
     "characterId": "1503",
-    "name": "技能 E4",
-    "shortName": "E4",
+    "name": "多形态铁律 · 双棍",
+    "shortName": "双棍",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "电激",
@@ -14666,34 +14854,27 @@
     ],
     "durationTicks": 8,
     "baseValidHitTimeSec": 0.833,
-    "hitstopSec": 0.2,
+    "hitstopSec": 0,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "reactorGain": 3.334,
     "ultGain": 2.917,
-    "resonanceGain": 276.0,
+    "resonanceGain": 276,
     "stunGain": 112,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
     "inputKey": "E",
-    "comboSource": "heuristic",
-    "combatUnavailableReason": "雷可司的变身战斗指令需要变身状态",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
     "sourceIds": [
       "1503401101",
       "1503401102",
       "1503401103",
       "1503401104"
-    ],
-    "stunHits": [
-      28,
-      28,
-      28,
-      28
     ],
     "buildupHits": [
       [
@@ -14716,6 +14897,25 @@
         69,
         0.1809
       ]
+    ],
+    "enforceCombo": false,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 60,
+        "delta": -60
+      },
+      {
+        "track": "secondary",
+        "max": 59,
+        "delta": 20
+      }
+    ],
+    "stunHits": [
+      28,
+      28,
+      28,
+      28
     ]
   },
   {
@@ -15017,7 +15217,7 @@
     "durationTicks": 0,
     "baseValidHitTimeSec": 0.0,
     "hitstopSec": 0.1,
-    "durationSource": "measured",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 100,
     "staminaCost": 0,
@@ -15049,7 +15249,7 @@
         0.4783
       ]
     ],
-    "timeStopMaskTicks": 40
+    "timeStopMaskTicks": 40.0
   },
   {
     "id": "1504_15041011_BasicAttack",
@@ -15601,7 +15801,7 @@
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "长按 E",
+    "inputKey": "E",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
     "sourceIds": [
@@ -15751,41 +15951,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 2,
+    "hitCount": 7,
     "scalesLv1To20": [
-      0.1548,
-      0.1672,
-      0.1806,
-      0.195,
-      0.2106,
-      0.2274,
-      0.2456,
-      0.2652,
-      0.2864,
-      0.3094,
-      0.3342,
-      0.3608,
-      0.3898,
-      0.4208,
-      0.4546,
-      0.491,
-      0.5302,
-      0.5726,
-      0.6184,
-      0.668
+      0.5418,
+      0.5852,
+      0.6321,
+      0.6825,
+      0.7371,
+      0.7959,
+      0.8596,
+      0.9282,
+      1.0024,
+      1.0829,
+      1.1697,
+      1.2628,
+      1.3643,
+      1.4728,
+      1.5911,
+      1.7185,
+      1.8557,
+      2.0041,
+      2.1644,
+      2.338
     ],
     "durationTicks": 12,
-    "baseValidHitTimeSec": 0.619,
+    "baseValidHitTimeSec": 2.167,
     "hitstopSec": 0.04,
     "durationSource": "unpacked_estimate",
     "reactorCost": 66.67,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 2.476,
-    "ultGain": 1.238,
-    "resonanceGain": 90.0,
-    "stunGain": 208,
+    "reactorGain": 8.667,
+    "ultGain": 4.334,
+    "resonanceGain": 315,
+    "stunGain": 728,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15794,6 +15994,11 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Entry01.png",
     "sourceIds": [
       "1504210101",
+      "1504210101",
+      "1504210101",
+      "1504210101",
+      "1504210101",
+      "1504210101",
       "1504210102"
     ],
     "weaponResources": [
@@ -15801,10 +16006,6 @@
         "track": "primary",
         "set": 6
       }
-    ],
-    "stunHits": [
-      104,
-      104
     ],
     "buildupHits": [
       [
@@ -15816,7 +16017,41 @@
         1279.8,
         45,
         0.0774
+      ],
+      [
+        1279.8,
+        45,
+        0.0774
+      ],
+      [
+        1279.8,
+        45,
+        0.0774
+      ],
+      [
+        1279.8,
+        45,
+        0.0774
+      ],
+      [
+        1279.8,
+        45,
+        0.0774
+      ],
+      [
+        1279.8,
+        45,
+        0.0774
       ]
+    ],
+    "stunHits": [
+      104,
+      104,
+      104,
+      104,
+      104,
+      104,
+      104
     ]
   },
   {
@@ -15934,7 +16169,7 @@
     "resonanceGain": 330,
     "stunGain": 540,
     "requiresStunned": false,
-    "isComboStarter": false,
+    "isComboStarter": true,
     "requiredPrevSkillIds": [
       "15042002"
     ],
@@ -15958,7 +16193,7 @@
       {
         "track": "secondary",
         "set": 0,
-        "min": 1
+        "min": 0.001
       }
     ],
     "stunHits": [
@@ -16766,10 +17001,10 @@
       0.5698,
       0.6154
     ],
-    "durationTicks": 20,
+    "durationTicks": 1,
     "baseValidHitTimeSec": 0.0,
     "hitstopSec": 0.0,
-    "durationSource": "unpacked_estimate",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 100,
     "staminaCost": 0,
@@ -16803,7 +17038,9 @@
         67,
         0.0713
       ]
-    ]
+    ],
+    "cinematicPauseSec": 2.4666667,
+    "timeStopMaskTicks": 24.0
   },
   {
     "id": "1505_15053002_Ultimate",
@@ -16932,41 +17169,41 @@
     "pipeline": "normal_direct",
     "element": "纯化",
     "isAssistantAttack": false,
-    "hitCount": 4,
+    "hitCount": 2,
     "scalesLv1To20": [
-      0.3772,
-      0.4074,
-      0.44,
-      0.4754,
-      0.5134,
-      0.5546,
-      0.5988,
-      0.6466,
-      0.6984,
-      0.7544,
-      0.8146,
-      0.8798,
-      0.9502,
-      1.0262,
-      1.1084,
-      1.197,
-      1.2928,
-      1.3962,
-      1.5078,
-      1.6284
+      0.1526,
+      0.1648,
+      0.178,
+      0.1924,
+      0.2078,
+      0.2244,
+      0.2422,
+      0.2616,
+      0.2826,
+      0.3052,
+      0.3296,
+      0.356,
+      0.3844,
+      0.4152,
+      0.4484,
+      0.4842,
+      0.523,
+      0.5648,
+      0.61,
+      0.6588
     ],
     "durationTicks": 9,
-    "baseValidHitTimeSec": 0.905,
-    "hitstopSec": 0.0,
+    "baseValidHitTimeSec": 0.366,
+    "hitstopSec": 0,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
-    "reactorGain": 6.285,
-    "ultGain": 4.358,
-    "resonanceGain": 354.0,
-    "stunGain": 264,
+    "cooldownTicks": 0,
+    "reactorGain": 1.464,
+    "ultGain": 1.281,
+    "resonanceGain": 144,
+    "stunGain": 40,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16975,22 +17212,14 @@
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.png",
     "sourceIds": [
       "1505400102",
-      "1505400103",
-      "1505400104",
-      "1505400105"
+      "1505400103"
     ],
     "weaponResources": [
       {
         "track": "primary",
-        "min": 20,
-        "delta": -20
+        "delta": -20,
+        "min": 20
       }
-    ],
-    "stunHits": [
-      20,
-      20,
-      112,
-      112
     ],
     "buildupHits": [
       [
@@ -17002,17 +17231,12 @@
         228.75,
         72,
         0.0763
-      ],
-      [
-        1378.3334,
-        105,
-        0.1123
-      ],
-      [
-        1378.3334,
-        105,
-        0.1123
       ]
+    ],
+    "suppressRegenTrack": "primary",
+    "stunHits": [
+      20,
+      20
     ]
   },
   {
@@ -17275,7 +17499,7 @@
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": 12,
+        "delta": 15,
         "tick": 7
       }
     ],
@@ -17390,7 +17614,7 @@
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": 20,
+        "delta": 30,
         "tick": 10
       }
     ],
@@ -17496,7 +17720,7 @@
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": 44,
+        "delta": 60,
         "tick": 15
       }
     ],
@@ -17605,8 +17829,8 @@
     "weaponResources": [
       {
         "track": "secondary",
-        "delta": -60,
-        "min": 60
+        "set": 0,
+        "min": 120
       }
     ],
     "stunHits": [
@@ -17624,7 +17848,8 @@
         331,
         0.9671
       ]
-    ]
+    ],
+    "ashleyMode": null
   },
   {
     "id": "1004_10042001_full_ChargeAttack",
@@ -17696,16 +17921,6 @@
         "tick": 10
       }
     ],
-    "stunHits": [
-      100,
-      96,
-      106,
-      106,
-      106,
-      106,
-      106,
-      106
-    ],
     "buildupHits": [
       [
         1250.0,
@@ -17747,6 +17962,41 @@
         58,
         0.0576
       ]
+    ],
+    "ammoDamage": {
+      "bonusPerRound": 0.4,
+      "shotScalesLv1To20": [
+        0.3973,
+        0.429,
+        0.4635,
+        0.5007,
+        0.5407,
+        0.5841,
+        0.631,
+        0.6814,
+        0.7358,
+        0.7945,
+        0.858,
+        0.9269,
+        1.0007,
+        1.0813,
+        1.1676,
+        1.2607,
+        1.362,
+        1.471,
+        1.5883,
+        1.7152
+      ]
+    },
+    "stunHits": [
+      100,
+      96,
+      106,
+      106,
+      106,
+      106,
+      106,
+      106
     ]
   },
   {
@@ -18041,41 +18291,41 @@
     "pipeline": "normal_direct",
     "element": "燃烧",
     "isAssistantAttack": false,
-    "hitCount": 10,
+    "hitCount": 9,
     "scalesLv1To20": [
-      3.222,
-      3.48,
-      3.759,
-      4.059,
-      4.384,
-      4.735,
-      5.114,
-      5.523,
-      5.964,
-      6.442,
-      6.957,
-      7.513,
-      8.115,
-      8.764,
-      9.465,
-      10.222,
-      11.04,
-      11.923,
-      12.877,
-      13.907
+      2.8998,
+      3.132,
+      3.3831,
+      3.6531,
+      3.9456,
+      4.2615,
+      4.6026,
+      4.9707,
+      5.3676,
+      5.7978,
+      6.2613,
+      6.7617,
+      7.3035,
+      7.8876,
+      8.5185,
+      9.1998,
+      9.936,
+      10.7307,
+      11.5893,
+      12.5163
     ],
     "durationTicks": 24,
-    "baseValidHitTimeSec": 2.667,
+    "baseValidHitTimeSec": 2.4,
     "hitstopSec": 0.37,
-    "durationSource": "measured",
+    "durationSource": "unpacked_clock",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 0,
-    "reactorGain": 10.334,
+    "reactorGain": 9.801,
     "ultGain": 0.0,
-    "resonanceGain": 1110,
-    "stunGain": 1000,
+    "resonanceGain": 999,
+    "stunGain": 900,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -18091,7 +18341,6 @@
       "1501300103",
       "1501300103",
       "1501300103",
-      "1501300103",
       "1501300104"
     ],
     "ashleyMode": "flare",
@@ -18103,24 +18352,7 @@
       }
     ],
     "cinematicPauseSec": 3.6166667,
-    "stunHits": [
-      100,
-      100,
-      100,
-      100,
-      100,
-      100,
-      100,
-      100,
-      100,
-      100
-    ],
     "buildupHits": [
-      [
-        1248.8,
-        111,
-        0.3222
-      ],
       [
         1248.8,
         111,
@@ -18167,6 +18399,1457 @@
         0.3222
       ]
     ],
-    "timeStopMaskTicks": 36
+    "timeStopMaskTicks": 36.0,
+    "stunHits": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ]
+  },
+  {
+    "id": "1003_10031011_BasicAttack",
+    "skillId": "10031011",
+    "characterId": "1003",
+    "name": "普攻 A1",
+    "shortName": "A1",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.1877,
+      0.2027,
+      0.219,
+      0.2365,
+      0.2554,
+      0.2758,
+      0.2979,
+      0.3217,
+      0.3475,
+      0.3753,
+      0.4053,
+      0.4377,
+      0.4727,
+      0.5105,
+      0.5514,
+      0.5955,
+      0.6431,
+      0.6946,
+      0.7501,
+      0.8101
+    ],
+    "durationTicks": 5,
+    "baseValidHitTimeSec": 0.5,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.0,
+    "ultGain": 1.0,
+    "resonanceGain": 91,
+    "stunGain": 50,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
+    "sourceIds": [
+      "10031004"
+    ],
+    "buildupHits": [
+      [
+        625.0,
+        91,
+        0.1877
+      ]
+    ]
+  },
+  {
+    "id": "1003_10031021_BasicAttack",
+    "skillId": "10031021",
+    "characterId": "1003",
+    "name": "普攻 A2",
+    "shortName": "A2",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 2,
+    "scalesLv1To20": [
+      0.3003,
+      0.3244,
+      0.3503,
+      0.3783,
+      0.4087,
+      0.4413,
+      0.4767,
+      0.5147,
+      0.556,
+      0.6004,
+      0.6485,
+      0.7003,
+      0.7563,
+      0.8168,
+      0.8822,
+      0.9528,
+      1.029,
+      1.1113,
+      1.2002,
+      1.2962
+    ],
+    "durationTicks": 8,
+    "baseValidHitTimeSec": 0.8,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 3.2,
+    "ultGain": 1.6,
+    "resonanceGain": 145,
+    "stunGain": 84,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10031011"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
+    "sourceIds": [
+      "10031005",
+      "10031011"
+    ],
+    "buildupHits": [
+      [
+        400.0,
+        58,
+        0.1201
+      ],
+      [
+        600.0,
+        87,
+        0.1802
+      ]
+    ],
+    "stunHits": [
+      34,
+      50
+    ]
+  },
+  {
+    "id": "1003_10031031_BasicAttack",
+    "skillId": "10031031",
+    "characterId": "1003",
+    "name": "普攻 A3",
+    "shortName": "A3",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.1752,
+      0.1892,
+      0.2044,
+      0.2207,
+      0.2384,
+      0.2574,
+      0.278,
+      0.3003,
+      0.3243,
+      0.3502,
+      0.3783,
+      0.4085,
+      0.4412,
+      0.4765,
+      0.5146,
+      0.5558,
+      0.6002,
+      0.6483,
+      0.7001,
+      0.7561
+    ],
+    "durationTicks": 5,
+    "baseValidHitTimeSec": 0.467,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 1.867,
+    "ultGain": 0.933,
+    "resonanceGain": 85,
+    "stunGain": 48,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10031021"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
+    "sourceIds": [
+      "10031006"
+    ],
+    "buildupHits": [
+      [
+        583.3333,
+        85,
+        0.1752
+      ]
+    ]
+  },
+  {
+    "id": "1003_10031041_BasicAttack",
+    "skillId": "10031041",
+    "characterId": "1003",
+    "name": "普攻 A4",
+    "shortName": "A4",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 2,
+    "scalesLv1To20": [
+      0.6257,
+      0.6758,
+      0.7298,
+      0.7882,
+      0.8513,
+      0.9194,
+      0.993,
+      1.0724,
+      1.1582,
+      1.2508,
+      1.3509,
+      1.459,
+      1.5757,
+      1.7017,
+      1.8379,
+      1.985,
+      2.1437,
+      2.3152,
+      2.5005,
+      2.7005
+    ],
+    "durationTicks": 17,
+    "baseValidHitTimeSec": 1.667,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 6.667,
+    "ultGain": 3.333,
+    "resonanceGain": 302,
+    "stunGain": 168,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10031031"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
+    "sourceIds": [
+      "10031019",
+      "10031007"
+    ],
+    "buildupHits": [
+      [
+        1250.0,
+        181,
+        0.3754
+      ],
+      [
+        833.3333,
+        121,
+        0.2503
+      ]
+    ],
+    "stunHits": [
+      100,
+      68
+    ]
+  },
+  {
+    "id": "1003_10033001_Ultimate",
+    "skillId": "10033001",
+    "characterId": "1003",
+    "name": "绝技 Q",
+    "shortName": "Q",
+    "skillType": "Ultimate",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      1.696,
+      1.8317,
+      1.9782,
+      2.1365,
+      2.3074,
+      2.4919,
+      2.6914,
+      2.9066,
+      3.1391,
+      3.3903,
+      3.6615,
+      3.9544,
+      4.2709,
+      4.6124,
+      4.9815,
+      5.3801,
+      5.8103,
+      6.2752,
+      6.7772,
+      7.3194
+    ],
+    "durationTicks": 2,
+    "baseValidHitTimeSec": 0.217,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_clock",
+    "reactorCost": 0,
+    "ultCost": 100,
+    "staminaCost": 0,
+    "cooldownTicks": 150,
+    "reactorGain": 10.0,
+    "ultGain": 0.0,
+    "resonanceGain": 816,
+    "stunGain": 522,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "Q",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Ultimate01.png",
+    "sourceIds": [
+      "10031009"
+    ],
+    "buildupHits": [
+      [
+        6520.833,
+        816,
+        1.696
+      ]
+    ],
+    "cinematicPauseSec": 3.6333333,
+    "timeStopMaskTicks": 36.0
+  },
+  {
+    "id": "1003_10032010_SelfSkill",
+    "skillId": "10032010",
+    "characterId": "1003",
+    "name": "第二心脏 · 点按E",
+    "shortName": "点按E",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.1408,
+      0.1521,
+      0.1642,
+      0.1774,
+      0.1915,
+      0.2069,
+      0.2234,
+      0.2413,
+      0.2606,
+      0.2814,
+      0.304,
+      0.3283,
+      0.3545,
+      0.3829,
+      0.4135,
+      0.4466,
+      0.4823,
+      0.5209,
+      0.5626,
+      0.6076
+    ],
+    "durationTicks": 8,
+    "baseValidHitTimeSec": 0.75,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 18.0,
+    "ultGain": 2042.0,
+    "resonanceGain": 68,
+    "stunGain": 576,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
+    "sourceIds": [
+      "10031015"
+    ],
+    "buildupHits": [
+      [
+        7187.5,
+        68,
+        0.1408
+      ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": -5,
+        "min": 5
+      }
+    ]
+  },
+  {
+    "id": "1003_10032011_SelfSkill",
+    "skillId": "10032011",
+    "characterId": "1003",
+    "name": "第二心脏 · 蓄力E",
+    "shortName": "蓄力E",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.535,
+      0.5778,
+      0.624,
+      0.6739,
+      0.7279,
+      0.7861,
+      0.849,
+      0.9169,
+      0.9902,
+      1.0695,
+      1.155,
+      1.2474,
+      1.3472,
+      1.455,
+      1.5714,
+      1.6971,
+      1.8329,
+      1.9795,
+      2.1379,
+      2.3089
+    ],
+    "durationTicks": 21,
+    "baseValidHitTimeSec": 2.85,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 19.4,
+    "ultGain": 13.65,
+    "resonanceGain": 258,
+    "stunGain": 786,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
+    "sourceIds": [
+      "10031016"
+    ],
+    "buildupHits": [
+      [
+        9812.5,
+        258,
+        0.535
+      ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": -10,
+        "min": 10
+      }
+    ]
+  },
+  {
+    "id": "1005_10053002_SelfSkill",
+    "skillId": "10053002",
+    "characterId": "1005",
+    "name": "拍摄存证 · 点按",
+    "shortName": "点按E",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "电激",
+    "isAssistantAttack": false,
+    "hitCount": 1,
+    "scalesLv1To20": [
+      0.2755,
+      0.2976,
+      0.3214,
+      0.3471,
+      0.3749,
+      0.4049,
+      0.4373,
+      0.4722,
+      0.51,
+      0.5508,
+      0.5949,
+      0.6425,
+      0.6939,
+      0.7494,
+      0.8093,
+      0.8741,
+      0.944,
+      1.0195,
+      1.1011,
+      1.1892
+    ],
+    "durationTicks": 7,
+    "baseValidHitTimeSec": 0.7,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 2.8,
+    "ultGain": 1.4,
+    "resonanceGain": 172,
+    "stunGain": 70,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
+    "sourceIds": [
+      "1005400101"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": -15,
+        "min": 15
+      }
+    ],
+    "buildupHits": [
+      [
+        875.0,
+        172,
+        0.2755
+      ]
+    ]
+  },
+  {
+    "id": "1004_10042001_empty_ChargeAttack",
+    "skillId": "10042001",
+    "characterId": "1004",
+    "name": "蓄力重击 · 空仓头槌",
+    "shortName": "蓄力头槌",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 4,
+    "scalesLv1To20": [
+      0.69,
+      0.7452,
+      0.8047,
+      0.8693,
+      0.9389,
+      1.0138,
+      1.095,
+      1.1825,
+      1.2771,
+      1.3794,
+      1.4898,
+      1.6088,
+      1.7377,
+      1.8764,
+      2.0266,
+      2.1889,
+      2.364,
+      2.553,
+      2.7573,
+      2.9777
+    ],
+    "durationTicks": 21,
+    "baseValidHitTimeSec": 1.7,
+    "hitstopSec": 0.35,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 6.8,
+    "ultGain": 3.4,
+    "resonanceGain": 355,
+    "stunGain": 340,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
+    "sourceIds": [
+      "1004400401",
+      "1004103102",
+      "1004103102",
+      "1004103102"
+    ],
+    "foregroundReleaseTicks": 8,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "delta": 3,
+        "max": 0,
+        "tick": 10
+      }
+    ],
+    "buildupHits": [
+      [
+        1250.0,
+        154,
+        0.3
+      ],
+      [
+        1000.0,
+        67,
+        0.13
+      ],
+      [
+        1000.0,
+        67,
+        0.13
+      ],
+      [
+        1000.0,
+        67,
+        0.13
+      ]
+    ],
+    "stunHits": [
+      100,
+      80,
+      80,
+      80
+    ]
+  },
+  {
+    "id": "1501_15014202_BasicAttack",
+    "skillId": "15014202",
+    "characterId": "1501",
+    "name": "淬火战技派生追击",
+    "shortName": "淬火追击",
+    "skillType": "BasicAttack",
+    "pipeline": "normal_direct",
+    "element": "燃烧",
+    "isAssistantAttack": false,
+    "hitCount": 9,
+    "scalesLv1To20": [
+      0.8361,
+      0.9027,
+      0.9747,
+      1.053,
+      1.1376,
+      1.2285,
+      1.3266,
+      1.4328,
+      1.5471,
+      1.6713,
+      1.8045,
+      1.9494,
+      2.1051,
+      2.2734,
+      2.4552,
+      2.6523,
+      2.8638,
+      3.0933,
+      3.3408,
+      3.6081
+    ],
+    "durationTicks": 9,
+    "baseValidHitTimeSec": 0.867,
+    "hitstopSec": 0.25,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 3.467,
+    "ultGain": 0.0,
+    "resonanceGain": 288,
+    "stunGain": 144,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15014201"
+    ],
+    "inputKey": "LMB",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
+    "sourceIds": [
+      "1501420201",
+      "1501420202",
+      "1501420203",
+      "1501420204",
+      "1501420205",
+      "1501420206",
+      "1501420207",
+      "1501420208",
+      "1501420209"
+    ],
+    "ashleyMode": "flare",
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "delta": 1.25,
+        "tick": 2
+      },
+      {
+        "track": "secondary",
+        "delta": 10,
+        "tick": 6
+      },
+      {
+        "track": "secondary",
+        "delta": 10,
+        "tick": 6
+      }
+    ],
+    "buildupHits": [
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ],
+      [
+        182.7,
+        32,
+        0.0929
+      ]
+    ],
+    "enforceCombo": true,
+    "stunHits": [
+      16,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16
+    ]
+  },
+  {
+    "id": "1503_15034021_SelfSkill",
+    "skillId": "15034021",
+    "characterId": "1503",
+    "name": "多形态铁律 · 长棍",
+    "shortName": "长棍",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "电激",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      0.8622,
+      0.9312,
+      1.0056,
+      1.086,
+      1.173,
+      1.2669,
+      1.3683,
+      1.4775,
+      1.5957,
+      1.7235,
+      1.8612,
+      2.0103,
+      2.1711,
+      2.3448,
+      2.5323,
+      2.7351,
+      2.9538,
+      3.1899,
+      3.4452,
+      3.7209
+    ],
+    "durationTicks": 12,
+    "baseValidHitTimeSec": 0.917,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 3.667,
+    "ultGain": 5.209,
+    "resonanceGain": 330,
+    "stunGain": 120,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "15034011",
+      "15034012",
+      "15034013"
+    ],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
+    "sourceIds": [
+      "1503402101",
+      "1503402102",
+      "1503402103"
+    ],
+    "buildupHits": [
+      [
+        475.69446,
+        110,
+        0.2874
+      ],
+      [
+        475.69446,
+        110,
+        0.2874
+      ],
+      [
+        475.69446,
+        110,
+        0.2874
+      ]
+    ],
+    "enforceCombo": true,
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 60,
+        "delta": -60
+      },
+      {
+        "track": "secondary",
+        "max": 59,
+        "delta": 20
+      }
+    ],
+    "stunHits": [
+      40,
+      40,
+      40
+    ]
+  },
+  {
+    "id": "1503_15034031_SelfSkill",
+    "skillId": "15034031",
+    "characterId": "1503",
+    "name": "多形态铁律 · 双截棍",
+    "shortName": "双截棍",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "电激",
+    "isAssistantAttack": false,
+    "hitCount": 6,
+    "scalesLv1To20": [
+      1.6932,
+      1.8288,
+      1.9752,
+      2.133,
+      2.304,
+      2.4882,
+      2.6874,
+      2.9022,
+      3.1344,
+      3.3852,
+      3.6558,
+      3.948,
+      4.2642,
+      4.605,
+      4.9734,
+      5.3718,
+      5.8014,
+      6.2652,
+      6.7668,
+      7.308
+    ],
+    "durationTicks": 20,
+    "baseValidHitTimeSec": 1.801,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 7.202,
+    "ultGain": 10.303,
+    "resonanceGain": 648,
+    "stunGain": 180,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "E",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
+    "sourceIds": [
+      "1503403101",
+      "1503403102",
+      "1503403103",
+      "1503403104",
+      "1503403105",
+      "1503403106"
+    ],
+    "buildupHits": [
+      [
+        366.74002,
+        108,
+        0.2822
+      ],
+      [
+        366.74002,
+        108,
+        0.2822
+      ],
+      [
+        366.74002,
+        108,
+        0.2822
+      ],
+      [
+        366.74002,
+        108,
+        0.2822
+      ],
+      [
+        366.74002,
+        108,
+        0.2822
+      ],
+      [
+        366.74002,
+        108,
+        0.2822
+      ]
+    ],
+    "enforceCombo": false,
+    "weaponResources": [
+      {
+        "track": "secondary",
+        "min": 60,
+        "set": 0
+      }
+    ],
+    "stunHits": [
+      30,
+      30,
+      30,
+      30,
+      30,
+      30
+    ]
+  },
+  {
+    "id": "1505_15054001_full_SelfSkill",
+    "skillId": "15054001",
+    "characterId": "1505",
+    "name": "蓄力技能 · 二级",
+    "shortName": "蓄力E2",
+    "skillType": "SelfSkill",
+    "pipeline": "normal_direct",
+    "element": "纯化",
+    "isAssistantAttack": false,
+    "hitCount": 6,
+    "scalesLv1To20": [
+      0.6738,
+      0.7278,
+      0.786,
+      0.849,
+      0.9168,
+      0.9906,
+      1.0698,
+      1.155,
+      1.2474,
+      1.3476,
+      1.455,
+      1.5714,
+      1.6974,
+      1.833,
+      1.98,
+      2.1384,
+      2.3094,
+      2.4942,
+      2.6934,
+      2.9088
+    ],
+    "durationTicks": 25,
+    "baseValidHitTimeSec": 1.616,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 14.464,
+    "ultGain": 9.232,
+    "resonanceGain": 630,
+    "stunGain": 672,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 E（蓄满）",
+    "comboSource": "heuristic",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.png",
+    "sourceIds": [
+      "1505400104",
+      "1505400105",
+      "1505400104",
+      "1505400105",
+      "1505400104",
+      "1505400105"
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "set": 0,
+        "min": 100
+      }
+    ],
+    "buildupHits": [
+      [
+        1378.3334,
+        105,
+        0.1123
+      ],
+      [
+        1378.3334,
+        105,
+        0.1123
+      ],
+      [
+        1378.3334,
+        105,
+        0.1123
+      ],
+      [
+        1378.3334,
+        105,
+        0.1123
+      ],
+      [
+        1378.3334,
+        105,
+        0.1123
+      ],
+      [
+        1378.3334,
+        105,
+        0.1123
+      ]
+    ],
+    "suppressRegenTrack": "primary",
+    "stunHits": [
+      112,
+      112,
+      112,
+      112,
+      112,
+      112
+    ]
+  },
+  {
+    "id": "1009_10092002_level1_ChargeAttack",
+    "skillId": "10092002",
+    "characterId": "1009",
+    "name": "蓄力攻击 · 强化1级",
+    "shortName": "蓄力1级",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 3,
+    "scalesLv1To20": [
+      1.2586,
+      1.3593,
+      1.468,
+      1.5853,
+      1.7124,
+      1.8492,
+      1.9972,
+      2.157,
+      2.3295,
+      2.5159,
+      2.717,
+      2.9344,
+      3.1693,
+      3.4227,
+      3.6967,
+      3.9923,
+      4.3116,
+      4.6567,
+      5.0291,
+      5.4315
+    ],
+    "durationTicks": 20,
+    "baseValidHitTimeSec": 1.983,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 7.933,
+    "ultGain": 6.942,
+    "resonanceGain": 538,
+    "stunGain": 682,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB（1级）",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
+    "sourceIds": [
+      "1009200105",
+      "1009200105",
+      "1009200102"
+    ],
+    "buildupHits": [
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        4214.3,
+        248,
+        0.5798
+      ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 30,
+        "delta": -30
+      }
+    ],
+    "foregroundReleaseTicks": 12,
+    "stunHits": [
+      172,
+      172,
+      338
+    ]
+  },
+  {
+    "id": "1009_10092002_level2_ChargeAttack",
+    "skillId": "10092002",
+    "characterId": "1009",
+    "name": "蓄力攻击 · 强化2级",
+    "shortName": "蓄力2级",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 6,
+    "scalesLv1To20": [
+      2.736,
+      2.9551,
+      3.1914,
+      3.4463,
+      3.7225,
+      4.0201,
+      4.3418,
+      4.6891,
+      5.0641,
+      5.4694,
+      5.9066,
+      6.379,
+      6.8899,
+      7.4406,
+      8.0362,
+      8.6789,
+      9.373,
+      10.1232,
+      10.9328,
+      11.8074
+    ],
+    "durationTicks": 42,
+    "baseValidHitTimeSec": 4.167,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 16.667,
+    "ultGain": 14.583,
+    "resonanceGain": 1169,
+    "stunGain": 1432,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB（2级）",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
+    "sourceIds": [
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200103"
+    ],
+    "buildupHits": [
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        7142.9,
+        444,
+        1.039
+      ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 60,
+        "delta": -30
+      },
+      {
+        "track": "primary",
+        "delta": -30,
+        "tick": 11
+      }
+    ],
+    "foregroundReleaseTicks": 28,
+    "stunHits": [
+      172,
+      172,
+      172,
+      172,
+      172,
+      572
+    ]
+  },
+  {
+    "id": "1009_10092002_level3_ChargeAttack",
+    "skillId": "10092002",
+    "characterId": "1009",
+    "name": "蓄力攻击 · 强化3级",
+    "shortName": "蓄力3级",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 10,
+    "scalesLv1To20": [
+      4.4122,
+      4.7656,
+      5.1466,
+      5.5577,
+      6.0032,
+      6.483,
+      7.0018,
+      7.5619,
+      8.1666,
+      8.8203,
+      9.5252,
+      10.2871,
+      11.111,
+      11.9991,
+      12.9596,
+      13.996,
+      15.1153,
+      16.3253,
+      17.6308,
+      19.0413
+    ],
+    "durationTicks": 71,
+    "baseValidHitTimeSec": 6.5,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 26.0,
+    "ultGain": 22.75,
+    "resonanceGain": 1885,
+    "stunGain": 2234,
+    "requiresStunned": false,
+    "isComboStarter": true,
+    "requiredPrevSkillIds": [],
+    "inputKey": "长按 LMB（3级）",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
+    "sourceIds": [
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200104"
+    ],
+    "buildupHits": [
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        8571.4,
+        580,
+        1.3576
+      ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 90,
+        "delta": -30
+      },
+      {
+        "track": "primary",
+        "delta": -30,
+        "tick": 11
+      },
+      {
+        "track": "primary",
+        "delta": -30,
+        "tick": 27
+      }
+    ],
+    "foregroundReleaseTicks": 36,
+    "stunHits": [
+      172,
+      172,
+      172,
+      172,
+      172,
+      172,
+      172,
+      172,
+      172,
+      686
+    ]
   }
 ]

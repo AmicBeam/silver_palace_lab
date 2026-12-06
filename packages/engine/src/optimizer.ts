@@ -1,4 +1,6 @@
 import {
+  CATALYSTS,
+  CATALYST_MAP,
   CHARACTERS,
   CHARACTER_MAP,
   ENEMY_MAP,
@@ -16,6 +18,7 @@ import { visualEndTickForBattleDuration } from './timelineTiming'
 import { getFirstStunRecoveryEndTick } from './stun'
 import { simulateTimeline } from './timeline'
 import { equipGear, getStandardSuitGear, resolveOwnedGear } from './gear'
+import { optimizeTeamCatalysts } from './catalystOptimizer'
 import type {
   EnemyDef,
   FormulaConfig,
@@ -69,12 +72,17 @@ export function createStarterPlayerBox(): PlayerBoxSnapshot {
       studyLevels: [3, 3, 3] as [number, number, number],
     })),
     availableSuitIds: SUITS.map((s) => s.id),
+    availableCatalystIds: CATALYSTS.map(({ id }) => id),
     exactGears: [],
   }
 }
 
 /** Upgrade older v1 cached boxes so all 3-star motives, all revelations, and all suits are owned by default. */
 export function ensureDefaultBoxOwnership(box: PlayerBoxSnapshot): PlayerBoxSnapshot {
+  const catalystIds = Array.isArray(box.availableCatalystIds)
+    ? [...new Set(box.availableCatalystIds.filter((id) => CATALYST_MAP.has(id)))]
+    : CATALYSTS.map(({ id }) => id)
+  box = { ...box, availableCatalystIds: catalystIds }
   if ((box.schemaVersion ?? 1) >= 2) {
     if (box.quickGearRarity != null && box.quickGearLevel != null) return box
     return { ...box, quickGearRarity: box.quickGearRarity ?? 5, quickGearLevel: box.quickGearLevel ?? 80 }
@@ -476,24 +484,42 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   }
 
   const topK = Math.max(1, Math.min(12, req.topK || 6))
+  const availableCatalystIds = req.box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
   shortlisted.sort((a, b) => compareRotationResults(a.sim, b.sim))
   const rankedCandidates: Array<{ team: TeamMemberBuild[]; sim: StrategySimulationResult }> = []
   for (const { equipped } of shortlisted.slice(0, topK + 2)) {
-    const team = equipped.map((entry) => entry.build)
+    let team = equipped.map((entry) => entry.build)
     const [initial] = searchTeamRotations(team, enemy, req.formulaConfig, duration, true)
     if (!initial) continue
     evaluatedStrategies++
     const recommended = improveGearFromBox(equipped, initial, enemy, req)
-    const recommendedTeam = recommended.map((entry) => entry.build)
-    if (recommended.every((entry, index) => entry === equipped[index])) {
-      rankedCandidates.push({ team, sim: initial })
-      continue
+    let sim = initial
+    if (recommended.some((entry, index) => entry !== equipped[index])) {
+      team = recommended.map((entry) => entry.build)
+      const [replanned] = searchTeamRotations(team, enemy, req.formulaConfig, duration, true)
+      if (replanned) evaluatedStrategies++
+      const replay = replayWithLoadout(team, initial, enemy, req.formulaConfig)
+      sim = replanned && compareRotationResults(replanned, replay) < 0 ? replanned : replay
     }
-    const [replanned] = searchTeamRotations(recommendedTeam, enemy, req.formulaConfig, duration, true)
-    if (replanned) evaluatedStrategies++
-    const replay = replayWithLoadout(recommendedTeam, initial, enemy, req.formulaConfig)
-    const best = replanned && compareRotationResults(replanned, replay) < 0 ? replanned : replay
-    rankedCandidates.push({ team: recommendedTeam, sim: best })
+    if (availableCatalystIds.length) {
+      const { idsByMember } = optimizeTeamCatalysts({
+        team, steps: sim.steps, enemy, formulaConfig: req.formulaConfig, availableCatalystIds,
+        endTick: visualEndTickForBattleDuration(sim.steps, req.formulaConfig, sim.timeline.totalTicks),
+      })
+      if (idsByMember.some((ids) => ids.length)) {
+        const tuned = team.map((member, i) => ({ ...member, catalystIds: idsByMember[i] }))
+        const replay = replayWithLoadout(tuned, sim, enemy, req.formulaConfig)
+        const [replanned] = searchTeamRotations(tuned, enemy, req.formulaConfig, duration, true)
+        if (replanned) evaluatedStrategies++
+        const best = [replay, ...(replanned ? [replanned] : [])]
+          .filter((candidate) => !candidate.timeline.warnings.length).sort(compareRotationResults)[0]
+        if (best && compareRotationResults(best, sim) < 0) {
+          team = tuned
+          sim = best
+        }
+      }
+    }
+    rankedCandidates.push({ team, sim })
   }
   rankedCandidates.sort((a, b) => compareRotationResults(a.sim, b.sim))
   const candidates: OptimizerCandidate[] = rankedCandidates.slice(0, topK).map((entry, idx) => ({
