@@ -57,7 +57,7 @@ db.exec(`
 `)
 
 const rotationColumns = new Set(db.prepare('PRAGMA table_info(plaza_rotations)').all().map((column) => column.name))
-for (const column of ['owner_hash', 'source_plan_id']) {
+for (const column of ['owner_hash', 'source_plan_id', 'rotation_settings_json']) {
   if (!rotationColumns.has(column)) db.exec(`ALTER TABLE plaza_rotations ADD COLUMN ${column} TEXT`)
 }
 db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_plaza_owner_plan ON plaza_rotations(owner_hash, source_plan_id)
@@ -69,6 +69,21 @@ function requestOwnerHash(req) {
 }
 
 function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHash = null, sourcePlanId = null) {
+  const mode = body.rotationSettings?.mode
+  const resources = body.rotationSettings?.startResources
+  const rotationSettings = mode === 'repeatable' || mode === 'cycle' ? {
+    mode,
+    ...(mode === 'cycle' && resources && { startResources: Object.fromEntries(
+      [...new Set(body.team.map(({ characterId }) => characterId).filter((id) => typeof id === 'string'))].sort()
+        .flatMap((id) => {
+          const values = ['ultimate', 'primary', 'secondary', 'auxiliary'].flatMap((resource) => {
+            const value = resources[id]?.[resource]
+            return Number.isFinite(value) && value >= 0 ? [[resource, value]] : []
+          })
+          return values.length ? [[id, Object.fromEntries(values)]] : []
+        }),
+    ) }),
+  } : null
   const dedupeSource = JSON.stringify({
     enemyId: body.enemyId,
     team: body.team.map((m) => ({
@@ -84,13 +99,14 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
     })),
     steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null,
       ...(s.timeBasis === 'visual' || s.timeBasis === 'display' ? [s.timeBasis] : [])]),
+    ...(rotationSettings && { rotationSettings, totalSeconds: Number(body.totalSeconds || 0) }),
   })
   const dedupeHash = crypto.createHash('sha256').update(dedupeSource).digest('hex')
   const columns = [
     'title', 'description', 'author_name', 'tags_json', 'enemy_id', 'enemy_name', 'team_json', 'steps_json',
     'char_ids_json', 'elements_json', 'phase_transition', 'gold_cost', 'max_constellation',
     'dps', 'total_damage', 'direct_damage', 'resonance_damage', 'stun_window_damage',
-    'total_seconds', 'stun_count', 'resonance_count', 'slot_share_json', 'published_at', 'dedupe_hash',
+    'total_seconds', 'stun_count', 'resonance_count', 'slot_share_json', 'published_at', 'rotation_settings_json', 'dedupe_hash',
   ]
   if (!ownerHash) columns.pop()
   if (ownerHash && db.prepare('SELECT id FROM plaza_rotations WHERE dedupe_hash = ? AND id <> ?').get(dedupeHash, id)) {
@@ -102,8 +118,8 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
       team_json, steps_json, char_ids_json, elements_json, phase_transition,
       gold_cost, max_constellation, dps, total_damage, direct_damage,
       resonance_damage, stun_window_damage, total_seconds, stun_count,
-      resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at, owner_hash, source_plan_id
-    ) VALUES (${Array(24).fill('?').join(', ')}, 0, 0, ?, ?, ?)
+      resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at, owner_hash, source_plan_id, rotation_settings_json
+    ) VALUES (${Array(24).fill('?').join(', ')}, 0, 0, ?, ?, ?, ?)
     ${refreshSeed || ownerHash ? `ON CONFLICT(id) DO UPDATE SET
       ${columns.map((column) => `${column} = excluded.${column}`).join(', ')}`
       : 'ON CONFLICT DO NOTHING'}
@@ -136,6 +152,7 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
     publishedAt,
     ownerHash,
     sourcePlanId,
+    rotationSettings && JSON.stringify(rotationSettings),
   )
   return changes > 0
 }
@@ -160,6 +177,7 @@ function rowToDto(row, ownerHash = null) {
     enemyName: row.enemy_name,
     team: JSON.parse(row.team_json),
     steps: JSON.parse(row.steps_json),
+    ...(row.rotation_settings_json && { rotationSettings: JSON.parse(row.rotation_settings_json) }),
     charIds: JSON.parse(row.char_ids_json),
     elements: JSON.parse(row.elements_json),
     phaseTransition: Boolean(row.phase_transition),

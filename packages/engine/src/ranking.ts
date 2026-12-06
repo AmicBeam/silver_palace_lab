@@ -7,11 +7,12 @@ import {
 } from './catalog'
 import { equipGear, getEquippedGear, getSuitGearMatchingLoadout } from './gear'
 import { computeTeamStats, getMotiveRefinement } from './stats'
-import { simulateTimeline } from './timeline'
+import { replayRotation } from './rotationModes'
 import type {
   EnemyDef,
   FormulaConfig,
   RotationStep,
+  RotationSettings,
   TeamMemberBuild,
 } from './types'
 
@@ -94,15 +95,16 @@ export function rankLoadoutForSlot(params: {
   enemy: EnemyDef
   formulaConfig: FormulaConfig
   endTick?: number
+  rotationSettings?: RotationSettings
 }): CharacterLoadoutRankingResult | null {
-  const { team, slot, steps, enemy, formulaConfig, endTick } = params
+  const { team, slot, steps, enemy, formulaConfig, endTick, rotationSettings } = params
   const member = team.find((m) => m.slot === slot)
   if (!member?.characterId) return null
   const ch = CHARACTER_MAP.get(member.characterId)
   if (!ch) return null
 
   const equipped = getEquippedGear(member)
-  const replay = (builds: TeamMemberBuild[]) => simulateTimeline(builds, steps, enemy, formulaConfig, endTick)
+  const replay = (builds: TeamMemberBuild[]) => replayRotation(builds, steps, enemy, formulaConfig, endTick, rotationSettings)
   const baselineSim = replay(team)
   const baselineDps = Math.max(1, baselineSim.dps)
 

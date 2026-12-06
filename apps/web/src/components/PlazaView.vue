@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, SUIT_MAP,
-  computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, simulateTimeline, visualEndTickForBattleDuration,
+  computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationPresentation from './RotationPresentation.vue'
@@ -69,11 +69,11 @@ function toCard(item: PlazaRotationItem, source: Source, plan?: SavedRotationPla
 
 const localPlans = computed(() => store.savedPlans.value.map((plan) => {
   const enemy = ENEMY_MAP.get(plan.enemyId) ?? getDefaultEnemy()
-  const sim = simulateTimeline(plan.team, plan.steps, enemy, store.formulaConfig.value, plan.endTick)
+  const sim = replayRotation(plan.team, plan.steps, enemy, store.formulaConfig.value, plan.endTick, plan.rotationSettings)
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(plan.team)
   return toCard({
     id: plan.id, title: plan.title, description: plan.note, authorName: '我的排轴', tags: [],
-    enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps: plan.steps,
+    enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps: plan.steps, rotationSettings: plan.rotationSettings,
     charIds: plan.team.flatMap((member) => member.characterId ? [member.characterId] : []),
     elements: sim.distinctElements, phaseTransition: sim.phaseTransitionActive, goldCost, maxConstellation,
     dps: sim.dps, totalDamage: sim.totalDamage, directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage,
@@ -114,7 +114,7 @@ const detailPresentation = computed(() => {
   const enemy = ENEMY_MAP.get(item.enemyId) ?? getDefaultEnemy()
   const config = store.formulaConfig.value
   const endTick = visualEndTickForBattleDuration(item.steps, config, Math.round(item.totalSeconds * 10))
-  const sim = simulateTimeline(item.team, item.steps, enemy, config, endTick)
+  const sim = replayRotation(item.team, item.steps, enemy, config, endTick, item.rotationSettings)
   const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
   const firstStun = sim.snapshots.find((state) => state.enemyStunStartTick >= 0)
   const firstReactorPip = sim.snapshots.find((state) => state.reactorPips >= 1)

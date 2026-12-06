@@ -11,6 +11,7 @@ import type {
   FormulaConfig,
   OptimizerRequest,
   RotationSearchDuration,
+  RotationSettings,
   RotationStep,
   TeamMemberBuild,
 } from '@sp-lab/engine'
@@ -44,6 +45,7 @@ export type WorkerRequest =
         slot: number
         steps: RotationStep[]
         endTick: number
+        rotationSettings?: RotationSettings
         enemyId: string
         formulaConfig: FormulaConfig
       }
@@ -79,6 +81,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         slot: req.payload.slot,
         steps: req.payload.steps,
         endTick: req.payload.endTick,
+        rotationSettings: req.payload.rotationSettings,
         enemy,
         formulaConfig: req.payload.formulaConfig,
       })

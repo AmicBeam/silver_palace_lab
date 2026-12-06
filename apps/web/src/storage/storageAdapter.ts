@@ -1,4 +1,4 @@
-import type { FormulaConfig, PlayerBoxSnapshot, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
+import type { FormulaConfig, PlayerBoxSnapshot, RotationSettings, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
 
 export interface SavedRotationPlan {
   id: string
@@ -8,6 +8,7 @@ export interface SavedRotationPlan {
   team: TeamMemberBuild[]
   steps: RotationStep[]
   endTick?: number
+  rotationSettings?: RotationSettings
   dps: number
   totalDamage: number
   updatedAt: string

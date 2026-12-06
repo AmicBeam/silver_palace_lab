@@ -10,6 +10,7 @@ export {
   visualEndTickForBattleDuration, visualTickFromCalculation,
 } from './timelineTiming'
 export * from './rotationStatistics'
+export * from './rotationModes'
 export * from './strategy'
 export * from './characterCombos'
 export * from './rotationSearch'

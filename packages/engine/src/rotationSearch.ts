@@ -84,7 +84,9 @@ export function compareRotationResults(a: StrategySimulationResult, b: StrategyS
 export function searchTeamRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
   duration: RotationSearchDuration, compact = false, preferredPolicy?: RotationSearchPolicy,
+  warehouse?: { extraChainSlot?: number; conserveUltimate?: boolean },
 ): StrategySimulationResult[] {
+  const extraChainSlot = warehouse?.extraChainSlot
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
   if (!members.length) return []
 
@@ -167,7 +169,7 @@ export function searchTeamRotations(
     policy: typeof ROTATION_SEARCH_POLICIES[number],
     initial: SearchBranch,
     plan: SearchPlan = 'immediate',
-    visit?: (branch: SearchBranch, options: MoveOption[], horizon: number) => void,
+    visit?: (branch: SearchBranch, options: MoveOption[], horizon: number) => void | false,
   ): StrategySimulationResult | undefined {
     const steps = [...initial.steps]
     let timeline = initial.timeline
@@ -208,6 +210,7 @@ export function searchTeamRotations(
           for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
             const action = item.action
             if (!item.allowed || !canSchedule(action) || start + item.durationTicks > horizon) continue
+            if (warehouse?.conserveUltimate && action.ultCost > 0) continue
             if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
             if (finishAt !== undefined) {
               const isFinisher = action.id === ASHLEY_FINISHER_ID
@@ -244,7 +247,7 @@ export function searchTeamRotations(
         }
       }
 
-      visit?.({ steps, timeline }, options, horizon)
+      if (visit?.({ steps, timeline }, options, horizon) === false) break
       // Estimate whether ordinary attacks can reach the next window before the search horizon.
       // This gate only builds alternative rotations. Completed, replayed rotations still compete on actual damage.
       const canSave = plan !== 'immediate' && options.some((option) => {
@@ -373,6 +376,19 @@ export function searchTeamRotations(
     const branches = new Map<string, SetupBranch>()
     const overlaps = new Map<string, SetupBranch>()
     const openingBranch = { steps: [], timeline: opening }
+    if (extraChainSlot !== undefined) {
+      let chainPrefix: SearchBranch | undefined
+      simulatePolicy(policy, openingBranch, 'immediate', (prefix, options) => {
+        if (chainPrefix) return
+        const chain = options.filter((option) => option.slot === extraChainSlot && option.action.skillType === 'ChainSkill')
+          .sort((a, b) => b.score - a.score)[0]
+        if (chain) chainPrefix = extend(prefix, makeStep(prefix.steps.length, chain.slot, chain.action.id, chain.start))
+        if (chainPrefix) return false
+      })
+      const alternative = chainPrefix && simulatePolicy(policy, chainPrefix)
+      if (alternative) results.push(projectResult(alternative))
+      continue
+    }
     const base = simulatePolicy(policy, openingBranch, 'immediate', (prefix, options, horizon) =>
       collectSetups(prefix, options, horizon, branches, overlaps))
     const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage)

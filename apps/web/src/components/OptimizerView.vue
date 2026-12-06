@@ -9,6 +9,7 @@ import {
   GEAR_PIECES,
   GEAR_RARITIES,
   ROTATION_SEARCH_POLICIES,
+  ROTATION_MODES,
   computeTeamCatalystPower,
   ensureDefaultBoxOwnership,
   getBoxCharacterLevelLimit,
@@ -22,6 +23,7 @@ import {
 import { useLabStore } from '../composables/useLabStore'
 import AssetPicker from './AssetPicker.vue'
 import RotationLoadButtons from './RotationLoadButtons.vue'
+import RotationStartResources from './RotationStartResources.vue'
 
 const store = useLabStore()
 const expandedCandidateKey = ref<string | null>('1:0')
@@ -547,24 +549,22 @@ async function importBoxJson() {
           </select>
         </label>
         <label>
-          <span class="muted">模拟时长</span>
-          <select v-model="store.optimizerOptions.durationMode" class="field-select" :disabled="store.optimizerRunning.value">
-            <option value="stun_cycle">整套眩晕循环</option>
-            <option value="fixed">固定秒数</option>
+          <span class="muted">排轴模式</span>
+          <select v-model="store.optimizerOptions.rotationSettings.mode" class="field-select" :disabled="store.optimizerRunning.value">
+            <option v-for="mode in ROTATION_MODES" :key="mode.id" :value="mode.id">{{ mode.label }}</option>
           </select>
         </label>
-        <label v-if="store.optimizerOptions.durationMode === 'fixed'">
-          <span class="muted">固定秒数</span>
-          <input
-            v-model.number="store.optimizerOptions.targetDurationSec"
-            type="number"
-            min="20"
-            max="120"
-            class="field-input"
-            style="width: 80px"
-            :disabled="store.optimizerRunning.value"
-          />
-        </label>
+        <template v-if="store.optimizerOptions.rotationSettings.mode !== 'repeatable'">
+          <label>
+            <span class="muted">模拟时长（0 为一轮眩晕）</span>
+            <input v-model.number="store.optimizerOptions.cycleSeconds" type="number" min="0" max="180"
+              class="field-input" style="width: 80px" :disabled="store.optimizerRunning.value" />
+          </label>
+          <RotationStartResources v-if="store.optimizerOptions.rotationSettings.mode === 'cycle'"
+            v-model="store.optimizerOptions.rotationSettings.startResources"
+            :character-ids="store.activeBox.value.characters.map(({ characterId }) => characterId)"
+            :full-ultimate="store.enemy.value.initialFullUlt" :disabled="store.optimizerRunning.value" />
+        </template>
         <label>
           <span class="muted">榜单数量</span>
           <input
@@ -637,6 +637,9 @@ async function importBoxJson() {
                     <strong>{{ cand.gearAssignments.map((g) => g.characterName).join(' / ') }}</strong>
                     <span v-if="cand.phaseTransitionActive" class="pill pill-gold">三色相变</span>
                     <span class="pill">{{ cand.strategy.name }}</span>
+                    <span v-if="cand.timeline.rotationBalance" class="pill">
+                      {{ cand.timeline.rotationBalance.sustainable ? '资源闭合' : '资源未闭合' }}
+                    </span>
                   </div>
                   <div class="muted">
                     时长 {{ cand.timeline.totalSeconds }}s · 总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振

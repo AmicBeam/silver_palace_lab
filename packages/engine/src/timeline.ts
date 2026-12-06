@@ -84,6 +84,18 @@ export interface RuntimeBuff {
   summary: string
 }
 
+export interface TimelineCarryover {
+  buffs: RuntimeBuff[]
+  cooldowns: NonNullable<TimelineResult['initialCooldowns']>
+  quenchEnds: Array<number | undefined>
+}
+
+interface TimelineReplayOptions {
+  cyclic?: boolean
+  carryover?: TimelineCarryover
+  captureCarryover?: (state: TimelineCarryover) => void
+}
+
 export const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
 export const ASHLEY_QUENCH_ACTION_ID = '1501_15013001_Ultimate'
 export const ASHLEY_FINISHER_ID = '1501_15013002_Ultimate'
@@ -522,6 +534,7 @@ export function simulateTimeline(
   formulaConfig: FormulaConfig,
   minimumEndTick = 0,
   previewWeaponResources = false,
+  replay?: TimelineReplayOptions,
 ): TimelineResult {
   const { members, distinctElements, phaseTransitionActive } = computeTeamStats(team, enemy)
   const sortedSteps = [...steps].sort((a, b) => a.startTick - b.startTick)
@@ -530,9 +543,10 @@ export function simulateTimeline(
 
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
-  const weapon = createWeaponResources(team)
-  const ashleyQuenchEndTicks: Array<number | undefined> = []
-  const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
+  const weapon = createWeaponResources(team, formulaConfig.initialRotationResources)
+  const ashleyQuenchEndTicks = [...(replay?.carryover?.quenchEnds ?? [])]
+  const slotCooldowns: Array<Record<string, number>> = Array.from({ length: 4 }, (_, slot) =>
+    ({ ...replay?.carryover?.cooldowns[slot] }))
 
   const teamElementSet = new Set<ElementType>(distinctElements)
   for (const m of team) {
@@ -540,7 +554,9 @@ export function simulateTimeline(
     if (ch && m.slot >= 0 && m.slot < 4) {
       slotUltMax[m.slot] = ch.ultMax
       // 假想实验开局全队 4 人满绝技能量
-      slotUlt[m.slot] = enemy.initialFullUlt ? ch.ultMax : 0
+      const initial = formulaConfig.initialRotationResources?.[ch.id]?.ultimate
+      slotUlt[m.slot] = initial !== undefined && Number.isFinite(initial)
+        ? clamp(initial, 0, ch.ultMax) : enemy.initialFullUlt ? ch.ultMax : 0
     }
   }
 
@@ -687,7 +703,8 @@ export function simulateTimeline(
     }
   }
   const motiveBuffs = createMotiveBuffTracker(team, registerBuff)
-  motiveBuffs.onBattleStart(prepareMotiveChargeBonuses(team).opening)
+  if (!replay?.cyclic) motiveBuffs.onBattleStart(prepareMotiveChargeBonuses(team).opening)
+  for (const buff of replay?.carryover?.buffs ?? []) registerBuff({ ...buff }, 0)
   let activeSlot = team.find((m) => m.characterId)?.slot ?? 0
 
   const events: TimelineEventResult[] = []
@@ -1249,6 +1266,15 @@ export function simulateTimeline(
     advanceWithResources(lastEndTick)
     recordSnapshot(lastEndTick)
   }
+  replay?.captureCarryover?.({
+    buffs: [...buffs, ...pendingBuffs].filter(({ endTick }) => endTick > lastEndTick)
+      .map((buff) => ({ ...buff, startTick: Math.max(0, buff.startTick - lastEndTick), endTick: buff.endTick - lastEndTick }))
+      .sort((a, b) => a.sourceSlot - b.sourceSlot || a.id.localeCompare(b.id) || a.startTick - b.startTick),
+    cooldowns: slotCooldowns.map((cooldowns) => Object.fromEntries(
+      Object.entries(cooldowns).filter(([, end]) => end > lastEndTick).map(([id, end]) => [id, end - lastEndTick]),
+    )),
+    quenchEnds: ashleyQuenchEndTicks.map((end) => end !== undefined && end >= lastEndTick ? end - lastEndTick : undefined),
+  })
 
   if (overloads.length) {
     const attackHits = attackHitTicks.map((tick, index) => ({ tick, index })).sort((a, b) => a.tick - b.tick || a.index - b.index)
@@ -1323,6 +1349,7 @@ export function simulateTimeline(
     buffSpans,
     snapshots,
     warnings,
+    initialCooldowns: replay?.carryover?.cooldowns,
   }
 }
 
@@ -1407,7 +1434,7 @@ export function getAllowedForegroundActionsFromTimeline(
   const hud = getHudStateAtTick(sim, cursorTick)
 
   // Compute cooldown end ticks for this slot from priorSteps
-  const cdEndByType: Record<string, number> = {}
+  const cdEndByType: Record<string, number> = { ...sim.initialCooldowns?.[slot] }
   for (const ev of sim.events) {
     if (ev.slot !== slot || ev.weaponResourceBlocked) continue
     const act = ACTION_MAP.get(ev.actionId)

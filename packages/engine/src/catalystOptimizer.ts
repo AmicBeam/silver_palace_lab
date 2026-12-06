@@ -1,8 +1,8 @@
 import {
   ACTION_MAP, CATALYSTS, CHARACTER_MAP, MAX_CATALYSTS_PER_MEMBER, computeMemberCatalystPower, getTeamCatalystPowerLimit,
 } from './catalog'
-import { simulateTimeline } from './timeline'
-import type { EnemyDef, FormulaConfig, RotationStep, TeamMemberBuild } from './types'
+import { replayRotation } from './rotationModes'
+import type { EnemyDef, FormulaConfig, RotationSettings, RotationStep, TeamMemberBuild } from './types'
 
 export interface CatalystOptimizationRequest {
   team: TeamMemberBuild[]
@@ -10,6 +10,7 @@ export interface CatalystOptimizationRequest {
   enemy: EnemyDef
   formulaConfig: FormulaConfig
   endTick: number
+  rotationSettings?: RotationSettings
   availableCatalystIds?: readonly string[]
 }
 
@@ -21,7 +22,7 @@ export interface CatalystRecommendation {
 }
 
 export function optimizeTeamCatalysts({
-  team, steps, enemy, formulaConfig, endTick, availableCatalystIds,
+  team, steps, enemy, formulaConfig, endTick, availableCatalystIds, rotationSettings,
 }: CatalystOptimizationRequest): CatalystRecommendation {
   const elements = new Set(team.map((member) => CHARACTER_MAP.get(member.characterId ?? '')?.element))
   const owned = availableCatalystIds && new Set(availableCatalystIds)
@@ -31,17 +32,17 @@ export function optimizeTeamCatalysts({
   const chainSlots = new Set(steps.filter((step) => ACTION_MAP.get(step.actionId)?.skillType === 'ChainSkill').map((step) => step.slot))
   const owners = team.flatMap((member, index) => member.characterId && chainSlots.has(member.slot) ? [index] : [])
   const startingIds = team.map((member) => member.catalystIds ?? [])
-  type Candidate = CatalystRecommendation & { damage: number; changes: number }
+  type Candidate = CatalystRecommendation & { damage: number; changes: number; sustainable: boolean }
   const seen = new Map<string, Candidate>()
   function evaluate(idsByMember: string[][]): Candidate {
     const key = JSON.stringify(idsByMember.map((ids) => [...ids].sort()))
     const cached = seen.get(key)
     if (cached) return cached
     const loadout = team.map((member, i) => ({ ...member, catalystIds: idsByMember[i] }))
-    const result = simulateTimeline(loadout, steps, enemy, formulaConfig, endTick)
+    const result = replayRotation(loadout, steps, enemy, formulaConfig, endTick, rotationSettings)
     const candidate = {
       idsByMember, power: idsByMember.reduce((total, ids) => total + computeMemberCatalystPower(ids), 0),
-      dps: result.dps, warnings: result.warnings.length, damage: result.totalDamage,
+      dps: result.dps, warnings: result.warnings.length, damage: result.totalDamage, sustainable: result.rotationBalance?.sustainable ?? true,
       changes: idsByMember.reduce((total, ids, i) => total + ids.filter((id) => !startingIds[i].includes(id)).length +
         startingIds[i].filter((id) => !ids.includes(id)).length, 0),
     }
@@ -66,7 +67,7 @@ export function optimizeTeamCatalysts({
     }
   }
   const compare = (a: Candidate, b: Candidate) =>
-    a.warnings - b.warnings || b.damage - a.damage || a.changes - b.changes || a.power - b.power
+    a.warnings - b.warnings || Number(b.sustainable) - Number(a.sustainable) || b.damage - a.damage || a.changes - b.changes || a.power - b.power
   const baseline = evaluate(current)
   if (!owners.length) return baseline
   let beam = [evaluate(empty)]

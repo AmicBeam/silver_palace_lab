@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CHARACTER_MAP, ENEMY_MAP, computeTeamInvestmentCost, getDefaultEnemy, simulateTimeline } from '@sp-lab/engine'
+import { CHARACTER_MAP, ENEMY_MAP, computeTeamInvestmentCost, getDefaultEnemy, replayRotation } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
@@ -21,7 +21,7 @@ const plan = computed(() => target.value?.plan)
 const enemy = computed(() => (plan.value ? ENEMY_MAP.get(plan.value.enemyId) : null) ?? getDefaultEnemy())
 const preview = computed(() => {
   const current = plan.value
-  return current && simulateTimeline(current.team, current.steps, enemy.value, store.formulaConfig.value, current.endTick)
+  return current && replayRotation(current.team, current.steps, enemy.value, store.formulaConfig.value, current.endTick, current.rotationSettings)
 })
 const invCost = computed(() => computeTeamInvestmentCost(plan.value?.team ?? []))
 

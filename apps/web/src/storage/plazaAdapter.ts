@@ -7,7 +7,7 @@ import {
   evaluateTeamStrategies,
   getDefaultEnemy,
 } from '@sp-lab/engine'
-import type { ElementType, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
+import type { ElementType, RotationSettings, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
 import burningVideoSeed from '../../../plaza-seeds/burning-video.json'
 import coldResonanceVideoSeed from '../../../plaza-seeds/cold-resonance-video.json'
 
@@ -21,6 +21,7 @@ export interface PlazaRotationItem {
   enemyName: string
   team: TeamMemberBuild[]
   steps: RotationStep[]
+  rotationSettings?: RotationSettings
   charIds: string[]
   elements: ElementType[]
   phaseTransition: boolean
@@ -57,6 +58,7 @@ export interface PublishPlazaPayload {
   enemyName: string
   team: TeamMemberBuild[]
   steps: RotationStep[]
+  rotationSettings?: RotationSettings
   charIds: string[]
   elements: ElementType[]
   phaseTransition: boolean

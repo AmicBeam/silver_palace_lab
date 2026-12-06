@@ -5,18 +5,31 @@ import {
   calculationTickFromVisual,
   CHARACTER_MAP,
   ELEMENT_ICON_MAP,
-  getAllowedForegroundActionsAtTick,
+  getRotationInsertableActions,
+  resourceShortfall,
+  ROTATION_MODES,
   getChargeDurationTicks,
   visualTickFromCalculation,
 } from '@sp-lab/engine'
-import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult } from '@sp-lab/engine'
+import type { ActiveBuffInfo, ElementType, RotationResource, TimelineBuffSpan, TimelineEventResult } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
+import RotationStartResources from './RotationStartResources.vue'
 import { SKILL_COLORS } from './rotationPresentation'
 
 const store = useLabStore()
+const replenishTip = ref('')
+const balance = computed(() => store.timelineResult.value.rotationBalance)
+const deficits = computed(() => balance.value?.resources.filter((item) => resourceShortfall(item) > 0) ?? [])
+function balanceResourceName(characterId: string, key: RotationResource) {
+  const resource = CHARACTER_MAP.get(characterId)?.weaponResource
+  return ({ ultimate: '绝技能量', primary: resource?.name, secondary: resource?.secondaryName, auxiliary: resource?.auxiliaryName })[key] ?? '个人资源'
+}
+function replenish() {
+  replenishTip.value = store.replenishCurrentRotation() ? '' : '本次未找到能进一步补充资源的合法动作。'
+}
 
 function gaugeChange(before: number, after: number, digits: number): string {
   const format = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: digits })
@@ -231,11 +244,13 @@ function groupBuffLayers<T extends ActiveBuffInfo>(buffs: readonly T[]) {
 
 const menuInsertableItems = computed(() =>
   insertMenu.value.open
-    ? getAllowedForegroundActionsAtTick(
+    ? getRotationInsertableActions(
         store.team.value,
         store.steps.value,
         store.enemy.value,
         store.formulaConfig.value,
+        store.rotationEndTick.value,
+        store.rotationSettings.value,
         insertMenu.value.slot,
         insertMenu.value.tick,
       )
@@ -653,6 +668,33 @@ function openStrategyModal() {
 
 <template>
   <div class="timeline-shell">
+    <div class="card rotation-mode-bar">
+      <label>
+        排轴模式
+        <select v-model="store.rotationSettings.value.mode" class="field-select" @change="replenishTip = ''">
+          <option v-for="mode in ROTATION_MODES" :key="mode.id" :value="mode.id">{{ mode.label }}</option>
+        </select>
+      </label>
+      <RotationStartResources v-if="store.rotationSettings.value.mode === 'cycle'"
+        v-model="store.rotationSettings.value.startResources"
+        :character-ids="store.team.value.flatMap(({ characterId }) => characterId ? [characterId] : [])"
+        :full-ultimate="store.enemy.value.initialFullUlt" />
+      <template v-if="balance && store.steps.value.length">
+        <span role="status" class="muted">
+          {{ balance.sustainable ? '轮末资源覆盖起始值' : '本轮尚未闭合' }}
+          <template v-if="balance.carryoverStable === false"> · 跨轮增益或冷却尚未稳定</template>
+        </span>
+        <button v-if="deficits.length" type="button" class="btn btn-sm" @click="replenish">补资源</button>
+        <details v-if="balance.resources.length">
+          <summary>资源收支</summary>
+          <div v-for="entry in balance.resources" :key="`${entry.slot}:${entry.resource}`">
+            {{ CHARACTER_MAP.get(entry.characterId)?.name }} · {{ balanceResourceName(entry.characterId, entry.resource) }}
+            {{ gaugeChange(entry.start, entry.end, 1) }}
+          </div>
+        </details>
+        <span v-if="replenishTip" class="muted" role="status">{{ replenishTip }}</span>
+      </template>
+    </div>
     <!-- TOP CENTERED BOSS BAR HUD (Real HP or Cumulative Damage + Break/Stun + Resonance Icons) -->
     <section class="card hud-combat" v-if="store.cursorHud.value">
       <div class="boss-hud-stage">
@@ -1307,6 +1349,10 @@ function openStrategyModal() {
 </template>
 
 <style scoped>
+.rotation-mode-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 12px; font-size: .85rem; }
+.rotation-mode-bar label { display: flex; align-items: center; gap: 8px; }
+.rotation-mode-bar summary { cursor: pointer; }
+
 .timeline-shell {
   display: flex;
   flex-direction: column;

@@ -332,8 +332,26 @@ export interface FormulaConfig {
   useEnhancedAmplitude: boolean
   includeHitstopInDuration: boolean
   initialReactorEnergy?: number
+  initialRotationResources?: RotationStartResources
   maxTeamCatalystPower?: number
   durationOverrides: Record<string, number>
+}
+
+export type RotationMode = 'single' | 'repeatable' | 'cycle'
+export type RotationResource = 'ultimate' | WeaponResourceTrack
+export type RotationStartResources = Record<string, Partial<Record<RotationResource, number>>>
+
+export interface RotationSettings {
+  mode: RotationMode
+  startResources?: RotationStartResources
+}
+
+export interface RotationResourceBalance {
+  characterId: string
+  slot: number
+  resource: RotationResource
+  start: number
+  end: number
 }
 
 export interface RotationStep {
@@ -489,6 +507,8 @@ export interface TimelineResult {
   buffSpans: TimelineBuffSpan[]
   snapshots: CursorHudState[]
   warnings: Array<{ tick: number; stepId?: string; message: string }>
+  initialCooldowns?: Array<Partial<Record<SkillType, number>>>
+  rotationBalance?: { resources: RotationResourceBalance[]; sustainable: boolean; carryoverStable?: boolean }
 }
 
 export interface TimeStopInterval {
@@ -559,6 +579,7 @@ export interface StrategySimulationResult {
   timeline: TimelineResult
   ruleHits: Record<string, number>
   stunCycleCompleted?: boolean
+  rotationSettings?: RotationSettings
 }
 
 export interface OwnedCharacterItem {
@@ -618,6 +639,7 @@ export interface OptimizerRequest {
   lockedCharacterIds: string[]
   bannedCharacterIds: string[]
   duration?: RotationSearchDuration
+  rotationSettings?: RotationSettings
   /** Fixed duration used by existing callers that omit duration. */
   targetDurationSec?: number
   enforceUniqueGear: boolean
@@ -639,6 +661,7 @@ export interface OptimizerCandidate {
   strategy: TeamStrategy
   steps: RotationStep[]
   timeline: TimelineResult
+  rotationSettings?: RotationSettings
   stunCycleCompleted?: boolean
   phaseTransitionActive: boolean
   gearAssignments: Array<{

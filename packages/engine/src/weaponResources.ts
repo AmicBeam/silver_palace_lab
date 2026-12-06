@@ -1,6 +1,6 @@
 import { CHARACTER_MAP } from './catalog'
 import { clamp } from './fixed'
-import type { ActionDef, TeamMemberBuild, WeaponResourceChange, WeaponResourceTrack } from './types'
+import type { ActionDef, RotationStartResources, TeamMemberBuild, WeaponResourceChange, WeaponResourceTrack } from './types'
 
 const tracks = ['primary', 'secondary', 'auxiliary'] as const
 
@@ -23,7 +23,7 @@ export function weaponResourceWarning(
   }
 }
 
-export function createWeaponResources(team: TeamMemberBuild[]) {
+export function createWeaponResources(team: TeamMemberBuild[], initial?: RotationStartResources) {
   const values = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
   const maxima = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
   const rates = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
@@ -45,6 +45,11 @@ export function createWeaponResources(team: TeamMemberBuild[]) {
     auxiliaryForeground[slot] = resource.auxiliaryRegenPerSec ?? 0
     auxiliaryBackstage[slot] = resource.auxiliaryBackstageRegenPerSec ?? auxiliaryForeground[slot]
     if (member.characterId === '1501' && member.constellation >= 3) values.secondary[slot] = maxima.secondary[slot]
+    const custom = initial?.[member.characterId ?? '']
+    for (const track of tracks) {
+      const value = custom?.[track]
+      if (value !== undefined && Number.isFinite(value)) values[track][slot] = clamp(value, 0, maxima[track][slot])
+    }
   }
 
   let tick = 0

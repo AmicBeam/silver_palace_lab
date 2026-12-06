@@ -45,6 +45,8 @@ import {
   optimizeFromPlayerBox,
   optimizeTeamCatalysts,
   rankLoadoutForSlot,
+  replayRotation,
+  replenishRotation,
   searchTeamRotations,
   simulateTimeline,
   summarizeRotation,
@@ -54,6 +56,66 @@ import {
 } from '../src/index'
 import type { EnemyDef, RotationStep, StatMap, TeamMemberBuild } from '../src/types'
 import { addPursuit, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
+
+it('carries actual buff effects across a cycle and opens with the configured resources', () => {
+  const team = ['1001', '1003'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const enemy = { ...getDefaultEnemy(), initialFullUlt: false, maxStun: 100_000 }
+  const config = createDefaultFormulaConfig()
+  const steps = [
+    { id: 'opening', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 },
+    { id: 'buff', slot: 1, actionId: '1003_10032011_SelfSkill', startTick: 60 },
+  ]
+  const single = replayRotation(team, steps, enemy, config, 200)
+  const cycle = replayRotation(team, steps, enemy, config, 200, {
+    mode: 'cycle', startResources: { '1001': { ultimate: 17, primary: 23, secondary: 2 } },
+  })
+  expect(cycle.warnings).toEqual([])
+  expect(cycle.snapshots[0]).toMatchObject({ slotUlt: [17, 0, 0, 0], slotResource: [23, 10, 0, 0],
+    slotSecondaryResource: [2, 0, 0, 0] })
+  expect(cycle.rotationBalance?.carryoverStable).toBe(true)
+  expect(cycle.events[0].damage).toBeGreaterThan(single.events[0].damage)
+  expect(cycle.buffSpans.find(({ id }) => id === 'firtho_needle_team_atk')?.startTick).toBe(0)
+  expect(cycle.events).toHaveLength(2)
+})
+
+it('reports a weapon resource deficit and can extend a repeatable round to recover it', () => {
+  const team = [createDefaultMemberBuild(0, '1003')]
+  const enemy = { ...getDefaultEnemy(), maxStun: 100_000 }
+  const config = createDefaultFormulaConfig()
+  const steps = [{ id: 'buff', slot: 0, actionId: '1003_10032011_SelfSkill', startTick: 0 }]
+  const settings = { mode: 'repeatable' } as const
+  const original = replayRotation(team, steps, enemy, config, 0, settings)
+  const recovered = replenishRotation(team, steps, enemy, config, 0, settings)
+  expect(original.rotationBalance?.sustainable).toBe(false)
+  expect(recovered.timeline.rotationBalance?.sustainable).toBe(true)
+  expect(recovered.timeline.totalTicks).toBeGreaterThan(original.totalTicks)
+  expect(recovered.timeline.warnings).toEqual([])
+  expect(recovered.timeline.rotationBalance?.resources.find(({ resource }) => resource === 'primary')?.end).toBeCloseTo(10, 1)
+})
+
+it('tries another member’s entry attack when it can activate a catalyst in the warehouse', () => {
+  const lockedCharacterIds = ['1001', '1008']
+  const box = createStarterPlayerBox()
+  box.characters = lockedCharacterIds.map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 8 }))
+  box.motives = []
+  box.revelations = []
+  box.availableSuitIds = []
+  box.availableCatalystIds = []
+  const request = {
+    box, enemyId: 'thought_exp_max', duration: 10, lockedCharacterIds, bannedCharacterIds: [],
+    topK: 1, enforceUniqueGear: true,
+    formulaConfig: { ...createDefaultFormulaConfig(), initialReactorEnergy: 200, maxTeamCatalystPower: 8 },
+  }
+  const [base] = optimizeFromPlayerBox(request).candidates
+  expect(base.timeline.events.some(({ characterId, skillType }) => characterId === '1008' && skillType === 'ChainSkill')).toBe(false)
+  box.availableCatalystIds = ['21501001', '21501003', '21501005', '21501006']
+  const [tuned] = optimizeFromPlayerBox(request).candidates
+  expect(tuned.timeline.warnings).toEqual([])
+  expect(tuned.timeline.events.some(({ characterId, skillType, activeBuffs }) =>
+    characterId === '1008' && skillType === 'ChainSkill' && activeBuffs.some(({ id }) => id.startsWith('catalyst_')),
+  )).toBe(true)
+  expect(tuned.timeline.dps).toBeGreaterThan(base.timeline.dps)
+})
 
 describe('combat action availability', () => {
   it('excludes unpacked hit fragments from every character’s optimizer candidates', () => {

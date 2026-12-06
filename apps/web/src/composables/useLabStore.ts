@@ -23,7 +23,8 @@ import {
   prepareInsertionTick,
   rankLoadoutForSlot,
   searchTeamRotations,
-  simulateTimeline,
+  replayRotation,
+  replenishRotation,
   summarizeRotation,
   toVisualRotationSteps,
   visualEndTickForBattleDuration,
@@ -40,6 +41,7 @@ import type {
   RotationStep,
   RotationStatistics,
   RotationSearchPolicy,
+  RotationSettings,
   StrategySimulationResult,
   TeamMemberBuild,
   TimelineResult,
@@ -148,8 +150,9 @@ const formulaConfig = ref<FormulaConfig>(createDefaultFormulaConfig())
 
 const steps = ref<RotationStep[]>([])
 const rotationEndTick = ref(0)
-const undoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
-const redoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
+const rotationSettings = ref<RotationSettings>({ mode: 'single' })
+const undoStack = ref<Array<{ steps: RotationStep[]; endTick: number; settings: RotationSettings }>>([])
+const redoStack = ref<Array<{ steps: RotationStep[]; endTick: number; settings: RotationSettings }>>([])
 const cursorTick = ref<number>(0)
 const selectedStepId = ref<string | null>(null)
 const workspaceStorageKey = 'sp-lab-last-workspace-v1'
@@ -160,13 +163,13 @@ function persistWorkspace() {
   try {
     localStorage.setItem(workspaceStorageKey, JSON.stringify({
       planId: activePlanId.value, title: planTitle.value, note: planNote.value, enemyId: enemyId.value,
-      team: team.value, steps: steps.value, endTick: rotationEndTick.value, cursor: cursorTick.value, selected: selectedStepId.value,
+      team: team.value, steps: steps.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value, cursor: cursorTick.value, selected: selectedStepId.value,
     }))
   } catch {
     // The workspace remains available for the current session.
   }
 }
-watch([activePlanId, planTitle, planNote, enemyId, team, steps, rotationEndTick, cursorTick, selectedStepId],
+watch([activePlanId, planTitle, planNote, enemyId, team, steps, rotationEndTick, rotationSettings, cursorTick, selectedStepId],
   persistWorkspace, { deep: true, flush: 'post' })
 
 function restoreWorkspace() {
@@ -180,6 +183,7 @@ function restoreWorkspace() {
     team.value = saved.team
     lastCommittedTeamJson = JSON.stringify(saved.team)
     steps.value = saved.steps
+    rotationSettings.value = saved.rotationSettings ?? { mode: 'single' }
     rotationEndTick.value = Number.isFinite(saved.endTick) ? Math.max(0, saved.endTick) : 0
     cursorTick.value = Number.isFinite(saved.cursor) ? Math.max(0, saved.cursor) : 0
     selectedStepId.value = steps.value.find(({ id }) => id === saved.selected)?.id ?? steps.value[0]?.id ?? null
@@ -220,8 +224,8 @@ const optimizerResult = ref<OptimizerResult | null>(null)
 const optimizerOptions = reactive({
   lockedCharacterIds: [] as string[],
   bannedCharacterIds: [] as string[],
-  durationMode: 'stun_cycle' as 'stun_cycle' | 'fixed',
-  targetDurationSec: 45,
+  rotationSettings: { mode: 'single' } as RotationSettings,
+  cycleSeconds: 0,
   enforceUniqueGear: true,
   twoTeams: false,
   rotationPolicy: 'damage' as RotationSearchPolicy,
@@ -236,7 +240,7 @@ export function useLabStore() {
   const teamStats = computed(() => computeTeamStats(team.value, enemy.value, { withStatSources: true }))
 
   const timelineResult = computed<TimelineResult>(() =>
-    simulateTimeline(team.value, steps.value, enemy.value, formulaConfig.value, rotationEndTick.value),
+    replayRotation(team.value, steps.value, enemy.value, formulaConfig.value, rotationEndTick.value, rotationSettings.value),
   )
   const rotationStatistics = computed(() => summarizeRotation(team.value, timelineResult.value))
 
@@ -341,7 +345,11 @@ export function useLabStore() {
   }
 
   function snapshotRotation() {
-    return { steps: JSON.parse(JSON.stringify(steps.value)) as RotationStep[], endTick: rotationEndTick.value }
+    return {
+      steps: JSON.parse(JSON.stringify(steps.value)) as RotationStep[],
+      endTick: rotationEndTick.value,
+      settings: JSON.parse(JSON.stringify(rotationSettings.value)) as RotationSettings,
+    }
   }
 
   function pushUndo() {
@@ -356,6 +364,7 @@ export function useLabStore() {
     redoStack.value.push(snapshotRotation())
     steps.value = prev.steps
     rotationEndTick.value = prev.endTick
+    rotationSettings.value = prev.settings
   }
 
   function redo() {
@@ -364,6 +373,7 @@ export function useLabStore() {
     undoStack.value.push(snapshotRotation())
     steps.value = next.steps
     rotationEndTick.value = next.endTick
+    rotationSettings.value = next.settings
   }
 
   function undoTeam(): boolean {
@@ -506,6 +516,7 @@ export function useLabStore() {
         slot,
         steps: steps.value,
         endTick: rotationEndTick.value,
+        rotationSettings: rotationSettings.value,
         enemyId: enemyId.value,
         formulaConfig: formulaConfig.value,
       },
@@ -515,6 +526,7 @@ export function useLabStore() {
           slot,
           steps: steps.value,
           endTick: rotationEndTick.value,
+          rotationSettings: rotationSettings.value,
           enemy: enemy.value,
           formulaConfig: formulaConfig.value,
         }),
@@ -556,7 +568,7 @@ export function useLabStore() {
     if (!target) throw new Error('请选择要上传的本地排轴。')
     const plan = { ...target.plan, title: meta.title, note: meta.description }
     const enemy = ENEMY_MAP.get(plan.enemyId) ?? getDefaultEnemy()
-    const res = simulateTimeline(plan.team, plan.steps, enemy, formulaConfig.value, plan.endTick)
+    const res = replayRotation(plan.team, plan.steps, enemy, formulaConfig.value, plan.endTick, plan.rotationSettings)
     plan.dps = res.dps
     plan.totalDamage = res.totalDamage
     plan.updatedAt = new Date().toISOString()
@@ -580,6 +592,7 @@ export function useLabStore() {
       enemyName: enemy.name,
       team: plan.team,
       steps: plan.steps,
+      rotationSettings: plan.rotationSettings,
       charIds,
       elements: res.distinctElements,
       phaseTransition: res.phaseTransitionActive,
@@ -620,6 +633,7 @@ export function useLabStore() {
     }
     team.value = importedTeam
     pushUndo()
+    rotationSettings.value = JSON.parse(JSON.stringify(item.rotationSettings ?? { mode: 'single' }))
     const importedSteps: RotationStep[] = JSON.parse(JSON.stringify(item.steps))
     steps.value = toVisualRotationSteps(importedSteps.map((s) => ({
       ...s,
@@ -655,13 +669,13 @@ export function useLabStore() {
   async function runCatalystOptimizer(): Promise<CatalystRecommendation | null> {
     const request: CatalystOptimizationRequest = JSON.parse(JSON.stringify({
       team: team.value, steps: steps.value, enemy: enemy.value,
-      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value,
+      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value,
     }))
     const version = workspaceVersion
     const result = await callWorker<CatalystRecommendation>('optimize_catalysts', request, () => optimizeTeamCatalysts(request))
     if (workspaceVersion !== version || JSON.stringify(request) !== JSON.stringify({
       team: team.value, steps: steps.value, enemy: enemy.value,
-      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value,
+      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value,
     })) return null
     team.value = team.value.map((member, index) => ({ ...member, catalystIds: result.idsByMember[index] }))
     return result
@@ -707,7 +721,9 @@ export function useLabStore() {
         enemyId: enemyId.value,
         lockedCharacterIds: optimizerOptions.lockedCharacterIds,
         bannedCharacterIds: optimizerOptions.bannedCharacterIds,
-        duration: optimizerOptions.durationMode === 'fixed' ? optimizerOptions.targetDurationSec : 'stun_cycle',
+        duration: optimizerOptions.rotationSettings.mode !== 'repeatable' && optimizerOptions.cycleSeconds > 0
+          ? optimizerOptions.cycleSeconds : 'stun_cycle',
+        rotationSettings: optimizerOptions.rotationSettings,
         enforceUniqueGear: optimizerOptions.enforceUniqueGear,
         twoTeams: optimizerOptions.twoTeams,
         rotationPolicy: optimizerOptions.rotationPolicy,
@@ -730,6 +746,7 @@ export function useLabStore() {
     team.value = JSON.parse(JSON.stringify(cand.team))
     pushUndo()
     steps.value = toVisualRotationSteps(cand.steps, formulaConfig.value)
+    rotationSettings.value = JSON.parse(JSON.stringify(cand.rotationSettings ?? { mode: 'single' }))
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, cand.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
@@ -758,6 +775,7 @@ export function useLabStore() {
       endTick: rotationEndTick.value,
       dps: timelineResult.value.dps,
       totalDamage: timelineResult.value.totalDamage,
+      rotationSettings: JSON.parse(JSON.stringify(rotationSettings.value)),
       updatedAt: new Date().toISOString(),
     }
   }
@@ -782,6 +800,7 @@ export function useLabStore() {
     enemyId.value = plan.enemyId
     team.value = JSON.parse(JSON.stringify(plan.team))
     pushUndo()
+    rotationSettings.value = JSON.parse(JSON.stringify(plan.rotationSettings ?? { mode: 'single' }))
     steps.value = toVisualRotationSteps(plan.steps, formulaConfig.value)
     const visualSteps = plan.steps.filter((step) => step.timeBasis)
     const battleEnd = calculationTickFromVisual(plan.endTick ?? 0, buildVisualTimeline(visualSteps, formulaConfig.value).intervals)
@@ -798,6 +817,16 @@ export function useLabStore() {
       workspaceVersion += 1
     }
     savedPlans.value = await storage.loadPlans()
+  }
+
+  function replenishCurrentRotation() {
+    const result = replenishRotation(team.value, steps.value, enemy.value, formulaConfig.value, rotationEndTick.value, rotationSettings.value)
+    const end = result.timeline.visualTotalTicks ?? result.timeline.totalTicks
+    if (result.steps.length === steps.value.length && end === (timelineResult.value.visualTotalTicks ?? timelineResult.value.totalTicks)) return false
+    pushUndo()
+    steps.value = result.steps
+    rotationEndTick.value = end
+    return true
   }
 
   async function persistFormulaConfig() {
@@ -889,6 +918,9 @@ export function useLabStore() {
     cursorTick,
     selectedStepId,
     timelineResult,
+    rotationSettings,
+    rotationEndTick,
+    replenishCurrentRotation,
     cursorHud,
     baselineSnapshot,
     rotationStatistics,
