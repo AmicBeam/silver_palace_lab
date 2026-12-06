@@ -332,7 +332,7 @@ async function importBoxJson() {
             <img :src="ch.avatarUrl" class="avatar" alt="" />
             <div style="flex: 1; min-width: 0">
               <strong>{{ ch.name }}</strong>
-              <div class="muted">{{ ch.element }} · {{ ch.profession }}</div>
+              <div class="muted">{{ [ch.element, ch.profession, ch.roleTag].filter(Boolean).join(' · ') }}</div>
             </div>
             <input type="checkbox" :checked="ownedCharMap.has(ch.id)" @click.stop="toggleOwnedChar(ch.id)" />
           </div>

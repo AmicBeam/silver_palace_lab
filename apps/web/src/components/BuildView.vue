@@ -110,7 +110,7 @@ const characterPickerOptions = computed<AssetPickerOption[]>(() => [
     badgeIcons: [c.elementIconUrl, c.professionIconUrl].filter(Boolean),
     tag: c.element,
     tagClass: `elem-${c.element}`,
-    sublabel: `${c.profession} · 绝技上限 ${c.ultMax}`,
+    sublabel: [c.profession, c.roleTag, `绝技上限 ${c.ultMax}`].filter(Boolean).join(' · '),
     meta: `Lv.80 攻 ${Math.floor(c.statsLv80.atk)} · 生 ${Math.floor(c.statsLv80.hp)}`,
   })),
 ])
@@ -382,10 +382,9 @@ function clearAllTeamCatalysts() {
           </span>
         </h2>
 
-        <!-- 谐振效应与同色谐振增益总览窗口 -->
         <div class="resonance-synergy-box">
           <div class="res-syn-head">
-            <span class="res-syn-title">谐振效应与同色增益</span>
+            <span class="res-syn-title">队伍谐振</span>
             <span class="muted" style="font-size: 11px">
               {{ store.teamStats.value.distinctElements.length }} 属性
               <template v-if="store.teamStats.value.phaseTransitionActive">· 相变已激活</template>
@@ -397,7 +396,7 @@ function clearAllTeamCatalysts() {
               :key="er.element"
               class="res-syn-chip"
               :class="{ 'same-elem': er.isSameElementGroup }"
-              :title="`${er.element}谐振【${er.effectName}】：${er.description}（队内同属性角色共享平均谐振爆发系数，且解锁该属性反应釜催化剂）`"
+              :title="`${er.element}谐振 · ${er.effectName}。 ${er.description} 同属性命中叠加同一个谐振槽。谐振伤害按该属性队员的平均谐振爆发结算。`"
             >
               <img :src="ELEMENT_ICON_MAP[er.element]" class="res-syn-icon" alt="" />
               <div class="res-syn-body">
@@ -408,9 +407,7 @@ function clearAllTeamCatalysts() {
                   </span>
                 </div>
                 <div class="muted" style="font-size: 10.5px">
-                  均爆发 {{ er.avgResonanceBurst.toFixed(2) }}×
-                  <template v-if="er.isSameElementGroup">· 同色高频叠槽 + 解锁{{ er.element }}催化剂</template>
-                  <template v-else>· 解锁{{ er.element }}催化剂</template>
+                  均爆发 {{ er.avgResonanceBurst.toFixed(2) }}× · 可用{{ er.element }}催化剂
                 </div>
               </div>
             </div>
@@ -703,11 +700,12 @@ function clearAllTeamCatalysts() {
 
     <section class="card" v-else-if="currentMember">
       <div class="card-title">
-        <div style="display: flex; align-items: center; gap: 8px">
+        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px">
           <span>位置 {{ activeSlot + 1 }} 配装配置</span>
           <span v-if="currentChar" class="pill" :class="`elem-${currentChar.element}`">
             {{ currentChar.element }} · {{ currentChar.profession }}
           </span>
+          <span v-if="currentChar?.roleTag" class="pill pill-accent">{{ currentChar.roleTag }}</span>
         </div>
         <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
           <button

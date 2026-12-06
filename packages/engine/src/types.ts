@@ -1,5 +1,13 @@
 export type ElementType = '重力' | '辐射' | '燃烧' | '电激' | '凝结' | '纯化' | '腐化'
 export type ProfessionType = '英雄' | '护卫' | '凶手' | '亡者' | '救星' | '证人'
+export const COMBAT_ROLE_TAGS = [
+  '战技输出', '谐振输出',
+  '破势压制', '战技压制', '谐振压制',
+  '战场支援', '战技支援', '谐振支援',
+  '生存治疗', '战技治疗', '谐振治疗',
+] as const
+export type CombatRoleTag = (typeof COMBAT_ROLE_TAGS)[number]
+
 export type SkillType =
   | 'BasicAttack'
   | 'ChargeAttack'
@@ -98,7 +106,7 @@ export interface CharacterDef {
   name: string
   element: ElementType
   profession: ProfessionType
-  roleTag: string
+  roleTag: CombatRoleTag | ''
   rarity: number
   banner?: 'limited' | 'standard'
   avatarUrl: string

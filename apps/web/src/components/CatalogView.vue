@@ -4,6 +4,7 @@ import {
   ACTIONS,
   ACTIONS_BY_CHAR,
   CHARACTER_MAP,
+  COMBAT_ROLE_TAGS,
   DATA_META,
   MOTIVES,
   REVELATIONS,
@@ -11,6 +12,7 @@ import {
   getCharacterComboGuides,
   getEffectiveDurationTicks,
   type ActionDef,
+  type CombatRoleTag,
   type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
@@ -18,6 +20,10 @@ import { useLabStore } from '../composables/useLabStore'
 const store = useLabStore()
 const tab = ref<'combos' | 'durations' | 'characters' | 'motives' | 'suits' | 'revelations'>('combos')
 const filterCharId = ref<string>(store.activeDetectiveId.value)
+const filterRoleTag = ref<CombatRoleTag | ''>('')
+const filteredCharacters = computed(() => store.visibleCharacters.value.filter(
+  (character) => !filterRoleTag.value || character.roleTag === filterRoleTag.value,
+))
 const skillLevel = ref(10)
 const multiplierFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -139,12 +145,13 @@ async function setOverride(actionId: string, secStr: string) {
           <div class="combo-char-head">
             <img :src="selectedComboChar.avatarUrl" class="avatar" alt="" />
             <div>
-              <div style="display: flex; align-items: center; gap: 6px">
+              <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px">
                 <strong>{{ selectedComboChar.name }}</strong>
                 <img :src="selectedComboChar.elementIconUrl" class="mini-ic" alt="" />
                 <img :src="selectedComboChar.professionIconUrl" class="mini-ic" alt="" />
                 <span class="pill" :class="`elem-${selectedComboChar.element}`">{{ selectedComboChar.element }}</span>
                 <span class="pill">{{ selectedComboChar.profession }}</span>
+                <span v-if="selectedComboChar.roleTag" class="pill pill-accent">{{ selectedComboChar.roleTag }}</span>
               </div>
               <div class="muted" style="font-size: 12px; margin-top: 2px">
                 {{ selectedComboChar.weaponResource.name }} {{ selectedComboChar.weaponResource.max }}
@@ -308,18 +315,28 @@ async function setOverride(actionId: string, secStr: string) {
     </div>
 
     <div v-else-if="tab === 'characters'" style="overflow-x: auto">
+      <div class="character-filters">
+        <label>
+          作战标签
+          <select v-model="filterRoleTag" class="field-select">
+            <option value="">全部</option>
+            <option v-for="tag in COMBAT_ROLE_TAGS" :key="tag" :value="tag">{{ tag }}</option>
+          </select>
+        </label>
+      </div>
       <table class="data-table">
         <thead>
           <tr>
             <th>角色</th>
             <th>属性 / 职业</th>
+            <th>作战标签</th>
             <th>Lv.80 生命 / 攻击 / 防御</th>
             <th>绝技上限 / 绝技回釜</th>
             <th>专属武器弹药仓</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in store.visibleCharacters.value" :key="c.id">
+          <tr v-for="c in filteredCharacters" :key="c.id">
             <td style="display: flex; align-items: center; gap: 8px">
               <img :src="c.avatarUrl" class="avatar" alt="" />
               <strong>{{ c.name }}</strong>
@@ -332,9 +349,13 @@ async function setOverride(actionId: string, secStr: string) {
                 <span class="pill">{{ c.profession }}</span>
               </div>
             </td>
+            <td><span v-if="c.roleTag" class="pill pill-accent">{{ c.roleTag }}</span></td>
             <td>{{ c.statsLv80.hp }} / {{ c.statsLv80.atk }} / {{ c.statsLv80.def }}</td>
             <td>{{ c.ultMax }} / +{{ c.ultReactorRefund }}</td>
             <td class="muted">{{ c.weaponResource.name }}（上限 {{ c.weaponResource.max }}）</td>
+          </tr>
+          <tr v-if="filteredCharacters.length === 0">
+            <td colspan="6" class="muted">当前图鉴暂无此作战标签的角色。</td>
           </tr>
         </tbody>
       </table>
@@ -426,6 +447,12 @@ async function setOverride(actionId: string, secStr: string) {
 </template>
 
 <style scoped>
+.character-filters {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+.character-filters label { display: flex; align-items: center; gap: 8px; }
 .action-catalog-heading {
   display: flex;
   flex-wrap: wrap;
