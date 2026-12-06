@@ -182,7 +182,11 @@ export function moveSelectedStepEarlier(
     .map((interval) => [interval.stepId, interval.endTick - interval.startTick]))
   let endShift = -shift
   const moved = ordered.slice(index).map((step) => {
-    const movedStep = { ...step, startTick: step.startTick + endShift }
+    const proposedStart = step.startTick + endShift
+    const legalStart = Math.max(proposedStart, getEarliestVisualStart(layout, step.slot))
+    // A later action may share a lane with a lingering action in the fixed prefix.
+    endShift += legalStart - proposedStart
+    const movedStep = { ...step, startTick: legalStart }
     const count = layout.intervals.length
     appendVisualStep(layout, movedStep, config)
     const last = layout.intervals.at(-1)

@@ -462,6 +462,22 @@ describe('visual timeline timing', () => {
     expect(moved.steps[2].startTick).toBe(26)
     expect(moved.steps[3].startTick - moved.steps[2].startTick).toBe(34)
   })
+
+  it('keeps a later same-slot Q after its charged shot when tightening a teammate action', () => {
+    const steps: RotationStep[] = [
+      { id: 'charge', slot: 0, actionId: '1001_10014001_SelfSkill', startTick: 0, timeBasis: 'display' },
+      { id: 'assist', slot: 3, actionId: '1504_15042101_ChainSkill', startTick: 16, timeBasis: 'display' },
+      { id: 'q', slot: 0, actionId: '1001_10013001_Ultimate', startTick: 29, timeBasis: 'display' },
+      { id: 'next', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 48, timeBasis: 'display' },
+    ]
+    const moved = moveSelectedStepEarlier(steps, config, 'assist')!
+    const timeline = buildVisualTimeline(moved.steps, config)
+    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 7, 24, 43])
+    expect(moved.endShift).toBe(-5)
+    expect(timeline.spans.get('assist')!.step.startTick).toBeLessThan(timeline.spans.get('charge')!.endTick)
+    expect(timeline.spans.get('q')!.step.startTick).toBe(timeline.spans.get('charge')!.endTick)
+    expect(timeline.intervals).toEqual([])
+  })
 })
 
 describe('verified skill hits and state', () => {
