@@ -5,7 +5,8 @@ import {
   CHARACTERS,
   CHARACTER_MAP,
   ENEMY_MAP,
-  compactRotationSteps,
+  buildVisualTimeline,
+  calculationTickFromVisual,
   computeTeamInvestmentCost,
   computeTeamStats,
   createDefaultFormulaConfig,
@@ -16,16 +17,22 @@ import {
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
+  moveSelectedStepEarlier,
   normalizeRotationSteps,
   optimizeFromPlayerBox,
+  optimizeTeamCatalysts,
   prepareInsertionTick,
   rankLoadoutForSlot,
   searchTeamRotations,
   simulateStrategy,
   simulateTimeline,
   summarizeRotation,
+  toVisualRotationSteps,
+  visualEndTickForBattleDuration,
 } from '@sp-lab/engine'
 import type {
+  CatalystOptimizationRequest,
+  CatalystRecommendation,
   CharacterLoadoutRankingResult,
   FormulaConfig,
   OptimizerRequest,
@@ -145,7 +152,7 @@ const initialSim = initialStrategies[0]
   ? simulateStrategy(team.value, initialStrategies[0], getDefaultEnemy(), formulaConfig.value)
   : null
 
-const steps = ref<RotationStep[]>(initialSim?.steps ?? [])
+const steps = ref<RotationStep[]>(toVisualRotationSteps(initialSim?.steps ?? [], formulaConfig.value))
 const rotationEndTick = ref(0)
 const undoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
 const redoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
@@ -220,7 +227,8 @@ export function useLabStore() {
     setComparisonSnapshot(null)
   }
 
-  const cursorHud = computed(() => getHudStateAtTick(timelineResult.value, cursorTick.value))
+  const cursorHud = computed(() => getHudStateAtTick(timelineResult.value,
+    calculationTickFromVisual(cursorTick.value, timelineResult.value.timeStopIntervals), cursorTick.value))
 
   const activeBox = computed<PlayerBoxSnapshot>(
     () => boxes.value.find((b) => b.id === activeBoxId.value) ?? boxes.value[0],
@@ -366,18 +374,16 @@ export function useLabStore() {
     const act = ACTION_MAP.get(actionId)
     if (!act) return
     pushUndo()
-    const dur = getEffectiveDurationTicks(act, formulaConfig.value)
     const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const startTick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value)
     const normalized = normalizeRotationSteps(
-      [...steps.value, { id, slot, actionId, startTick }],
+      [...steps.value, { id, slot, actionId, startTick, timeBasis: 'visual' }],
       formulaConfig.value,
       [id],
     )
     steps.value = normalized
-    const placed = normalized.find((s) => s.id === id)
     selectedStepId.value = id
-    cursorTick.value = (placed?.startTick ?? startTick) + dur
+    cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(id)?.endTick ?? startTick
   }
 
   function insertComboAtCursor(slot: number, actionIds: string[]) {
@@ -390,18 +396,15 @@ export function useLabStore() {
       if (!act) continue
       const dur = getEffectiveDurationTicks(act, formulaConfig.value)
       const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-      added.push({ id, slot, actionId, startTick: tick })
+      added.push({ id, slot, actionId, startTick: tick, timeBasis: 'visual' })
       tick += dur
     }
     const addedIds = added.map((a) => a.id)
     const normalized = normalizeRotationSteps([...steps.value, ...added], formulaConfig.value, addedIds)
     steps.value = normalized
     if (added.length) {
-      const last = normalized.find((s) => s.id === added[added.length - 1].id)
-      const lastAct = ACTION_MAP.get(added[added.length - 1].actionId)
-      const lastDur = lastAct ? getEffectiveDurationTicks(lastAct, formulaConfig.value) : 10
       selectedStepId.value = added[added.length - 1].id
-      cursorTick.value = (last?.startTick ?? tick) + lastDur
+      cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(selectedStepId.value)?.endTick ?? tick
     }
   }
 
@@ -428,6 +431,7 @@ export function useLabStore() {
       formulaConfig.value,
       [stepId],
     )
+    cursorTick.value = steps.value.find((step) => step.id === stepId)?.startTick ?? clamped
   }
 
   function copySelectedStep(): boolean {
@@ -449,18 +453,17 @@ export function useLabStore() {
       clipboardStep.value.slot,
       cursorTick.value,
     )
-    const dur = getEffectiveDurationTicks(act, formulaConfig.value, clipboardStep.value.durationTicksOverride)
     const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const next: RotationStep = {
       ...JSON.parse(JSON.stringify(clipboardStep.value)),
       id,
       startTick,
+      timeBasis: 'visual',
     }
     const normalized = normalizeRotationSteps([...steps.value, next], formulaConfig.value, [id])
     steps.value = normalized
-    const placed = normalized.find((s) => s.id === id)
     selectedStepId.value = id
-    cursorTick.value = (placed?.startTick ?? startTick) + dur
+    cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(id)?.endTick ?? startTick
     return true
   }
 
@@ -585,11 +588,11 @@ export function useLabStore() {
     team.value = importedTeam
     pushUndo()
     const importedSteps: RotationStep[] = JSON.parse(JSON.stringify(item.steps))
-    steps.value = importedSteps.map((s) => ({
+    steps.value = toVisualRotationSteps(importedSteps.map((s) => ({
       ...s,
       actionId: remapDetectiveActionId(s.actionId, otherDet, wantDet),
-    }))
-    rotationEndTick.value = Math.round(item.totalSeconds * 10)
+    })), formulaConfig.value)
+    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, Math.round(item.totalSeconds * 10))
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -597,9 +600,15 @@ export function useLabStore() {
     plazaRefreshVersion.value += 1
   }
 
-  function compactSteps() {
+  function compactSteps(): boolean {
+    const result = moveSelectedStepEarlier(steps.value, formulaConfig.value, selectedStepId.value)
+    if (!result) return false
     pushUndo()
-    steps.value = compactRotationSteps(steps.value, formulaConfig.value)
+    const selected = steps.value.find((step) => step.id === selectedStepId.value)!
+    if (rotationEndTick.value >= selected.startTick) rotationEndTick.value -= result.shift
+    steps.value = result.steps
+    cursorTick.value = result.startTick
+    return true
   }
 
   function clearSteps() {
@@ -608,6 +617,21 @@ export function useLabStore() {
     rotationEndTick.value = 0
     cursorTick.value = 0
     selectedStepId.value = null
+  }
+
+  async function runCatalystOptimizer(): Promise<CatalystRecommendation | null> {
+    const request: CatalystOptimizationRequest = JSON.parse(JSON.stringify({
+      team: team.value, steps: steps.value, enemy: enemy.value,
+      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value,
+    }))
+    const version = workspaceVersion
+    const result = await callWorker<CatalystRecommendation>('optimize_catalysts', request, () => optimizeTeamCatalysts(request))
+    if (workspaceVersion !== version || JSON.stringify(request) !== JSON.stringify({
+      team: team.value, steps: steps.value, enemy: enemy.value,
+      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value,
+    })) return null
+    team.value = team.value.map((member, index) => ({ ...member, catalystIds: result.idsByMember[index] }))
+    return result
   }
 
   async function runAllStrategies() {
@@ -634,8 +658,8 @@ export function useLabStore() {
 
   function applyStrategyToManualTimeline(sim: StrategySimulationResult) {
     pushUndo()
-    steps.value = JSON.parse(JSON.stringify(sim.steps))
-    rotationEndTick.value = sim.timeline.totalTicks
+    steps.value = toVisualRotationSteps(sim.steps, formulaConfig.value)
+    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, sim.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     strategyModalOpen.value = false
@@ -670,8 +694,8 @@ export function useLabStore() {
     activePlanId.value = null
     team.value = JSON.parse(JSON.stringify(cand.team))
     pushUndo()
-    steps.value = JSON.parse(JSON.stringify(cand.steps))
-    rotationEndTick.value = cand.timeline.totalTicks
+    steps.value = toVisualRotationSteps(cand.steps, formulaConfig.value)
+    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, cand.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -723,9 +747,11 @@ export function useLabStore() {
     enemyId.value = plan.enemyId
     team.value = JSON.parse(JSON.stringify(plan.team))
     pushUndo()
-    steps.value = JSON.parse(JSON.stringify(plan.steps))
-    rotationEndTick.value = plan.endTick ?? 0
+    steps.value = toVisualRotationSteps(plan.steps, formulaConfig.value)
+    rotationEndTick.value = plan.steps.some((step) => step.timeBasis === 'visual') ? plan.endTick ?? 0
+      : visualEndTickForBattleDuration(steps.value, formulaConfig.value, plan.endTick ?? 0)
     cursorTick.value = 0
+    selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = 'timeline'
   }
 
@@ -838,6 +864,7 @@ export function useLabStore() {
     pasteStepAtCursor,
     compactSteps,
     clearSteps,
+    runCatalystOptimizer,
     strategyTargetSec,
     strategyDurationMode,
     strategyResults,

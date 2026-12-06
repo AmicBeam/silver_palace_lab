@@ -218,11 +218,13 @@ export interface ActionDef {
   requiresStunned: boolean
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
+  combatUnavailableReason?: string
   inputKey: string
   ashleyMode?: 'normal' | 'flare'
   weaponResources?: WeaponResourceChange[]
   chargeTicks?: number
   cinematicPauseSec?: number
+  timeStopMaskTicks?: number
   foregroundReleaseTicks?: number
   comboSource: 'dt_command' | 'heuristic'
   iconUrl: string
@@ -325,6 +327,7 @@ export interface FormulaConfig {
   useEnhancedAmplitude: boolean
   includeHitstopInDuration: boolean
   initialReactorEnergy?: number
+  maxTeamCatalystPower?: number
   durationOverrides: Record<string, number>
 }
 
@@ -333,6 +336,7 @@ export interface RotationStep {
   slot: number
   actionId: string
   startTick: number
+  timeBasis?: 'visual'
   durationTicksOverride?: number
   matchedRuleId?: string
   matchedRuleLabel?: string
@@ -378,6 +382,8 @@ export interface TimelineEventResult {
   startTick: number
   endTick: number
   durationTicks: number
+  visualStartTick?: number
+  visualEndTick?: number
   damage: number
   breakdown: DamageBreakdown
   isStunnedHit: boolean
@@ -404,6 +410,7 @@ export interface TimelineEventResult {
 
 export interface CursorHudState {
   tick: number
+  visualTick?: number
   timeSec: number
   activeSlot: number
   enemyStun: number
@@ -456,6 +463,8 @@ export interface TimelineBuffSpan {
 
 export interface TimelineResult {
   totalTicks: number
+  visualTotalTicks?: number
+  timeStopIntervals?: TimeStopInterval[]
   totalSeconds: number
   totalDamage: number
   directDamage: number
@@ -472,6 +481,12 @@ export interface TimelineResult {
   buffSpans: TimelineBuffSpan[]
   snapshots: CursorHudState[]
   warnings: Array<{ tick: number; stepId?: string; message: string }>
+}
+
+export interface TimeStopInterval {
+  stepId: string
+  startTick: number
+  endTick: number
 }
 
 export interface ComboStepRef {

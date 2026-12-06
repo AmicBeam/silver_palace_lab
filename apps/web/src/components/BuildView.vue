@@ -25,6 +25,7 @@ import {
   SUITS,
   computeMemberCatalystPower,
   computeTeamCatalystPower,
+  getTeamCatalystPowerLimit,
   pickBestMotiveForProfession,
 } from '@sp-lab/engine'
 import type { CatalystDef, GearSlot } from '@sp-lab/engine'
@@ -42,6 +43,8 @@ const centerPanelMode = ref<'member' | 'reactor'>('member')
 const reactorTargetSlot = ref(0)
 const reactorElemFilter = ref<string>('全部')
 const draggedCatalyst = ref<string | null>(null)
+const catalystOptimizerRunning = ref(false)
+const catalystOptimizerStatus = ref('')
 const showLoadoutRank = ref(false)
 const exportModalOpen = ref(false)
 const comparisonOpen = ref(false)
@@ -216,6 +219,7 @@ const comparisonBaseline = computed(() => store.baselineSnapshot.value?.statisti
 const teamElementSet = computed(() => new Set(store.teamStats.value.distinctElements))
 
 const teamCatalystPower = computed(() => computeTeamCatalystPower(store.team.value))
+const catalystPowerLimit = computed(() => getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower))
 const totalEquippedCatalysts = computed(() =>
   store.team.value.reduce((acc, m) => acc + (m.catalystIds?.length ?? 0), 0),
 )
@@ -239,6 +243,32 @@ function isCatalystElementUnlocked(cat: CatalystDef): boolean {
   return cat.element === '通用' || teamElementSet.value.has(cat.element)
 }
 
+function canSetCatalysts(slot: number, ids: string[], movedId?: string): boolean {
+  const previous = store.team.value[slot].catalystIds ?? []
+  const owner = movedId ? getCatalystOwner(movedId) : null
+  let power = teamCatalystPower.value - computeMemberCatalystPower(previous) + computeMemberCatalystPower(ids)
+  if (owner && owner.slot !== slot) {
+    const source = store.team.value[owner.slot].catalystIds ?? []
+    power += computeMemberCatalystPower(source.filter((id) => id !== movedId)) - computeMemberCatalystPower(source)
+  }
+  return power <= Math.max(catalystPowerLimit.value, teamCatalystPower.value)
+}
+
+async function optimizeCatalysts() {
+  catalystOptimizerRunning.value = true
+  catalystOptimizerStatus.value = ''
+  try {
+    const result = await store.runCatalystOptimizer()
+    catalystOptimizerStatus.value = result
+      ? `已完成装配 · 功率 ${result.power} · ${Math.round(result.dps).toLocaleString()} DPS`
+      : '计算期间方案有改动，请重新装配。'
+  } catch {
+    catalystOptimizerStatus.value = '装配计算失败，请重试。'
+  } finally {
+    catalystOptimizerRunning.value = false
+  }
+}
+
 function toggleCatalystForSlot(slot: number, cat: CatalystDef) {
   const member = store.team.value[slot]
   if (!member || !member.characterId) return
@@ -252,7 +282,8 @@ function toggleCatalystForSlot(slot: number, cat: CatalystDef) {
   const owner = getCatalystOwner(cat.id)
   if (owner && owner.slot !== member.slot) return
   if (member.catalystIds.length >= MAX_CATALYSTS_PER_MEMBER) return
-  member.catalystIds.push(cat.id)
+  const updated = [...member.catalystIds, cat.id]
+  if (canSetCatalysts(slot, updated)) member.catalystIds = updated
 }
 
 function removeCatalystFromSlot(slot: number, catId: string) {
@@ -277,9 +308,17 @@ function allowCatalystDrop(event: DragEvent, slot?: number, index?: number) {
     const ids = member?.catalystIds ?? []
     if (!member?.characterId || !catalyst || !isCatalystElementUnlocked(catalyst)) return
     if (index === undefined && ids.length >= MAX_CATALYSTS_PER_MEMBER && !ids.includes(id)) return
+    if (!canSetCatalysts(slot, rearrangeCatalysts(ids, id, index), id)) return
   } else if (!getCatalystOwner(id)) return
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+function rearrangeCatalysts(ids: string[], id: string, index?: number): string[] {
+  const updated = ids.filter((equippedId) => equippedId !== id)
+  const insertAt = Math.min(index ?? updated.length, updated.length)
+  updated.splice(insertAt, updated.length >= MAX_CATALYSTS_PER_MEMBER ? 1 : 0, id)
+  return updated
 }
 
 function dropCatalyst(event: DragEvent, slot?: number, index?: number) {
@@ -293,10 +332,7 @@ function dropCatalyst(event: DragEvent, slot?: number, index?: number) {
     return
   }
   const member = store.team.value[slot]
-  const equipped = (member.catalystIds ?? []).filter((catId) => catId !== id)
-  const insertAt = Math.min(index ?? equipped.length, equipped.length)
-  const replaceCount = equipped.length >= MAX_CATALYSTS_PER_MEMBER ? 1 : 0
-  equipped.splice(insertAt, replaceCount, id)
+  const equipped = rearrangeCatalysts(member.catalystIds ?? [], id, index)
   if (owner && owner.slot !== slot) removeCatalystFromSlot(owner.slot, id)
   member.catalystIds = equipped
   reactorTargetSlot.value = slot
@@ -464,7 +500,7 @@ function clearAllTeamCatalysts() {
       <div class="card-title">
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
           <span>全队反应釜催化剂配置</span>
-          <span class="pill pill-accent">全队总功率 {{ teamCatalystPower }}</span>
+          <span class="pill pill-accent">全队总功率 {{ teamCatalystPower }} / {{ catalystPowerLimit }}</span>
           <span class="pill">单人槽位阶梯功率 1 / 2 / 4</span>
         </div>
         <div style="display: flex; gap: 6px; align-items: center">
@@ -487,6 +523,10 @@ function clearAllTeamCatalysts() {
             ↷ 重做
           </button>
           <button type="button" class="btn btn-sm" @click="clearAllTeamCatalysts">清空全部</button>
+          <button type="button" class="btn btn-sm"
+            :disabled="catalystOptimizerRunning || !store.steps.value.length" @click="optimizeCatalysts">
+            {{ catalystOptimizerRunning ? '装配计算中…' : '智能装配' }}
+          </button>
           <button type="button" class="btn btn-sm btn-primary" @click="centerPanelMode = 'member'">
             返回角色配装
           </button>
@@ -496,6 +536,7 @@ function clearAllTeamCatalysts() {
       <p class="muted" style="margin: 0 0 10px; font-size: 12px">
         拖动催化剂可装配、换位或放回库存，也可选中角色后点击装配。同一种催化剂全队只能装备一次。
       </p>
+      <p v-if="catalystOptimizerStatus" class="muted" role="status">{{ catalystOptimizerStatus }}</p>
 
       <!-- 4-Character Reactor Slots Overview Grid -->
       <div class="reactor-squad-grid">
@@ -595,7 +636,8 @@ function clearAllTeamCatalysts() {
             !isCatalystElementUnlocked(cat) ||
             Boolean(getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot) ||
             (!(store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id) &&
-              (store.team.value[reactorTargetSlot]?.catalystIds?.length ?? 0) >= MAX_CATALYSTS_PER_MEMBER)
+              ((store.team.value[reactorTargetSlot]?.catalystIds?.length ?? 0) >= MAX_CATALYSTS_PER_MEMBER ||
+                !canSetCatalysts(reactorTargetSlot, [...(store.team.value[reactorTargetSlot]?.catalystIds ?? []), cat.id])))
           "
           :draggable="isCatalystElementUnlocked(cat)"
           :title="cat.desc"

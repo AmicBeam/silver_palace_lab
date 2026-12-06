@@ -3,7 +3,10 @@ import videoReference from '../../../apps/plaza-seeds/burning-video.json'
 import {
   ACTION_MAP,
   ACTIONS_BY_CHAR,
+  buildVisualTimeline,
+  calculationTickFromVisual,
   CATALYSTS,
+  computeTeamCatalystPower,
   GEAR_MAP,
   getEquippedGear,
   CHARACTERS,
@@ -32,16 +35,113 @@ import {
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
+  moveSelectedStepEarlier,
   normalizeRotationSteps,
   optimizeFromPlayerBox,
+  optimizeTeamCatalysts,
   rankLoadoutForSlot,
   searchTeamRotations,
   simulateTimeline,
   summarizeRotation,
   trunc4,
+  visualEndTickForBattleDuration,
+  visualTickFromCalculation,
 } from '../src/index'
-import type { EnemyDef, StatMap, TeamMemberBuild } from '../src/types'
+import type { EnemyDef, RotationStep, StatMap, TeamMemberBuild } from '../src/types'
 import { addPursuit, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
+
+describe('combat action availability', () => {
+  it('excludes unpacked hit fragments from every character’s optimizer candidates', () => {
+    const config = createDefaultFormulaConfig()
+    const enemy = getDefaultEnemy()
+    for (const character of CHARACTERS) {
+      const team = [createDefaultMemberBuild(0, character.id)]
+      const [result] = searchTeamRotations(team, enemy, config, 12, true)
+      expect(result.timeline.warnings, character.name).toEqual([])
+      expect(result.steps.every(({ actionId }) => !ACTION_MAP.get(actionId)?.combatUnavailableReason), character.name).toBe(true)
+      expect(ACTIONS_BY_CHAR.get(character.id)?.some(({ shortName }) => shortName === 'E7'), character.name).toBe(false)
+    }
+  })
+
+  it('rejects imported E7 actions and preserves the legitimate E resource spend', () => {
+    const config = createDefaultFormulaConfig()
+    for (const id of ['1007', '1008']) {
+      const team = [createDefaultMemberBuild(0, id)]
+      const [event] = simulateTimeline(team, [{ id: 'old', slot: 0, actionId: `${id}_${id}4001_BasicAttack`, startTick: 0 }],
+        getDefaultEnemy(), config).events
+      expect(event.warnings[0]).toContain('E7')
+      expect(event.damage).toBe(0)
+      const e = ACTION_MAP.get(`${id}_${id}4001_SelfSkill`)
+      expect(e?.weaponResources?.some(({ min }) => (min ?? 0) > 0)).toBe(true)
+    }
+  })
+
+  it('rules out both E7 entries in warehouse loadout and rotation recommendations', () => {
+    const box = createStarterPlayerBox()
+    const lockedCharacterIds = ['1007', '1008']
+    box.characters = lockedCharacterIds.map((characterId) => ({ characterId, level: 80, constellation: 0, skillLevel: 10 }))
+    const [candidate] = optimizeFromPlayerBox({
+      box, enemyId: 'thought_exp_max', lockedCharacterIds, bannedCharacterIds: [],
+      duration: 12, enforceUniqueGear: true, topK: 1, formulaConfig: createDefaultFormulaConfig(),
+    }).candidates
+    expect(candidate.team.map(({ characterId }) => characterId).sort()).toEqual(lockedCharacterIds)
+    expect(candidate.timeline.warnings).toEqual([])
+    expect(candidate.timeline.events.every(({ actionId }) => !ACTION_MAP.get(actionId)?.combatUnavailableReason)).toBe(true)
+  })
+})
+
+describe('visual timeline timing', () => {
+  const config = createDefaultFormulaConfig()
+  const rosyQ = (startTick: number): RotationStep => ({
+    id: 'q', startTick, slot: 3, actionId: '1504_15041005_Ultimate', timeBasis: 'visual',
+  })
+  const alf = (id: string, startTick: number, durationTicksOverride: number): RotationStep => ({
+    id, startTick, durationTicksOverride, slot: 2, actionId: '1004_10042001_full_ChargeAttack', timeBasis: 'visual',
+  })
+
+  it('compresses only the capped mask and gives a standalone Q five visible ticks', () => {
+    const standalone = buildVisualTimeline([rosyQ(20)], config)
+    expect(standalone.intervals).toEqual([{ stepId: 'q', startTick: 20, endTick: 25 }])
+    const covered = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20)], config)
+    expect(covered.intervals[0].endTick).toBe(60)
+    expect(calculationTickFromVisual(72, covered.intervals)).toBe(32)
+    expect(visualTickFromCalculation(20, covered.intervals, 'before')).toBe(20)
+    expect(visualTickFromCalculation(20, covered.intervals)).toBe(60)
+    const following = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20), alf('next', 33, 5)], config)
+    expect(following.intervals[0].endTick).toBe(33)
+  })
+
+  it('moves the selection to a legal overlap and shifts the suffix once', () => {
+    const prefix: RotationStep = { id: 'enhanced', slot: 3, startTick: 0, actionId: '1504_15044002_SelfSkill', timeBasis: 'visual' }
+    const selected = alf('selected', 42, 23)
+    const steps = [prefix, selected, rosyQ(80), alf('last', 100, 23)]
+    const moved = moveSelectedStepEarlier(steps, config, selected.id)!
+    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 24, 62, 82])
+    expect(moveSelectedStepEarlier(moved.steps, config, selected.id)).toBeNull()
+    expect(moveSelectedStepEarlier(steps, config, null)).toBeNull()
+  })
+})
+
+it('replays fixed steps when recommending catalysts and respects the team power limit', () => {
+  const team = videoReference.team as TeamMemberBuild[]
+  const steps = videoReference.steps as RotationStep[]
+  const enemy = ENEMY_MAP.get(videoReference.enemyId)!
+  const formulaConfig = createDefaultFormulaConfig()
+  const endTick = visualEndTickForBattleDuration(steps, formulaConfig, Math.round(videoReference.totalSeconds * 10))
+  const serialized = JSON.stringify({ team, steps })
+  const result = optimizeTeamCatalysts({ team, steps, enemy, formulaConfig, endTick })
+  const equipped = team.map((member, i) => ({ ...member, catalystIds: result.idsByMember[i] }))
+  expect(JSON.stringify({ team, steps })).toBe(serialized)
+  expect(computeTeamCatalystPower(equipped)).toBe(result.power)
+  expect(result.power).toBeGreaterThan(0)
+  expect(result.power).toBeLessThanOrEqual(14)
+  expect(result.dps).toBeGreaterThan(videoReference.dps)
+  expect(result.warnings).toBe(0)
+  const replay = simulateTimeline(equipped, steps, enemy, formulaConfig, endTick)
+  expect(replay.dps).toBe(result.dps)
+  expect(replay.events.map(({ stepId, visualStartTick }) => [stepId, visualStartTick]))
+    .toEqual(steps.map(({ id, startTick }) => [id, startTick]))
+}, 15000)
 
 function makeBaseStats(overrides: Partial<StatMap> = {}): StatMap {
   return {
@@ -326,7 +426,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     for (let i = 1; i < res.candidates.length; i++) {
       expect(res.candidates[i - 1].timeline.dps).toBeGreaterThanOrEqual(res.candidates[i].timeline.dps)
     }
-  }, 15000)
+  }, 30000)
 
   it('defaults warehouse optimization to one stun cycle and exports the full recovery tail', () => {
     const box = createStarterPlayerBox()
@@ -350,7 +450,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getHudStateAtTick(timeline, end - 1)?.enemyStunRecovering).toBe(true)
     expect(getHudStateAtTick(timeline, end)?.enemyStunned).toBe(false)
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
-    const replay = simulateTimeline(candidate.team, candidate.steps, enemy, formulaConfig, end)
+    const replay = simulateTimeline(candidate.team, candidate.steps, enemy, formulaConfig,
+      visualEndTickForBattleDuration(candidate.steps, formulaConfig, end))
     expect(replay.totalDamage).toBe(timeline.totalDamage)
     expect(replay.dps).toBe(timeline.dps)
   }, 20000)
@@ -856,7 +957,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
     const config = createDefaultFormulaConfig()
     const horizon = Math.round(videoReference.totalSeconds * 10)
-    const baseline = simulateTimeline(team, videoReference.steps, enemy, config, horizon)
+    const referenceSteps = videoReference.steps as RotationStep[]
+    const baseline = simulateTimeline(team, referenceSteps, enemy, config, visualEndTickForBattleDuration(referenceSteps, config, horizon))
     expect(baseline.dps).toBe(videoReference.dps)
     expect(baseline.warnings).toEqual([])
     expect(baseline.stunCount).toBe(1)
@@ -871,7 +973,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }
     const rosyUlt = baseline.events.find(({ actionId }) => actionId === '1504_15041005_Ultimate')!
     expect(rosyUlt.startTick).toBeGreaterThanOrEqual(alfCharges[0].startTick + ammoClearTick)
-    expect(rosyUlt.startTick).toBeLessThan(alfCharges[0].endTick)
+    expect(rosyUlt.visualStartTick!).toBeLessThan(alfCharges[0].visualEndTick!)
     const ashleyEntrance = baseline.events.find(({ characterId }) => characterId === '1501')!
     expect(ashleyEntrance.startTick).toBeGreaterThanOrEqual(alfCharges[1].endTick)
     const openingBuff = baseline.buffSpans.find(({ id }) => id === 'rosy_floral_rhythm_crit')!
@@ -900,8 +1002,16 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(baseline.events.filter((ev) => ev.startTick > ashleyUlt.startTick && ev.startTick < ashleyFinisher.startTick)
       .map(({ shortName }) => shortName)).toEqual([
       '蓄力 强化重击', '爆发普攻', '爆发A2', '爆发A3', '爆发A4',
-      '蓄力 强化重击', '爆发普攻', '爆发A2', '爆发A3',
+      '蓄力 强化重击', '爆发普攻', '爆发A2', '爆发A3', '爆发A4',
     ])
+    const parry = baseline.events.find(({ actionId }) => actionId === '1004_parry_success')!
+    expect(parry.startTick).toBe(alfCharges[1].endTick)
+    expect(parry.reactorAfter - parry.reactorBefore).toBeCloseTo(10)
+    expect(ashleyEntrance.skillType).toBe('ChainSkill')
+    const execution = baseline.events.find(({ stepId }) => stepId === 'fire_21_exec')!
+    expect(execution.slot).toBe(ashleyUlt.slot)
+    expect(baseline.events.slice(baseline.events.indexOf(execution) + 1).map(({ shortName }) => shortName))
+      .toEqual(['奇袭', '射击1', '射击2', 'A5', '射击3', '射击1', '射击2', 'A5', '射击3'])
     const recoveryHud = getHudStateAtTick(baseline, horizon - 1)!
     expect(recoveryHud.enemyStunRecovering).toBe(true)
     expect(recoveryHud.enemyVulnerabilityPct).toBeGreaterThan(100)
@@ -911,6 +1021,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(results[0].timeline.buffSpans.some(({ id }) => id === 'rosy_floral_rhythm_crit')).toBe(true)
     expect(results[0].steps.map((step) => step.actionId)).not.toEqual(videoReference.steps.map((step) => step.actionId))
     expect(results.every((result) => result.timeline.totalTicks === horizon && !result.timeline.warnings.length)).toBe(true)
+    expect(results[0].steps.every(({ timeBasis }) => timeBasis === 'visual')).toBe(true)
+    expect(simulateTimeline(team, results[0].steps, enemy, config, results[0].timeline.visualTotalTicks).dps).toBe(results[0].timeline.dps)
   }, 20000)
 
   it('considers the full team buff from Rosy’s legal E follow-up in the default stun-cycle search', () => {

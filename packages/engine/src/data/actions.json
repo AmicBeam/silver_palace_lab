@@ -1830,7 +1830,7 @@
     "resonanceGain": 443,
     "stunGain": 154,
     "requiresStunned": false,
-    "isComboStarter": true,
+    "isComboStarter": false,
     "requiredPrevSkillIds": [
       "10021041",
       "10021071"
@@ -2892,6 +2892,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "长按 LMB",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "法索蓄力的伤害数据，普通战斗没有独立指令",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
     "sourceIds": [
       "1003200103"
@@ -2954,6 +2955,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "长按 LMB",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "该动作来自肉鸽专用运行时",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
     "sourceIds": [
       "1003210101",
@@ -3026,6 +3028,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "E",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "该动作来自肉鸽专用运行时",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Strafe01.png",
     "sourceIds": [
       "1003211101"
@@ -3792,7 +3795,8 @@
         600,
         0.2987
       ]
-    ]
+    ],
+    "combatUnavailableReason": "这组阿芙伤害数据没有独立 E 指令，派生 E 使用霰弹战技的指令"
   },
   {
     "id": "1004_10044001_SelfSkill",
@@ -4865,6 +4869,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "长按 LMB",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "格林蓄力的伤害数据，普通战斗没有独立指令",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
     "sourceIds": [
       "1005200104"
@@ -5222,6 +5227,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "E",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "格林合轴离场伤害由离场事件触发",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
     "sourceIds": [
       "1005700101"
@@ -5754,7 +5760,8 @@
         57,
         0.133
       ]
-    ]
+    ],
+    "combatUnavailableReason": "劳伦常规指令表只定义五段普攻"
   },
   {
     "id": "1006_10062003_BasicAttack",
@@ -5806,6 +5813,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "LMB",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "劳伦摇闪反击要求摇闪状态，当前模拟未建立该状态",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
     "sourceIds": [
       "1006200301"
@@ -6769,6 +6777,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "LMB",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "尔阁常规指令表没有这段普攻",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007114101"
@@ -6831,6 +6840,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "长按 LMB",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "尔阁常规指令表没有这段蓄力",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007114199"
@@ -6955,6 +6965,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "长按 LMB",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "尔阁蓄力的伤害数据，普通战斗没有独立指令",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Strafe01.png",
     "sourceIds": [
       "1007200102"
@@ -7246,6 +7257,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "E",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "尔阁 E 的伤害组拆分误生成 E7，普通战斗只有消耗倾诉欲的 E",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
     "sourceIds": [
       "1007400101",
@@ -7888,6 +7900,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "Shift",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "边沁左键派生的伤害数据，普通战斗没有独立指令",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008200101"
@@ -8548,6 +8561,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "E",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "边沁 E 的伤害组拆分误生成 E7，普通战斗只有消耗资金的 E",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
     "sourceIds": [
       "1008400141"
@@ -9369,6 +9383,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "长按 LMB",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "咯噔队长蓄力的伤害数据，普通战斗没有独立指令",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009200106"
@@ -9712,6 +9727,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "长按 LMB",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "咯噔队长合轴离场伤害由离场事件触发",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
       "1009700101",
@@ -9843,7 +9859,8 @@
         0,
         0.06
       ]
-    ]
+    ],
+    "combatUnavailableReason": "古科普攻起手由 10161011 指令触发"
   },
   {
     "id": "1016_10161001_BasicAttack",
@@ -10302,6 +10319,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "LMB",
     "comboSource": "dt_command",
+    "combatUnavailableReason": "古科的极限闪避反击要求敌人攻击触发",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
     "sourceIds": [
       "1016105101",
@@ -10536,80 +10554,63 @@
   },
   {
     "id": "1016_10164101_SelfSkill",
-    "skillId": "10164101",
+    "skillId": "10164001",
     "characterId": "1016",
-    "name": "技能 E",
-    "shortName": "E",
+    "name": "蓄力技能 E",
+    "shortName": "蓄力E",
     "skillType": "SelfSkill",
     "pipeline": "normal_direct",
     "element": "纯化",
     "isAssistantAttack": false,
-    "hitCount": 3,
+    "hitCount": 1,
     "scalesLv1To20": [
-      0.8165,
-      0.8819,
-      0.9523,
-      1.0285,
-      1.1108,
-      1.1997,
-      1.2956,
-      1.3993,
-      1.5113,
-      1.6321,
-      1.7627,
-      1.9037,
-      2.056,
-      2.2206,
-      2.3982,
-      2.5901,
-      2.7971,
-      3.0209,
-      3.2626,
-      3.5237
+      0.1257,
+      0.1358,
+      0.1466,
+      0.1583,
+      0.171,
+      0.1847,
+      0.1995,
+      0.2154,
+      0.2327,
+      0.2513,
+      0.2714,
+      0.2931,
+      0.3165,
+      0.3419,
+      0.3692,
+      0.3988,
+      0.4306,
+      0.4651,
+      0.5023,
+      0.5425
     ],
     "durationTicks": 30,
-    "baseValidHitTimeSec": 6.25,
+    "baseValidHitTimeSec": 2.083,
     "hitstopSec": 0.03,
     "durationSource": "unpacked_estimate",
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
     "cooldownTicks": 60,
-    "reactorGain": 25.0,
-    "ultGain": 15.5,
-    "resonanceGain": 765.0,
-    "stunGain": 630,
+    "reactorGain": 8.333,
+    "ultGain": 4.167,
+    "resonanceGain": 118,
+    "stunGain": 210,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "E",
-    "comboSource": "heuristic",
+    "inputKey": "长按 E",
+    "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Strafe01.png",
     "sourceIds": [
-      "1016410101",
-      "1016410102",
-      "1016410103"
-    ],
-    "stunHits": [
-      210,
-      210,
-      210
+      "1016410101"
     ],
     "buildupHits": [
       [
         2604.1667,
         118,
         0.1257
-      ],
-      [
-        2604.1667,
-        275,
-        0.2933
-      ],
-      [
-        2604.1667,
-        372,
-        0.3975
       ]
     ]
   },
@@ -11455,7 +11456,8 @@
         "tick": 3
       }
     ],
-    "cinematicPauseSec": 3.0
+    "cinematicPauseSec": 3.0,
+    "timeStopMaskTicks": 30
   },
   {
     "id": "1501_15014001_SelfSkill",
@@ -12202,6 +12204,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "E",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "该动作来自肉鸽专用运行时",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
     "sourceIds": [
       "1501411101"
@@ -13170,7 +13173,8 @@
         0,
         1.6458
       ]
-    ]
+    ],
+    "combatUnavailableReason": "库拉蒂常规指令表没有这段普攻"
   },
   {
     "id": "1502_15022011_SelfSkill",
@@ -13380,7 +13384,8 @@
         0,
         0.2
       ]
-    ]
+    ],
+    "combatUnavailableReason": "该动作来自肉鸽专用运行时"
   },
   {
     "id": "1502_15023001_Ultimate",
@@ -13713,7 +13718,8 @@
         0,
         0.25
       ]
-    ]
+    ],
+    "combatUnavailableReason": "雷可司普攻起手由 15031011 指令触发"
   },
   {
     "id": "1503_15031001_BasicAttack",
@@ -14478,6 +14484,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "E",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "该动作来自肉鸽专用运行时",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
     "sourceIds": [
       "1503220101"
@@ -14674,6 +14681,7 @@
     "requiredPrevSkillIds": [],
     "inputKey": "E",
     "comboSource": "heuristic",
+    "combatUnavailableReason": "雷可司的变身战斗指令需要变身状态",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
     "sourceIds": [
       "1503401101",
@@ -15040,7 +15048,8 @@
         277,
         0.4783
       ]
-    ]
+    ],
+    "timeStopMaskTicks": 40
   },
   {
     "id": "1504_15041011_BasicAttack",
@@ -15463,7 +15472,8 @@
         0,
         2.4
       ]
-    ]
+    ],
+    "combatUnavailableReason": "红蔷薇常规指令表没有这段普攻"
   },
   {
     "id": "1504_15042001_ChargeAttack",
@@ -16720,7 +16730,8 @@
         0,
         1.0
       ]
-    ]
+    ],
+    "combatUnavailableReason": "馨西亚二世常规指令表没有这段普攻"
   },
   {
     "id": "1505_15053001_Ultimate",
@@ -16908,7 +16919,8 @@
         0,
         0.6
       ]
-    ]
+    ],
+    "combatUnavailableReason": "馨西亚二世常规指令表没有独立二段绝技"
   },
   {
     "id": "1505_15054001_SelfSkill",
@@ -18154,6 +18166,7 @@
         111,
         0.3222
       ]
-    ]
+    ],
+    "timeStopMaskTicks": 36
   }
 ]

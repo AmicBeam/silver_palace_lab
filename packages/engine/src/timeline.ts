@@ -20,6 +20,11 @@ import type { ComputedMemberStats } from './stats'
 import { addPursuit, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier, getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
+import {
+  appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
+  getEarliestVisualStart, MIN_FOREGROUND_SWITCH_GAP_TICKS, usesVisualTimeline, visualTickFromCalculation,
+} from './timelineTiming'
+export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
 import type {
   ActionDef,
   ActiveBuffInfo,
@@ -73,20 +78,6 @@ export interface RuntimeBuff {
     reactorGainOnResonance?: number
   }
   summary: string
-}
-
-export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConfig, stepOverride?: number): number {
-  if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.round(stepOverride)
-  const override = config.durationOverrides[action.id]
-  if (Number.isFinite(override) && override > 0) return Math.round(override)
-  // Calibrated durations already express battle-clock time, including any time that passed during hitstop.
-  if (action.durationSource === 'measured') return action.durationTicks
-  const hitstopTicks = config.includeHitstopInDuration ? Math.round(action.hitstopSec * 10) : 0
-  return Math.max(2, action.durationTicks + hitstopTicks)
-}
-
-export function getChargeDurationTicks(action: ActionDef | undefined, durationTicks: number): number {
-  return Math.min(action?.chargeTicks ?? 0, Math.max(0, durationTicks - 1))
 }
 
 export const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
@@ -497,6 +488,8 @@ export function simulateTimeline(
 ): TimelineResult {
   const { members, distinctElements, phaseTransitionActive } = computeTeamStats(team, enemy)
   const sortedSteps = [...steps].sort((a, b) => a.startTick - b.startTick)
+  const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig) : undefined
+  const calculationTick = (tick: number) => calculationTickFromVisual(tick, visualTimeline?.intervals)
 
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
@@ -653,7 +646,7 @@ export function simulateTimeline(
     prevTick = toTick
   }
 
-  const recordSnapshot = (tick: number) => {
+  const recordSnapshot = (tick: number, visualTick?: number) => {
     const isStunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
     const isRecovering = isStunned && tick >= enemyStunEndTick
     const isStunLocked = isStunned && tick < stunLockEndTick
@@ -670,6 +663,7 @@ export function simulateTimeline(
       }))
     snapshots.push({
       tick,
+      visualTick,
       timeSec: Number((tick / 10).toFixed(1)),
       activeSlot,
       enemyStun: Math.round(enemyStun),
@@ -734,11 +728,14 @@ export function simulateTimeline(
     const action = ACTION_MAP.get(step.actionId)
     if (!build || !computed || !ch || !action) continue
 
-    const startTick = Math.max(0, Math.round(step.startTick))
+    const visualSpan = visualTimeline?.spans.get(step.id)
+    const startTick = calculationTick(Math.max(0, Math.round(step.startTick)))
     recordCheckpointsThrough(startTick)
     advanceWithResources(startTick)
 
-    const durationTicks = getEffectiveDurationTicks(action, formulaConfig, step.durationTicksOverride)
+    const durationTicks = visualSpan ? calculationTick(visualSpan.endTick) - startTick
+      : getEffectiveDurationTicks(action, formulaConfig, step.durationTicksOverride)
+    const visualPosition = visualSpan ? { visualStartTick: step.startTick, visualEndTick: visualSpan.endTick } : {}
     const endTick = startTick + durationTicks
     if (endTick > lastEndTick) lastEndTick = endTick
 
@@ -752,20 +749,21 @@ export function simulateTimeline(
     const successfulParry = action.skillType === 'Parry'
     const isAshleyFinisher = action.id === ASHLEY_FINISHER_ID
     const autoFinisher = isAshleyFinisher && ashleyQuenchEndTicks[step.slot] === startTick
-    let resourceWarning: string | undefined
-    if (!previewWeaponResources && !autoFinisher) {
-      resourceWarning = weaponResourceWarning(action, {
+    let blockedReason = action.combatUnavailableReason
+    if (!blockedReason && !previewWeaponResources && !autoFinisher) {
+      blockedReason = weaponResourceWarning(action, {
         primary: weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
         auxiliary: weapon.values.auxiliary[step.slot],
       })
     }
-    if (resourceWarning) {
-      warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${resourceWarning}` })
+    if (blockedReason) {
+      warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${blockedReason}` })
       events.push({
         stepId: step.id, slot: step.slot, characterId: ch.id, characterName: ch.name,
         actionId: action.id, actionName: action.name, shortName: action.shortName, skillType: action.skillType,
         element: action.element, startTick, endTick, durationTicks, damage: 0,
+        ...visualPosition,
         breakdown: {
           pipeline: action.pipeline, sourceStat: 0, defenseRatio: 0, postDefBase: 0,
           effectiveScale: 0, generalDmgMult: 1, elemDmgMult: 1, resNetMult: 1, critOrAmpMult: 1,
@@ -774,14 +772,19 @@ export function simulateTimeline(
         isStunnedHit: false, reactorBefore, reactorAfter: reactorBefore, ultBefore, ultAfter: ultBefore,
         stunBefore: Math.round(stunBefore), stunAfter: Math.round(stunBefore),
         stunApplied: 0, stunPotentialWhileStunned: 0,
-        warnings: [resourceWarning], weaponResourceBlocked: true, activeBuffs: [],
+        warnings: [blockedReason], weaponResourceBlocked: !action.combatUnavailableReason, activeBuffs: [],
       })
       pendingCheckpoints.add(endTick)
       continue
     }
     activeSlot = step.slot
     weapon.setActiveSlot(step.slot)
-    weapon.apply(action, step.slot, startTick, durationTicks)
+    const resourceAction = visualSpan && !action.timeStopMaskTicks && action.weaponResources?.length
+      ? { ...action, weaponResources: action.weaponResources.map((change) => ({
+          ...change, tick: calculationTick(step.startTick + (change.tick ?? 0)) - startTick,
+        })) }
+      : action
+    weapon.apply(resourceAction, step.slot, startTick, durationTicks)
     const stepWarnings: string[] = []
 
     // Check prerequisites & consume costs
@@ -1000,6 +1003,7 @@ export function simulateTimeline(
       startTick,
       endTick,
       durationTicks,
+      ...visualPosition,
       damage: hitDamage + (triggeredResonance?.damage ?? 0),
       breakdown,
       isStunnedHit: isStunned,
@@ -1019,12 +1023,13 @@ export function simulateTimeline(
       activeBuffs: activeInfos,
     })
 
-    recordSnapshot(startTick)
+    recordSnapshot(startTick, visualPosition.visualStartTick)
     pendingCheckpoints.add(endTick)
   }
   recordCheckpointsThrough(lastEndTick)
-  if (minimumEndTick > lastEndTick) {
-    lastEndTick = minimumEndTick
+  const minimumCalculationEndTick = calculationTick(minimumEndTick)
+  if (minimumCalculationEndTick > lastEndTick) {
+    lastEndTick = minimumCalculationEndTick
     recordCheckpointsThrough(lastEndTick)
     advanceWithResources(lastEndTick)
     recordSnapshot(lastEndTick)
@@ -1040,6 +1045,11 @@ export function simulateTimeline(
 
   return {
     totalTicks: lastEndTick,
+    ...(visualTimeline && {
+      visualTotalTicks: Math.max(visualTickFromCalculation(lastEndTick, visualTimeline.intervals),
+        ...Array.from(visualTimeline.spans.values(), (span) => span.endTick)),
+      timeStopIntervals: visualTimeline.intervals,
+    }),
     totalSeconds,
     totalDamage,
     directDamage,
@@ -1060,12 +1070,13 @@ export function simulateTimeline(
 }
 
 /** Read the latest action state and advance the stun timer to the cursor, including gaps. */
-export function getHudStateAtTick(result: TimelineResult, tick: number): CursorHudState | null {
+export function getHudStateAtTick(result: TimelineResult, tick: number, visualTick?: number): CursorHudState | null {
   if (!result.snapshots.length) return null
   let best = result.snapshots[0]
   for (const snap of result.snapshots) {
-    if (snap.tick <= tick) best = snap
-    else break
+    if (snap.tick > tick) break
+    if (snap.tick === tick && visualTick !== undefined && snap.visualTick !== undefined && snap.visualTick > visualTick) break
+    best = snap
   }
   const cursorTick = Math.max(best.tick, tick)
   const elapsed = (cursorTick - best.tick) / 10
@@ -1118,7 +1129,9 @@ export function getAllowedForegroundActionsAtTick(
   cursorTick: number,
 ): InsertableActionItem[] {
   const priorSteps = steps.filter((step) => step.startTick < cursorTick)
-  return getAllowedForegroundActionsFromTimeline(team, simulateTimeline(team, priorSteps, enemy, formulaConfig), enemy, formulaConfig, slot, cursorTick)
+  const sim = simulateTimeline(team, priorSteps, enemy, formulaConfig)
+  return getAllowedForegroundActionsFromTimeline(team, sim, enemy, formulaConfig, slot,
+    calculationTickFromVisual(cursorTick, sim.timeStopIntervals))
 }
 
 /** Reuse a simulated prefix when evaluating several actions at the same decision point. */
@@ -1312,8 +1325,6 @@ export function getAllowedForegroundActionsFromTimeline(
   })
 }
 
-const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2 // 0.2s minimum stagger when quickswapping between characters
-
 function isAtomicForegroundLock(action?: ActionDef | null): boolean {
   return Boolean(action && (action.skillType === 'Ultimate' || action.skillType === 'Execution'))
 }
@@ -1333,6 +1344,10 @@ export function prepareInsertionTick(
   targetTick: number,
 ): number {
   let tick = Math.max(0, Math.round(targetTick))
+  if (usesVisualTimeline(steps)) {
+    const prior = steps.filter((step) => step.startTick < tick)
+    return Math.max(tick, getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot))
+  }
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
   for (let pass = 0; pass < sorted.length + 1; pass++) {
     let pushed = false
@@ -1370,10 +1385,11 @@ export function normalizeRotationSteps(
   const cloned = steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
   const prioritySet = new Set(priorityStepIds)
   const originalStartTicks = new Map(cloned.map((s) => [s.id, s.startTick]))
+  const visual = usesVisualTimeline(steps)
 
   const cmpSteps = (a: RotationStep, b: RotationStep) => {
     const dt = a.startTick - b.startTick
-    if (dt !== 0) return dt
+    if (dt !== 0 || visual) return dt
     const lockDelta =
       Number(isAtomicForegroundLock(ACTION_MAP.get(b.actionId))) -
       Number(isAtomicForegroundLock(ACTION_MAP.get(a.actionId)))
@@ -1381,6 +1397,14 @@ export function normalizeRotationSteps(
   }
 
   const applyOrder = (ordered: RotationStep[]) => {
+    if (visual) {
+      const layout = buildVisualTimeline([], formulaConfig)
+      for (const step of ordered) {
+        step.startTick = Math.max(step.startTick, getEarliestVisualStart(layout, step.slot))
+        appendVisualStep(layout, step, formulaConfig)
+      }
+      return
+    }
     const slotBlockingEnd = new Map<number, number>()
     const foregroundLocks: number[] = []
     let prevSlot: number | null = null

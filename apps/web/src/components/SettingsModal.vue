@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CHARACTER_MAP } from '@sp-lab/engine'
+import { CHARACTER_MAP, MAX_TEAM_CATALYST_POWER, getTeamCatalystPowerLimit } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
@@ -8,6 +8,14 @@ const maleDetective = CHARACTER_MAP.get('1002')
 
 async function onConfigChange() {
   await store.persistFormulaConfig()
+}
+
+async function setCatalystPower(event: Event) {
+  const input = event.target as HTMLInputElement
+  const power = getTeamCatalystPowerLimit(input.valueAsNumber)
+  input.value = String(power)
+  store.formulaConfig.value.maxTeamCatalystPower = power
+  await onConfigChange()
 }
 
 async function resetOverrides() {
@@ -86,6 +94,13 @@ async function resetOverrides() {
             @change="onConfigChange"
           />
           <span>谐振振幅使用「强化振幅档（期望 3.0 段）」（关闭时为常规振幅 2.0 段）</span>
+        </label>
+
+        <label class="setting-row">
+          <span>队伍反应釜催化剂最大总功率</span>
+          <input type="number" min="0" :max="MAX_TEAM_CATALYST_POWER" step="1"
+            :value="getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower)"
+            @change="setCatalystPower" />
         </label>
 
         <div style="margin-top: 10px">

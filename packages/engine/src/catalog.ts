@@ -90,6 +90,14 @@ export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
 export const CATALYSTS = catalystsRaw as unknown as CatalystDef[]
 export const REACTOR_CATALYST_COSTS = [1, 2, 4] as const
 export const MAX_CATALYSTS_PER_MEMBER = 3
+export const DEFAULT_TEAM_CATALYST_POWER = 14
+export const MAX_TEAM_CATALYST_POWER = 4 * REACTOR_CATALYST_COSTS.reduce((total, cost) => total + cost, 0)
+
+export function getTeamCatalystPowerLimit(value?: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(MAX_TEAM_CATALYST_POWER, Math.max(0, Math.round(value)))
+    : DEFAULT_TEAM_CATALYST_POWER
+}
 export interface DataMeta {
   gameVersion: string
   guideRevision: string
@@ -131,6 +139,7 @@ export function computeTeamCatalystPower(team: TeamMemberBuild[]): number {
 
 export const ACTIONS_BY_CHAR = new Map<string, ActionDef[]>()
 for (const act of ACTIONS) {
+  if (act.combatUnavailableReason) continue
   const list = ACTIONS_BY_CHAR.get(act.characterId) ?? []
   list.push(act)
   ACTIONS_BY_CHAR.set(act.characterId, list)
@@ -227,6 +236,7 @@ export function createDefaultFormulaConfig(): FormulaConfig {
     useEnhancedAmplitude: false,
     includeHitstopInDuration: true, // Always include DT_AttackEffect self hitstop duration by default
     initialReactorEnergy: 0, // Battle starts with 0/200 reactor energy (builds up via hits)
+    maxTeamCatalystPower: DEFAULT_TEAM_CATALYST_POWER,
     durationOverrides: {},
   }
 }

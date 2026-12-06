@@ -14,6 +14,7 @@ import {
   simulateTimeline,
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
+import { toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
 import type { ActionDef, EnemyDef, FormulaConfig, RotationSearchDuration, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
@@ -279,7 +280,19 @@ export function searchTeamRotations(
         }
       }
     }
-    if (best) results.push(best)
+    if (best) {
+      let steps = toVisualRotationSteps(best.steps, config)
+      const projected = simulateTimeline(team, steps, enemy, config)
+      const recoveryEnd = untilRecovery ? getFirstStunRecoveryEndTick(projected.snapshots) : 0
+      const end = Math.min(recoveryEnd || limit, limit)
+      const included = new Set(projected.events.filter((event) => event.endTick <= end).map(({ stepId }) => stepId))
+      steps = steps.filter(({ id }) => included.has(id))
+      const timeline = simulateTimeline(team, steps, enemy, config, visualEndTickForBattleDuration(steps, config, end))
+      results.push({
+        ...best, steps, timeline, strategy: { ...best.strategy, targetDurationSec: end / 10 },
+        stunCycleCompleted: untilRecovery ? recoveryEnd > 0 && recoveryEnd <= limit : undefined,
+      })
+    }
   }
   return results.sort(compareRotationResults)
 }

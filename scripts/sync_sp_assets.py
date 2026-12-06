@@ -375,6 +375,7 @@ def parse_motive(mid: str) -> dict[str, Any]:
     m_pr_icon = re.search(r'/icons/Character/CharacterType/icon_character_charactertype_(\d+)\.png', page)
     if m_pr_icon and m_pr_icon.group(1) in CHAR_TYPE_NUM_TO_PROF:
         profession = CHAR_TYPE_NUM_TO_PROF[m_pr_icon.group(1)]
+    icon = re.search(rf'/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_{mid}(?:_\w+)?\.png', page)
 
     for line in lines:
         if line in ("★★★★★", "★★★★", "★★★"):
@@ -421,7 +422,7 @@ def parse_motive(mid: str) -> dict[str, Any]:
         "name": name or f"动机#{mid}",
         "rarity": rarity,
         "profession": profession,
-        "iconUrl": f"{WIKI_BASE}/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_{mid}.png",
+        "iconUrl": WIKI_BASE + (icon.group(0) if icon else f"/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_{mid}.png"),
         "professionIconUrl": PROFESSION_ICON_MAP.get(profession, ""),
         "substatKey": STAT_LABEL_MAP.get(substat_label, ""),
         "substatLabel": substat_label,
@@ -681,6 +682,10 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
               weaponResources=[resource("primary", minimum=20, fill=0)])
     label("1001_10011091_BasicAttack", "极限闪反追击", "闪反追击", inputKey="Shift+LMB",
           weaponResources=[resource("secondary", delta=1, tick=6)])
+    by_id["1002_10021051_BasicAttack"].update(isComboStarter=False, requiredPrevSkillIds=["10021041", "10021071"])
+    # Guna_Skill's three exclusive release states all use the same hit row.
+    label("1016_10164101_SelfSkill", "蓄力技能 E", "蓄力E", **hit_stats(["1016410101"]),
+          skillId="10164001", inputKey="长按 E", comboSource="dt_command")
 
     # Alf_ShotGunStrafe State2 has six baseline pellet groups. Two more require TaskEnableID 100403.
     label("1004_10044001_SelfSkill", "战技 E", "E", comboSource="dt_command",
@@ -840,7 +845,7 @@ def apply_ultimate_clock_timing(actions: list[dict[str, Any]], runtimes: dict[st
             battle_frames += foreground_frames - frozen
             paused_frames += frozen
         action.update(durationTicks=round(battle_frames / 6), durationSource="measured",
-                      cinematicPauseSec=round(paused_frames / 60, 7))
+                      cinematicPauseSec=round(paused_frames / 60, 7), timeStopMaskTicks=paused_frames // 6)
 
 
 def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
@@ -916,6 +921,47 @@ def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
     # The existing Cynthia skill has only the level-one attack row. Its release costs 20 sugar.
     spend("1505_15054001_SelfSkill", "primary", 20)
     by_id["1505_15054001_SelfSkill"].update(name="蓄力技能 · 一级", shortName="蓄力E1", inputKey="长按 E")
+
+
+def mark_unavailable_combat_actions(actions: list[dict[str, Any]]) -> None:
+    # A damage type is not an input. Match duplicate groups against the command's runtime.
+    hit_rows = {
+        "1003_10032001_BasicAttack": "法索蓄力的伤害数据，普通战斗没有独立指令",
+        "1005_10052001_SelfSkill": "格林蓄力的伤害数据，普通战斗没有独立指令",
+        "1007_10072001_SelfSkill": "尔阁蓄力的伤害数据，普通战斗没有独立指令",
+        "1007_10074001_BasicAttack": "尔阁 E 的伤害组拆分误生成 E7，普通战斗只有消耗倾诉欲的 E",
+        "1008_10082001_BasicAttack": "边沁左键派生的伤害数据，普通战斗没有独立指令",
+        "1008_10084001_BasicAttack": "边沁 E 的伤害组拆分误生成 E7，普通战斗只有消耗资金的 E",
+        "1009_10092001_BasicAttack": "咯噔队长蓄力的伤害数据，普通战斗没有独立指令",
+    }
+    unmodeled = {
+        "1004_10042021_SelfSkill": "这组阿芙伤害数据没有独立 E 指令，派生 E 使用霰弹战技的指令",
+        "1006_10061061_BasicAttack": "劳伦常规指令表只定义五段普攻",
+        "1006_10062003_BasicAttack": "劳伦摇闪反击要求摇闪状态，当前模拟未建立该状态",
+        "1007_10071141_BasicAttack": "尔阁常规指令表没有这段普攻",
+        "1007_10071141_ChargeAttack": "尔阁常规指令表没有这段蓄力",
+        "1016_10161051_BasicAttack": "古科的极限闪避反击要求敌人攻击触发",
+        "1016_10160000_BasicAttack": "古科普攻起手由 10161011 指令触发",
+        "1502_15022003_BasicAttack": "库拉蒂常规指令表没有这段普攻",
+        "1503_15030001_BasicAttack": "雷可司普攻起手由 15031011 指令触发",
+        "1503_15034011_SelfSkill": "雷可司的变身战斗指令需要变身状态",
+        "1504_15041115_BasicAttack": "红蔷薇常规指令表没有这段普攻",
+        "1505_15051071_BasicAttack": "馨西亚二世常规指令表没有这段普攻",
+        "1505_15053002_Ultimate": "馨西亚二世常规指令表没有独立二段绝技",
+        "1005_10057001_SelfSkill": "格林合轴离场伤害由离场事件触发",
+        "1009_10097001_ChargeAttack": "咯噔队长合轴离场伤害由离场事件触发",
+    }
+    rogue = {
+        "1003_10032101_ChargeAttack", "1003_10032111_SelfSkill",
+        "1501_15014111_SelfSkill", "1502_15022111_ChargeAttack", "1503_15032201_SelfSkill",
+    }
+    for action in actions:
+        aid = action["id"]
+        reason = hit_rows.get(aid) or unmodeled.get(aid)
+        if aid in rogue:
+            reason = "该动作来自肉鸽专用运行时"
+        if reason:
+            action["combatUnavailableReason"] = reason
 
 
 def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1362,6 +1408,7 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
 
     apply_burning_team_actions(actions, dmg_raw, ae_map)
     apply_character_resource_actions(actions)
+    mark_unavailable_combat_actions(actions)
     apply_ultimate_clock_timing(actions, {
         path: gh_fetch_json(f"SPSkill/{path}.json") for path, _ in ULTIMATE_CLOCK_STATES.values()
     })

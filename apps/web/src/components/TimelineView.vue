@@ -2,10 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ACTION_MAP,
+  calculationTickFromVisual,
   CHARACTER_MAP,
   ELEMENT_ICON_MAP,
   getAllowedForegroundActionsAtTick,
   getChargeDurationTicks,
+  visualTickFromCalculation,
 } from '@sp-lab/engine'
 import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
@@ -224,10 +226,13 @@ const selectedStep = computed(() =>
   store.steps.value.find((s) => s.id === store.selectedStepId.value) ?? null,
 )
 
-const timelineSpanTicks = computed(() => Math.max(150, store.timelineResult.value.totalTicks + 30))
+const timeStopIntervals = computed(() => store.timelineResult.value.timeStopIntervals ?? [])
+const toVisualTick = (tick: number) => visualTickFromCalculation(tick, timeStopIntervals.value)
+const cursorClock = computed(() => calculationTickFromVisual(store.cursorTick.value, timeStopIntervals.value))
+const timelineSpanTicks = computed(() => Math.max(150, (store.timelineResult.value.visualTotalTicks ?? store.timelineResult.value.totalTicks) + 30))
 
 const rulerSeconds = computed(() => {
-  const maxSec = Math.ceil(timelineSpanTicks.value / 10)
+  const maxSec = Math.floor(calculationTickFromVisual(timelineSpanTicks.value, timeStopIntervals.value) / 10)
   return Array.from({ length: maxSec + 1 }, (_, i) => i)
 })
 
@@ -244,7 +249,7 @@ const sameElementResonances = computed(() => store.teamStats.value.elementResona
 // Real Boss HP (if finite maxHp configured) OR cumulative dealt damage vs total rotation damage!
 const bossBarMetrics = computed(() => {
   const dealt = store.timelineResult.value.events
-    .filter((ev) => ev.startTick <= store.cursorTick.value)
+    .filter((ev) => (ev.visualStartTick ?? ev.startTick) <= store.cursorTick.value)
     .reduce((acc, ev) => acc + ev.damage, 0)
   const finiteMaxHp = store.enemy.value.maxHp && store.enemy.value.maxHp > 0 ? store.enemy.value.maxHp : 0
   if (finiteMaxHp > 0) {
@@ -349,7 +354,7 @@ function onRulerClick(ev: MouseEvent) {
 
 function selectEvent(stepId: string, startTick: number) {
   store.selectedStepId.value = stepId
-  store.cursorTick.value = startTick
+  store.cursorTick.value = store.steps.value.find((step) => step.id === stepId)?.startTick ?? startTick
 }
 
 // Horizontal drag-to-move on action bars (0.1s snap)
@@ -545,7 +550,6 @@ function onKeyDown(ev: KeyboardEvent) {
     ev.preventDefault()
     const nextTick = Math.max(0, selectedStep.value.startTick + (key === 'q' ? -delta : delta))
     store.moveStepTick(selectedStep.value.id, nextTick, true)
-    store.cursorTick.value = nextTick
     return
   }
   if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
@@ -724,7 +728,7 @@ function openStrategyModal() {
     <div class="timeline-workspace-2col">
       <section class="card track-panel">
         <div class="zoom-controls">
-          <span class="muted">游标时刻 <strong>{{ (store.cursorTick.value / 10).toFixed(1) }}s</strong></span>
+          <span class="muted">游标时刻 <strong>{{ (cursorClock / 10).toFixed(1) }}s</strong></span>
           <span class="pill">缩放 {{ zoomPct }}%</span>
           <button
             type="button"
@@ -744,7 +748,7 @@ function openStrategyModal() {
             <button type="button" class="btn btn-sm" :disabled="!store.redoStack.value.length" @click="store.redo()">
               重做
             </button>
-            <button type="button" class="btn btn-sm" @click="store.compactSteps()">前移紧缩</button>
+            <button type="button" class="btn btn-sm" :disabled="!selectedStep" @click="store.compactSteps()">前移紧缩</button>
             <button
               type="button"
               class="btn btn-sm"
@@ -795,7 +799,7 @@ function openStrategyModal() {
                   v-for="sec in rulerSeconds"
                   :key="sec"
                   class="ruler-mark"
-                  :style="{ left: `${sec * 10 * pxPerTick}px` }"
+                  :style="{ left: `${toVisualTick(sec * 10) * pxPerTick}px` }"
                 >
                   {{ sec }}s
                 </div>
@@ -888,15 +892,22 @@ function openStrategyModal() {
                 @click="onRulerClick"
                 @contextmenu="onLaneContextMenu($event, m.slot)"
               >
+                <div
+                  v-for="interval in timeStopIntervals"
+                  :key="interval.stepId"
+                  class="time-stop-band"
+                  :data-mask-ticks="interval.endTick - interval.startTick"
+                  :style="{ left: `${interval.startTick * pxPerTick}px`, width: `${(interval.endTick - interval.startTick) * pxPerTick}px` }"
+                />
                 <!-- NTE-style Single Merged Horizontal Buff Line -->
                 <div
                   v-for="(seg, sIdx) in getMergedBuffSegmentsForSlot(m.slot)"
                   :key="`${m.slot}_seg_${sIdx}_${seg.startTick}`"
                   class="sp-buff-line"
                   :style="{
-                    left: `${seg.startTick * pxPerTick}px`,
+                    left: `${toVisualTick(seg.startTick) * pxPerTick}px`,
                     top: '14px',
-                    width: `${(seg.endTick - seg.startTick) * pxPerTick}px`,
+                    width: `${(toVisualTick(seg.endTick) - toVisualTick(seg.startTick)) * pxPerTick}px`,
                     '--buff-color': seg.color,
                   }"
                   @mouseenter="onBuffEnter($event, seg)"
@@ -909,6 +920,7 @@ function openStrategyModal() {
                 <button
                   v-for="ev in store.timelineResult.value.events.filter((e) => e.slot === m.slot)"
                   :key="ev.stepId"
+                  :data-step-id="ev.stepId"
                   type="button"
                   class="action-bar"
                   :class="[
@@ -917,18 +929,19 @@ function openStrategyModal() {
                       selected: store.selectedStepId.value === ev.stepId,
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
-                      'point-action': ev.durationTicks === 0,
+                      'point-action': (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick),
                     },
                   ]"
                   :style="{
-                    left: `${getBarStartTick(ev.stepId, ev.startTick) * pxPerTick}px`,
-                    top: ev.durationTicks === 0 ? '24px' : '36px',
-                    width: ev.durationTicks === 0 ? undefined : `${Math.max(34, ev.durationTicks * pxPerTick - 2)}px`,
+                    left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick}px`,
+                    top: (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick) ? '24px' : '36px',
+                    width: (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick) ? undefined
+                      : `${Math.max(1, ((ev.visualEndTick ?? ev.endTick) - (ev.visualStartTick ?? ev.startTick)) * pxPerTick - 2)}px`,
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
                   :aria-label="ev.durationTicks === 0 ? ev.actionName : undefined"
                   :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${ev.damage.toLocaleString()}`}`"
-                  @pointerdown="onBarPointerDown($event, ev.stepId, ev.startTick)"
+                  @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
                 >
                   <span v-if="ev.durationTicks === 0" class="point-symbol">{{ ev.shortName }}</span>
@@ -1247,7 +1260,7 @@ function openStrategyModal() {
             <tr><td><strong>Q / E</strong>（+ Shift）</td><td>微调选中动作时刻 ±0.1s（按住 Shift ±0.5s）</td></tr>
             <tr><td><strong>W / A / S / D</strong></td><td>跨轨道 / 按时间快速切换选中的动作块</td></tr>
             <tr><td><strong>Delete / Backspace</strong></td><td>删除当前选中的动作</td></tr>
-            <tr><td><strong>Ctrl / Cmd + Backspace</strong></td><td>前移紧缩（消除时间轴空隙）</td></tr>
+            <tr><td><strong>Ctrl / Cmd + Backspace</strong></td><td>前移当前选中及其后续动作</td></tr>
             <tr><td><strong>Ctrl / Cmd + C / V</strong></td><td>复制 / 粘贴动作（若选中页面文本则优先复制文本）</td></tr>
             <tr><td><strong>Ctrl / Cmd + Z / Y</strong></td><td>撤销 / 重做排轴操作</td></tr>
             <tr><td><strong>?</strong></td><td>打开 / 关闭本快捷键面板</td></tr>
@@ -1779,6 +1792,13 @@ function openStrategyModal() {
   border-radius: 3px;
   padding: 0 2px;
   font-size: 10px;
+}
+.time-stop-band {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in srgb, #a855f7 13%, transparent);
+  border-inline: 1px dashed color-mix(in srgb, #a855f7 38%, transparent);
+  pointer-events: none;
 }
 .timeline-self-check {
   padding: 8px 12px;

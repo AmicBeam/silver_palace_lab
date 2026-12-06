@@ -493,7 +493,7 @@ export function simulateStrategy(
     if (!member?.characterId) return []
     if (rule.actionId) {
       const act = ACTION_MAP.get(rule.actionId)
-      return act && act.skillType !== 'Parry' ? [act] : []
+      return act && act.skillType !== 'Parry' && !act.combatUnavailableReason ? [act] : []
     }
     if (rule.comboId) {
       const combos = getCombosForCharacter(member.characterId)

@@ -1,7 +1,7 @@
 {
   "id": "seed_cbt2_burning_video",
   "title": "二测燃烧队 v2.75 · 视频参考轴",
-  "description": "录像开场按阿芙两次 EE 派生接重击与厄什栗完整淬火排入。录像约 38 秒、94 秒进入晕眩。本轴按战斗计时扣除红蔷薇和厄什栗绝技的时停，模拟 40.4 秒首次晕眩、51.4 秒结束首轮回韧。配装按片头字幕首推，角色、动机、行装和启示均为 Lv.60，行装五星，启示研读 3/3/3，红蔷薇用暴伤附记达成套装门槛。",
+  "description": "阿芙第二次 EE 派生重击后加入化解，随后厄什栗奇袭、扫射、淬火、两套普攻及强化重击，最后自动释放共燃于烬并处决。侦探奇袭后接两套 EEAE。录像约 38 秒、94 秒进入晕眩。本轴模拟 37.7 秒首次晕眩、49.4 秒结束首轮回韧。角色、动机、行装和启示均为 Lv.60，按片头字幕配装。",
   "authorName": "视频手法整理",
   "tags": [
     "燃烧队",
@@ -138,233 +138,271 @@
       "id": "fire_1",
       "slot": 3,
       "actionId": "1504_15042002_ChargeAttack",
-      "startTick": 0
+      "startTick": 0,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_2",
       "slot": 3,
       "actionId": "1504_15044002_SelfSkill",
-      "startTick": 23
+      "startTick": 23,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_3",
       "slot": 2,
       "actionId": "1004_10044001_SelfSkill",
-      "startTick": 47
+      "startTick": 47,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_4",
       "slot": 2,
       "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 55
+      "startTick": 55,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_5",
       "slot": 2,
       "actionId": "1004_10042001_ChargeAttack",
       "startTick": 66,
-      "durationTicksOverride": 14
+      "durationTicksOverride": 14,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_5_full_charge",
       "slot": 2,
       "actionId": "1004_10042001_full_ChargeAttack",
-      "startTick": 80
+      "startTick": 80,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_6",
       "slot": 3,
       "actionId": "1504_15041005_Ultimate",
-      "startTick": 91
+      "startTick": 91,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_7",
       "slot": 2,
       "actionId": "1004_10044002_Ultimate",
-      "startTick": 103
+      "startTick": 115,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_8",
       "slot": 2,
       "actionId": "1004_10044001_SelfSkill",
-      "startTick": 124
+      "startTick": 136,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_9",
       "slot": 2,
       "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 132
+      "startTick": 144,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_10",
       "slot": 2,
       "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 143,
-      "durationTicksOverride": 14
+      "startTick": 155,
+      "durationTicksOverride": 14,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_10_full_charge",
       "slot": 2,
       "actionId": "1004_10042001_full_ChargeAttack",
-      "startTick": 157
+      "startTick": 169,
+      "timeBasis": "visual"
+    },
+    {
+      "id": "fire_10_parry",
+      "slot": 2,
+      "actionId": "1004_parry_success",
+      "startTick": 192,
+      "timeBasis": "visual"
+    },
+    {
+      "id": "fire_11_chain",
+      "slot": 1,
+      "actionId": "1501_15014003_ChainSkill",
+      "startTick": 194,
+      "durationTicksOverride": 11,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_11",
       "slot": 1,
       "actionId": "1501_15014002_SelfSkill",
-      "startTick": 180
+      "startTick": 211,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_12",
       "slot": 1,
       "actionId": "1501_15013001_Ultimate",
-      "startTick": 211
+      "startTick": 242,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_13",
       "slot": 1,
       "actionId": "1501_15014102_ChargeAttack",
-      "startTick": 214
+      "startTick": 250,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_14",
+      "id": "fire_ashley_a1_1",
       "slot": 1,
       "actionId": "1501_15011111_BasicAttack",
-      "startTick": 232
+      "startTick": 268,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_15",
+      "id": "fire_ashley_a1_2",
       "slot": 1,
       "actionId": "1501_15011121_BasicAttack",
-      "startTick": 240
+      "startTick": 276,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_16",
+      "id": "fire_ashley_a1_3",
       "slot": 1,
       "actionId": "1501_15011131_BasicAttack",
-      "startTick": 248
+      "startTick": 284,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_17",
+      "id": "fire_ashley_a1_4",
       "slot": 1,
       "actionId": "1501_15011141_BasicAttack",
-      "startTick": 260
+      "startTick": 296,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_18",
       "slot": 1,
       "actionId": "1501_15014102_ChargeAttack",
-      "startTick": 276,
-      "durationTicksOverride": 16
+      "startTick": 312,
+      "durationTicksOverride": 16,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_19",
+      "id": "fire_ashley_a2_1",
       "slot": 1,
       "actionId": "1501_15011111_BasicAttack",
-      "startTick": 292
+      "startTick": 328,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_20",
+      "id": "fire_ashley_a2_2",
       "slot": 1,
       "actionId": "1501_15011121_BasicAttack",
-      "startTick": 300
+      "startTick": 336,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_20_a3",
+      "id": "fire_ashley_a2_3",
       "slot": 1,
       "actionId": "1501_15011131_BasicAttack",
-      "startTick": 308,
-      "durationTicksOverride": 9
+      "startTick": 344,
+      "durationTicksOverride": 9,
+      "timeBasis": "visual"
+    },
+    {
+      "id": "fire_ashley_a2_4",
+      "slot": 1,
+      "actionId": "1501_15011141_BasicAttack",
+      "startTick": 353,
+      "timeBasis": "visual"
     },
     {
       "id": "fire_21",
       "slot": 1,
       "actionId": "1501_15013002_Ultimate",
-      "startTick": 334
+      "startTick": 370,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_22",
+      "id": "fire_21_exec",
+      "slot": 1,
+      "actionId": "1501_15015001_Execution",
+      "startTick": 426,
+      "durationTicksOverride": 7,
+      "timeBasis": "visual"
+    },
+    {
+      "id": "fire_22_chain",
+      "slot": 0,
+      "actionId": "1001_10017001_ChainSkill",
+      "startTick": 433,
+      "durationTicksOverride": 15,
+      "timeBasis": "visual"
+    },
+    {
+      "id": "fire_det_0",
       "slot": 0,
       "actionId": "1001_10011051_BasicAttack",
-      "startTick": 358
+      "startTick": 448,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_23",
+      "id": "fire_det_1",
       "slot": 0,
       "actionId": "1001_10011061_SelfSkill",
-      "startTick": 366
+      "startTick": 456,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_24",
+      "id": "fire_det_2",
       "slot": 0,
       "actionId": "1001_10011081_SelfSkill",
-      "startTick": 374
+      "startTick": 464,
+      "durationTicksOverride": 12,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_25",
+      "id": "fire_det_3",
       "slot": 0,
       "actionId": "1001_10011071_SelfSkill",
-      "startTick": 393
+      "startTick": 476,
+      "durationTicksOverride": 6,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_26",
+      "id": "fire_det_4",
       "slot": 0,
-      "actionId": "1001_10011011_BasicAttack",
-      "startTick": 404
+      "actionId": "1001_10011051_BasicAttack",
+      "startTick": 482,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_27",
+      "id": "fire_det_5",
       "slot": 0,
-      "actionId": "1001_10011021_BasicAttack",
-      "startTick": 409
+      "actionId": "1001_10011061_SelfSkill",
+      "startTick": 490,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_28",
-      "slot": 0,
-      "actionId": "1001_10011031_BasicAttack",
-      "startTick": 416
-    },
-    {
-      "id": "fire_29",
-      "slot": 0,
-      "actionId": "1001_10011041_BasicAttack",
-      "startTick": 423
-    },
-    {
-      "id": "fire_30",
+      "id": "fire_det_6",
       "slot": 0,
       "actionId": "1001_10011081_SelfSkill",
-      "startTick": 435
+      "startTick": 498,
+      "durationTicksOverride": 12,
+      "timeBasis": "visual"
     },
     {
-      "id": "fire_31",
+      "id": "fire_det_7",
       "slot": 0,
       "actionId": "1001_10011071_SelfSkill",
-      "startTick": 454
-    },
-    {
-      "id": "fire_32",
-      "slot": 0,
-      "actionId": "1001_10011011_BasicAttack",
-      "startTick": 465
-    },
-    {
-      "id": "fire_33",
-      "slot": 0,
-      "actionId": "1001_10011021_BasicAttack",
-      "startTick": 470
-    },
-    {
-      "id": "fire_34",
-      "slot": 0,
-      "actionId": "1001_10011031_BasicAttack",
-      "startTick": 477
-    },
-    {
-      "id": "fire_35",
-      "slot": 0,
-      "actionId": "1001_10011041_BasicAttack",
-      "startTick": 484
+      "startTick": 510,
+      "durationTicksOverride": 6,
+      "timeBasis": "visual"
     }
   ],
   "charIds": [
@@ -380,19 +418,19 @@
   "phaseTransition": false,
   "goldCost": 6,
   "maxConstellation": 0,
-  "dps": 10283,
-  "totalDamage": 528570,
-  "directDamage": 480769,
-  "resonanceDamage": 47801,
-  "stunWindowDamage": 87587,
-  "totalSeconds": 51.4,
+  "dps": 11891,
+  "totalDamage": 587415,
+  "directDamage": 538426,
+  "resonanceDamage": 48989,
+  "stunWindowDamage": 115553,
+  "totalSeconds": 49.4,
   "stunCount": 1,
   "resonanceCount": 6,
   "slotShare": {
-    "0": 21.3,
-    "1": 67.1,
-    "2": 10.4,
-    "3": 1.1
+    "0": 19.5,
+    "1": 70.1,
+    "2": 9.4,
+    "3": 1
   },
   "likeCount": 0,
   "importCount": 0,

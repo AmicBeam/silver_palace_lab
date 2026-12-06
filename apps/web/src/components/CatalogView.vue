@@ -25,7 +25,7 @@ watch(
 )
 
 const visibleActions = computed(() =>
-  ACTIONS.filter((a) => a.characterId !== store.hiddenDetectiveId.value && a.skillType !== 'Parry'),
+  ACTIONS.filter((a) => a.characterId !== store.hiddenDetectiveId.value && a.skillType !== 'Parry' && !a.combatUnavailableReason),
 )
 
 const filteredActions = computed(() =>

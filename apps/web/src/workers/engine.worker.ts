@@ -3,9 +3,11 @@ import {
   searchTeamRotations,
   getDefaultEnemy,
   optimizeFromPlayerBox,
+  optimizeTeamCatalysts,
   rankLoadoutForSlot,
 } from '@sp-lab/engine'
 import type {
+  CatalystOptimizationRequest,
   FormulaConfig,
   OptimizerRequest,
   RotationSearchDuration,
@@ -28,6 +30,11 @@ export type WorkerRequest =
       id: number
       type: 'optimize_box'
       payload: OptimizerRequest
+    }
+  | {
+      id: number
+      type: 'optimize_catalysts'
+      payload: CatalystOptimizationRequest
     }
   | {
       id: number
@@ -58,6 +65,10 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
     if (req.type === 'optimize_box') {
       const result = optimizeFromPlayerBox(req.payload)
       self.postMessage({ id: req.id, ok: true, result })
+      return
+    }
+    if (req.type === 'optimize_catalysts') {
+      self.postMessage({ id: req.id, ok: true, result: optimizeTeamCatalysts(req.payload) })
       return
     }
     if (req.type === 'rank_loadout') {

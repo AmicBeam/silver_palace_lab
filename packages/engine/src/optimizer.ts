@@ -12,6 +12,7 @@ import {
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
 import { compareRotationResults, searchTeamRotations, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
+import { visualEndTickForBattleDuration } from './timelineTiming'
 import { getFirstStunRecoveryEndTick } from './stun'
 import { simulateTimeline } from './timeline'
 import { equipGear, getStandardSuitGear, resolveOwnedGear } from './gear'
@@ -279,7 +280,7 @@ function clipToStunCycle(
   const steps = sim.steps.filter((step) => included.has(step.id))
   const timeline = steps.length === sim.steps.length && sim.timeline.totalTicks === end
     ? sim.timeline
-    : simulateTimeline(team, steps, enemy, config, end)
+    : simulateTimeline(team, steps, enemy, config, visualEndTickForBattleDuration(steps, config, end))
   return {
     ...sim,
     strategy: { ...sim.strategy, targetDurationSec: end / 10 },
@@ -293,7 +294,8 @@ function replayWithLoadout(
   team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
 ): StrategySimulationResult {
   const useStunCycle = rotation.stunCycleCompleted !== undefined
-  const timeline = simulateTimeline(team, rotation.steps, enemy, config, useStunCycle ? 0 : rotation.timeline.totalTicks)
+  const end = useStunCycle ? 0 : visualEndTickForBattleDuration(rotation.steps, config, rotation.timeline.totalTicks)
+  const timeline = simulateTimeline(team, rotation.steps, enemy, config, end)
   const replay = { ...rotation, timeline }
   return useStunCycle ? clipToStunCycle(team, replay, enemy, config) : replay
 }

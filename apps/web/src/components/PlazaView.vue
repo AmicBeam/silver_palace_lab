@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, SUIT_MAP,
-  computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, simulateTimeline,
+  computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, simulateTimeline, visualEndTickForBattleDuration,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationPresentation from './RotationPresentation.vue'
@@ -105,7 +105,9 @@ const detailPresentation = computed(() => {
   const item = selected.value
   if (!item) return null
   const enemy = ENEMY_MAP.get(item.enemyId) ?? getDefaultEnemy()
-  const sim = simulateTimeline(item.team, item.steps, enemy, store.formulaConfig.value, Math.round(item.totalSeconds * 10))
+  const config = store.formulaConfig.value
+  const endTick = visualEndTickForBattleDuration(item.steps, config, Math.round(item.totalSeconds * 10))
+  const sim = simulateTimeline(item.team, item.steps, enemy, config, endTick)
   const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
   const firstStun = sim.snapshots.find((state) => state.enemyStunStartTick >= 0)
   const firstReactorPip = sim.snapshots.find((state) => state.reactorPips >= 1)
