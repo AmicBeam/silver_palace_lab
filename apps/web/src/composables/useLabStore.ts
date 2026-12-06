@@ -25,7 +25,6 @@ import {
   rankLoadoutForSlot,
   searchTeamRotations,
   replayRotation,
-  replenishRotation,
   rotationSettingsForObjective,
   summarizeRotation,
   toVisualRotationSteps,
@@ -838,16 +837,6 @@ export function useLabStore() {
     savedPlans.value = await storage.loadPlans()
   }
 
-  function replenishCurrentRotation() {
-    const result = replenishRotation(team.value, steps.value, enemy.value, formulaConfig.value, rotationEndTick.value, rotationSettings.value)
-    const end = result.timeline.visualTotalTicks ?? result.timeline.totalTicks
-    if (result.steps.length === steps.value.length && end === (timelineResult.value.visualTotalTicks ?? timelineResult.value.totalTicks)) return false
-    pushUndo()
-    steps.value = result.steps
-    rotationEndTick.value = end
-    return true
-  }
-
   async function persistFormulaConfig() {
     await storage.saveFormulaConfig(formulaConfig.value)
   }
@@ -941,7 +930,6 @@ export function useLabStore() {
     rotationObjective,
     canKillEnemy,
     rotationEndTick,
-    replenishCurrentRotation,
     cursorHud,
     baselineSnapshot,
     rotationStatistics,

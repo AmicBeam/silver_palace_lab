@@ -10,11 +10,10 @@ import {
   getRotationInsertableActions,
   getDamageAtVisualTick,
   getFiniteEnemyHp,
-  resourceShortfall,
   getChargeDurationTicks,
   visualTickFromCalculation,
 } from '@sp-lab/engine'
-import type { ActiveBuffInfo, ElementType, RotationResource, TimelineBuffSpan, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
+import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
@@ -25,23 +24,8 @@ import { SKILL_COLORS } from './rotationPresentation'
 
 const store = useLabStore()
 const defenseLossPct = computed(() => Math.round(store.cursorHud.value?.enemyVulnerabilityPct ?? 100))
-const replenishTip = ref('')
 const balance = computed(() => store.timelineResult.value.rotationBalance)
-const deficits = computed(() => balance.value?.resources.filter((item) => resourceShortfall(item) > 0) ?? [])
 const repeatability = computed(() => balance.value?.repeatability)
-const balanceLabel = computed(() => {
-  if (balance.value?.sustainable) return '可循环'
-  if (!repeatability.value) return '本轮尚未闭合'
-  const { warnings, rounds } = repeatability.value
-  return warnings.length ? `第 ${rounds} 轮有动作未通过自检` : `已检查 ${rounds} 轮，资源尚未稳定`
-})
-function balanceResourceName(characterId: string, key: RotationResource) {
-  const resource = CHARACTER_MAP.get(characterId)?.weaponResource
-  return ({ ultimate: '绝技能量', primary: resource?.name, secondary: resource?.secondaryName, auxiliary: resource?.auxiliaryName })[key] ?? '个人资源'
-}
-function replenish() {
-  replenishTip.value = store.replenishCurrentRotation() ? '' : '本次未找到能进一步补充资源的合法动作。'
-}
 
 function gaugeChange(before: number, after: number, digits: number): string {
   const format = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: digits })
@@ -812,27 +796,21 @@ function openStrategyModal() {
       <RotationObjectiveSelect
         v-model="store.rotationObjective.value"
         :can-kill="store.canKillEnemy.value"
-        @update:model-value="replenishTip = ''"
       />
-      <template v-if="balance && store.steps.value.length">
-        <span role="status" class="muted" :title="repeatability?.warnings[0]?.message">
-          {{ balanceLabel }}
-        </span>
-        <button v-if="!balance.sustainable && deficits.length" type="button" class="btn btn-sm" @click="replenish">补资源</button>
-        <details v-if="balance.resources.length">
-          <summary>{{ repeatability ? '首轮资源收支' : '资源收支' }}</summary>
-          <div v-for="entry in balance.resources" :key="`${entry.slot}:${entry.resource}`">
-            {{ CHARACTER_MAP.get(entry.characterId)?.name }} · {{ balanceResourceName(entry.characterId, entry.resource) }}
-            {{ gaugeChange(entry.start, entry.end, 1) }}
-          </div>
+      <template v-if="repeatability && store.steps.value.length">
+        <span v-if="balance?.sustainable" class="cycle-check-passed" role="status">循环自检通过</span>
+        <details v-else class="cycle-check">
+          <summary>{{ repeatability.warnings.length ? '循环自检未通过' : '循环自检未确认' }}</summary>
+          <template v-if="repeatability.warnings.length">
+            <p>第 {{ repeatability.rounds }} 轮自检</p>
+            <ul>
+              <li v-for="(warning, index) in repeatability.warnings" :key="index">
+                {{ (warning.tick / 10).toFixed(1) }}s · {{ warning.message }}
+              </li>
+            </ul>
+          </template>
+          <p v-else>已检查 {{ repeatability.rounds }} 轮，资源尚未稳定。</p>
         </details>
-        <details v-if="repeatability?.warnings.length">
-          <summary>第 {{ repeatability.rounds }} 轮自检</summary>
-          <div v-for="(warning, index) in repeatability.warnings" :key="index">
-            {{ (warning.tick / 10).toFixed(1) }}s · {{ warning.message }}
-          </div>
-        </details>
-        <span v-if="replenishTip" class="muted" role="status">{{ replenishTip }}</span>
       </template>
     </div>
     <!-- TOP CENTERED BOSS BAR HUD (Real HP or Cumulative Damage + Break/Stun + Resonance Icons) -->
@@ -1513,7 +1491,10 @@ function openStrategyModal() {
 
 <style scoped>
 .rotation-mode-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 12px; font-size: .85rem; }
-.rotation-mode-bar summary { cursor: pointer; }
+.cycle-check-passed { color: var(--success); font-weight: 600; }
+.cycle-check summary { cursor: pointer; }
+.cycle-check p { margin: 6px 0 0; }
+.cycle-check ul { margin: 3px 0 0; padding-inline-start: 20px; }
 
 .timeline-shell {
   display: flex;
