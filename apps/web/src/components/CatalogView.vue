@@ -25,7 +25,7 @@ watch(
 )
 
 const visibleActions = computed(() =>
-  ACTIONS.filter((a) => a.characterId !== store.hiddenDetectiveId.value),
+  ACTIONS.filter((a) => a.characterId !== store.hiddenDetectiveId.value && a.skillType !== 'Parry'),
 )
 
 const filteredActions = computed(() =>
@@ -39,7 +39,7 @@ const selectedCharCombos = computed(() =>
   selectedComboChar.value ? getCharacterComboGuides(selectedComboChar.value.id) : [],
 )
 const selectedCharActions = computed(() =>
-  selectedComboChar.value ? ACTIONS_BY_CHAR.get(selectedComboChar.value.id) ?? [] : [],
+  visibleActions.value.filter((action) => action.characterId === selectedComboChar.value?.id),
 )
 
 function resolveSkillNames(charId: string, skillIds: string[]): string[] {

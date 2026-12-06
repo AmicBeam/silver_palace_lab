@@ -918,7 +918,7 @@ function openStrategyModal() {
                     top: '36px',
                     width: `${Math.max(34, ev.durationTicks * pxPerTick - 2)}px`,
                   }"
-                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · 伤害 ${ev.damage.toLocaleString()}`"
+                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${ev.damage.toLocaleString()}`}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.startTick)"
                   @click.stop
                 >
@@ -930,7 +930,7 @@ function openStrategyModal() {
                   />
                   <div class="bar-text-col">
                     <span class="bar-name">{{ ev.shortName }}</span>
-                    <span class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
+                    <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
                   </div>
                   <span v-if="ev.triggeredResonance" class="bar-res-dot" :title="ev.triggeredResonance.effectName">⚡</span>
                 </button>
@@ -1020,7 +1020,7 @@ function openStrategyModal() {
               />
               <strong>{{ selectedEvent.characterName }} · {{ selectedEvent.actionName }}</strong>
             </div>
-            <span class="pill" :class="`elem-${selectedEvent.element}`">{{ selectedEvent.element }}</span>
+            <span v-if="selectedEvent.skillType !== 'Parry'" class="pill" :class="`elem-${selectedEvent.element}`">{{ selectedEvent.element }}</span>
           </div>
 
           <div class="ins-readonly-time">
@@ -1034,7 +1034,7 @@ function openStrategyModal() {
             </div>
           </div>
 
-          <div class="stat-grid">
+          <div v-if="selectedEvent.skillType !== 'Parry'" class="stat-grid">
             <div class="stat-tile">
               <span>动作期望伤害</span>
               <strong style="color: var(--accent)">{{ selectedEvent.damage.toLocaleString() }}</strong>
@@ -1083,7 +1083,7 @@ function openStrategyModal() {
             <div v-if="selectedEvent.matchedRuleLabel">策略来源：{{ selectedEvent.matchedRuleLabel }}</div>
           </div>
 
-          <div class="ins-buff-box">
+          <div v-if="selectedEvent.skillType !== 'Parry'" class="ins-buff-box">
             <div class="muted" style="font-weight: 600; margin-bottom: 6px">
               该动作吃到的生效增益（{{ selectedBuffs.length }} 项）
             </div>
@@ -1163,7 +1163,10 @@ function openStrategyModal() {
                   <span class="pill">{{ (item.durationTicks / 10).toFixed(1) }}s</span>
                 </div>
               </div>
-              <div class="action-btn-meta muted">
+              <div v-if="item.action.skillType === 'Parry'" class="action-btn-meta muted">
+                <span>反应釜 +{{ store.enemy.value.parryReactorGain ?? 0 }}</span>
+              </div>
+              <div v-else class="action-btn-meta muted">
                 <span>釜 +{{ item.action.reactorGain }}</span>
                 <span>绝 +{{ item.action.ultGain }}</span>
                 <span>破 {{ item.action.stunGain }}</span>
@@ -1779,6 +1782,7 @@ function openStrategyModal() {
 .bar-Ultimate { background: #c53445; }
 .bar-Execution { background: #a86b08; }
 .bar-AssistantAttack { background: #6b7280; }
+.bar-Parry { background: #64748b; }
 .bar-res-dot {
   font-size: 11px;
   margin-left: auto;

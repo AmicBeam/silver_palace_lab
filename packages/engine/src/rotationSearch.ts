@@ -55,6 +55,7 @@ export function searchTeamRotations(
   for (const member of members) {
     const actions = ACTIONS_BY_CHAR.get(member.characterId!) ?? []
     for (const action of actions) {
+      if (action.skillType === 'Parry') continue
       const sample = simulateTimeline(team, [{ id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }], enemy, config, 0, true)
       const key = `${member.slot}:${action.id}`
       actionDamage.set(key, sample.totalDamage)
@@ -102,7 +103,7 @@ export function searchTeamRotations(
         for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
           const action = item.action
           // Reactive counters require an enemy attack, which this rotation search does not schedule.
-          if (!item.allowed || action.inputKey.startsWith('Shift') || start + item.durationTicks > horizon) continue
+          if (!item.allowed || action.skillType === 'Parry' || action.inputKey.startsWith('Shift') || start + item.durationTicks > horizon) continue
           const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
           const startsStunBlock = action.skillType === 'ChainSkill' && blockingCatalystSlots.has(member.slot)
           const breakValue = hud.enemyStunned || stunBlocked || startsStunBlock ? 0 :

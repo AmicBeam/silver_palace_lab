@@ -518,6 +518,33 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ev2.reactorAfter).toBeGreaterThan(ev2.reactorBefore - 66.67 + 15)
   })
 
+  it('lets each character manually parry for the enemy reactor reward without adding it to rotation search', () => {
+    const team = createDefaultTeam()
+    const enemy = ENEMY_MAP.get('boss_cinderella_9001')!
+    const config = { ...createDefaultFormulaConfig(), initialReactorEnergy: 0 }
+    const slot = team[0].slot
+    for (const member of team) {
+      const action = getAllowedForegroundActionsAtTick(team, [], enemy, config, member.slot, 0)
+        .find((item) => item.action.skillType === 'Parry')
+      expect(action).toMatchObject({ allowed: true, action: { characterId: member.characterId } })
+    }
+
+    const steps = [{ id: 'parry', slot, actionId: `${team[0].characterId}_parry_success`, startTick: 0 }]
+    const sim = simulateTimeline(team, steps, enemy, config)
+    const [parry] = sim.events
+    expect(parry).toMatchObject({ damage: 0, reactorBefore: 0, reactorAfter: 10 })
+    expect(parry.ultAfter).toBe(parry.ultBefore)
+    expect(parry.stunAfter).toBe(parry.stunBefore)
+    expect(sim.resonanceCount).toBe(0)
+    expect(sim.buffSpans).toEqual([])
+    expect(simulateTimeline(team, steps, { ...enemy, parryReactorGain: 0 }, config).events[0].reactorAfter).toBe(0)
+
+    const generated = searchTeamRotations(team, enemy, config, 5)
+    expect(generated.length).toBeGreaterThan(0)
+    expect(generated.every(({ steps }) => steps.length && !steps.some(({ actionId }) =>
+      ACTION_MAP.get(actionId)?.skillType === 'Parry'))).toBe(true)
+  })
+
   it('defaults starter player box to own all 3-star motives, all revelations, and all suits', () => {
     const box = createStarterPlayerBox()
     const all3Stars = MOTIVES.filter((m) => m.rarity <= 3)

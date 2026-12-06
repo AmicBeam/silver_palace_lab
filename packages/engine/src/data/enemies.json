@@ -1,6 +1,7 @@
 [
   {
     "id": "thought_exp_max",
+    "parryReactorGain": 10,
     "name": "假想实验 · 满层标准目标（默认）",
     "category": "假想实验",
     "level": 75,
@@ -30,6 +31,7 @@
   },
   {
     "id": "standard_boss_80",
+    "parryReactorGain": 10,
     "name": "同级理论标尺 · Lv.80 常规首领",
     "category": "常规首领",
     "level": 80,
@@ -59,6 +61,7 @@
   },
   {
     "id": "boss_rex_71001",
+    "parryReactorGain": 10,
     "name": "雷可司·督察（轻敏型首领）",
     "category": "首领",
     "level": 75,
@@ -88,6 +91,7 @@
   },
   {
     "id": "boss_lord_soulless_76001",
+    "parryReactorGain": 10,
     "name": "无魂勋爵（重装型）",
     "category": "高阶精英/首领",
     "level": 75,
@@ -118,6 +122,7 @@
   },
   {
     "id": "boss_cinderella_9001",
+    "parryReactorGain": 10,
     "name": "“灰姑娘”车厢中心（凝结弱点）",
     "category": "机制首领",
     "level": 75,
@@ -147,6 +152,7 @@
   },
   {
     "id": "dummy_zero_def",
+    "parryReactorGain": 0,
     "name": "无防御基准木桩（验算用）",
     "category": "基准木桩",
     "level": 80,

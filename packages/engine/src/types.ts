@@ -8,6 +8,7 @@ export type SkillType =
   | 'ChainSkill'
   | 'Execution'
   | 'AssistantAttack'
+  | 'Parry'
 
 export type DamagePipeline =
   | 'normal_direct'
@@ -260,6 +261,8 @@ export interface EnemyDef {
   def: number
   tenacity: number
   maxStun: number
+  /** ParrySuccessBleedValue, shared reactor liquid from a successful parry. */
+  parryReactorGain?: number
   /** DEF_Stun_Sub_Rate, normalized to a fraction. */
   stunResistance?: number
   stunVulnerability?: number

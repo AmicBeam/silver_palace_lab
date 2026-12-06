@@ -740,6 +740,7 @@ export function simulateTimeline(
       ? Math.round(enemy.maxStun * (enemyStunRecoveryEndTick - startTick) / (enemyStunRecoveryEndTick - enemyStunEndTick))
       : enemyStun
 
+    const successfulParry = action.skillType === 'Parry'
     const autoFinisher = action.id === ASHLEY_AUTO_FINISHER_ID
     let resourceWarning: string | undefined
     if (!previewWeaponResources) {
@@ -819,7 +820,7 @@ export function simulateTimeline(
     }
 
     // Trigger action start buffs & equipped reactor catalysts
-    if (!stepWarnings.length) {
+    if (!stepWarnings.length && !successfulParry) {
       const { reactorRefund } = triggerBuiltinBuffs(buffs, (buff) => registerBuff(buff, startTick), startTick, endTick, step.slot, build, action, teamElementSet, computed)
       motiveBuffs.onCast(step.slot, action, startTick)
       if (reactorRefund > 0) {
@@ -841,7 +842,7 @@ export function simulateTimeline(
       }
     }
     const baseScale = getActionScaleAtSkillLevel(action, build)
-    const canBuildPursuit = !stepWarnings.length && (action.pipeline === 'normal_direct' ||
+    const canBuildPursuit = !stepWarnings.length && !successfulParry && (action.pipeline === 'normal_direct' ||
       action.pipeline === 'followup_direct' || action.pipeline === 'true_damage')
     const canBuildResonance = canBuildPursuit && !catalystMods.blockStunAndResonance && action.resonanceGain > 0
     const resonanceMultiplier = canBuildResonance
@@ -894,7 +895,8 @@ export function simulateTimeline(
     // Gains: Reactor (Temporary Liquid), Ult (Permanent Liquid), Stun, Resonance
     const extraCatalystReactor =
       catalystMods.reactorGainOnHit > 0 && action.element === '燃烧' ? catalystMods.reactorGainOnHit : 0
-    reactorEnergy = clamp(reactorEnergy + action.reactorGain + extraCatalystReactor, 0, REACTOR_MAX)
+    const reactorGain = successfulParry ? enemy.parryReactorGain ?? 0 : action.reactorGain + extraCatalystReactor
+    reactorEnergy = clamp(reactorEnergy + reactorGain, 0, REACTOR_MAX)
 
     if (action.ultGain > 0) {
       const selfGain = action.ultGain * liveStats.ultChargeEff
@@ -960,7 +962,7 @@ export function simulateTimeline(
       }
     }
 
-    if (!stepWarnings.length) {
+    if (!stepWarnings.length && !successfulParry) {
       if (hitDamage > 0 && action.element === '燃烧') resolveRoseBlooms(startTick, true)
       afterCharacterAction(action, build, step.slot, startTick, endTick, hitDamage > 0)
       motiveBuffs.afterCast(step.slot, action, startTick)

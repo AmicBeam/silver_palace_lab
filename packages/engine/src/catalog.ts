@@ -47,12 +47,45 @@ export const MOTIVES = motivesRaw as unknown as MotiveDef[]
 export const SUITS = suitsRaw as unknown as SuitDef[]
 export const REVELATIONS = revelationsRaw as unknown as RevelationDef[]
 export const REVELATION_AFFIXES = revelationAffixesRaw as unknown as RevelationAffixDef[]
-export const ACTIONS = (actionsRaw as unknown as ActionDef[]).map((action) => {
+const unpackedActions = (actionsRaw as unknown as ActionDef[]).map((action) => {
   if (!action.name.includes('蓄力') && !(action.skillType === 'ChargeAttack' && action.inputKey === '长按 LMB')) return action
   const name = action.name.startsWith('蓄力') ? action.name : `蓄力·${action.name.replace('蓄力', '')}`
   const shortName = action.shortName.startsWith('蓄力') ? action.shortName : `蓄力 ${action.shortName}`
   return { ...action, name, shortName, chargeTicks: action.chargeTicks ?? 5 }
 })
+const parryActions = CHARACTERS.map((character): ActionDef => ({
+  id: `${character.id}_parry_success`,
+  skillId: 'parry_success',
+  characterId: character.id,
+  name: '化解成功',
+  shortName: '化解',
+  skillType: 'Parry',
+  pipeline: 'normal_direct',
+  element: character.element,
+  isAssistantAttack: false,
+  hitCount: 0,
+  scalesLv1To20: [0],
+  durationTicks: 2,
+  baseValidHitTimeSec: 0,
+  hitstopSec: 0,
+  durationSource: 'placeholder',
+  reactorCost: 0,
+  ultCost: 0,
+  staminaCost: 0,
+  cooldownTicks: 0,
+  reactorGain: 0,
+  ultGain: 0,
+  resonanceGain: 0,
+  stunGain: 0,
+  requiresStunned: false,
+  isComboStarter: true,
+  requiredPrevSkillIds: [],
+  inputKey: 'RMB',
+  comboSource: 'heuristic',
+  iconUrl: '',
+  sourceIds: [],
+}))
+export const ACTIONS = [...unpackedActions, ...parryActions]
 export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
 export const CATALYSTS = catalystsRaw as unknown as CatalystDef[]
 export const REACTOR_CATALYST_COSTS = [1, 2, 4] as const

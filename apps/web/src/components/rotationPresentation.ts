@@ -34,6 +34,7 @@ export const SKILL_COLORS: Record<string, string> = {
   ChargeAttack: '#6366f1',
   BasicAttack: '#3b82f6',
   AssistantAttack: '#64748b',
+  Parry: '#64748b',
 }
 
 export function buildSquadCards(

@@ -1357,11 +1357,12 @@ def attach_buildup_hits(actions: list[dict[str, Any]], damage_rows: dict) -> Non
             ]
 
 
-def build_enemies() -> list[dict[str, Any]]:
+def build_enemies(monsters: dict[str, Any]) -> list[dict[str, Any]]:
     default_res = {"燃烧": 0.10, "凝结": 0.10, "电激": 0.10, "重力": 0.10, "辐射": 0.10, "纯化": 0.10, "腐化": 0.10}
     return [
         {
             "id": "thought_exp_max",
+            "parryReactorGain": 10,  # Typical enemy in the guide, §4.3.
             "name": "假想实验 · 满层标准目标（默认）",
             "category": "假想实验",
             "level": 75,
@@ -1381,6 +1382,7 @@ def build_enemies() -> list[dict[str, Any]]:
         },
         {
             "id": "standard_boss_80",
+            "parryReactorGain": 10,
             "name": "同级理论标尺 · Lv.80 常规首领",
             "category": "常规首领",
             "level": 80,
@@ -1400,6 +1402,7 @@ def build_enemies() -> list[dict[str, Any]]:
         },
         {
             "id": "boss_rex_71001",
+            "parryReactorGain": monsters["71001"]["ParrySuccessBleedValue"],
             "name": "雷可司·督察（轻敏型首领）",
             "category": "首领",
             "level": 75,
@@ -1419,6 +1422,7 @@ def build_enemies() -> list[dict[str, Any]]:
         },
         {
             "id": "boss_lord_soulless_76001",
+            "parryReactorGain": monsters["76001"]["ParrySuccessBleedValue"],
             "name": "无魂勋爵（重装型）",
             "category": "高阶精英/首领",
             "level": 75,
@@ -1439,6 +1443,7 @@ def build_enemies() -> list[dict[str, Any]]:
         },
         {
             "id": "boss_cinderella_9001",
+            "parryReactorGain": monsters["9001"]["ParrySuccessBleedValue"],
             "name": "“灰姑娘”车厢中心（凝结弱点）",
             "category": "机制首领",
             "level": 75,
@@ -1458,6 +1463,7 @@ def build_enemies() -> list[dict[str, Any]]:
         },
         {
             "id": "dummy_zero_def",
+            "parryReactorGain": 0,
             "name": "无防御基准木桩（验算用）",
             "category": "基准木桩",
             "level": 80,
@@ -1520,7 +1526,8 @@ def main() -> None:
     actions = build_actions_from_assets(characters)
 
     print("5/5 Writing JSON snapshots...")
-    enemies = build_enemies()
+    monster_tables = gh_fetch_json("LogicRes/Configs/Data/AutoDT/DT_C_MonsterInherentAttrTable.json")
+    enemies = build_enemies(monster_tables[0]["Rows"])
     meta = {
         "gameVersion": "v0.10.82.1",
         "guideRevision": "2026-12-06",
