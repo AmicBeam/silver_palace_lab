@@ -1161,6 +1161,9 @@ export function simulateTimeline(
 
     // Full gauges trigger resonance. Keep its own timestamp, snapshot and credited hits alongside the action totals.
     let triggeredResonance: TimelineEventResult['triggeredResonance']
+    const resonanceBuildup: TimelineEventResult['resonanceBuildup'] = resonanceHits.length
+      ? { before: enemyResonance[action.element], hits: [] }
+      : undefined
     for (const [index, { gain, tick: triggerTick, visualTick, hitIndex }] of resonanceHits.entries()) {
       enemyResonance[action.element] += gain
       if (enemyResonance[action.element] >= enemy.resonanceThreshold) {
@@ -1261,6 +1264,7 @@ export function simulateTimeline(
         }
         triggeredResonance.damage += rDmg
       }
+      resonanceBuildup?.hits.push({ visualTick, gain, after: enemyResonance[action.element] })
     }
 
     if (!stepWarnings.length && !successfulParry) {
@@ -1302,6 +1306,7 @@ export function simulateTimeline(
       stunAfter: Math.round(isStunned ? stunBefore : enemyStun),
       stunApplied,
       stunPotentialWhileStunned: isStunned ? stunPotential : 0,
+      resonanceBuildup,
       triggeredResonance,
       selfCheckNote: autoFinisher ? '共燃于烬在淬火结束时自动触发' : undefined,
       warnings: stepWarnings,

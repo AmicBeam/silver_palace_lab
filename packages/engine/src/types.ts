@@ -427,6 +427,10 @@ export interface TimelineEventResult {
   stunAfter: number
   stunApplied: number
   stunPotentialWhileStunned: number
+  resonanceBuildup?: {
+    before: number
+    hits: Array<{ visualTick: number; gain: number; after: number }>
+  }
   triggeredResonance?: {
     element: ElementType
     effectName: string

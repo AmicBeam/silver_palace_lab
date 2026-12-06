@@ -8,6 +8,7 @@ import {
   buildTimelineCardLayout,
   buildVisualTimeline,
   calculationTickFromVisual,
+  clipTimelineToEnemyKill,
   CATALYSTS,
   computeTeamCatalystPower,
   GEAR_MAP,
@@ -35,6 +36,7 @@ import {
   createZeroElemMap,
   evaluateTeamStrategies,
   getAllowedForegroundActionsAtTick,
+  getActionResonanceGain,
   getChargeDurationTicks,
   getCharacterComboGuides,
   getDefaultEnemy,
@@ -337,6 +339,10 @@ it('replays the cold resonance video reference with seven-hit Zero Degree from B
   const delayedTrigger = replay.resonances.find(({ stepId }) => stepId === 'cold_11')!
   const delayedSource = replay.events.find(({ stepId }) => stepId === delayedTrigger.stepId)!
   expect(delayedTrigger.triggerTick).toBeGreaterThan(delayedSource.startTick)
+  expect(getActionResonanceGain(delayedSource)).toBe(1797)
+  expect(delayedSource.resonanceBuildup!.before + 1797).toBeGreaterThan(enemy.resonanceThreshold)
+  const beforeChargeHits = clipTimelineToEnemyKill(replay, getDamageAtVisualTick(replay, delayedSource.visualStartTick!))
+  expect(getActionResonanceGain(beforeChargeHits.events.find(({ stepId }) => stepId === 'cold_11')!)).toBe(0)
   const darkStar = replay.resonances.find(({ stepId, effectName }) => stepId === 'cold_16' && effectName === '暗星')!
   const source = replay.events.find(({ stepId }) => stepId === darkStar.stepId)!
   expect(darkStar.hits).toEqual([expect.objectContaining({ visualTick: darkStar.visualTick, damage: darkStar.damage })])
@@ -1231,7 +1237,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       ACTION_MAP.get(actionId)?.skillType === 'Parry'))).toBe(true)
   })
 
-  it('reconciles action damage and capped stun with each character’s foreground time', () => {
+  it('separates resonance damage from action damage and retains buildup and capped stun', () => {
     const team = [createDefaultMemberBuild(0, '1004'), createDefaultMemberBuild(1, '1504')]
     const enemy = {
       ...getDefaultEnemy(), maxStun: 40, stunDurationSec: 1, stunRecoveryPerSec: 400, resonanceThreshold: 1,
@@ -1251,8 +1257,11 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(rosy.stunPotentialWhileStunned).toBeGreaterThan(0)
     expect(alf.actions).toHaveLength(1)
     expect(alf.actions[0]).toMatchObject({
-      count: 2, damage: alf.damage, directDamage: alf.directDamage, resonanceDamage: alf.resonanceDamage, stunApplied: 80,
+      count: 2, directDamage: alf.directDamage, resonanceGain: 162, durationTicks: 8, stunApplied: 80,
     })
+    expect(alf.resonanceCount).toBe(2)
+    expect(alf.resonanceDamage).toBeGreaterThan(0)
+    expect(alf.actions[0].directDamage + alf.resonanceDamage).toBe(alf.damage)
     expect(rosy.stunWindowDamage).toBeCloseTo(rosy.damage)
     expect(summary.stunWindowDamage).toBeCloseTo(rosy.damage)
     expect(summary.damage).toBeCloseTo(alf.damage + rosy.damage)

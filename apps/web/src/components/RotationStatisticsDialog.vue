@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { MemberContribution, RotationStatistics } from '@sp-lab/engine'
+import type { ActionContribution, MemberContribution, RotationStatistics } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import ComparisonValue from './ComparisonValue.vue'
 
@@ -19,6 +19,7 @@ onMounted(() => dialog.value?.showModal())
 const percent = (part: number, total: number) => total > 0 ? part / total * 100 : 0
 const rate = (amount: number, seconds: number) => seconds > 0 ? amount / seconds : null
 const damageRate = (member?: MemberContribution) => rate(member?.damage ?? 0, member?.fieldSeconds ?? 0)
+const actionResonanceRate = (action?: ActionContribution) => rate(action?.resonanceGain ?? 0, (action?.durationTicks ?? 0) / 10)
 const stunRate = (member?: MemberContribution) => rate(
   member?.stunApplied ?? 0,
   (ignoreStunWindow.value ? member?.normalFieldSeconds : member?.fieldSeconds) ?? 0,
@@ -38,12 +39,12 @@ function comparisonRows<T extends { id: string; name: string }>(current: T[], pr
 const members = computed(() => comparisonRows(statistics.value.members, baseline.value?.members))
 const person = computed(() => members.value.find(({ id }) => id === memberId.value))
 const actions = computed(() => comparisonRows(person.value?.current?.actions ?? [], person.value?.previous?.actions)
-  .sort((a, b) => (b.current?.damage ?? b.previous?.damage ?? 0) - (a.current?.damage ?? a.previous?.damage ?? 0)))
+  .sort((a, b) => (b.current?.directDamage ?? b.previous?.directDamage ?? 0) - (a.current?.directDamage ?? a.previous?.directDamage ?? 0)))
 const title = computed(() => props.mode === 'build' ? '配装对比' : '排轴统计')
 
 const damageParts = [
   { label: '直伤', amount: (s: RotationStatistics | MemberContribution) => s.directDamage },
-  { label: '谐振', amount: (s: RotationStatistics | MemberContribution) => s.resonanceDamage },
+  { label: '谐振伤害', amount: (s: RotationStatistics | MemberContribution) => s.resonanceDamage },
   { label: '晕眩期间', amount: (s: RotationStatistics | MemberContribution) => s.stunWindowDamage },
   { label: '非晕眩期间', amount: (s: RotationStatistics | MemberContribution) => s.damage - s.stunWindowDamage },
 ]
@@ -167,8 +168,8 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
                   <th scope="col">次数</th>
                   <th scope="col">伤害</th>
                   <th scope="col">伤害占比</th>
-                  <th scope="col">直伤</th>
-                  <th scope="col">谐振</th>
+                  <th scope="col" title="动作命中注入的谐振值，包含满槽触发前的溢出值">谐振累积</th>
+                  <th scope="col" title="谐振累积值除以这些动作的计时器总耗时">每秒累积</th>
                   <th scope="col">削韧</th>
                   <th scope="col">削韧占比</th>
                 </tr>
@@ -177,15 +178,24 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
                 <tr v-for="entry in actions" :key="entry.id">
                   <th scope="row">{{ entry.name }}</th>
                   <td><ComparisonValue :value="entry.current?.count ?? 0" :baseline="baseline && (entry.previous?.count ?? 0)" /></td>
-                  <td><ComparisonValue :value="entry.current?.damage ?? 0" :baseline="baseline && (entry.previous?.damage ?? 0)" /></td>
-                  <td><ComparisonValue :value="percent(entry.current?.damage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(entry.previous?.damage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
                   <td><ComparisonValue :value="entry.current?.directDamage ?? 0" :baseline="baseline && (entry.previous?.directDamage ?? 0)" /></td>
-                  <td><ComparisonValue :value="entry.current?.resonanceDamage ?? 0" :baseline="baseline && (entry.previous?.resonanceDamage ?? 0)" /></td>
+                  <td><ComparisonValue :value="percent(entry.current?.directDamage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(entry.previous?.directDamage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
+                  <td><ComparisonValue :value="entry.current?.resonanceGain ?? 0" :baseline="person.previous?.resonanceCount === undefined ? undefined : entry.previous?.resonanceGain ?? 0" /></td>
+                  <td><ComparisonValue :value="actionResonanceRate(entry.current)" :baseline="actionResonanceRate(entry.previous)" :digits="1" /></td>
                   <td><ComparisonValue :value="entry.current?.stunApplied ?? 0" :baseline="baseline && (entry.previous?.stunApplied ?? 0)" /></td>
                   <td><ComparisonValue :value="percent(entry.current?.stunApplied ?? 0, person.current?.stunApplied ?? 0)" :baseline="baseline && percent(entry.previous?.stunApplied ?? 0, person.previous?.stunApplied ?? 0)" :digits="1" unit="%" /></td>
                 </tr>
                 <tr v-if="!actions.length"><td colspan="8" class="muted">此角色没有动作记录</td></tr>
               </tbody>
+              <tfoot v-if="person.current?.resonanceCount || person.current?.resonanceDamage || person.previous?.resonanceCount || person.previous?.resonanceDamage">
+                <tr>
+                  <th scope="row">谐振伤害</th>
+                  <td title="谐振槽填满的次数"><ComparisonValue :value="person.current?.resonanceCount ?? 0" :baseline="person.previous?.resonanceCount" /></td>
+                  <td><ComparisonValue :value="person.current?.resonanceDamage ?? 0" :baseline="baseline && (person.previous?.resonanceDamage ?? 0)" /></td>
+                  <td><ComparisonValue :value="percent(person.current?.resonanceDamage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(person.previous?.resonanceDamage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
+                  <td colspan="4" class="muted">—</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>
@@ -220,6 +230,7 @@ h2, h3 { margin: 0; font-size: 1rem; }
 table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 th, td { padding: 8px; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
 th { white-space: nowrap; }
+tfoot { background: var(--bg-subtle); }
 .member-link { border: 0; padding: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) {
   .stats-summary, .damage-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }

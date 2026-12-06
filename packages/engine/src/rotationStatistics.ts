@@ -1,13 +1,13 @@
 import { CHARACTER_MAP } from './catalog'
-import type { TeamMemberBuild, TimelineResult } from './types'
+import type { TeamMemberBuild, TimelineEventResult, TimelineResult } from './types'
 
 export interface ActionContribution {
   id: string
   name: string
   count: number
-  damage: number
   directDamage: number
-  resonanceDamage: number
+  durationTicks: number
+  resonanceGain: number
   stunApplied: number
 }
 
@@ -19,6 +19,7 @@ export interface MemberContribution {
   damage: number
   directDamage: number
   resonanceDamage: number
+  resonanceCount: number
   stunWindowDamage: number
   stunApplied: number
   stunPotentialWhileStunned: number
@@ -36,6 +37,10 @@ export interface RotationStatistics {
   members: MemberContribution[]
 }
 
+export function getActionResonanceGain(event: TimelineEventResult): number {
+  return event.resonanceBuildup?.hits.reduce((total, hit) => total + hit.gain, 0) ?? 0
+}
+
 export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineResult): RotationStatistics {
   const members = new Map<number, MemberContribution>()
   for (const { characterId, slot } of team) {
@@ -46,7 +51,7 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
       : character.id
     members.set(slot, {
       id, name: character.name, fieldSeconds: 0, normalFieldSeconds: 0, damage: 0, directDamage: 0,
-      resonanceDamage: 0, stunWindowDamage: 0, stunApplied: 0, stunPotentialWhileStunned: 0, actions: [],
+      resonanceDamage: 0, resonanceCount: 0, stunWindowDamage: 0, stunApplied: 0, stunPotentialWhileStunned: 0, actions: [],
     })
   }
 
@@ -77,26 +82,31 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
     let action = actions.get(event.actionId)
     if (!action) {
       action = {
-        id: event.actionId, name: event.actionName, count: 0, damage: 0, directDamage: 0,
-        resonanceDamage: 0, stunApplied: 0,
+        id: event.actionId, name: event.actionName, count: 0, directDamage: 0,
+        durationTicks: 0, resonanceGain: 0, stunApplied: 0,
       }
       actions.set(action.id, action)
       member.actions.push(action)
     }
     action.count++
-    const timedResonance = event.triggeredResonance?.hits
-    member.stunWindowDamage += timedResonance
-      ? (event.isStunnedHit ? event.breakdown.expectedDamage : 0) +
-        timedResonance.reduce((total, hit) => total + (hit.isStunned ? hit.damage : 0), 0)
-      : event.isStunnedHit ? event.damage : 0
+    action.durationTicks += event.durationTicks
+    action.resonanceGain += getActionResonanceGain(event)
+    const directDamage = event.breakdown.expectedDamage
+    if (event.isStunnedHit) member.stunWindowDamage += directDamage
     member.stunPotentialWhileStunned += event.stunPotentialWhileStunned
     for (const contribution of [member, action]) {
-      contribution.damage += event.damage
-      contribution.directDamage += event.breakdown.expectedDamage
-      contribution.resonanceDamage += event.triggeredResonance?.damage ?? 0
+      contribution.directDamage += directDamage
       contribution.stunApplied += event.stunApplied
     }
   }
+  for (const resonance of timeline.resonances) {
+    const member = members.get(resonance.slot)
+    if (!member) continue
+    member.resonanceCount++
+    member.resonanceDamage += resonance.damage
+    member.stunWindowDamage += resonance.hits.reduce((total, hit) => total + (hit.isStunned ? hit.damage : 0), 0)
+  }
+  for (const member of members.values()) member.damage = member.directDamage + member.resonanceDamage
   return {
     duration: timeline.totalTicks / 10,
     dps: timeline.dps,

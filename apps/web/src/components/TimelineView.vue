@@ -6,6 +6,7 @@ import {
   calculationTickFromVisual,
   CHARACTER_MAP,
   ELEMENT_ICON_MAP,
+  getActionResonanceGain,
   getRotationInsertableActions,
   getDamageAtVisualTick,
   getFiniteEnemyHp,
@@ -255,6 +256,17 @@ const visibleMenuActions = computed(() => {
 const selectedEvent = computed(() =>
   store.timelineResult.value.events.find((e) => e.stepId === store.selectedStepId.value) ?? null,
 )
+const selectedBuildup = computed(() => {
+  const event = selectedEvent.value
+  const buildup = event?.resonanceBuildup
+  if (!event || !buildup) return undefined
+  return {
+    total: getActionResonanceGain(event),
+    before: buildup.before,
+    after: buildup.hits.at(-1)?.after ?? buildup.before,
+    fills: buildup.hits.filter(({ gain, after }) => gain > 0 && after === 0).length,
+  }
+})
 const selfCheckEvents = computed(() => store.timelineResult.value.events.filter((event) => event.selfCheckNote))
 const selectedBuffs = computed(() => groupBuffLayers(selectedEvent.value?.activeBuffs ?? []))
 const selectedStep = computed(() =>
@@ -1238,6 +1250,10 @@ function openStrategyModal() {
             <div>反应釜：{{ gaugeChange(selectedEvent.reactorBefore, selectedEvent.reactorAfter, 1) }}</div>
             <div>绝技条：{{ gaugeChange(selectedEvent.ultBefore, selectedEvent.ultAfter, 1) }}</div>
             <div>敌人破韧：{{ gaugeChange(selectedEvent.stunBefore, selectedEvent.stunAfter, 0) }}</div>
+            <div v-if="selectedEvent.skillType !== 'Parry'">
+              {{ selectedEvent.element }}谐振累积 +{{ (selectedBuildup?.total ?? 0).toLocaleString('zh-CN') }}
+              <template v-if="selectedBuildup">（{{ selectedBuildup.before.toLocaleString('zh-CN') }} → {{ selectedBuildup.after.toLocaleString('zh-CN') }}<template v-if="selectedBuildup.fills">，满槽 {{ selectedBuildup.fills }} 次</template>）</template>
+            </div>
             <div v-if="selectedEvent.ammoSpent !== undefined">
               备用弹药：{{ selectedEvent.ammoSpent ? `消耗 ${selectedEvent.ammoSpent} 发，射击伤害 +${selectedEvent.ammoSpent * 40}%` : '空仓，触发头槌并装填 3 发' }}
             </div>

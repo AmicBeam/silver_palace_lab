@@ -94,11 +94,14 @@ export function clipTimelineToEnemyKill(result: TimelineResult, hp: number): Tim
     const credit = credits.get(event.stepId)
     const endTick = Math.min(totalTicks, event.endTick)
     const resonance = event.triggeredResonance
+    const buildup = event.resonanceBuildup
+    const buildupHits = buildup?.hits.filter(({ visualTick }) => visualTick <= lastHit.visualTick)
     return {
       ...event, endTick, durationTicks: endTick - event.startTick,
       ...(event.visualEndTick !== undefined && { visualEndTick: Math.min(visualEnd, event.visualEndTick) }),
       damage: (credit?.direct ?? 0) + (credit?.resonance ?? 0),
       breakdown: { ...event.breakdown, expectedDamage: credit?.direct ?? 0 },
+      resonanceBuildup: buildup && buildupHits?.length ? { ...buildup, hits: buildupHits } : undefined,
       triggeredResonance: resonance && {
         ...resonance, damage: credit?.resonance ?? 0, hits: resonance.hits && (credit?.hits ?? []),
       },
