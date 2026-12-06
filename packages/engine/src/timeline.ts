@@ -108,7 +108,7 @@ const CYNTHIA_FULL_CHARGE_ID = '1505_15054001_full_SelfSkill'
 const ALF_AMMO_CHARGE_ID = '1004_10042001_full_ChargeAttack'
 const ALF_EMPTY_CHARGE_ID = '1004_10042001_empty_ChargeAttack'
 
-function getAshleyQuenchEndTick(tick: number) {
+export function getAshleyQuenchEndTick(tick: number) {
   const countdown = ACTION_MAP.get(ASHLEY_QUENCH_ACTION_ID)?.weaponResources?.find(({ track }) => track === 'primary')
   return tick + (countdown?.tick ?? 0) + Math.round((countdown?.set ?? 12) * 10)
 }

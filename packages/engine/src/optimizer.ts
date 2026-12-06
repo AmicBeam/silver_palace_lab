@@ -14,7 +14,7 @@ import {
   getDefaultEnemy,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
-import { compareRotationResults, searchTeamRotations, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
+import { compareRotationResults, compareUltimateInsertions, searchTeamRotations, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
 import { configForRotation, replenishRotation, replayRotation, resourceShortfall, rotationSettingsForObjective } from './rotationModes'
 import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { visualEndTickForBattleDuration } from './timelineTiming'
@@ -22,6 +22,8 @@ import { getFirstStunRecoveryEndTick } from './stun'
 import { simulateTimeline } from './timeline'
 import { equipGear, getStandardSuitGear, resolveOwnedGear } from './gear'
 import { optimizeTeamCatalysts } from './catalystOptimizer'
+import { computeTeamStats } from './stats'
+import { prepareMotiveChargeBonuses } from './ultimate'
 import type {
   EnemyDef,
   FormulaConfig,
@@ -326,7 +328,59 @@ function replayWithLoadout(
   return useStunCycle ? clipToStunCycle(team, replay, enemy, config) : replay
 }
 
-/** Replay owned gear swaps on a legal rotation before replanning for the winning loadout. */
+function visitOwnedGearAlternatives(
+  equipped: AssignedLoadout[], index: number, box: PlayerBoxSnapshot, enforceUniqueGear: boolean,
+  offer: (patch: Partial<TeamMemberBuild>, ownership: Partial<Omit<AssignedLoadout, 'build'>>) => void,
+) {
+  const others = equipped.filter((_, otherIndex) => otherIndex !== index)
+  const char = CHARACTER_MAP.get(equipped[index].build.characterId!)!
+  const available = (id: string, used: Array<string | undefined>) => !enforceUniqueGear || !used.includes(id)
+  for (const motive of box.motives) {
+    if (motive.uid === equipped[index].motiveUid || MOTIVE_MAP.get(motive.motiveId)?.profession !== char.profession) continue
+    if (!available(motive.uid, others.map((entry) => entry.motiveUid))) continue
+    offer({ motiveId: motive.motiveId, motiveRefinement: motive.refinement }, { motiveUid: motive.uid })
+  }
+  for (const revelation of box.revelations) {
+    if (revelation.uid === equipped[index].revelationUid || !REVELATION_MAP.has(revelation.revelationId)) continue
+    if (!available(revelation.uid, others.map((entry) => entry.revelationUid))) continue
+    offer({
+      revelationId: revelation.revelationId, revelationStudyLevels: revelation.studyLevels,
+      revelationAffixId: revelation.affixId ?? null,
+    }, { revelationUid: revelation.uid })
+  }
+  const offerGear = (pieces: ReturnType<typeof getStandardSuitGear>, suitUids: string[]) => {
+    const next = { ...equipped[index].build }
+    equipGear(next, pieces)
+    offer(next, { suitUids })
+  }
+  if (box.mode === 'quick') {
+    for (const suitId of box.availableSuitIds) {
+      if (suitId !== equipped[index].build.suitId) {
+        offerGear(getStandardSuitGear(suitId, 4, box.quickGearRarity ?? 5, box.quickGearLevel ?? 80), [])
+      }
+    }
+    return
+  }
+
+  const used = enforceUniqueGear ? new Set(others.flatMap((entry) => entry.suitUids)) : new Set<string>()
+  const inventory = availableExactGear(box, used)
+  for (const group of exactSuitOptions(inventory)) {
+    const selected = bestPiecePerSlot([...group, ...inventory])
+    offerGear(selected.map(({ piece }) => piece), selected.map(({ uid }) => uid))
+  }
+  const byUid = new Map(inventory.map((entry) => [entry.uid, entry]))
+  const testedGear = new Set<string>()
+  for (const alternative of inventory) {
+    if (testedGear.has(alternative.piece.id)) continue
+    testedGear.add(alternative.piece.id)
+    const retained = equipped[index].suitUids.flatMap((uid) => byUid.get(uid) ?? [])
+      .filter(({ piece }) => piece.slot !== alternative.piece.slot)
+    const selected = [alternative, ...retained]
+    offerGear(selected.map(({ piece }) => piece), selected.map(({ uid }) => uid))
+  }
+}
+
+// Replay owned gear swaps on a legal rotation before replanning for the winning loadout.
 function improveGearFromBox(
   initial: AssignedLoadout[], rotation: StrategySimulationResult, enemy: EnemyDef, req: OptimizerRequest,
 ): AssignedLoadout[] {
@@ -334,10 +388,7 @@ function improveGearFromBox(
   const { box, enforceUniqueGear, formulaConfig } = req
   let bestReplay = rotation
   for (let index = 0; index < equipped.length; index++) {
-    const others = equipped.filter((_, otherIndex) => otherIndex !== index)
-    const char = CHARACTER_MAP.get(equipped[index].build.characterId!)!
-    const available = (id: string, used: Array<string | undefined>) => !enforceUniqueGear || !used.includes(id)
-    const offer = (patch: Partial<TeamMemberBuild>, ownership: Partial<Omit<AssignedLoadout, 'build'>>) => {
+    visitOwnedGearAlternatives(equipped, index, box, enforceUniqueGear, (patch, ownership) => {
       const current = equipped[index]
       const build = { ...current.build, ...patch }
       const team = equipped.map((entry, slot) => slot === index ? build : entry.build)
@@ -349,53 +400,61 @@ function improveGearFromBox(
         equipped[index] = { ...current, ...ownership, build }
         bestReplay = replay
       }
-    }
-
-    for (const motive of box.motives) {
-      if (motive.uid === equipped[index].motiveUid || MOTIVE_MAP.get(motive.motiveId)?.profession !== char.profession) continue
-      if (!available(motive.uid, others.map((entry) => entry.motiveUid))) continue
-      offer({ motiveId: motive.motiveId, motiveRefinement: motive.refinement }, { motiveUid: motive.uid })
-    }
-    for (const revelation of box.revelations) {
-      if (revelation.uid === equipped[index].revelationUid || !REVELATION_MAP.has(revelation.revelationId)) continue
-      if (!available(revelation.uid, others.map((entry) => entry.revelationUid))) continue
-      offer({
-        revelationId: revelation.revelationId, revelationStudyLevels: revelation.studyLevels,
-        revelationAffixId: revelation.affixId ?? null,
-      }, { revelationUid: revelation.uid })
-    }
-    const offerGear = (pieces: ReturnType<typeof getStandardSuitGear>, suitUids: string[]) => {
-      const next = { ...equipped[index].build }
-      equipGear(next, pieces)
-      offer(next, { suitUids })
-    }
-    if (box.mode === 'quick') {
-      for (const suitId of box.availableSuitIds) {
-        if (suitId !== equipped[index].build.suitId) {
-          offerGear(getStandardSuitGear(suitId, 4, box.quickGearRarity ?? 5, box.quickGearLevel ?? 80), [])
-        }
-      }
-      continue
-    }
-
-    const used = enforceUniqueGear ? new Set(others.flatMap((entry) => entry.suitUids)) : new Set<string>()
-    const inventory = availableExactGear(box, used)
-    for (const group of exactSuitOptions(inventory)) {
-      const selected = bestPiecePerSlot([...group, ...inventory])
-      offerGear(selected.map(({ piece }) => piece), selected.map(({ uid }) => uid))
-    }
-    const byUid = new Map(inventory.map((entry) => [entry.uid, entry]))
-    const testedGear = new Set<string>()
-    for (const alternative of inventory) {
-      if (testedGear.has(alternative.piece.id)) continue
-      testedGear.add(alternative.piece.id)
-      const retained = equipped[index].suitUids.flatMap((uid) => byUid.get(uid) ?? [])
-        .filter(({ piece }) => piece.slot !== alternative.piece.slot)
-      const selected = [alternative, ...retained]
-      offerGear(selected.map(({ piece }) => piece), selected.map(({ uid }) => uid))
-    }
+    })
   }
   return equipped
+}
+
+function chargeProfile(team: TeamMemberBuild[]) {
+  const { members } = computeTeamStats(team)
+  const bonuses = prepareMotiveChargeBonuses(team)
+  return new Map(team.map(({ slot }) => {
+    const base = members.get(slot)?.stats.ultChargeEff ?? 0
+    const opening = bonuses.at(slot, 0)
+    bonuses.onSkill(slot, 0)
+    return [slot, [base, base + opening, base + bonuses.at(slot, 0)]] as const
+  }))
+}
+
+function improveUltimateUsageFromBox(
+  initial: RankedSquad, enemy: EnemyDef, config: FormulaConfig, box: PlayerBoxSnapshot, enforceUniqueGear: boolean,
+): RankedSquad {
+  let { team, sim } = initial
+  let equipped = initial.equipped.map((entry, index) => ({ ...entry, build: team[index] }))
+  for (let pass = 0; pass < team.length; pass++) {
+    const { best: inserted, energyLimited } = compareUltimateInsertions(team, sim, enemy, config)
+    let best = inserted
+    let bestEquipment = equipped
+    if (energyLimited.size) {
+      const currentCharge = chargeProfile(team)
+      for (const [index, current] of equipped.entries()) {
+        visitOwnedGearAlternatives(equipped, index, box, enforceUniqueGear, (patch, ownership) => {
+          const proposed = [...equipped]
+          proposed[index] = { ...current, ...ownership, build: { ...current.build, ...patch } }
+          const proposedTeam = proposed.map(({ build }) => build)
+          const charge = chargeProfile(proposedTeam)
+          const trials = new Set<StrategySimulationResult>()
+          for (const [slot, candidates] of energyLimited) {
+            if (charge.get(slot)?.some((rate, i) => rate > (currentCharge.get(slot)?.[i] ?? 0))) {
+              for (const candidate of candidates) trials.add(candidate)
+            }
+          }
+          for (const candidate of trials) {
+            const replay = replayWithLoadout(proposedTeam, candidate, enemy, config)
+            if (!replay.timeline.warnings.length && compareRotationResults(replay, best) < 0) {
+              best = replay
+              bestEquipment = proposed
+            }
+          }
+        })
+      }
+    }
+    if (best === sim) break
+    sim = best
+    equipped = bestEquipment
+    team = equipped.map(({ build }) => build)
+  }
+  return { sim, team, equipped }
 }
 
 function generateUpgradeHints(
@@ -611,7 +670,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
         }
       }
     }
-    return { team, sim, equipped: recommended }
+    return improveUltimateUsageFromBox({ team, sim, equipped: recommended }, enemy, req.formulaConfig, box, req.enforceUniqueGear)
   }
 
   function toCandidate(entry: RankedSquad, rank: number, includeHints: boolean): OptimizerCandidate {

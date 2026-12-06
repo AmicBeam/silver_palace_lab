@@ -7,14 +7,16 @@ import {
   ASHLEY_FINISHER_ID,
   ASHLEY_QUENCH_ACTION_ID,
   getAllowedForegroundActionsFromTimeline,
+  getAshleyQuenchEndTick,
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getPendingAshleyFinisherTick,
+  normalizeRotationSteps,
   prepareInsertionTick,
   simulateTimeline,
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
-import { getForegroundReleaseTicks, toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
+import { getForegroundReleaseTicks, toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
 import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
@@ -124,13 +126,92 @@ export interface RotationImprovementRequest {
   endTick: number
 }
 
+/** Try adding a cast without replacing the rest of the actual winning rotation. */
+export function compareUltimateInsertions(
+  team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
+) {
+  let best = rotation
+  const energyLimited = new Map<number, StrategySimulationResult[]>()
+  const settings = rotation.rotationSettings
+  if (!rotation.steps.length || !(settings?.mode === 'repeatable' || settings?.stopAtKill)) return { best, energyLimited }
+  const steps = toVisualRotationSteps(rotation.steps, config)
+  const end = rotation.timeline.totalTicks
+  const ids = new Set(steps.map(({ id }) => id))
+  let castId = 'inserted_ultimate'
+  while (ids.has(castId) || ids.has(`${castId}_finish`)) castId += '_'
+  const pause = rotation.timeline.timeStopIntervals
+  const boundaries = new Set([
+    ...steps.map(({ startTick }) => startTick),
+    ...rotation.timeline.events.map(({ endTick, visualEndTick }) => visualEndTick ?? visualTickFromCalculation(endTick, pause)),
+    ...rotation.timeline.snapshots.filter(({ tick, enemyStunStartTick }) => tick === enemyStunStartTick)
+      .map(({ tick }) => visualTickFromCalculation(tick, pause)),
+    visualEndTickForBattleDuration(steps, config, end),
+  ])
+  const replay = (trial: RotationStep[]) => replayRotation(team, trial, enemy, config,
+    visualEndTickForBattleDuration(trial, config, end), settings)
+
+  for (const { slot, characterId } of team) {
+    const ultimates = (ACTIONS_BY_CHAR.get(characterId ?? '') ?? []).filter((action) => action.ultCost > 0 && canSchedule(action))
+    if (!ultimates.length) continue
+    const starts = new Set([...boundaries].map((tick) => prepareInsertionTick(steps, config, slot, tick)))
+    for (const startTick of starts) {
+      for (const action of ultimates) {
+        const inserted: RotationStep = { id: castId, slot, actionId: action.id, startTick, timeBasis: 'display' }
+        let trial = normalizeRotationSteps([...steps, inserted], config, [castId])
+        let timeline = replay(trial)
+        const cast = timeline.events.find(({ stepId, actionId }) => stepId === castId && actionId === action.id)
+        if (!cast) continue
+        if (action.id === ASHLEY_QUENCH_ACTION_ID && timeline.enemyKill?.tick == null) {
+          const hasFinisher = timeline.events.some(({ slot: actor, actionId, startTick }) =>
+            actor === slot && actionId === ASHLEY_FINISHER_ID && startTick > cast.startTick)
+          if (!hasFinisher) {
+            const expiry = getPendingAshleyFinisherTick(timeline.events, slot) ?? getAshleyQuenchEndTick(cast.startTick)
+            const finishId = `${castId}_finish`
+            const finishAt = visualTickFromCalculation(expiry, timeline.timeStopIntervals)
+            trial = normalizeRotationSteps([...trial, {
+              id: finishId, slot, actionId: ASHLEY_FINISHER_ID, startTick: finishAt, timeBasis: 'display',
+            }], config, [finishId])
+            timeline = replay(trial)
+          }
+        }
+        const included = new Set(timeline.events.map(({ stepId }) => stepId))
+        const recovery = rotation.stunCycleCompleted === undefined ? 0 : getFirstStunRecoveryEndTick(timeline.snapshots)
+        const candidate: StrategySimulationResult = {
+          ...rotation,
+          steps: timeline.enemyKill?.tick != null ? trial.filter(({ id }) => included.has(id)) : trial,
+          timeline,
+          stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks,
+          strategy: { ...rotation.strategy, targetDurationSec: timeline.totalSeconds },
+        }
+        if (!timeline.warnings.length && compareRotationResults(candidate, best) < 0) best = candidate
+        const warnings = [...timeline.warnings, ...(timeline.rotationBalance?.repeatability?.warnings ?? [])]
+        if (!warnings.length || warnings.some(({ message }) => !message.includes('绝技能量不足'))) continue
+        if (timeline.dps <= rotation.timeline.dps && (timeline.enemyKill?.tick ?? Infinity) >= (rotation.timeline.enemyKill?.tick ?? Infinity)) continue
+        const failedSlots = new Set(warnings.map(({ stepId }) => trial.find(({ id }) => id === stepId)?.slot))
+        for (const failedSlot of failedSlots) {
+          if (failedSlot === undefined) continue
+          const shortlist = energyLimited.get(failedSlot) ?? []
+          energyLimited.set(failedSlot, [...shortlist, { ...candidate, steps: trial }].sort((a, b) => {
+            const byKill = (a.timeline.enemyKill?.tick ?? Infinity) - (b.timeline.enemyKill?.tick ?? Infinity)
+            return byKill || b.timeline.dps - a.timeline.dps
+          }).slice(0, 3))
+        }
+      }
+    }
+  }
+  return { best, energyLimited }
+}
+
 export function findRotationImprovements({
   team, enemy, formulaConfig, objective, steps, endTick,
 }: RotationImprovementRequest) {
   const duration = objective === 'kill' && getFiniteEnemyHp(enemy) === undefined ? 'repeatable' : objective
   const candidates = searchTeamRotations(team, enemy, formulaConfig, duration)
     .filter(({ timeline }) => timeline.events.length > 0 && !timeline.warnings.length)
-  if (!steps.length) return { current: null, candidates }
+  if (!steps.length) {
+    if (candidates[0]) candidates[0] = compareUltimateInsertions(team, candidates[0], enemy, formulaConfig).best
+    return { current: null, candidates }
+  }
 
   const rotationSettings = rotationSettingsForObjective(duration)
   const timeline = replayRotation(team, steps, enemy, formulaConfig, endTick, rotationSettings)
@@ -140,6 +221,16 @@ export function findRotationImprovements({
     stunCycleCompleted: duration === 'repeatable' && teamUsesStunWindow(team)
       ? recovery > 0 && recovery <= timeline.totalTicks : undefined,
   }
+  const currentResult: StrategySimulationResult = {
+    ...current, steps, rotationSettings, ruleHits: {},
+    strategy: {
+      id: 'current_ultimate', name: '当前轴 · 补入绝技', description: '沿用当前手法的动作顺序，比较绝技的收益。',
+      archetype: 'custom', targetDurationSec: timeline.totalSeconds, rules: [],
+    },
+  }
+  const tuned = compareUltimateInsertions(team, currentResult, enemy, formulaConfig).best
+  if (tuned !== currentResult) candidates.push(tuned)
+  candidates.sort(compareRotationResults)
   return {
     current,
     candidates: candidates.filter((candidate) => {

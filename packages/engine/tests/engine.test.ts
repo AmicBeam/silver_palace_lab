@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import plazaReference from '../../../apps/plaza-seeds/burning-video.json'
 import coldResonanceReference from '../../../apps/plaza-seeds/cold-resonance-video.json'
 import videoReference from './fixtures/burning-video-baseline.json'
+import warehouseUltimate from './fixtures/warehouse-ultimate-insertion.json'
 import {
   ACTION_MAP,
   ACTIONS_BY_CHAR,
@@ -10,6 +11,7 @@ import {
   calculationTickFromVisual,
   clipTimelineToEnemyKill,
   compareRotationResults,
+  compareUltimateInsertions,
   CATALYSTS,
   computeTeamCatalystPower,
   GEAR_MAP,
@@ -60,7 +62,7 @@ import {
   visualEndTickForBattleDuration,
   visualTickFromCalculation,
 } from '../src/index'
-import type { EnemyDef, RotationStep, StatMap, TeamMemberBuild } from '../src/types'
+import type { EnemyDef, RotationStep, StatMap, StrategySimulationResult, TeamMemberBuild } from '../src/types'
 import { addPursuit, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
 
 it('keeps five display ticks for a short Q without overlapping the next skill or claiming a time stop', () => {
@@ -252,6 +254,37 @@ it('uses the replayed warehouse rotation as the floor for further improvements',
   const brokenLoop = { ...current, timeline: { ...current.timeline, dps: current.timeline.dps * 2,
     rotationBalance: { ...current.timeline.rotationBalance!, sustainable: false } } }
   expect(compareRotationResults(brokenLoop, current)).toBeGreaterThan(0)
+}, 20_000)
+
+it('inserts a useful ultimate into an already closed warehouse rotation and retains candidates that need charge gear', () => {
+  const { enemyId, battleEndTick } = warehouseUltimate
+  const team = warehouseUltimate.team as TeamMemberBuild[]
+  const steps = warehouseUltimate.steps as RotationStep[]
+  const enemy = ENEMY_MAP.get(enemyId)!
+  const config = createDefaultFormulaConfig()
+  const rotationSettings = { mode: 'repeatable' } as const
+  const replay = (build: TeamMemberBuild[], axis: RotationStep[], end: number) =>
+    replayRotation(build, axis, enemy, config, visualEndTickForBattleDuration(axis, config, end), rotationSettings)
+  const before: StrategySimulationResult = {
+    steps, timeline: replay(team, steps, battleEndTick), rotationSettings, stunCycleCompleted: true, ruleHits: {},
+    strategy: { id: 'warehouse', name: '仓库寻优', description: '', targetDurationSec: battleEndTick / 10, archetype: 'custom', rules: [] },
+  }
+  const { best } = compareUltimateInsertions(team, before, enemy, config)
+  expect(before.timeline.dps).toBe(35_571)
+  expect(best.timeline.dps).toBeGreaterThanOrEqual(38_375)
+  expect(best.timeline.rotationBalance?.sustainable).toBe(true)
+  expect(best.timeline.events.some(({ actionId }) => actionId === '1009_10094001_Ultimate')).toBe(true)
+  expect(best.steps.filter(({ id }) => steps.some((step) => step.id === id)).map(({ id }) => id)).toEqual(steps.map(({ id }) => id))
+
+  const { energyLimited } = compareUltimateInsertions(team, best, enemy, config)
+  const [cynthia] = energyLimited.get(1) ?? []
+  expect(cynthia.timeline.warnings).toHaveLength(0)
+  expect(cynthia.timeline.rotationBalance?.sustainable).toBe(false)
+  expect(cynthia.timeline.rotationBalance?.repeatability?.warnings[0].message).toContain('绝技能量不足（当前 99.2/100）')
+  const chargeTeam = team.map((member) => member.slot === 1 ? { ...member, revelationId: '72205035' } : member)
+  const recharged = replay(chargeTeam, cynthia.steps, cynthia.timeline.totalTicks)
+  expect(recharged.rotationBalance?.sustainable).toBe(true)
+  expect(recharged.dps).toBeGreaterThan(best.timeline.dps)
 }, 20_000)
 
 it('locates the real next-round resource blocks in the curated burning rotation', () => {
