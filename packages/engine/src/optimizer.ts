@@ -593,6 +593,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       for (const { slot, candidate } of extraTrials) {
         const { idsByMember } = optimizeTeamCatalysts({
           team, steps: candidate.steps, enemy, formulaConfig: searchConfig, availableCatalystIds, rotationSettings: settings,
+          requiredUserSlot: slot,
           endTick: visualEndTickForBattleDuration(candidate.steps, searchConfig, candidate.timeline.totalTicks),
         })
         const extraUserIndex = team.findIndex((member) => member.slot === slot)

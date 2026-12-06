@@ -11,6 +11,7 @@ export interface CatalystOptimizationRequest {
   formulaConfig: FormulaConfig
   endTick: number
   rotationSettings?: RotationSettings
+  requiredUserSlot?: number
   availableCatalystIds?: readonly string[]
 }
 
@@ -22,7 +23,7 @@ export interface CatalystRecommendation {
 }
 
 export function optimizeTeamCatalysts({
-  team, steps, enemy, formulaConfig, endTick, availableCatalystIds, rotationSettings,
+  team, steps, enemy, formulaConfig, endTick, availableCatalystIds, rotationSettings, requiredUserSlot,
 }: CatalystOptimizationRequest): CatalystRecommendation {
   const elements = new Set(team.map((member) => CHARACTER_MAP.get(member.characterId ?? '')?.element))
   const owned = availableCatalystIds && new Set(availableCatalystIds)
@@ -70,8 +71,16 @@ export function optimizeTeamCatalysts({
     a.warnings - b.warnings || Number(b.sustainable) - Number(a.sustainable) || b.damage - a.damage || a.changes - b.changes || a.power - b.power
   const baseline = evaluate(current)
   if (!owners.length) return baseline
-  let beam = [evaluate(empty)]
-  let best = compare(baseline, beam[0]) <= 0 ? baseline : beam[0]
+  const focus = requiredUserSlot === undefined ? undefined : team.findIndex(({ slot }) => slot === requiredUserSlot)
+  const beamWidth = focus === undefined ? 8 : 2
+  let beam = focus === undefined ? [evaluate(empty)] : candidates.flatMap(({ id }) => {
+    if (!owners.includes(focus) || computeMemberCatalystPower([id]) > limit) return []
+    const ids = [...empty]
+    ids[focus] = [id]
+    return [evaluate(ids)]
+  }).sort(compare).slice(0, beamWidth)
+  if (!beam.length) return baseline
+  let best = (focus === undefined || baseline.idsByMember[focus]?.length) && compare(baseline, beam[0]) <= 0 ? baseline : beam[0]
   // Compare full replays after each addition. Keep several contenders so combined effects can win.
   for (let depth = 0; depth < owners.length * MAX_CATALYSTS_PER_MEMBER && beam.length; depth++) {
     const next = new Set<Candidate>()
@@ -90,7 +99,7 @@ export function optimizeTeamCatalysts({
         }
       }
     }
-    beam = [...next].sort(compare).slice(0, 8)
+    beam = [...next].sort(compare).slice(0, beamWidth)
     if (beam[0] && compare(beam[0], best) < 0) best = beam[0]
   }
   return best
