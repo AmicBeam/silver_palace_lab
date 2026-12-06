@@ -894,7 +894,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ashleyUlt.activeBuffs.filter(({ sourceName }) => sourceName === '石中流火之谜')).toHaveLength(10)
     const computed = computeTeamStats(team, enemy)
     expect(computed.members.get(3)?.suitThresholdMet).toBe(true)
-    const ashleyFinisher = baseline.events.find(({ actionId }) => actionId === '1501_15013003_Ultimate')!
+    const ashleyFinisher = baseline.events.find(({ actionId }) => actionId === '1501_15013002_Ultimate')!
     expect(ashleyFinisher.startTick - ashleyUlt.startTick).toBe(123)
     expect(ashleyFinisher.damage).toBeGreaterThan(0)
     expect(baseline.events.filter((ev) => ev.startTick > ashleyUlt.startTick && ev.startTick < ashleyFinisher.startTick)
@@ -932,6 +932,13 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     })
     expect(best.timeline.events.some(({ slot, damage, activeBuffs }) =>
       slot !== shot.slot && damage > 0 && activeBuffs.some(({ id }) => id === buff?.id))).toBe(true)
+    const quench = best.timeline.events.find(({ actionId }) => actionId === '1501_15013001_Ultimate')!
+    const finisher = best.timeline.events.find(({ actionId }) => actionId === '1501_15013002_Ultimate')!
+    expect(finisher.startTick - quench.startTick).toBe(123)
+    expect(finisher.selfCheckNote).toContain('自动触发')
+    expect(best.timeline.events.filter(({ slot, startTick, actionId, damage }) =>
+      slot === quench.slot && startTick >= quench.endTick && startTick < finisher.startTick &&
+      ACTION_MAP.get(actionId)?.ashleyMode === 'flare' && damage > 0)).not.toHaveLength(0)
   }, 20000)
 
   it('blocks dry shots, applies timed weapon resources, and separates Ashley’s two ultimate casts', () => {
@@ -975,21 +982,32 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(timeline.events.at(-1)?.damage).toBeGreaterThan(0)
   })
 
-  it('checks the automatic Q2 against quench expiry and rejects it after a manual Q2', () => {
+  it('uses battle-clock action lengths and one Ashley finisher for both trigger timings', () => {
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
     const config = createDefaultFormulaConfig()
     const team = [createDefaultMemberBuild(0, '1501')]
     const opener = { id: 'q1', slot: 0, actionId: '1501_15013001_Ultimate', startTick: 0 }
-    const auto = { id: 'auto-q2', slot: 0, actionId: '1501_15013003_Ultimate', startTick: 123 }
+    const auto = { id: 'auto-q2', slot: 0, actionId: '1501_15013002_Ultimate', startTick: 123 }
+    const rosy = ACTION_MAP.get('1504_15041005_Ultimate')!
+    expect(getEffectiveDurationTicks(rosy, config)).toBe(0)
+    expect(getEffectiveDurationTicks(rosy, { ...config, durationOverrides: { [rosy.id]: 1 } })).toBe(1)
+    expect(ACTIONS_BY_CHAR.get('1501')?.filter(({ skillType }) => skillType === 'Ultimate')
+      .map(({ id }) => id)).toEqual([opener.actionId, auto.actionId])
     const result = simulateTimeline(team, [opener, auto], enemy, config)
     expect(result.warnings).toEqual([])
+    expect(result.events[0].durationTicks).toBe(3)
+    expect(result.events[1]).toMatchObject({
+      actionName: '共燃于烬', durationTicks: 24, selfCheckNote: '共燃于烬在淬火结束时自动触发',
+    })
     expect(result.events[1].damage).toBeGreaterThan(0)
     expect(getAllowedForegroundActionsAtTick(team, [opener], enemy, config, 0, 123)
       .find(({ action }) => action.id === auto.actionId)?.allowed).toBe(true)
-    const early = simulateTimeline(team, [opener, { ...auto, startTick: 122 }], enemy, config)
-    expect(early.events[1].weaponResourceBlocked).toBe(true)
-    const manual = { id: 'manual-q2', slot: 0, actionId: '1501_15013002_Ultimate', startTick: 65 }
+    const legacy = simulateTimeline(team, [opener, { ...auto, actionId: '1501_15013003_Ultimate' }], enemy, config)
+    expect(legacy.events[1]).toEqual(result.events[1])
+    const manual = { ...auto, id: 'manual-q2', startTick: 65 }
     const duplicate = simulateTimeline(team, [opener, manual, auto], enemy, config)
+    expect(duplicate.events[1].selfCheckNote).toBeUndefined()
+    expect(duplicate.events[1].damage).toBeGreaterThan(0)
     expect(duplicate.events[2].weaponResourceBlocked).toBe(true)
   })
 
@@ -999,6 +1017,10 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       name: 'EE 派生重击',
       steps: [['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '派生射击'], ['长按左键', '蓄力重击']],
     })
+    expect(ACTION_MAP.get('1004_10044004_ChargeAttack')?.skillType).toBe('SelfSkill')
+    expect(ACTION_MAP.get('1004_10042001_ChargeAttack')?.skillType).toBe('SelfSkill')
+    expect(ACTION_MAP.get('1504_15042002_ChargeAttack')?.skillType).toBe('SelfSkill')
+    expect(ACTION_MAP.get('1504_15042003_SelfSkill')?.skillType).toBe('BasicAttack')
     expect(getCharacterComboGuides('1504')[0].steps.at(-1)).toEqual(['长按左键', '强化射击'])
     expect(getCharacterComboGuides('1504')[1].steps.at(-1)).toEqual(['Q', '绝技'])
 

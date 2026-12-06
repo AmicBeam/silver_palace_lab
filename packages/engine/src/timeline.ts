@@ -76,10 +76,11 @@ export interface RuntimeBuff {
 }
 
 export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConfig, stepOverride?: number): number {
-  if (typeof stepOverride === 'number' && stepOverride > 0) return Math.round(stepOverride)
-  if (typeof config.durationOverrides[action.id] === 'number' && config.durationOverrides[action.id] > 0) {
-    return Math.round(config.durationOverrides[action.id])
-  }
+  if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.round(stepOverride)
+  const override = config.durationOverrides[action.id]
+  if (Number.isFinite(override) && override > 0) return Math.round(override)
+  // Calibrated durations already express battle-clock time, including any time that passed during hitstop.
+  if (action.durationSource === 'measured') return action.durationTicks
   const hitstopTicks = config.includeHitstopInDuration ? Math.round(action.hitstopSec * 10) : 0
   return Math.max(2, action.durationTicks + hitstopTicks)
 }
@@ -88,14 +89,22 @@ export function getChargeDurationTicks(action: ActionDef | undefined, durationTi
   return Math.min(action?.chargeTicks ?? 0, Math.max(0, durationTicks - 1))
 }
 
-const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
-const ASHLEY_QUENCH_ACTION_ID = '1501_15013001_Ultimate'
-const ASHLEY_MANUAL_FINISHER_ID = '1501_15013002_Ultimate'
-const ASHLEY_AUTO_FINISHER_ID = '1501_15013003_Ultimate'
+export const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
+export const ASHLEY_QUENCH_ACTION_ID = '1501_15013001_Ultimate'
+export const ASHLEY_FINISHER_ID = '1501_15013002_Ultimate'
 
 function getAshleyQuenchEndTick(tick: number) {
   const countdown = ACTION_MAP.get(ASHLEY_QUENCH_ACTION_ID)?.weaponResources?.find(({ track }) => track === 'primary')
   return tick + (countdown?.tick ?? 0) + Math.round((countdown?.set ?? 12) * 10)
+}
+
+export function getPendingAshleyFinisherTick(events: readonly TimelineEventResult[], slot: number): number | undefined {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i]
+    if (event.slot !== slot || event.warnings.length) continue
+    if (event.actionId === ASHLEY_FINISHER_ID) return
+    if (event.actionId === ASHLEY_QUENCH_ACTION_ID) return getAshleyQuenchEndTick(event.startTick)
+  }
 }
 
 function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild): number {
@@ -741,17 +750,15 @@ export function simulateTimeline(
       : enemyStun
 
     const successfulParry = action.skillType === 'Parry'
-    const autoFinisher = action.id === ASHLEY_AUTO_FINISHER_ID
+    const isAshleyFinisher = action.id === ASHLEY_FINISHER_ID
+    const autoFinisher = isAshleyFinisher && ashleyQuenchEndTicks[step.slot] === startTick
     let resourceWarning: string | undefined
-    if (!previewWeaponResources) {
+    if (!previewWeaponResources && !autoFinisher) {
       resourceWarning = weaponResourceWarning(action, {
         primary: weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
         auxiliary: weapon.values.auxiliary[step.slot],
       })
-      if (autoFinisher && ashleyQuenchEndTicks[step.slot] !== startTick) {
-        resourceWarning = '需在淬火计时结束时触发'
-      }
     }
     if (resourceWarning) {
       warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${resourceWarning}` })
@@ -834,7 +841,7 @@ export function simulateTimeline(
 
     // Compute live runtime stats
     const { stats: liveStats, activeInfos, catalystMods } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
-    if (action.id === ASHLEY_MANUAL_FINISHER_ID || autoFinisher) {
+    if (isAshleyFinisher) {
       ashleyQuenchEndTicks[step.slot] = undefined
       for (const buff of [...buffs, ...buffSpans]) {
         if (buff.id === ASHLEY_QUENCH_BUFF_ID && buff.sourceSlot === step.slot && buff.endTick > startTick) {
@@ -1005,6 +1012,7 @@ export function simulateTimeline(
       stunApplied,
       stunPotentialWhileStunned: isStunned ? stunPotential : 0,
       triggeredResonance,
+      selfCheckNote: autoFinisher ? '共燃于烬在淬火结束时自动触发' : undefined,
       warnings: stepWarnings,
       matchedRuleId: step.matchedRuleId,
       matchedRuleLabel: step.matchedRuleLabel,
@@ -1162,6 +1170,7 @@ export function getAllowedForegroundActionsFromTimeline(
   )
 
   const validTeamCount = team.filter((m) => m.characterId).length
+  const canAutoFinishAshley = charId === '1501' && getPendingAshleyFinisherTick(sim.events, slot) === cursorTick
   const actions = ACTIONS_BY_CHAR.get(charId) ?? []
   const skillIdToName = new Map<string, string>()
   for (const a of actions) {
@@ -1174,20 +1183,13 @@ export function getAllowedForegroundActionsFromTimeline(
     let isComboFollowUp = false
     let reason: string | undefined
 
-    if (hud) {
+    if (hud && !(action.id === ASHLEY_FINISHER_ID && canAutoFinishAshley)) {
       reason = weaponResourceWarning(action, {
         primary: hud.slotResource[slot],
         secondary: hud.slotSecondaryResource[slot],
         auxiliary: hud.slotAuxiliaryResource[slot],
       })
       allowed = reason === undefined
-    }
-
-    if (action.id === ASHLEY_AUTO_FINISHER_ID) {
-      const quench = sim.buffSpans.find((buff) =>
-        buff.id === ASHLEY_QUENCH_BUFF_ID && buff.sourceSlot === slot && buff.endTick === cursorTick)
-      allowed = Boolean(quench && getAshleyQuenchEndTick(quench.startTick) === cursorTick)
-      reason = allowed ? undefined : '需在淬火计时结束时触发'
     }
 
     // 1. Unpacked DT_Command combo-chain prerequisite check
@@ -1383,6 +1385,7 @@ export function normalizeRotationSteps(
     const foregroundLocks: number[] = []
     let prevSlot: number | null = null
     let prevStartTick: number | null = null
+    let prevDuration = 0
 
     for (const step of ordered) {
       const act = ACTION_MAP.get(step.actionId)
@@ -1401,7 +1404,7 @@ export function normalizeRotationSteps(
       }
 
       // 3. Minimum stagger between different characters' action starts
-      if (prevSlot !== null && prevSlot !== step.slot && prevStartTick !== null) {
+      if (prevSlot !== null && prevSlot !== step.slot && prevStartTick !== null && prevDuration > 0) {
         start = Math.max(start, prevStartTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
       }
 
@@ -1410,6 +1413,7 @@ export function normalizeRotationSteps(
       slotBlockingEnd.set(step.slot, end)
       prevSlot = step.slot
       prevStartTick = start
+      prevDuration = dur
       const lockTicks = getForegroundLockTicks(act, dur)
       if (lockTicks > 0) {
         foregroundLocks.push(start + lockTicks)

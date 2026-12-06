@@ -396,6 +396,7 @@ export interface TimelineEventResult {
   }
   warnings: string[]
   weaponResourceBlocked?: boolean
+  selfCheckNote?: string
   matchedRuleId?: string
   matchedRuleLabel?: string
   activeBuffs: ActiveBuffInfo[]

@@ -12,6 +12,7 @@ import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
+import { SKILL_COLORS } from './rotationPresentation'
 
 const store = useLabStore()
 
@@ -23,11 +24,12 @@ function weaponGauges(charId: string, slot: number) {
   const resource = CHARACTER_MAP.get(charId)?.weaponResource
   const hud = store.cursorHud.value
   if (!resource || !hud) return []
-  return [
+  const gauges = [
     { name: resource.name, value: resource.mode === 'ammo' ? Math.floor(hud.slotResource[slot] + 1e-8) : hud.slotResource[slot], max: hud.slotResourceMax[slot] },
     { name: resource.secondaryName, value: hud.slotSecondaryResource[slot], max: hud.slotSecondaryResourceMax[slot] },
     { name: resource.auxiliaryName, value: hud.slotAuxiliaryResource[slot], max: hud.slotAuxiliaryResourceMax[slot] },
-  ].filter((gauge) => gauge.name && gauge.max > 0)
+  ]
+  return (charId === '1501' ? gauges.slice(1) : gauges).filter((gauge) => gauge.name && gauge.max > 0)
 }
 const insertSlot = ref(0)
 const showUnavailableActions = ref(false)
@@ -216,6 +218,7 @@ const visibleMenuActions = computed(() => {
 const selectedEvent = computed(() =>
   store.timelineResult.value.events.find((e) => e.stepId === store.selectedStepId.value) ?? null,
 )
+const selfCheckEvents = computed(() => store.timelineResult.value.events.filter((event) => event.selfCheckNote))
 const selectedBuffs = computed(() => groupBuffLayers(selectedEvent.value?.activeBuffs ?? []))
 const selectedStep = computed(() =>
   store.steps.value.find((s) => s.id === store.selectedStepId.value) ?? null,
@@ -914,28 +917,34 @@ function openStrategyModal() {
                       selected: store.selectedStepId.value === ev.stepId,
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
+                      'point-action': ev.durationTicks === 0,
                     },
                   ]"
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.startTick) * pxPerTick}px`,
-                    top: '36px',
-                    width: `${Math.max(34, ev.durationTicks * pxPerTick - 2)}px`,
+                    top: ev.durationTicks === 0 ? '24px' : '36px',
+                    width: ev.durationTicks === 0 ? undefined : `${Math.max(34, ev.durationTicks * pxPerTick - 2)}px`,
+                    backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
+                  :aria-label="ev.durationTicks === 0 ? ev.actionName : undefined"
                   :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${ev.damage.toLocaleString()}`}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.startTick)"
                   @click.stop
                 >
-                  <img
-                    v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
-                    :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
-                    class="bar-skill-icon"
-                    alt=""
-                  />
-                  <div class="bar-text-col">
-                    <span class="bar-name">{{ ev.shortName }}</span>
-                    <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
-                  </div>
-                  <span v-if="ev.triggeredResonance" class="bar-res-dot" :title="ev.triggeredResonance.effectName">⚡</span>
+                  <span v-if="ev.durationTicks === 0" class="point-symbol">{{ ev.shortName }}</span>
+                  <template v-else>
+                    <img
+                      v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
+                      :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
+                      class="bar-skill-icon"
+                      alt=""
+                    />
+                    <div class="bar-text-col">
+                      <span class="bar-name">{{ ev.shortName }}</span>
+                      <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
+                    </div>
+                    <span v-if="ev.triggeredResonance" class="bar-res-dot" :title="ev.triggeredResonance.effectName">⚡</span>
+                  </template>
                 </button>
 
                 <div class="cursor-line" :style="{ left: `${store.cursorTick.value * pxPerTick}px` }" />
@@ -1003,6 +1012,14 @@ function openStrategyModal() {
           <ul>
             <li v-for="(w, i) in store.timelineResult.value.warnings.slice(0, 6)" :key="i">
               t={{ (w.tick / 10).toFixed(1) }}s · {{ w.message }}
+            </li>
+          </ul>
+        </div>
+        <div v-if="selfCheckEvents.length" class="timeline-self-check">
+          <strong>排轴自检</strong>
+          <ul>
+            <li v-for="event in selfCheckEvents" :key="event.stepId">
+              {{ (event.startTick / 10).toFixed(1) }}s · {{ event.characterName }} · {{ event.selfCheckNote }}
             </li>
           </ul>
         </div>
@@ -1755,6 +1772,20 @@ function openStrategyModal() {
 .action-bar.stunnedHit {
   box-shadow: 0 0 0 2px var(--gold);
 }
+.action-bar.point-action {
+  width: auto;
+  min-width: 13px;
+  height: 15px;
+  border-radius: 3px;
+  padding: 0 2px;
+  font-size: 10px;
+}
+.timeline-self-check {
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.timeline-self-check ul { margin: 4px 0; padding-left: 16px; }
 .bar-skill-icon {
   width: 22px;
   height: 22px;
@@ -1779,14 +1810,6 @@ function openStrategyModal() {
   opacity: 0.86;
   font-weight: 500;
 }
-.bar-BasicAttack { background: #3b6ca8; }
-.bar-ChargeAttack { background: #5a54b5; }
-.bar-SelfSkill { background: #0f8a6c; }
-.bar-ChainSkill { background: #d47a1f; }
-.bar-Ultimate { background: #c53445; }
-.bar-Execution { background: #a86b08; }
-.bar-AssistantAttack { background: #6b7280; }
-.bar-Parry { background: #64748b; }
 .bar-res-dot {
   font-size: 11px;
   margin-left: auto;

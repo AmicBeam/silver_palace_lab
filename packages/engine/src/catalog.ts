@@ -112,6 +112,8 @@ export function getRevelationAffix(member: TeamMemberBuild): RevelationAffixDef 
   return affix && (!affix.characterId || affix.characterId === member.characterId) ? affix : undefined
 }
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
+// Older saved rotations used a separate ID for the same finisher at quench expiry.
+ACTION_MAP.set('1501_15013003_Ultimate', ACTION_MAP.get('1501_15013002_Ultimate')!)
 export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]))
 export const CATALYST_MAP = new Map<string, CatalystDef>(CATALYSTS.map((c) => [c.id, c]))
 

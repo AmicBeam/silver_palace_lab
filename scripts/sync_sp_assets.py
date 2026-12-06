@@ -687,7 +687,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
           **hit_stats(["1004400101"] * 6, hitstop_ids=["1004400101"]),
           weaponResources=[resource("primary", minimum=1, delta=-1)])
     # Alf_SelfAttackNew State2 fires one main hit and six pellets. States 1 and 5 are alternate entries.
-    label("1004_10044004_ChargeAttack", "战技派生 E", "E2", isComboStarter=False,
+    label("1004_10044004_ChargeAttack", "战技派生 E", "E2", skillType="SelfSkill", isComboStarter=False,
           **hit_stats(["1004103115"] + ["1004103105"] * 6,
                       hitstop_ids=["1004103115", "1004103105"]),
           requiredPrevSkillIds=["10044001"], weaponResources=[resource("primary", minimum=1, delta=-1, tick=2)])
@@ -724,7 +724,6 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
 
     # Rosy_SuperFocusReady State6 uses the last damage row in two separate attacks.
     rosy_skill_hits = [f"150420030{i}" for i in range(1, 7)]
-    by_id["1504_15041005_Ultimate"]["cinematicPauseSec"] = 4.05
     label("1504_15042002_ChargeAttack", "战技 E", "E", inputKey="长按 E", cooldownTicks=0,
           **hit_stats(rosy_skill_hits + ["1504200306"], hitstop_ids=rosy_skill_hits),
           weaponResources=[resource("primary", minimum=6, fill=0), resource("secondary", fill=8, tick=20)])
@@ -770,7 +769,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     label("1501_15014003_ChainSkill", "奇袭技", "奇袭", weaponResources=[resource("secondary", delta=30)])
     open_ult = by_id["1501_15013001_Ultimate"]
     label(open_ult["id"], "绝技 Q · 淬火", "淬火", **{**no_hits, "reactorGain": CHAR_META[1501]["ultReactorRefund"]},
-          ashleyMode="normal", cinematicPauseSec=3.0,
+          ashleyMode="normal",
           # Transformation pause continues to frame 200 after the cinematic ends at frame 180.
           weaponResources=[resource("primary", fill=12, tick=3)])
     # Ashley_Ultimate2 scans every 0.15s in [0, 0.6667) and [1.75, 2.3333), with no target protection.
@@ -779,15 +778,9 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
                                 hitstop_ids=["1501300102", "1501300103", "1501300104"],
                                 reactor_refund=CHAR_META[1501]["ultReactorRefund"]),
           "id": "1501_15013002_Ultimate", "skillId": "15013002", "name": "共燃于烬",
-          "shortName": "共燃于烬", "ultCost": 0, "cooldownTicks": 0, "durationTicks": 36,
-          "ashleyMode": "flare", "cinematicPauseSec": 3.6166666,
+          "shortName": "共燃于烬", "ultCost": 0, "cooldownTicks": 0,
+          "ashleyMode": "flare",
           "weaponResources": [resource("primary", minimum=0.1, fill=0)]})
-    # DT_Command_Ashley_FlareMode uses the dedicated 15013003 skill on transformation expiry.
-    auto_ult = next(action for action in actions if action["id"] == "1501_15013002_Ultimate").copy()
-    auto_ult.pop("ashleyMode")
-    save({**auto_ult, "id": "1501_15013003_Ultimate", "skillId": "15013003",
-          "name": "共燃于烬·自动", "shortName": "自动Q2", "inputKey": "自动",
-          "weaponResources": [resource("primary", fill=0)]})
     for action in actions:
         if action["characterId"] == "1501" and action["skillId"].startswith("150110"):
             action["ashleyMode"] = "normal"
@@ -813,6 +806,41 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
               "name": f"爆发普攻{index}", "shortName": f"爆发A{index}",
               "weaponResources": [resource("secondary", delta=heat, tick=duration)],
               "durationTicks": duration, "isComboStarter": False, "requiredPrevSkillIds": predecessors})
+
+
+ULTIMATE_CLOCK_STATES = {
+    "1504_15041005_Ultimate": ("Rosy/Ultimate/Rosy_Ultimate_Runtime", ("State2",)),
+    "1501_15013001_Ultimate": ("Ashley/Ultimate/Ashley_Ultimate_Runtime", ("State2",)),
+    "1501_15013002_Ultimate": ("Ashley/Ultimate/Ashley_Ultimate2_Runtime", ("State1", "State2")),
+}
+
+
+def apply_ultimate_clock_timing(actions: list[dict[str, Any]], runtimes: dict[str, list[dict]]) -> None:
+    """Use the foreground lock and the countdown-verified paused windows in each playback state."""
+    for action in actions:
+        if action["id"] not in ULTIMATE_CLOCK_STATES:
+            continue
+        path, states = ULTIMATE_CLOCK_STATES[action["id"]]
+        runtime = runtimes[path]
+        by_name = {entry["Name"]: entry for entry in runtime}
+        skill = next(entry for entry in runtime if entry["Type"] == "SPSkillUniData")
+        tasks = {row["Key"].split("::")[-1]: row["Value"]["ConfigList"]
+                 for row in skill["Properties"]["TaskConfigData"]}
+        battle_frames = 0
+        paused_frames = 0
+        for state in states:
+            records = [by_name[ref["ObjectName"].rsplit(":", 1)[1].rstrip("'")] for ref in tasks[state]]
+            foreground_frames = max(entry["Properties"]["EndFrame"] for entry in records
+                                    if entry["Type"] == "ANConfigAtomicState" and entry["Properties"].get("bUnSwitchable"))
+            # The reference countdown holds during these UltimateSpec windows. The outgoing hitstop
+            # is already covered by the calibrated clock and must not be added to it again.
+            pause = next((entry["Properties"] for entry in records
+                          if entry["Type"] == "ANConfigTimeDilation_UltimateSpec"), None)
+            frozen = max(0, min(foreground_frames, pause["EndFrame"]) - pause.get("StartFrame", 0)) if pause else 0
+            battle_frames += foreground_frames - frozen
+            paused_frames += frozen
+        action.update(durationTicks=round(battle_frames / 6), durationSource="measured",
+                      cinematicPauseSec=round(paused_frames / 60, 7))
 
 
 def apply_character_resource_actions(actions: list[dict[str, Any]]) -> None:
@@ -1334,6 +1362,9 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
 
     apply_burning_team_actions(actions, dmg_raw, ae_map)
     apply_character_resource_actions(actions)
+    apply_ultimate_clock_timing(actions, {
+        path: gh_fetch_json(f"SPSkill/{path}.json") for path, _ in ULTIMATE_CLOCK_STATES.values()
+    })
     attach_stun_hits(actions, dmg_raw)
     attach_buildup_hits(actions, dmg_raw)
     return actions
@@ -1351,6 +1382,9 @@ def attach_buildup_hits(actions: list[dict[str, Any]], damage_rows: dict) -> Non
     for action in actions:
         rows = [damage_rows[hit_id] for hit_id in action["sourceIds"] if hit_id in damage_rows]
         if rows:
+            hit_types = {row["AttackSkillType"].split("::")[-1] for row in rows}
+            if len(hit_types) == 1:
+                action["skillType"] = hit_types.pop()
             action["buildupHits"] = [
                 [row["Purse_Rate"], (row["BloodDamageElement"] or [0])[0], (row["Lev_DamageScales"] or [0])[0]]
                 for row in rows
