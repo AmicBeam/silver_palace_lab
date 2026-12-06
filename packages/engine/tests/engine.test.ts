@@ -661,7 +661,7 @@ describe('verified skill hits and state', () => {
     expect(tapped.events[0].damage).toBeGreaterThan(0)
     expect(getHudStateAtTick(tapped, 1)?.slotUlt).toEqual([0, 0, 0, 0])
     const held = simulateTimeline(team, [{ ...tap, actionId: '1003_10032011_SelfSkill' }], enemy, config)
-    expect(getHudStateAtTick(held, 1)?.slotUlt[1]).toBeCloseTo(6.825)
+    expect(getHudStateAtTick(held, 1)?.slotUlt[1]).toBe(6.8)
   })
 
   it('allows Ashley’s full-heat heavy in either form and freezes Quench with the second constellation', () => {
