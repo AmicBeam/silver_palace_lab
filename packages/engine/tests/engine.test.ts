@@ -1233,6 +1233,16 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       slot !== 0 && activeBuffs.some(({ id }) => id === 'argos_weak_point_team'))).toBe(true)
   })
 
+  it('keeps the higher-DPS stun cycle after applying the time-stop mask to the candidates', () => {
+    const team = ['1007', '1501', '1004', '1504'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    team[0].constellation = 0
+    const [result] = searchTeamRotations(team, ENEMY_MAP.get('thought_exp_max')!, createDefaultFormulaConfig(), 'stun_cycle', true)
+    expect(result.stunCycleCompleted).toBe(true)
+    expect(result.timeline.warnings).toEqual([])
+    // The unbuffed reference gets 11,030 DPS. Comparing before masking chose a 10,406 DPS cycle.
+    expect(result.timeline.dps).toBeGreaterThanOrEqual(11_030)
+  })
+
   it('charges distinct depots for Alf’s boosted heavy, Lorin’s skill and Grimm’s camera', () => {
     const team = ['1004', '1006', '1005'].map((id, slot) => createDefaultMemberBuild(slot, id))
     const config = createDefaultFormulaConfig()

@@ -229,6 +229,20 @@ export function searchTeamRotations(
     }
   }
 
+  function projectResult(result: StrategySimulationResult): StrategySimulationResult {
+    let steps = toVisualRotationSteps(result.steps, config)
+    const projected = simulateTimeline(team, steps, enemy, config)
+    const recoveryEnd = untilRecovery ? getFirstStunRecoveryEndTick(projected.snapshots) : 0
+    const end = Math.min(recoveryEnd || limit, limit)
+    const included = new Set(projected.events.filter((event) => event.endTick <= end).map(({ stepId }) => stepId))
+    steps = steps.filter(({ id }) => included.has(id))
+    const timeline = simulateTimeline(team, steps, enemy, config, visualEndTickForBattleDuration(steps, config, end))
+    return {
+      ...result, steps, timeline, strategy: { ...result.strategy, targetDurationSec: end / 10 },
+      stunCycleCompleted: untilRecovery ? recoveryEnd > 0 && recoveryEnd <= limit : undefined,
+    }
+  }
+
   const results: StrategySimulationResult[] = []
   const preferred = ROTATION_SEARCH_POLICIES.find(({ id }) => id === preferredPolicy)
   const policies = preferred ? [preferred] : compact ? ROTATION_SEARCH_POLICIES.slice(0, 1) : ROTATION_SEARCH_POLICIES
@@ -279,29 +293,19 @@ export function searchTeamRotations(
       const other = base.steps[index]
       return step.slot === other?.slot && step.startTick === other.startTick && step.actionId === other.actionId
     }))
-    const uniqueBranches = [...new Set(ranked.map(({ branch }) => branch))]
+    const uniqueBranches = [...new Set(ranked.filter(({ hasSetup }) => !hasSetup).map(({ branch }) => branch))]
     const candidates = new Set(uniqueBranches.slice(0, compact ? 2 : 3))
     // Give a state-dependent setup a full replay even if direct buffs cover more of the horizon.
     const setupCandidate = ranked.find(({ hasSetup }) => hasSetup)
     if (setupCandidate) candidates.add(setupCandidate.branch)
-    let best = base
+    let best = base && projectResult(base)
     for (const branch of candidates) {
       const result = simulatePolicy(policy, branch)
-      if (result && (!best || compareRotationResults(result, best) < 0)) best = result
+      if (!result) continue
+      const projected = projectResult(result)
+      if (!best || compareRotationResults(projected, best) < 0) best = projected
     }
-    if (best) {
-      let steps = toVisualRotationSteps(best.steps, config)
-      const projected = simulateTimeline(team, steps, enemy, config)
-      const recoveryEnd = untilRecovery ? getFirstStunRecoveryEndTick(projected.snapshots) : 0
-      const end = Math.min(recoveryEnd || limit, limit)
-      const included = new Set(projected.events.filter((event) => event.endTick <= end).map(({ stepId }) => stepId))
-      steps = steps.filter(({ id }) => included.has(id))
-      const timeline = simulateTimeline(team, steps, enemy, config, visualEndTickForBattleDuration(steps, config, end))
-      results.push({
-        ...best, steps, timeline, strategy: { ...best.strategy, targetDurationSec: end / 10 },
-        stunCycleCompleted: untilRecovery ? recoveryEnd > 0 && recoveryEnd <= limit : undefined,
-      })
-    }
+    if (best) results.push(best)
   }
   return results.sort(compareRotationResults)
 }
