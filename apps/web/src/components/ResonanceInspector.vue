@@ -16,7 +16,7 @@ const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }
 
 const stats = computed(() => {
   const { panel, hits } = props.resonance
-  const entries = [
+  const entries: Array<{ label: string; value: string; title?: string }> = [
     { label: '触发者攻击力', value: numberFormat.format(panel.attack) },
     { label: '同属性平均谐振爆发', value: multiplier(panel.teamAvgResonanceBurst) },
     { label: '振幅系数 / 净触发率', value: `${percent(panel.ampRate)} / ${percent(panel.effectiveAmpRate)}` },
@@ -28,7 +28,11 @@ const stats = computed(() => {
   if (panel.finalDmgFlat) entries.push({ label: '固定终伤', value: numberFormat.format(panel.finalDmgFlat) })
   if (panel.targetDamageTakenPct) entries.push({ label: '目标受到伤害加成', value: percent(panel.targetDamageTakenPct) })
   if (hits.some(({ isStunned }) => isStunned)) {
-    entries.push({ label: '晕眩命中易伤', value: multiplier(1 + panel.stunVulnerability) })
+    entries.push({
+      label: '额外晕眩易伤乘数',
+      value: multiplier(1 + panel.stunVulnerability),
+      title: '谐振命中晕眩目标时采用的独立乘数。1.000× 表示没有额外增幅。防御损耗影响直伤，谐振累积速率影响槽值。',
+    })
   }
   if (panel.unstunnedDamageReduction && hits.some(({ isStunned }) => !isStunned)) {
     entries.push({ label: '非晕眩命中减伤', value: percent(panel.unstunnedDamageReduction) })
@@ -70,7 +74,7 @@ function chooseResonance(event: Event) {
       <strong>{{ numberFormat.format(resonance.damage) }}</strong>
     </div>
     <dl class="resonance-panel">
-      <div v-for="stat in stats" :key="stat.label">
+      <div v-for="stat in stats" :key="stat.label" :title="stat.title">
         <dt>{{ stat.label }}</dt>
         <dd>{{ stat.value }}</dd>
       </div>

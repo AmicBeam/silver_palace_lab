@@ -815,9 +815,9 @@ function openStrategyModal() {
             <div
               class="boss-vulnerability"
               :class="{ active: store.cursorHud.value.enemyStunned }"
-              title="破韧累积时预览倍率，进入晕眩后生效"
+              title="显示防御损耗与谐振累积速率的较高值。晕眩时，防御损耗放大直伤，谐振累积速率加快叠槽。"
             >
-              <span title="防御损耗和谐振累积速率中的较高值">易伤 {{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%</span>
+              <span>易伤 {{ Math.round(store.cursorHud.value.enemyVulnerabilityPct) }}%</span>
             </div>
           </div>
         </div>
@@ -1071,6 +1071,7 @@ function openStrategyModal() {
                   :key="marker.events[0].id"
                   type="button"
                   class="resonance-marker"
+                  :class="`elem-${(marker.events.find(({ id }) => id === selectedResonanceId) ?? marker.events[0]).element}`"
                   :style="{ left: `${marker.left}px` }"
                   :aria-pressed="marker.events.some(({ id }) => id === selectedResonanceId)"
                   :aria-label="marker.events.length === 1 ? `查看谐振·${marker.events[0].effectName}` : `查看 ${marker.events.length} 次谐振`"
@@ -1972,7 +1973,6 @@ function openStrategyModal() {
   justify-content: center;
   gap: 2px;
   background: transparent;
-  color: var(--gold);
   border: 1px solid transparent;
   border-radius: 4px;
   padding: 0;
