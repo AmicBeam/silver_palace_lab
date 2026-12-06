@@ -1,4 +1,4 @@
-import { RESONANCE_SPECS, ZERO_DEGREE_HIT_COUNT, ZERO_DEGREE_HIT_SCALE } from './catalog'
+import { RESONANCE_SPECS, SUPERCONDUCT_HIT_LIMIT, ZERO_DEGREE_HIT_SCALE } from './catalog'
 import { clamp, computeDefenseRatio, finalizeDamage, rateMultiplier, trunc4 } from './fixed'
 import type {
   DamageBreakdown,
@@ -264,12 +264,7 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   }
 }
 
-/**
- * Compute Level-5 Resonance burst damage (Guide §2.2–§2.4).
- * Uses team-average resonanceBurst for matching element, Lv.1~120 constant 1.0 level factor,
- * 50% universal abnormal resistance, and Amplitude discrete expectation.
- */
-export function calculateResonanceBurst(params: {
+type ResonanceDamageInput = {
   element: ElementType
   triggerLevel: number
   triggerStats: StatMap
@@ -279,23 +274,20 @@ export function calculateResonanceBurst(params: {
   overflowResonance: number
   targetDamageTakenPct?: number
   useEnhancedAmplitude?: boolean
-  zeroDegreeHitCount?: number
-}): { effectName: string; breakdown: DamageBreakdown } {
+}
+
+export function calculateResonanceHit(params: ResonanceDamageInput, scale: number): DamageBreakdown {
   const spec = RESONANCE_SPECS[params.element]
   const overflowBonus =
     spec.supportsOverflowBonus && params.overflowResonance > 0
       ? Math.floor(params.overflowResonance / 200) * 0.01
       : 0
 
-  const zeroDegree = params.element === '凝结'
-  const hits = zeroDegree ? params.zeroDegreeHitCount ?? ZERO_DEGREE_HIT_COUNT : 1
-  const effectiveScale = (zeroDegree ? ZERO_DEGREE_HIT_SCALE : spec.totalScale) *
-    params.teamAvgResonanceBurst * (1 + overflowBonus)
-  const breakdown = calculateHitDamage({
-    pipeline: spec.isDot ? 'abnormal_dot' : 'element_abnormal',
+  return calculateHitDamage({
+    pipeline: 'element_abnormal',
     attackerLevel: params.triggerLevel,
     sourceStat: params.triggerStats.atk,
-    baseScale: effectiveScale,
+    baseScale: scale * params.teamAvgResonanceBurst * (1 + overflowBonus),
     element: params.element,
     skillType: 'AbnAttack',
     stats: params.triggerStats,
@@ -304,11 +296,29 @@ export function calculateResonanceBurst(params: {
     targetDamageTakenPct: params.targetDamageTakenPct,
     useEnhancedAmplitude: params.useEnhancedAmplitude,
   })
-  if (zeroDegree) {
-    breakdown.effectiveScale *= hits
-    breakdown.expectedDamage *= hits
-    breakdown.nonCritDamage *= hits
-    breakdown.critDamage *= hits
+}
+
+/** Full Level-5 resonance damage with all hits landed (Guide §2.2–§2.4). */
+export function calculateResonanceBurst(params: ResonanceDamageInput & { zeroDegreeHitCount?: number }): {
+  effectName: string; breakdown: DamageBreakdown
+} {
+  const spec = RESONANCE_SPECS[params.element]
+  const scales = params.element === '凝结' && params.zeroDegreeHitCount !== undefined
+    ? Array.from({ length: params.zeroDegreeHitCount }, () => ZERO_DEGREE_HIT_SCALE)
+    : spec.hits.map(([, scale]) => scale)
+  const breakdown = calculateResonanceHit(params, scales[0] ?? 0)
+  for (const scale of scales.slice(1)) {
+    const hit = calculateResonanceHit(params, scale)
+    breakdown.effectiveScale += hit.effectiveScale
+    breakdown.expectedDamage += hit.expectedDamage
+    breakdown.nonCritDamage += hit.nonCritDamage
+    breakdown.critDamage += hit.critDamage
+  }
+  if (params.element === '电激') {
+    breakdown.effectiveScale *= SUPERCONDUCT_HIT_LIMIT
+    breakdown.expectedDamage *= SUPERCONDUCT_HIT_LIMIT
+    breakdown.nonCritDamage *= SUPERCONDUCT_HIT_LIMIT
+    breakdown.critDamage *= SUPERCONDUCT_HIT_LIMIT
   }
   return { effectName: spec.name, breakdown }
 }

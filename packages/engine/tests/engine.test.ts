@@ -126,6 +126,24 @@ it('replays the cold resonance video reference with seven-hit Zero Degree from B
   expect(cut.resonanceDamage).toBe(cut.events.at(-1)?.triggeredResonance?.hits?.reduce((total, hit) => total + hit.damage, 0))
 })
 
+it('discharges Superconduct on subsequent attack timings and parries within its window', () => {
+  const team = [createDefaultMemberBuild(0, '1006'), createDefaultMemberBuild(1, '1004')]
+  const enemy = { ...getDefaultEnemy(), maxStun: 100000, resonanceThreshold: 30 }
+  const config = createDefaultFormulaConfig()
+  const trigger = { id: 'trigger', slot: 0, actionId: '1006_10061011_BasicAttack', startTick: 0 }
+  const laterHit = { id: 'attack', slot: 1, actionId: '1004_10041011_BasicAttack', startTick: 10 }
+  const parry = (startTick: number) => ({ id: `parry-${startTick}`, slot: 1, actionId: '1004_parry_success', startTick })
+  const replay = (steps: RotationStep[], end = 70) =>
+    simulateTimeline(team, [trigger, ...steps], enemy, config, end).events[0].triggeredResonance
+  expect(replay([])).toMatchObject({ effectName: '超导', damage: 0, hits: [] })
+  const partial = replay([laterHit, parry(20), parry(50)])!
+  expect(partial.hits?.map(({ tick }) => tick)).toEqual([11, 21])
+  expect(partial.damage).toBe(partial.hits![0].damage * 2)
+  expect(partial.damage).toBeGreaterThan(0)
+  expect(replay([laterHit, ...[20, 24, 28, 32, 36, 40].map(parry)])?.hits?.map(({ tick }) => tick))
+    .toEqual([11, 21, 25, 29, 33])
+})
+
 describe('visual timeline timing', () => {
   const config = createDefaultFormulaConfig()
   const rosyQ = (startTick: number): RotationStep => ({
@@ -523,6 +541,18 @@ describe('Golden Verification Cases from 《白银之城数据机制导论》(20
     expect(normal.breakdown).toMatchObject({ pipeline: 'element_abnormal', defenseRatio: 1, generalDmgMult: 1,
       stage2Mult: 0.75, expectedDamage: 5 * 211 })
     expect(stunned.breakdown).toMatchObject({ stage2Mult: 1.30, expectedDamage: 5 * 366 })
+  })
+
+  it('applies stun vulnerability and final damage to gravity and radiation resonance', () => {
+    const enemy = { ...ENEMY_MAP.get('boss_lord_soulless_76001')!, stunVulnerability: 0.30 }
+    for (const element of ['重力', '辐射', '纯化'] as const) {
+      const input = { element, triggerLevel: 60, teamAvgResonanceBurst: 1, enemy,
+        triggerStats: makeBaseStats({ atk: 1000, ampRate: 0, finalDmgPct: 0.427 }), isStunned: true }
+      const baseline = calculateResonanceBurst({ ...input, overflowResonance: 0 }).breakdown
+      const overflow = calculateResonanceBurst({ ...input, overflowResonance: 500 }).breakdown
+      expect(baseline).toMatchObject({ pipeline: 'element_abnormal', stage2Mult: 1.3, stage3FinalMult: 1.427 })
+      expect(overflow.effectiveScale / baseline.effectiveScale).toBeCloseTo(1.02, 4)
+    }
   })
 })
 

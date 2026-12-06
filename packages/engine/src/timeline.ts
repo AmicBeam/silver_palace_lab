@@ -8,12 +8,14 @@ import {
   SUIT_MAP,
   REACTOR_MAX,
   REACTOR_PIP_COST,
+  RESONANCE_SPECS,
+  SUPERCONDUCT_HIT_LIMIT,
   TEAM_STAMINA_MAX,
   TEAM_STAMINA_REGEN_PER_SEC,
-  ZERO_DEGREE_HIT_COUNT,
+  ZERO_DEGREE_HIT_SCALE,
   getRevelationAffix,
 } from './catalog'
-import { calculateHitDamage, calculateResonanceBurst } from './damage'
+import { calculateHitDamage, calculateResonanceHit } from './damage'
 import { clamp, trunc4 } from './fixed'
 import { createMotiveBuffTracker } from './motiveBuffs'
 import { computeTeamStats, createZeroElemMap } from './stats'
@@ -573,7 +575,11 @@ export function simulateTimeline(
   const researchNotes = team.filter(({ revelationId }) => revelationId === '72805295')
     .map(({ slot }) => ({ slot, expiries: [] as number[] }))
   const pomegranateKiss = new Set<number>()
-  const zeroDegreeProcs: Array<{ eventIndex: number; triggerTick: number; hitCount: number; normalDamage: number; stunnedDamage: number }> = []
+  type PendingResonanceHit = { tick: number; normalDamage: number; stunnedDamage: number }
+  const pendingResonance = new Map<number, PendingResonanceHit[]>()
+  const trackOverloadHits = teamElementSet.has('电激')
+  const attackHitTicks: number[] = []
+  const overloads: Array<{ eventIndex: number; triggerTick: number; hitIndex: number; discharge: PendingResonanceHit }> = []
   let pendingBuffs: RuntimeBuff[] = []
   const registerBuff = (buff: RuntimeBuff, tick: number) => {
     if (buff.startTick > tick) {
@@ -1013,16 +1019,26 @@ export function simulateTimeline(
     const resonanceMultiplier = canBuildResonance
       ? getResonanceEfficiencyMultiplier((liveStats.resonanceEfficiency ?? 0) + catalystMods.resonanceRateBonus)
       : 1
-    const resonanceHits: Array<{ gain: number; tick: number }> = []
+    const resonanceHits: Array<{ gain: number; tick: number; hitIndex: number }> = []
+    const firstAttackHitIndex = attackHitTicks.length
+    if (trackOverloadHits && successfulParry) attackHitTicks.push(startTick)
     let weightedDefenseLoss = 0
     let hitWeight = 0
     if (canBuildPursuit) {
       for (const [index, [pursuit, resonance, weight]] of (action.buildupHits ?? [[0, action.resonanceGain, 1]]).entries()) {
-        if (canBuildResonance && resonance > 0) {
+        let tick = startTick
+        if ((canBuildResonance && resonance > 0) || (trackOverloadHits && action.hitCount > 0)) {
           const offset = action.buildupHitTicks?.[index] ?? 0
-          const tick = visualSpan ? calculationTick(step.startTick + offset) : startTick + offset
+          tick = Math.min(endTick, visualSpan ? calculationTick(step.startTick + offset) : startTick + offset)
+        }
+        // Damage rows that share one attack timing offer only one overload discharge.
+        if (trackOverloadHits && action.hitCount > 0 && (weight > 0 || resonance > 0 || pursuit > 0) &&
+          (attackHitTicks.length === firstAttackHitIndex || attackHitTicks.at(-1) !== tick)) {
+          attackHitTicks.push(tick)
+        }
+        if (canBuildResonance && resonance > 0) {
           resonanceHits.push({ gain: getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? enemyPursuit : 1),
-            tick: Math.min(endTick, tick) })
+            tick, hitIndex: attackHitTicks.length - 1 })
         }
         enemyPursuit = addPursuit(enemyPursuit, liveStats.breakBoost, pursuit)
         if (isStunned) {
@@ -1055,7 +1071,7 @@ export function simulateTimeline(
 
     const hitDamage = action.hitCount > 0 ? breakdown.expectedDamage : 0
     if (!stepWarnings.length && hitDamage > 0 && action.skillType === 'Ultimate' && action.element === '凝结' && pomegranateKiss.delete(step.slot)) {
-      if (!catalystMods.blockStunAndResonance) resonanceHits.push({ gain: 100, tick: startTick })
+      if (!catalystMods.blockStunAndResonance) resonanceHits.push({ gain: 100, tick: startTick, hitIndex: -1 })
     }
     if (action.hitCount === 0) {
       breakdown.expectedDamage = 0
@@ -1110,7 +1126,7 @@ export function simulateTimeline(
 
     // Enemy Element Resonance build-up & Level-5 burst trigger
     let triggeredResonance: TimelineEventResult['triggeredResonance']
-    for (const { gain, tick: triggerTick } of resonanceHits) {
+    for (const { gain, tick: triggerTick, hitIndex } of resonanceHits) {
       enemyResonance[action.element] += gain
       if (enemyResonance[action.element] >= enemy.resonanceThreshold) {
         const overflow = enemyResonance[action.element] - enemy.resonanceThreshold
@@ -1129,20 +1145,38 @@ export function simulateTimeline(
           targetDamageTakenPct,
           useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
         }
-        const zeroDegree = action.element === '凝结'
-        const resBurst = calculateResonanceBurst(zeroDegree ? { ...burstInput, isStunned: false, zeroDegreeHitCount: 1 } : burstInput)
-        const rDmg = zeroDegree ? 0 : resBurst.breakdown.expectedDamage
-        if (zeroDegree) {
-          zeroDegreeProcs.push({
-            eventIndex: events.length, triggerTick, hitCount: ZERO_DEGREE_HIT_COUNT + (ch.id === '1008' ? 2 : 0),
-            normalDamage: resBurst.breakdown.expectedDamage,
-            stunnedDamage: calculateResonanceBurst({ ...burstInput, isStunned: true, zeroDegreeHitCount: 1 }).breakdown.expectedDamage,
-          })
-          if (ch.id === '1008' && build.constellation >= 5) {
-            registerBuff({ id: 'bentham_zero_degree_team', name: '看不见的手', sourceSlot: step.slot, sourceName: ch.name,
-              targetSlot: 'team', startTick: triggerTick, endTick: triggerTick + 400, effects: { elemDmg: { 凝结: 0.15 } },
-              summary: '全队凝结伤害+15% · 40秒' }, startTick)
+        const spec = RESONANCE_SPECS[action.element]
+        const hits = action.element === '凝结' && ch.id === '1008'
+          ? [...spec.hits, [20, ZERO_DEGREE_HIT_SCALE] as const, [23, ZERO_DEGREE_HIT_SCALE] as const]
+          : spec.hits
+        let rDmg = 0
+        let previousDamage: { scale: number; normalDamage: number; stunnedDamage: number } | undefined
+        for (const [offset, scale] of hits) {
+          if (offset === 0) {
+            rDmg += calculateResonanceHit(burstInput, scale).expectedDamage
+            continue
           }
+          if (previousDamage?.scale !== scale) {
+            previousDamage = {
+              scale,
+              normalDamage: calculateResonanceHit({ ...burstInput, isStunned: false }, scale).expectedDamage,
+              stunnedDamage: calculateResonanceHit({ ...burstInput, isStunned: true }, scale).expectedDamage,
+            }
+          }
+          const { normalDamage, stunnedDamage } = previousDamage
+          const pending = { tick: triggerTick + offset, normalDamage, stunnedDamage }
+          if (action.element === '电激') {
+            overloads.push({ eventIndex: events.length, triggerTick, hitIndex, discharge: pending })
+          } else {
+            const scheduled = pendingResonance.get(events.length) ?? []
+            scheduled.push(pending)
+            pendingResonance.set(events.length, scheduled)
+          }
+        }
+        if (action.element === '凝结' && ch.id === '1008' && build.constellation >= 5) {
+          registerBuff({ id: 'bentham_zero_degree_team', name: '看不见的手', sourceSlot: step.slot, sourceName: ch.name,
+            targetSlot: 'team', startTick: triggerTick, endTick: triggerTick + 400, effects: { elemDmg: { 凝结: 0.15 } },
+            summary: '全队凝结伤害+15% · 40秒' }, startTick)
         }
         resonanceDamage += rDmg
         resonanceCount += 1
@@ -1150,7 +1184,7 @@ export function simulateTimeline(
         if (isStunned) stunWindowDamage += rDmg
         triggeredResonance ??= {
           element: action.element,
-          effectName: resBurst.effectName,
+          effectName: spec.name,
           damage: 0,
         }
         triggeredResonance.damage += rDmg
@@ -1216,12 +1250,36 @@ export function simulateTimeline(
     recordSnapshot(lastEndTick)
   }
 
-  for (const { eventIndex, triggerTick, hitCount, normalDamage, stunnedDamage } of zeroDegreeProcs) {
+  if (overloads.length) {
+    const attackHits = attackHitTicks.map((tick, index) => ({ tick, index })).sort((a, b) => a.tick - b.tick || a.index - b.index)
+    overloads.sort((a, b) => a.triggerTick - b.triggerTick || a.hitIndex - b.hitIndex)
+    const overloadTicks = Math.round(RESONANCE_SPECS['电激'].durationSec * 10)
+    let cursor = 0
+    for (const [index, overload] of overloads.entries()) {
+      const { eventIndex, triggerTick, hitIndex, discharge } = overload
+      const next = overloads[index + 1]
+      const scheduled = pendingResonance.get(eventIndex) ?? []
+      pendingResonance.set(eventIndex, scheduled)
+      while (cursor < attackHits.length) {
+        const hit = attackHits[cursor]
+        if (hit.tick > triggerTick || (hit.tick === triggerTick && hit.index > hitIndex)) break
+        cursor++
+      }
+      for (let count = 0; count < SUPERCONDUCT_HIT_LIMIT && cursor < attackHits.length; count++, cursor++) {
+        const hit = attackHits[cursor]
+        if (hit.tick >= triggerTick + overloadTicks || (next &&
+          (hit.tick > next.triggerTick || (hit.tick === next.triggerTick && hit.index > next.hitIndex)))) break
+        scheduled.push({ ...discharge, tick: hit.tick + discharge.tick - triggerTick })
+      }
+    }
+  }
+
+  for (const [eventIndex, pendingHits] of pendingResonance) {
     const event = events[eventIndex]
     const resonance = event.triggeredResonance!
-    resonance.hits ??= []
-    for (let hit = 0; hit < hitCount; hit++) {
-      const tick = triggerTick + 5 + 3 * hit
+    resonance.hits = []
+    pendingHits.sort((a, b) => a.tick - b.tick)
+    for (const { tick, normalDamage, stunnedDamage } of pendingHits) {
       if (tick > lastEndTick) break
       const isStunned = getHudStateAtTick({ snapshots }, tick)?.enemyStunned ?? false
       const damage = isStunned ? stunnedDamage : normalDamage

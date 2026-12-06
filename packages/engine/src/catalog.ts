@@ -151,8 +151,7 @@ for (const act of ACTIONS) {
 export interface ResonanceEffectSpec {
   element: ElementType
   name: string
-  totalScale: number
-  isDot: boolean
+  hits: ReadonlyArray<readonly [offsetTick: number, scale: number]>
   durationSec: number
   supportsOverflowBonus: boolean
   description: string
@@ -160,14 +159,15 @@ export interface ResonanceEffectSpec {
 
 export const ZERO_DEGREE_HIT_SCALE = 0.46816
 export const ZERO_DEGREE_HIT_COUNT = 5
+export const SUPERCONDUCT_HIT_SCALE = 0.936315
+export const SUPERCONDUCT_HIT_LIMIT = 5
 
-/** Authoritative 8-Resonance specification from 《白银之城数据机制导论》§2.3 */
+/** DT_DamageInfo 10121–10128 and 《白银之城数据机制导论》§2.3. */
 export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   燃烧: {
     element: '燃烧',
     name: '极温',
-    totalScale: 3.9, // Single-target primary blast 3.90 (splash 1.95 ignores primary target)
-    isDot: false,
+    hits: [[0, 3.9]], // The guide's single-target value, pending confirmation of the native blast rules.
     durationSec: 0,
     supportsOverflowBonus: false,
     description: '瞬发爆炸主爆 3.90（溅射 1.95 忽略自身）；余量不折算。',
@@ -175,8 +175,7 @@ export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   凝结: {
     element: '凝结',
     name: '零度',
-    totalScale: ZERO_DEGREE_HIT_SCALE * ZERO_DEGREE_HIT_COUNT,
-    isDot: false, // DT_DamageInfo 10123 is AbnElement_Damage, including the delayed hits.
+    hits: Array.from({ length: ZERO_DEGREE_HIT_COUNT }, (_, hit) => [5 + 3 * hit, ZERO_DEGREE_HIT_SCALE]),
     durationSec: 1.7,
     supportsOverflowBonus: false,
     description: '减速 + 5 次穿透合计 2.3408（约 1.7s 跳完）。',
@@ -184,44 +183,39 @@ export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   电激: {
     element: '电激',
     name: '超导',
-    totalScale: 0.936315 * 5,
-    isDot: false,
+    hits: [[1, SUPERCONDUCT_HIT_SCALE]], // Summoned_Trap_LightningDebuff_Damage strikes after its 0.1 s Loop.
     durationSec: 5.0,
     supportsOverflowBonus: false,
-    description: '过载受击协同 5 次合计 4.6816。',
+    description: '过载期间后续攻击命中时追加电激，最多 5 次，每次倍率 0.936315。',
   },
   重力: {
     element: '重力',
     name: '暗星',
-    totalScale: 1.87263 + 1.4044725 * 5, // Initial + 5 representative pulses in ~6.55s cycle
-    isDot: true,
+    hits: [[0, 1.87263 + 1.4044725 * 5]], // Keep the existing aggregate until the active wave count and scales are verified.
     durationSec: 6.55,
     supportsOverflowBonus: true,
-    description: '引力波召唤物持续 ~6.55s，每溢出 200 点谐振值 +1% 伤害。',
+    description: '引力波召唤物，每溢出 200 点谐振值 +1% 伤害。当前按总伤估算。',
   },
   辐射: {
     element: '辐射',
     name: '衰变',
-    totalScale: 0.936315 * 10, // Sustained high-freq radiation zone (~6.5s)
-    isDot: true,
+    hits: [[0, 0.936315 * 10]], // Keep the existing aggregate until the active pulse count and scale are verified.
     durationSec: 6.5,
     supportsOverflowBonus: true,
-    description: '高频辐射场持续 ~6.50s，每溢出 200 点谐振值 +1% 伤害。',
+    description: '高频辐射场，每溢出 200 点谐振值 +1% 伤害。当前按总伤估算。',
   },
   纯化: {
     element: '纯化',
     name: '净化',
-    totalScale: 1.560525 * 2,
-    isDot: false,
+    hits: [[0, 1.560525], [0, 1.560525]], // The native second-trap scheduling is not in the export.
     durationSec: 2.0,
     supportsOverflowBonus: true,
-    description: '双阶段陷阱冲击合计 3.1211，每溢出 200 点谐振值 +1% 伤害。',
+    description: '两段冲击各 1.560525，每溢出 200 点谐振值 +1% 伤害。两段间隔待核对。',
   },
   腐化: {
     element: '腐化',
     name: '解离',
-    totalScale: 0.62421 * 3 + 4.36947,
-    isDot: false,
+    hits: [[2, 0.62421], [6, 0.62421], [10, 0.62421], [14, 4.36947]],
     durationSec: 1.4,
     supportsOverflowBonus: false,
     description: '3 跳侵蚀 + 收尾核爆合计 6.2421。',
