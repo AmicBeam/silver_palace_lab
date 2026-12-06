@@ -6148,7 +6148,8 @@
         0,
         0.0063
       ]
-    ]
+    ],
+    "requiresEnemyAttack": true
   },
   {
     "id": "1006_10068011_Ultimate",
@@ -18992,7 +18993,8 @@
         0,
         0.3583
       ]
-    ]
+    ],
+    "requiresEnemyAttack": true
   },
   {
     "id": "1505_15051061_ChargeAttack",
@@ -19456,7 +19458,8 @@
         0,
         0.025
       ]
-    ]
+    ],
+    "requiresEnemyAttack": true
   },
   {
     "id": "1505_15057001_ChainSkill",

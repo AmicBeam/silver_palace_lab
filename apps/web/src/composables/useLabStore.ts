@@ -37,6 +37,7 @@ import type {
   FormulaConfig,
   OptimizerRequest,
   OptimizerCandidate,
+  OptimizerIdleReplacement,
   OptimizerResult,
   PlayerBoxSnapshot,
   RotationStep,
@@ -760,16 +761,22 @@ export function useLabStore() {
     }
   }
 
-  function loadCandidateIntoWorkspace(cand: OptimizerCandidate, goTo: 'build' | 'timeline' = 'timeline') {
+  function loadCandidateIntoWorkspace(
+    cand: OptimizerCandidate, goTo: 'build' | 'timeline' = 'timeline', replacement?: OptimizerIdleReplacement,
+  ) {
     workspaceVersion += 1
     activePlanId.value = null
-    planTitle.value = cand.gearAssignments.map(({ characterName }) => characterName).join(' / ')
+    const roster = replacement
+      ? cand.team.map((member) => member.slot === replacement.member.slot ? replacement.member : member)
+      : cand.team
+    planTitle.value = roster.map(({ characterId }) => CHARACTER_MAP.get(characterId ?? '')?.name ?? '-').join(' / ')
     planNote.value = ''
-    team.value = JSON.parse(JSON.stringify(cand.team))
+    team.value = JSON.parse(JSON.stringify(roster))
     pushUndo()
-    steps.value = toVisualRotationSteps(cand.steps, formulaConfig.value)
+    steps.value = toVisualRotationSteps(replacement?.steps ?? cand.steps, formulaConfig.value)
     setRotationObjective(cand.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
-    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, cand.timeline.totalTicks)
+    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value,
+      replacement?.totalTicks ?? cand.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo

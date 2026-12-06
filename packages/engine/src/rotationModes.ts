@@ -1,4 +1,4 @@
-import { CHARACTER_MAP } from './catalog'
+import { CHARACTER_MAP, canAutoScheduleAction } from './catalog'
 import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { getFirstStunRecoveryEndTick } from './stun'
 import { computeTeamStats } from './stats'
@@ -196,7 +196,7 @@ export function replenishRotation(
       const startTick = prepareInsertionTick(completed, effectiveConfig, slot, boundary)
       const tick = calculationTickFromVisual(startTick, intervals)
       return getAllowedForegroundActionsFromTimeline(team, timeline, enemy, effectiveConfig, slot, tick)
-        .filter(({ action, allowed }) => allowed && action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift') &&
+        .filter(({ action, allowed }) => allowed && canAutoScheduleAction(action) &&
           tick + action.durationTicks <= limit)
         .map(({ action }) => {
           const gains = (action.weaponResources ?? []).reduce((sum, { delta, set }) => sum + (delta ?? set ?? 0), 0)

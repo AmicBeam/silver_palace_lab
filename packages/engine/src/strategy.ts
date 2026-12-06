@@ -5,6 +5,7 @@ import {
   CHARACTER_MAP,
   REACTOR_MAX,
   REACTOR_PIP_COST,
+  canAutoScheduleAction,
 } from './catalog'
 import { clamp } from './fixed'
 import { isMotiveSkillCast } from './motiveBuffs'
@@ -41,8 +42,8 @@ function findActionByRef(charId: string, ref: ComboStepRef): ActionDef | null {
 export function getCombosForCharacter(characterId: string): CharacterComboDef[] {
   const ch = CHARACTER_MAP.get(characterId)
   if (!ch) return []
-  const acts = ACTIONS_BY_CHAR.get(characterId) ?? []
-  const basics = acts.filter((a) => a.skillType === 'BasicAttack' && !a.id.endsWith('_perfect_dodge'))
+  const acts = (ACTIONS_BY_CHAR.get(characterId) ?? []).filter(canAutoScheduleAction)
+  const basics = acts.filter((a) => a.skillType === 'BasicAttack')
   // Build legal A1 -> A2 -> A3 -> A4 chain using unpacked DT_Command links
   const starterBasic =
     basics.find((a) => a.name === '普攻 A1') ??
@@ -493,7 +494,7 @@ export function simulateStrategy(
     if (!member?.characterId) return []
     if (rule.actionId) {
       const act = ACTION_MAP.get(rule.actionId)
-      return act && act.skillType !== 'Parry' && !act.combatUnavailableReason ? [act] : []
+      return act && canAutoScheduleAction(act) ? [act] : []
     }
     if (rule.comboId) {
       const combos = getCombosForCharacter(member.characterId)
@@ -501,7 +502,7 @@ export function simulateStrategy(
       if (!combo) return []
       return combo.steps
         .map((ref) => findActionByRef(member.characterId!, ref))
-        .filter((a): a is ActionDef => Boolean(a))
+        .filter((a): a is ActionDef => a !== null && canAutoScheduleAction(a))
     }
     return []
   }

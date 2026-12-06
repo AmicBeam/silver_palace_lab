@@ -9,6 +9,7 @@ import {
   buildTimelineCardLayout,
   buildVisualTimeline,
   calculationTickFromVisual,
+  canAutoScheduleAction,
   clipTimelineToEnemyKill,
   compareRotationResults,
   compareUltimateInsertions,
@@ -56,6 +57,7 @@ import {
   replayRotation,
   replenishRotation,
   searchTeamRotations,
+  simulateStrategy,
   simulateTimeline,
   summarizeRotation,
   trunc4,
@@ -139,6 +141,62 @@ it('ends automated and warehouse kill searches at lethal damage', () => {
   }).candidates
   expect(candidate.rotationSettings?.stopAtKill).toBe(true)
   expect(candidate.timeline.enemyKill?.maxHp).toBe(getDefaultEnemy().maxHp)
+})
+
+it('replays unplayed warehouse seats with owned substitutes outside the placement shortlist', () => {
+  const enemy = { ...getDefaultEnemy(), id: 'idle-replacement-test', maxHp: 1 }
+  const formulaConfig = createDefaultFormulaConfig()
+  const box = createStarterPlayerBox()
+  const characters = ['1001', '1505', '1009', '1502', '1007', '1504', '1503', '1002']
+  const lockedCharacterIds = characters.slice(0, 3)
+  box.characters = characters.map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 9 }))
+  box.motives = []
+  box.revelations = []
+  box.availableSuitIds = []
+  box.availableCatalystIds = []
+  ENEMY_MAP.set(enemy.id, enemy)
+  try {
+    const [candidate] = optimizeFromPlayerBox({
+      box, enemyId: enemy.id, lockedCharacterIds, bannedCharacterIds: ['1503'], duration: 'kill',
+      topK: 1, enforceUniqueGear: true, formulaConfig,
+    }).candidates
+    const listed = new Set(candidate.team.flatMap(({ characterId }) => characterId ?? []))
+    const options = candidate.idleReplacements ?? []
+    expect(options.map(({ member }) => member.characterId).sort()).toEqual(
+      ['1502', '1007', '1504'].filter((id) => !listed.has(id)).sort(),
+    )
+    for (const option of options) {
+      expect(candidate.steps.some(({ slot }) => slot === option.member.slot)).toBe(false)
+      expect(option.dps).toBe(candidate.timeline.dps)
+      expect(option.phaseTransitionActive).toBe(true)
+      expect(option.steps ?? candidate.steps).toEqual(candidate.steps)
+    }
+  } finally {
+    ENEMY_MAP.delete(enemy.id)
+  }
+})
+
+it('excludes enemy-triggered moves from search without removing ordinary combo branches', () => {
+  const blocked = ['1505_parry_success', '1505_perfect_dodge', '1505_15051051_ChargeAttack',
+    '1505_15056001_Execution', '1006_10066011_Execution']
+  for (const id of blocked) expect(canAutoScheduleAction(ACTION_MAP.get(id)!)).toBe(false)
+  for (const id of ['1009_10091021_BasicAttack', '1005_10051031_BasicAttack', '1004_10042001_ChargeAttack', '1009_10095001_Execution']) {
+    expect(canAutoScheduleAction(ACTION_MAP.get(id)!)).toBe(true)
+  }
+  const team = ['1505', '1006'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const enemy = getDefaultEnemy()
+  const formulaConfig = createDefaultFormulaConfig()
+  const strategy = simulateStrategy(team, {
+    id: 'enemy-attacks', name: '敌方交互', description: '', archetype: 'custom', targetDurationSec: 5,
+    rules: blocked.map((actionId, priority) => ({
+      id: actionId, priority, enabled: true, phase: 'normal', slot: actionId.startsWith('1505') ? 0 : 1,
+      actionId, conditions: [{ type: 'always' }], cancelPolicy: 'finish_action', note: '',
+    })),
+  }, enemy, formulaConfig)
+  expect(strategy.steps).toHaveLength(0)
+  const [searched] = searchTeamRotations(team, enemy, formulaConfig, 5, true)
+  expect(searched.steps.length).toBeGreaterThan(0)
+  expect(searched.steps.every(({ actionId }) => canAutoScheduleAction(ACTION_MAP.get(actionId)!))).toBe(true)
 })
 
 it('counts banner gold while excluding the detective, detective constellations, and Mirror Riddle refinements', () => {

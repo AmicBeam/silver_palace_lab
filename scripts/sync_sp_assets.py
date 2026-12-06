@@ -1179,8 +1179,17 @@ def mark_unavailable_combat_actions(actions: list[dict[str, Any]]) -> None:
         "1003_10032101_ChargeAttack", "1003_10032111_SelfSkill",
         "1501_15014111_SelfSkill", "1502_15022111_ChargeAttack", "1503_15032201_SelfSkill",
     }
+    # The Cynthia and Lorin command tables gate these on a dodge state or a
+    # perfect-dodge tag, even where the damage rows suggest a charge or execution.
+    enemy_attack_only = {
+        "1006_10066011_Execution",
+        "1505_15051051_ChargeAttack",
+        "1505_15056001_Execution",
+    }
     for action in actions:
         aid = action["id"]
+        if aid in enemy_attack_only:
+            action["requiresEnemyAttack"] = True
         reason = hit_rows.get(aid) or unmodeled.get(aid)
         if aid in rogue:
             reason = "该动作来自肉鸽专用运行时"

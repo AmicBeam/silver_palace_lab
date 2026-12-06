@@ -87,6 +87,12 @@ const parryActions = CHARACTERS.map((character): ActionDef => ({
   sourceIds: [],
 }))
 export const ACTIONS = [...unpackedActions, ...parryActions]
+
+export function canAutoScheduleAction(action: ActionDef): boolean {
+  return !action.combatUnavailableReason && !action.requiresEnemyAttack &&
+    action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift')
+}
+
 export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
 export const CATALYSTS = catalystsRaw as unknown as CatalystDef[]
 export const REACTOR_CATALYST_COSTS = [1, 2, 4] as const

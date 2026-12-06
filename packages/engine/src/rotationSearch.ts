@@ -1,4 +1,4 @@
-import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, REACTOR_PIP_COST } from './catalog'
+import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, REACTOR_PIP_COST, canAutoScheduleAction } from './catalog'
 import { computeTeamStats } from './stats'
 import { estimateActionStunGain, getFirstStunRecoveryEndTick } from './stun'
 import { clipTimelineToEnemyKill, getEnemyKillTick, getFiniteEnemyHp } from './enemyKill'
@@ -77,11 +77,6 @@ function isBuffStarter(action: ActionDef, support: TeamBuffAction, hud: CursorHu
   return action.id === support.action.id || support.action.requiredPrevSkillIds.includes(action.skillId)
 }
 
-function canSchedule(action: ActionDef): boolean {
-  // Reactive counters require an enemy attack, which this rotation search does not schedule.
-  return action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift')
-}
-
 type ComparableRotation = Pick<StrategySimulationResult, 'timeline' | 'stunCycleCompleted'>
 
 export function compareRotationResults(a: ComparableRotation, b: ComparableRotation): number {
@@ -134,6 +129,10 @@ export function compareUltimateInsertions(
   const energyLimited = new Map<number, StrategySimulationResult[]>()
   const settings = rotation.rotationSettings
   if (!rotation.steps.length || !(settings?.mode === 'repeatable' || settings?.stopAtKill)) return { best, energyLimited }
+  if (rotation.steps.some(({ actionId }) => {
+    const action = ACTION_MAP.get(actionId)
+    return action && !canAutoScheduleAction(action)
+  })) return { best, energyLimited }
   const steps = toVisualRotationSteps(rotation.steps, config)
   const end = rotation.timeline.totalTicks
   const ids = new Set(steps.map(({ id }) => id))
@@ -151,7 +150,7 @@ export function compareUltimateInsertions(
     visualEndTickForBattleDuration(trial, config, end), settings)
 
   for (const { slot, characterId } of team) {
-    const ultimates = (ACTIONS_BY_CHAR.get(characterId ?? '') ?? []).filter((action) => action.ultCost > 0 && canSchedule(action))
+    const ultimates = (ACTIONS_BY_CHAR.get(characterId ?? '') ?? []).filter((action) => action.ultCost > 0 && canAutoScheduleAction(action))
     if (!ultimates.length) continue
     const starts = new Set([...boundaries].map((tick) => prepareInsertionTick(steps, config, slot, tick)))
     for (const startTick of starts) {
@@ -286,13 +285,13 @@ export function searchTeamRotations(
     const actions = ACTIONS_BY_CHAR.get(member.characterId!) ?? []
     const support: TeamBuffAction[] = []
     for (const action of actions) {
-      if (action.skillType === 'Parry') continue
+      if (!canAutoScheduleAction(action)) continue
       const sample = simulate([{ id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }], 0, true)
       const key = `${member.slot}:${action.id}`
       actionDamage.set(key, sample.totalDamage)
       const buffIds = sample.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
         buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0)).map((buff) => buff.id)
-      if (canSchedule(action) && buffIds.length) {
+      if (buffIds.length) {
         support.push({ action, buffIds })
       }
       if (action.ashleyMode === 'flare') {
@@ -329,6 +328,8 @@ export function searchTeamRotations(
     ({ id: `search_${length + 1}`, slot, actionId, startTick })
 
   function extend(branch: SearchBranch, step: RotationStep): SearchBranch | undefined {
+    const action = ACTION_MAP.get(step.actionId)
+    if (!action || !canAutoScheduleAction(action)) return
     const steps = [...branch.steps, step]
     const timeline = simulate(steps)
     const event = timeline.events.find(({ stepId }) => stepId === step.id)
@@ -390,7 +391,7 @@ export function searchTeamRotations(
             const action = item.action
             const actionHorizon = compareExecution && action.skillType === 'Execution' && recoveryEnd
               ? Math.min(limit, horizon + item.durationTicks) : horizon
-            if (!item.allowed || !canSchedule(action) || start + item.durationTicks > actionHorizon) continue
+            if (!item.allowed || !canAutoScheduleAction(action) || start + item.durationTicks > actionHorizon) continue
             if (!wantsSetup && start !== earliest && action.skillType !== 'Execution') continue
             if (warehouse?.conserveUltimate && action.ultCost > 0) continue
             if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue

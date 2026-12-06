@@ -7,6 +7,7 @@ import {
   ENEMY_MAP,
   MOTIVES,
   MOTIVE_MAP,
+  REVELATION_AFFIX_MAP,
   REVELATIONS,
   REVELATION_MAP,
   SUITS,
@@ -28,6 +29,7 @@ import type {
   EnemyDef,
   FormulaConfig,
   OptimizerCandidate,
+  OptimizerIdleReplacement,
   OptimizerRequest,
   OptimizerResult,
   OptimizerUpgradeHint,
@@ -519,11 +521,15 @@ function generateUpgradeHints(
 
 type RankedSquad = { team: TeamMemberBuild[]; sim: StrategySimulationResult; equipped: AssignedLoadout[] }
 
+function characterKey(id: string): string {
+  return id === '1002' ? '1001' : id
+}
+
 function harmonicMean(a: number, b: number): number {
   return a > 0 && b > 0 ? 2 / (1 / a + 1 / b) : 0
 }
 
-function remainingInventory(box: PlayerBoxSnapshot, squad: RankedSquad): PlayerBoxSnapshot {
+function remainingInventory(box: PlayerBoxSnapshot, squad: Pick<RankedSquad, 'team' | 'equipped'>): PlayerBoxSnapshot {
   const motives = new Set(squad.equipped.map(({ motiveUid }) => motiveUid))
   const revelations = new Set(squad.equipped.map(({ revelationUid }) => revelationUid))
   const pieces = new Set(squad.equipped.flatMap(({ suitUids }) => suitUids))
@@ -562,6 +568,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const useStunCycle = duration === 'stun_cycle'
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
+  const lockedKeys = new Set(req.lockedCharacterIds.map(characterKey))
   const topK = Math.max(1, Math.min(12, req.topK || 6))
   const levelLimit = getBoxCharacterLevelLimit(req.box.maxCharacterLevel)
   const pool = req.box.characters
@@ -673,7 +680,54 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
     return improveUltimateUsageFromBox({ team, sim, equipped: recommended }, enemy, req.formulaConfig, box, req.enforceUniqueGear)
   }
 
-  function toCandidate(entry: RankedSquad, rank: number, includeHints: boolean): OptimizerCandidate {
+  function idleReplacements(entry: RankedSquad, other?: RankedSquad): OptimizerIdleReplacement[] {
+    const { team, sim, equipped } = entry
+    if (!sim.steps.length || sim.timeline.warnings.length) return []
+    const activeSlots = new Set(sim.steps.map(({ slot }) => slot))
+    const occupied = new Set([...team, ...(other?.team ?? [])].map(({ characterId }) => characterKey(characterId ?? '')))
+    const substitutes = pool.filter(({ characterId }) => !occupied.has(characterKey(characterId)))
+    if (!substitutes.length) return []
+    const inventory = req.enforceUniqueGear && other ? remainingInventory(req.box, other) : req.box
+    return team.flatMap((idle): OptimizerIdleReplacement[] => {
+      const { slot, characterId } = idle
+      if (activeSlots.has(slot) || !characterId || lockedKeys.has(characterKey(characterId))) return []
+      const available = req.enforceUniqueGear ? remainingInventory(inventory, {
+        team: team.filter((member) => member.slot !== slot),
+        equipped: equipped.filter(({ build }) => build.slot !== slot),
+      }) : inventory
+      return substitutes.flatMap((owned): OptimizerIdleReplacement[] => {
+        const [{ build }] = assignBestGearFromBox([owned], available, req.enforceUniqueGear)
+        const profession = CHARACTER_MAP.get(owned.characterId)?.profession
+        const canKeepMotive = MOTIVE_MAP.get(idle.motiveId ?? '')?.profession === profession
+        const affixOwner = REVELATION_AFFIX_MAP.get(idle.revelationAffixId ?? '')?.characterId
+        const [best] = [
+          { ...build, slot, catalystIds: [] },
+          {
+            ...idle, characterId: build.characterId, level: build.level, constellation: build.constellation,
+            skillLevels: build.skillLevels, motiveId: canKeepMotive ? idle.motiveId : build.motiveId,
+            motiveRefinement: canKeepMotive ? idle.motiveRefinement : build.motiveRefinement,
+            revelationAffixId: !affixOwner || affixOwner === owned.characterId ? idle.revelationAffixId : null,
+            catalystIds: [],
+          },
+        ].map((member) => ({
+          member,
+          replay: replayWithLoadout(team.map((current) => current.slot === slot ? member : current), sim, enemy, req.formulaConfig),
+        })).sort((a, b) => compareRotationResults(a.replay, b.replay))
+        const { member, replay } = best
+        const { timeline } = replay
+        if (timeline.warnings.length ||
+            (sim.timeline.rotationBalance?.sustainable && !timeline.rotationBalance?.sustainable) ||
+            (sim.timeline.enemyKill?.tick != null && timeline.enemyKill?.tick == null)) return []
+        return [{
+          member, dps: timeline.dps, totalTicks: timeline.totalTicks,
+          phaseTransitionActive: timeline.phaseTransitionActive, sustainable: timeline.rotationBalance?.sustainable,
+          ...(replay.steps !== sim.steps && { steps: replay.steps }),
+        }]
+      }).sort((a, b) => b.dps - a.dps)
+    })
+  }
+
+  function toCandidate(entry: RankedSquad, rank: number, includeHints: boolean, other?: RankedSquad): OptimizerCandidate {
     return {
       rank,
       team: entry.team,
@@ -691,11 +745,11 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
         revelationName: REVELATION_MAP.get(m.revelationId ?? '')?.name ?? '无启示',
       })),
       upgradeHints: includeHints ? generateUpgradeHints(entry.team, entry.sim, enemy, req.formulaConfig, duration) : [],
+      idleReplacements: idleReplacements(entry, other),
     }
   }
 
   if (req.twoTeams) {
-    const characterKey = (id: string) => id === '1002' ? '1001' : id
     const characters = [...new Map(pool.map((member) => [characterKey(member.characterId), member])).values()]
     const unavailable = [...locked].some((id) => !characters.some((member) => characterKey(member.characterId) === characterKey(id)))
     if (characters.length < 8 || unavailable || locked.size > 8) {
@@ -762,7 +816,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
     const pairs = finalists.sort(comparePairs).slice(0, topK)
       .map(({ teams, harmonicDps }, index) => ({
         rank: index + 1, harmonicDps,
-        teams: [toCandidate(teams[0], 1, false), toCandidate(teams[1], 2, false)] as [OptimizerCandidate, OptimizerCandidate],
+        teams: [toCandidate(teams[0], 1, false, teams[1]), toCandidate(teams[1], 2, false, teams[0])] as [OptimizerCandidate, OptimizerCandidate],
       }))
     return { candidates: [], pairs, evaluatedTeams: previews.size, evaluatedStrategies, elapsedMs: elapsed(),
       ...(!pairs.length && { message: '当前仓库和条件下没有可回放的双队结果。' }) }

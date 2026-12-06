@@ -69,6 +69,8 @@ function equippedCatalystNames(ids?: string[]): string {
   return (ids ?? []).map((id) => CATALYST_MAP.get(id)?.name).filter(Boolean).join('、') || '—'
 }
 
+const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
+
 const gearToAdd = ref<string | null>(null)
 const gearPickerOptions = [...GEAR_PIECES]
   .sort((a, b) => b.level - a.level || b.rarity - a.rarity)
@@ -658,7 +660,10 @@ async function importBoxJson() {
                   </thead>
                   <tbody>
                     <tr v-for="g in cand.gearAssignments" :key="g.slot">
-                      <td><strong>{{ g.characterName }}</strong></td>
+                      <td>
+                        <strong>{{ g.characterName }}</strong>
+                        <span v-if="!cand.steps.some(({ slot }) => slot === g.slot)" class="pill idle-tag">未出手</span>
+                      </td>
                       <td>{{ g.motiveName }}</td>
                       <td>{{ g.suitName }}</td>
                       <td>{{ g.revelationName }}</td>
@@ -669,6 +674,38 @@ async function importBoxJson() {
                 </table>
 
                 <RotationLoadButtons style="margin-top: 10px" @load="store.loadCandidateIntoWorkspace(cand, $event)" />
+                <details v-if="cand.idleReplacements?.length" class="idle-replacements">
+                  <summary>同轴替换未出手角色（{{ cand.idleReplacements.length }}）</summary>
+                  <div class="idle-replacements-scroll">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>替换位置</th>
+                          <th>替换角色</th>
+                          <th>替换后 DPS</th>
+                          <th>变化</th>
+                          <th>作战状态</th>
+                          <th>载入方案</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="trial in cand.idleReplacements" :key="`${trial.member.slot}:${trial.member.characterId}`">
+                          <td>{{ cand.gearAssignments.find(({ slot }) => slot === trial.member.slot)?.characterName }}</td>
+                          <td><strong>{{ CHARACTER_MAP.get(trial.member.characterId ?? '')?.name }}</strong></td>
+                          <td>{{ trial.dps.toLocaleString() }}</td>
+                          <td>{{ trial.dps === cand.timeline.dps ? '持平' : signedDps.format(trial.dps - cand.timeline.dps) }}</td>
+                          <td>
+                            <span v-if="trial.phaseTransitionActive" class="pill pill-gold">三色相变</span>
+                            <span v-if="trial.sustainable !== undefined" class="pill">
+                              {{ trial.sustainable ? '循环自检通过' : '循环自检未通过' }}
+                            </span>
+                          </td>
+                          <td><RotationLoadButtons @load="store.loadCandidateIntoWorkspace(cand, $event, trial)" /></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
               </div>
             </div>
           </section>
@@ -963,6 +1000,20 @@ async function importBoxJson() {
 .lb-detail {
   padding: 12px;
   border-top: 1px solid var(--border-subtle);
+}
+.idle-tag { margin-left: 6px; }
+.idle-replacements {
+  margin-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+.idle-replacements summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.idle-replacements-scroll {
+  margin-top: 8px;
+  overflow-x: auto;
 }
 .hints-box {
   margin-top: 10px;

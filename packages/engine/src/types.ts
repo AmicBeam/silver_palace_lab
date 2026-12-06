@@ -225,6 +225,7 @@ export interface ActionDef {
   buildupHits?: Array<[pursuit: number, resonance: number, weight: number]>
   buildupHitTicks?: number[]
   requiresStunned: boolean
+  requiresEnemyAttack?: boolean
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
   enforceCombo?: boolean
@@ -717,6 +718,15 @@ export interface OptimizerUpgradeHint {
   estimatedGainPct: number
 }
 
+export interface OptimizerIdleReplacement {
+  member: TeamMemberBuild
+  dps: number
+  totalTicks: number
+  phaseTransitionActive: boolean
+  sustainable?: boolean
+  steps?: RotationStep[]
+}
+
 export interface OptimizerCandidate {
   rank: number
   team: TeamMemberBuild[]
@@ -734,6 +744,7 @@ export interface OptimizerCandidate {
     revelationName: string
   }>
   upgradeHints: OptimizerUpgradeHint[]
+  idleReplacements?: OptimizerIdleReplacement[]
 }
 
 export interface OptimizerResult {
