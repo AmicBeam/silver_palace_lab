@@ -2,7 +2,7 @@ import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, REACTOR_PIP_COST } from './c
 import { computeTeamStats } from './stats'
 import { estimateActionStunGain, getFirstStunRecoveryEndTick } from './stun'
 import { clipTimelineToEnemyKill, getEnemyKillTick, getFiniteEnemyHp } from './enemyKill'
-import { measureRotationResources, replenishRotation, resourceShortfall, rotationSettingsForObjective, teamUsesStunWindow } from './rotationModes'
+import { measureRotationResources, replayRotation, replenishRotation, resourceShortfall, rotationSettingsForObjective, teamUsesStunWindow } from './rotationModes'
 import {
   ASHLEY_FINISHER_ID,
   ASHLEY_QUENCH_ACTION_ID,
@@ -15,7 +15,7 @@ import {
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
 import { getForegroundReleaseTicks, toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
-import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
+import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
 const RESOURCE_ROUND_LIMIT_SEC = 60
@@ -80,7 +80,11 @@ function canSchedule(action: ActionDef): boolean {
   return action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift')
 }
 
-export function compareRotationResults(a: StrategySimulationResult, b: StrategySimulationResult): number {
+type ComparableRotation = Pick<StrategySimulationResult, 'timeline' | 'stunCycleCompleted'>
+
+export function compareRotationResults(a: ComparableRotation, b: ComparableRotation): number {
+  const byValidity = Number(Boolean(a.timeline.warnings.length)) - Number(Boolean(b.timeline.warnings.length))
+  if (byValidity) return byValidity
   const aKill = a.timeline.enemyKill
   const bKill = b.timeline.enemyKill
   if (aKill && bKill) {
@@ -90,16 +94,16 @@ export function compareRotationResults(a: StrategySimulationResult, b: StrategyS
   const first = a.timeline.rotationBalance
   const second = b.timeline.rotationBalance
   if (first && second) {
-    const closed = (result: StrategySimulationResult) =>
+    const closed = (result: ComparableRotation) =>
       result.timeline.rotationBalance?.sustainable && result.stunCycleCompleted !== false
     const byClosure = Number(Boolean(closed(b))) - Number(Boolean(closed(a)))
     if (byClosure) return byClosure
+    const byBalance = Number(second.sustainable) - Number(first.sustainable)
+    if (byBalance) return byBalance
     if (a.stunCycleCompleted !== undefined && b.stunCycleCompleted !== undefined) {
       const byRecovery = Number(b.stunCycleCompleted) - Number(a.stunCycleCompleted)
       if (byRecovery) return byRecovery
     }
-    const byBalance = Number(second.sustainable) - Number(first.sustainable)
-    if (byBalance) return byBalance
     if (!first.sustainable) {
       const shortfalls = (balance: typeof first) => balance.repeatability?.warnings.length ??
         balance.resources.filter((resource) => resourceShortfall(resource) > 0).length
@@ -109,6 +113,42 @@ export function compareRotationResults(a: StrategySimulationResult, b: StrategyS
     return b.timeline.dps - a.timeline.dps
   }
   return Number(b.stunCycleCompleted ?? false) - Number(a.stunCycleCompleted ?? false) || b.timeline.dps - a.timeline.dps
+}
+
+export interface RotationImprovementRequest {
+  team: TeamMemberBuild[]
+  enemy: EnemyDef
+  formulaConfig: FormulaConfig
+  objective: RotationObjective
+  steps: RotationStep[]
+  endTick: number
+}
+
+export function findRotationImprovements({
+  team, enemy, formulaConfig, objective, steps, endTick,
+}: RotationImprovementRequest) {
+  const duration = objective === 'kill' && getFiniteEnemyHp(enemy) === undefined ? 'repeatable' : objective
+  const candidates = searchTeamRotations(team, enemy, formulaConfig, duration)
+    .filter(({ timeline }) => timeline.events.length > 0 && !timeline.warnings.length)
+  if (!steps.length) return { current: null, candidates }
+
+  const rotationSettings = rotationSettingsForObjective(duration)
+  const timeline = replayRotation(team, steps, enemy, formulaConfig, endTick, rotationSettings)
+  const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
+  const current: ComparableRotation = {
+    timeline,
+    stunCycleCompleted: duration === 'repeatable' && teamUsesStunWindow(team)
+      ? recovery > 0 && recovery <= timeline.totalTicks : undefined,
+  }
+  return {
+    current,
+    candidates: candidates.filter((candidate) => {
+      if (compareRotationResults(candidate, current) >= 0) return false
+      // Among legal but unrepeatable rounds, fewer resource failures alone do not justify losing DPS.
+      return duration !== 'repeatable' || timeline.warnings.length > 0 ||
+        candidate.timeline.rotationBalance?.sustainable || candidate.timeline.dps >= timeline.dps
+    }),
+  }
 }
 
 /** Search every member's currently legal actions against the same engine used by the manual axis. */
@@ -261,7 +301,7 @@ export function searchTeamRotations(
               ? Math.min(limit, horizon + item.durationTicks) : horizon
             if (!item.allowed || !canSchedule(action) || start + item.durationTicks > actionHorizon) continue
             if (!wantsSetup && start !== earliest && action.skillType !== 'Execution') continue
-            if ((warehouse?.conserveUltimate || plan === 'save_ultimate') && action.ultCost > 0) continue
+            if (warehouse?.conserveUltimate && action.ultCost > 0) continue
             if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
             if (finishAt !== undefined) {
               const isFinisher = action.id === ASHLEY_FINISHER_ID
@@ -327,7 +367,8 @@ export function searchTeamRotations(
           (option.preparesTeam ? 0.5 : 0) - (spendsRoundResource(option.action) ? 4 : 0)
         return option.score
       }
-      const available = setupBeforeBreak.length ? setupBeforeBreak
+      const available = plan === 'save_ultimate' ? moves.filter(({ action }) => action.ultCost === 0)
+        : setupBeforeBreak.length ? setupBeforeBreak
         : rush || !canSave || (plan === 'delay' && firstBreakOpportunity !== undefined) ? moves
           : moves.filter(({ savesResource }) => savesResource)
       const ranked = available.sort((a, b) => rank(b) - rank(a) || b.score - a.score).slice(0, compact ? 2 : 4)
@@ -530,9 +571,24 @@ export function searchTeamRotations(
       if (trial) results.push(projectResult(trial))
       continue
     }
-    type ExecutionTrial = { prefix: SearchBranch; option: MoveOption; plan: SearchPlan }
-    const executions = new Map<string, ExecutionTrial & { position: number }>()
-    function collectExecutions(prefix: SearchBranch, options: MoveOption[], plan: SearchPlan = 'immediate') {
+    type ActionTrial = { prefix: SearchBranch; option: MoveOption; plan: SearchPlan }
+    const executions = new Map<string, ActionTrial & { position: number }>()
+    const ultimates = new Map<string, ActionTrial>()
+    function collectActionTrials(prefix: SearchBranch, options: MoveOption[], plan: SearchPlan = 'immediate') {
+      if (repeatable) {
+        for (const option of options) {
+          if (option.action.ultCost <= 0) continue
+          const late = `${option.slot}:late`
+          const burst = `${option.slot}:burst`
+          const latest = (ultimates.get(late)?.option.start ?? -1) < option.start
+          const bestBurst = (ultimates.get(burst)?.option.score ?? -Infinity) < option.score &&
+            getHudStateAtTick(prefix.timeline, option.start)?.enemyStunned
+          if (!latest && !bestBurst) continue
+          const trial = { prefix: { steps: [...prefix.steps], timeline: prefix.timeline }, option, plan }
+          if (latest) ultimates.set(late, trial)
+          if (bestBurst) ultimates.set(burst, trial)
+        }
+      }
       if (!compareExecution || prefix.timeline.events.some(({ skillType }) => skillType === 'Execution')) return
       for (const option of options) {
         if (option.action.skillType !== 'Execution') continue
@@ -557,8 +613,7 @@ export function searchTeamRotations(
       if (considered.has(key)) return
       considered.add(key)
       const projected = projectResult(result)
-      const warningOrder = Number(Boolean(projected.timeline.warnings.length)) - Number(Boolean(best?.timeline.warnings.length))
-      if (!best || warningOrder < 0 || (warningOrder === 0 && compareRotationResults(projected, best) < 0)) {
+      if (!best || compareRotationResults(projected, best) < 0) {
         best = projected
         bestUnprojected = result.steps
         bestPlan = plan
@@ -566,7 +621,7 @@ export function searchTeamRotations(
     }
     function compareExecutors() {
       if (!compareExecution || members.length < 2 && !executions.size) return
-      const trials: ExecutionTrial[] = []
+      const trials: ActionTrial[] = []
       const replayedSlots = new Set<number>()
       const executionId = best?.timeline.events.find(({ skillType }) => skillType === 'Execution')?.stepId
       const index = bestUnprojected.findIndex(({ id }) => id === executionId)
@@ -601,6 +656,23 @@ export function searchTeamRotations(
         consider(simulatePolicy(policy, branch, plan), plan)
       }
     }
+    function compareUltimates() {
+      if (!best || !ultimates.size) return
+      const usedSlots = new Set(best.timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
+        .map(({ slot }) => slot))
+      for (const { slot } of members) {
+        if (usedSlots.has(slot)) continue
+        const burst = ultimates.get(`${slot}:burst`)
+        const late = ultimates.get(`${slot}:late`)
+        if (burst) replayUltimate(burst)
+        if (late && late !== burst) replayUltimate(late)
+      }
+    }
+    function replayUltimate({ prefix, option, plan }: ActionTrial) {
+      const step = makeStep(prefix.steps.length, option.slot, option.action.id, option.start)
+      const branch = extend(prefix, step)
+      if (branch) consider(simulatePolicy(policy, branch, plan), plan)
+    }
     if (extraChainSlot !== undefined) {
       let chainPrefix: SearchBranch | undefined
       simulatePolicy(policy, openingBranch, 'immediate', (prefix, options) => {
@@ -612,14 +684,15 @@ export function searchTeamRotations(
       })
       const plan = resourceRound ? 'recover' : 'immediate'
       if (chainPrefix) consider(simulatePolicy(policy, chainPrefix, plan,
-        (prefix, options) => collectExecutions(prefix, options, plan)), plan)
+        (prefix, options) => collectActionTrials(prefix, options, plan)), plan)
+      compareUltimates()
       compareExecutors()
       if (best) results.push(best)
       continue
     }
     const base = simulatePolicy(policy, openingBranch, 'immediate', (prefix, options, horizon) => {
       collectSetups(prefix, options, horizon, branches, overlaps)
-      collectExecutions(prefix, options)
+      collectActionTrials(prefix, options)
     })
     const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage)
       .filter(({ branch }) => !base || !sharesPrefix(base.steps, branch.steps))
@@ -634,24 +707,25 @@ export function searchTeamRotations(
       : base?.timeline.stunCount ? (compact ? ['reserve'] : ['prepare', 'reserve'])
       : teamBuffActions.size > 1 ? ['prepare'] : []
     for (const plan of plans) {
-      consider(simulatePolicy(policy, openingBranch, plan, (prefix, options) => collectExecutions(prefix, options, plan)), plan)
+      consider(simulatePolicy(policy, openingBranch, plan, (prefix, options) => collectActionTrials(prefix, options, plan)), plan)
     }
     const firstSetup = candidates.values().next().value
     for (const branch of candidates) {
       consider(simulatePolicy(policy, branch, 'immediate', (prefix, options, horizon) => {
         if (branch === firstSetup && knownBuffs.size > 1) collectSetups(prefix, options, horizon, branches, overlaps)
-        collectExecutions(prefix, options)
+        collectActionTrials(prefix, options)
       }))
     }
     const combined = [...overlaps.values()].sort((a, b) => b.coverage - a.coverage).find(({ branch }) =>
       !sharesPrefix(bestUnprojected, branch.steps))
     if (combined) consider(simulatePolicy(policy, combined.branch, 'immediate',
-      (prefix, options) => collectExecutions(prefix, options)))
+      (prefix, options) => collectActionTrials(prefix, options)))
     const balance = best?.timeline.rotationBalance
     if (repeatable && !balance?.sustainable && balance?.repeatability?.warnings.some(
       ({ message }) => message.includes('绝技能量不足'),
     )) consider(simulatePolicy(policy, openingBranch, 'save_ultimate',
-      (prefix, options) => collectExecutions(prefix, options, 'save_ultimate')), 'save_ultimate')
+      (prefix, options) => collectActionTrials(prefix, options, 'save_ultimate')), 'save_ultimate')
+    compareUltimates()
     compareExecutors()
     if (best) results.push(best)
   }

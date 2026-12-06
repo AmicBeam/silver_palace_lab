@@ -1,6 +1,6 @@
 import {
   ENEMY_MAP,
-  searchTeamRotations,
+  findRotationImprovements,
   getDefaultEnemy,
   optimizeFromPlayerBox,
   optimizeTeamCatalysts,
@@ -10,7 +10,7 @@ import type {
   CatalystOptimizationRequest,
   FormulaConfig,
   OptimizerRequest,
-  RotationSearchDuration,
+  RotationImprovementRequest,
   RotationSettings,
   RotationStep,
   TeamMemberBuild,
@@ -20,12 +20,7 @@ export type WorkerRequest =
   | {
       id: number
       type: 'evaluate_strategies'
-      payload: {
-        team: TeamMemberBuild[]
-        enemyId: string
-        formulaConfig: FormulaConfig
-        duration: RotationSearchDuration
-      }
+      payload: RotationImprovementRequest
     }
   | {
       id: number
@@ -55,13 +50,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const req = event.data
   try {
     if (req.type === 'evaluate_strategies') {
-      const enemy = ENEMY_MAP.get(req.payload.enemyId) ?? getDefaultEnemy()
-      const result = searchTeamRotations(
-        req.payload.team,
-        enemy,
-        req.payload.formulaConfig,
-        req.payload.duration,
-      )
+      const result = findRotationImprovements(req.payload)
       self.postMessage({ id: req.id, ok: true, result })
       return
     }

@@ -16,9 +16,6 @@ const store = useLabStore()
       <div class="card-title">
         <div>
           <strong>智能排轴</strong>
-          <span class="muted" style="margin-left: 8px; font-weight: 400">
-            生成可载入工作区的候选轴
-          </span>
         </div>
         <div style="display: flex; gap: 8px; align-items: center">
           <RotationObjectiveSelect
@@ -38,9 +35,25 @@ const store = useLabStore()
         </div>
       </div>
 
-      <div class="strategy-cards">
+      <div v-if="store.strategyResults.value?.current" class="strat-meta">
+        <strong>当前轴</strong>
+        <span>{{ store.strategyResults.value.current.timeline.dps.toLocaleString() }} DPS</span>
+        <span>时长 {{ store.strategyResults.value.current.timeline.totalSeconds }}s</span>
+        <span v-if="store.strategyResults.value.current.timeline.rotationBalance">
+          {{ store.strategyResults.value.current.timeline.rotationBalance.sustainable ? '循环自检通过' : '循环自检未通过' }}
+        </span>
+        <span v-if="store.strategyResults.value.current.stunCycleCompleted === false">未完成首轮回韧</span>
+        <span v-if="store.strategyResults.value.current.timeline.enemyKill">
+          {{ store.strategyResults.value.current.timeline.enemyKill.tick === null ? '未击杀' : '已击杀' }}
+        </span>
+        <span v-if="store.strategyResults.value.current.timeline.warnings.length">有动作自检问题</span>
+      </div>
+      <p v-if="store.strategyResults.value && !store.strategyResults.value.candidates.length" class="muted" role="status">
+        {{ store.strategyResults.value.current ? '本次未找到更优候选，已保留当前轴。' : '本次未找到可载入的候选轴。' }}
+      </p>
+      <div v-if="store.strategyResults.value?.candidates.length" class="strategy-cards">
         <div
-          v-for="res in store.strategyResults.value"
+          v-for="res in store.strategyResults.value.candidates"
           :key="res.strategy.id"
           class="strat-card"
         >
@@ -55,7 +68,7 @@ const store = useLabStore()
               {{ res.timeline.enemyKill.tick === null ? '180 秒内未击杀' : '已击杀' }}
             </span>
             <span v-if="res.timeline.rotationBalance">
-              {{ res.timeline.rotationBalance.sustainable ? '可循环' : '循环自检未通过' }}
+              {{ res.timeline.rotationBalance.sustainable ? '循环自检通过' : '循环自检未通过' }}
             </span>
             <span v-if="res.stunCycleCompleted === false">未完成首轮回韧</span>
             <span>总伤 {{ res.timeline.totalDamage.toLocaleString() }}</span>

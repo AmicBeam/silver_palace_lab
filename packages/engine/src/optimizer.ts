@@ -326,11 +326,6 @@ function replayWithLoadout(
   return useStunCycle ? clipToStunCycle(team, replay, enemy, config) : replay
 }
 
-function compareWarehouseRotations(a: StrategySimulationResult, b: StrategySimulationResult): number {
-  const byValidity = Number(Boolean(a.timeline.warnings.length)) - Number(Boolean(b.timeline.warnings.length))
-  return byValidity || compareRotationResults(a, b)
-}
-
 /** Replay owned gear swaps on a legal rotation before replanning for the winning loadout. */
 function improveGearFromBox(
   initial: AssignedLoadout[], rotation: StrategySimulationResult, enemy: EnemyDef, req: OptimizerRequest,
@@ -349,7 +344,7 @@ function improveGearFromBox(
       const replay = replayWithLoadout(team, rotation, enemy, formulaConfig)
       const improves = rotation.stunCycleCompleted === undefined && !rotation.timeline.rotationBalance && !rotation.timeline.enemyKill
         ? replay.timeline.totalDamage > bestReplay.timeline.totalDamage
-        : compareWarehouseRotations(replay, bestReplay) < 0
+        : compareRotationResults(replay, bestReplay) < 0
       if (!replay.timeline.warnings.length && improves) {
         equipped[index] = { ...current, ...ownership, build }
         bestReplay = replay
@@ -555,7 +550,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       const resourceSaving = search(true)
       if (!resourceSaving) return best
       const alternative = finish(resourceSaving)
-      return compareWarehouseRotations(alternative, best) < 0 ? alternative : best
+      return compareRotationResults(alternative, best) < 0 ? alternative : best
     }
     let team = equipped.map((entry) => entry.build)
     const initial = replan(team)
@@ -570,7 +565,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       const replay = replayWithLoadout(team, initial, enemy, req.formulaConfig)
       const replanned = replan(team, undefined, hasClosedRound(replay))
       if (replanned) evaluatedStrategies++
-      sim = replanned && compareWarehouseRotations(replanned, replay) < 0 ? replanned : replay
+      sim = replanned && compareRotationResults(replanned, replay) < 0 ? replanned : replay
     }
     const availableCatalystIds = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
     if (availableCatalystIds.length && sim.steps.some(({ actionId }) => ACTION_MAP.get(actionId)?.skillType === 'ChainSkill')) {
@@ -584,8 +579,8 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
         const replanned = replan(tuned, undefined, hasClosedRound(replay))
         if (replanned) evaluatedStrategies++
         const best = [replay, ...(replanned ? [replanned] : [])]
-          .filter((candidate) => !candidate.timeline.warnings.length).sort(compareWarehouseRotations)[0]
-        if (best && compareWarehouseRotations(best, sim) < 0) {
+          .filter((candidate) => !candidate.timeline.warnings.length).sort(compareRotationResults)[0]
+        if (best && compareRotationResults(best, sim) < 0) {
           team = tuned
           sim = best
         }
@@ -598,7 +593,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
         const candidate = replan(team, slot)
         if (candidate) evaluatedStrategies++
         return candidate ? [{ slot, candidate }] : []
-      }).sort((a, b) => compareWarehouseRotations(a.candidate, b.candidate)).slice(0, 2)
+      }).sort((a, b) => compareRotationResults(a.candidate, b.candidate)).slice(0, 2)
       for (const { slot, candidate } of extraTrials) {
         const { idsByMember } = optimizeTeamCatalysts({
           team, steps: candidate.steps, enemy, formulaConfig: searchConfig, availableCatalystIds, rotationSettings: settings,
@@ -610,7 +605,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
         const tuned = team.map((member, i) => ({ ...member, catalystIds: idsByMember[i] }))
         const replay = replayWithLoadout(tuned, candidate, enemy, req.formulaConfig)
         if (!replay.timeline.warnings.length && replay.timeline.events.some((event) =>
-          event.slot === slot && event.skillType === 'ChainSkill') && compareWarehouseRotations(replay, sim) < 0) {
+          event.slot === slot && event.skillType === 'ChainSkill') && compareRotationResults(replay, sim) < 0) {
           team = tuned
           sim = replay
         }
@@ -729,7 +724,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const ranked = shortlisted.flatMap((equipped) => {
     const result = refine(equipped)
     return result ? [result] : []
-  }).sort((a, b) => compareWarehouseRotations(a.sim, b.sim))
+  }).sort((a, b) => compareRotationResults(a.sim, b.sim))
   return {
     evaluatedTeams: prunedSquads.length, evaluatedStrategies, elapsedMs: elapsed(),
     candidates: ranked.slice(0, topK).map((entry, index) => toCandidate(entry, index + 1, index < 3)),

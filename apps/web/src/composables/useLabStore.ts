@@ -23,7 +23,7 @@ import {
   optimizeTeamCatalysts,
   prepareInsertionTick,
   rankLoadoutForSlot,
-  searchTeamRotations,
+  findRotationImprovements,
   replayRotation,
   rotationSettingsForObjective,
   summarizeRotation,
@@ -40,6 +40,7 @@ import type {
   OptimizerResult,
   PlayerBoxSnapshot,
   RotationStep,
+  RotationImprovementRequest,
   RotationStatistics,
   RotationSearchPolicy,
   RotationObjective,
@@ -223,8 +224,13 @@ try {
 const ignoreStunWindowForEfficiency = ref(true)
 
 // Strategy state
-const strategyResults = ref<StrategySimulationResult[]>([])
+const strategyResults = ref<ReturnType<typeof findRotationImprovements> | null>(null)
 const strategyRunning = ref<boolean>(false)
+let strategyVersion = 0
+watch([team, steps, rotationEndTick, formulaConfig, enemyId, rotationObjective], () => {
+  strategyResults.value = null
+  strategyVersion += 1
+}, { deep: true, flush: 'sync' })
 
 // Local Player Box & Optimizer state
 const boxes = ref<PlayerBoxSnapshot[]>([createStarterPlayerBox()])
@@ -241,11 +247,10 @@ const optimizerOptions = reactive({
   topK: 6,
 })
 
-watch([enemyId, rotationObjective], () => {
-  strategyResults.value = []
+watch([enemyId, rotationObjective, formulaConfig], () => {
   optimizerResult.value = null
   simulationVersion += 1
-}, { flush: 'sync' })
+}, { deep: true, flush: 'sync' })
 let simulationVersion = 0
 
 const initialized = ref(false)
@@ -699,27 +704,26 @@ export function useLabStore() {
   async function runAllStrategies() {
     if (strategyRunning.value) return
     strategyRunning.value = true
-    strategyResults.value = []
-    const duration = rotationObjective.value
-    const version = simulationVersion
+    strategyResults.value = null
+    const version = strategyVersion
+    const request: RotationImprovementRequest = {
+      team: team.value, enemy: enemy.value, formulaConfig: formulaConfig.value,
+      objective: rotationObjective.value, steps: steps.value, endTick: rotationEndTick.value,
+    }
     try {
-      const res = await callWorker<StrategySimulationResult[]>(
+      const res = await callWorker<ReturnType<typeof findRotationImprovements>>(
         'evaluate_strategies',
-        {
-          team: team.value,
-          enemyId: enemyId.value,
-          formulaConfig: formulaConfig.value,
-          duration,
-        },
-        () => searchTeamRotations(team.value, enemy.value, formulaConfig.value, duration),
+        request,
+        () => findRotationImprovements(request),
       )
-      if (version === simulationVersion) strategyResults.value = res
+      if (version === strategyVersion) strategyResults.value = res
     } finally {
       strategyRunning.value = false
     }
   }
 
   function applyStrategyToManualTimeline(sim: StrategySimulationResult, destination: 'build' | 'timeline' = 'timeline') {
+    if (!strategyResults.value?.candidates.includes(sim)) return
     pushUndo()
     steps.value = toVisualRotationSteps(sim.steps, formulaConfig.value)
     setRotationObjective(sim.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')

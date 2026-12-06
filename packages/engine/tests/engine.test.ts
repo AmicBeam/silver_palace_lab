@@ -9,6 +9,7 @@ import {
   buildVisualTimeline,
   calculationTickFromVisual,
   clipTimelineToEnemyKill,
+  compareRotationResults,
   CATALYSTS,
   computeTeamCatalystPower,
   GEAR_MAP,
@@ -35,6 +36,7 @@ import {
   equipGear,
   createZeroElemMap,
   evaluateTeamStrategies,
+  findRotationImprovements,
   getAllowedForegroundActionsAtTick,
   getActionResonanceGain,
   getChargeDurationTicks,
@@ -211,6 +213,46 @@ it('checks beyond two legal rounds when ammo is gradually depleted', () => {
   expect(result.rotationBalance).toMatchObject({ sustainable: false, repeatability: { rounds: 7,
     warnings: [expect.objectContaining({ stepId: 'shot', message: expect.stringContaining('子弹不足') })] } })
 })
+
+it('uses the replayed warehouse rotation as the floor for further improvements', () => {
+  const enemy = getDefaultEnemy()
+  const formulaConfig = createDefaultFormulaConfig()
+  const box = createStarterPlayerBox()
+  box.characters = box.characters.filter(({ characterId }) => characterId === '1001')
+  box.motives = []
+  box.revelations = []
+  box.availableSuitIds = []
+  box.availableCatalystIds = []
+  const [candidate] = optimizeFromPlayerBox({
+    box, enemyId: enemy.id, lockedCharacterIds: ['1001'], bannedCharacterIds: [],
+    duration: 'repeatable', topK: 1, enforceUniqueGear: true, formulaConfig,
+  }).candidates
+  const endTick = visualEndTickForBattleDuration(candidate.steps, formulaConfig, candidate.timeline.totalTicks)
+  const request = { team: candidate.team, steps: candidate.steps, enemy, formulaConfig, endTick, objective: 'repeatable' } as const
+
+  const result = findRotationImprovements(request)
+  expect(result.current?.timeline.dps).toBe(candidate.timeline.dps)
+  expect(result.current?.timeline.totalTicks).toBe(candidate.timeline.totalTicks)
+  expect(result.current?.timeline.rotationBalance?.sustainable).toBe(true)
+
+  expect(result.candidates.length).toBeGreaterThan(0)
+  for (const alternative of result.candidates) {
+    expect(alternative.timeline.rotationBalance?.sustainable).toBe(true)
+    expect(alternative.timeline.dps).toBeGreaterThan(candidate.timeline.dps)
+  }
+
+  const [winner] = result.candidates
+  const recheck = findRotationImprovements({ ...request, steps: winner.steps,
+    endTick: visualEndTickForBattleDuration(winner.steps, formulaConfig, winner.timeline.totalTicks) })
+  expect(recheck.current?.timeline.dps).toBe(winner.timeline.dps)
+  expect(recheck.current?.timeline.rotationBalance?.sustainable).toBe(true)
+  expect(recheck.candidates).toHaveLength(0)
+
+  const current = result.current!
+  const brokenLoop = { ...current, timeline: { ...current.timeline, dps: current.timeline.dps * 2,
+    rotationBalance: { ...current.timeline.rotationBalance!, sustainable: false } } }
+  expect(compareRotationResults(brokenLoop, current)).toBeGreaterThan(0)
+}, 20_000)
 
 it('locates the real next-round resource blocks in the curated burning rotation', () => {
   const enemy = ENEMY_MAP.get(plazaReference.enemyId)!
@@ -1560,6 +1602,17 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ultimates.map(({ slot, isStunnedHit }) => [slot, isStunnedHit]).sort()).toEqual([[0, true], [1, true]])
     expect(result.timeline.dps).toBeGreaterThan(12_931)
   })
+
+  it('keeps a worthwhile ultimate when the repeatable warehouse search can fund only part of the burst', () => {
+    const team = ['1001', '1009'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const enemy = { ...getDefaultEnemy(), maxStun: 2800, initialFullUlt: true }
+    const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'repeatable', true, 'damage')
+    expect(result.timeline.warnings).toHaveLength(0)
+    expect(result.timeline.rotationBalance?.sustainable).toBe(true)
+    const ultimates = result.timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
+    expect(ultimates.map(({ slot, isStunnedHit }) => [slot, isStunnedHit])).toEqual([[1, true]])
+    expect(result.timeline.dps).toBeGreaterThan(4866)
+  }, 20_000)
 
   it('compares damaging team buff actions together in the same stun cycle', () => {
     const team = ['1505', '1003', '1008'].map((id, slot) => ({
