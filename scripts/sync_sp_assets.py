@@ -608,6 +608,12 @@ def build_revelation_affixes(rows, names, localization):
     ]
 
 
+def get_hit_stun(row: dict[str, Any]) -> int:
+    # DT_BattleMonster uses StunType 0 throughout the unpacked CBT2 table.
+    # For this type, ApplyStun combines both contributions on the same hit.
+    return row["Stun_Hit"] + row["Stun_Ailments"]
+
+
 def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict, hitstop: dict) -> None:
     """Preserve the command branches used in the CBT2 burning-team rotation."""
     by_id = {action["id"]: action for action in actions}
@@ -627,7 +633,7 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
             "reactorGain": round(sum(row["LightBleed_EnergyAmount"] for row in hits) + reactor_refund, 3),
             "ultGain": round(sum(row["HitPermanentLiquid"] for row in hits), 3),
             "resonanceGain": round(sum((row["BloodDamageElement"] or [0])[0] for row in hits), 1),
-            "stunGain": sum(row["Stun_Hit"] for row in hits),
+            "stunGain": sum(get_hit_stun(row) for row in hits),
         }
 
     def save(action):
@@ -1084,7 +1090,7 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
                     "reactorGain": float(r.get("LightBleed_EnergyAmount", 0) or 0),
                     "ultGain": float(r.get("HitPermanentLiquid", 0) or 0),
                     "resonanceGain": bde_val,
-                    "stunGain": float(r.get("Stun_Hit", 0) or 0),
+                    "stunGain": get_hit_stun(r),
                     "validHitTime": float(r.get("ValidHitTime", 0) or 0),
                     "hitstopSec": ae_map.get(k, 0.0),
                     "isAssistant": st == "AssistantAttack",
@@ -1335,8 +1341,8 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
 
 def attach_stun_hits(actions: list[dict[str, Any]], damage_rows: dict) -> None:
     for action in actions:
-        hits = [damage_rows[hit_id]["Stun_Hit"] for hit_id in action["sourceIds"]
-                if hit_id in damage_rows and damage_rows[hit_id]["Stun_Hit"] > 0]
+        hits = [get_hit_stun(damage_rows[hit_id]) for hit_id in action["sourceIds"] if hit_id in damage_rows]
+        hits = [value for value in hits if value > 0]
         if len(hits) > 1 and sum(hits) == action["stunGain"]:
             action["stunHits"] = hits
 

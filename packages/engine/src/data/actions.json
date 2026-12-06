@@ -43,7 +43,7 @@
     "reactorGain": 4.267,
     "ultGain": 2.133,
     "resonanceGain": 136.0,
-    "stunGain": 39.0,
+    "stunGain": 78,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -55,8 +55,8 @@
       "1001100102"
     ],
     "stunHits": [
-      24,
-      15
+      48,
+      30
     ],
     "buildupHits": [
       [
@@ -115,7 +115,7 @@
     "reactorGain": 1.467,
     "ultGain": 0.733,
     "resonanceGain": 75.0,
-    "stunGain": 13.0,
+    "stunGain": 26,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -177,7 +177,7 @@
     "reactorGain": 1.867,
     "ultGain": 0.933,
     "resonanceGain": 97.0,
-    "stunGain": 17.0,
+    "stunGain": 34,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -192,8 +192,8 @@
       "1001102102"
     ],
     "stunHits": [
-      7,
-      10
+      14,
+      20
     ],
     "buildupHits": [
       [
@@ -252,7 +252,7 @@
     "reactorGain": 3.967,
     "ultGain": 1.984,
     "resonanceGain": 109.0,
-    "stunGain": 51.0,
+    "stunGain": 102,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -274,9 +274,9 @@
       }
     ],
     "stunHits": [
-      19,
-      10,
-      22
+      38,
+      20,
+      44
     ],
     "buildupHits": [
       [
@@ -340,7 +340,7 @@
     "reactorGain": 3.734,
     "ultGain": 1.867,
     "resonanceGain": 193.0,
-    "stunGain": 34.0,
+    "stunGain": 68,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -355,9 +355,9 @@
       "1001104103"
     ],
     "stunHits": [
-      10,
-      10,
-      14
+      20,
+      20,
+      28
     ],
     "buildupHits": [
       [
@@ -421,7 +421,7 @@
     "reactorGain": 1.467,
     "ultGain": 0.733,
     "resonanceGain": 75,
-    "stunGain": 13,
+    "stunGain": 26,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -495,7 +495,7 @@
     "reactorGain": 2.6,
     "ultGain": 1.3,
     "resonanceGain": 133,
-    "stunGain": 23,
+    "stunGain": 46,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -571,7 +571,7 @@
     "reactorGain": 4.0,
     "ultGain": 2.0,
     "resonanceGain": 204,
-    "stunGain": 36,
+    "stunGain": 72,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -599,8 +599,8 @@
       }
     ],
     "stunHits": [
-      18,
-      18
+      36,
+      36
     ],
     "buildupHits": [
       [
@@ -659,7 +659,7 @@
     "reactorGain": 6.4,
     "ultGain": 3.2,
     "resonanceGain": 327,
-    "stunGain": 57,
+    "stunGain": 114,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -731,7 +731,7 @@
     "reactorGain": 5.333,
     "ultGain": 2.667,
     "resonanceGain": 272.0,
-    "stunGain": 47.0,
+    "stunGain": 94,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -800,7 +800,7 @@
     "reactorGain": 3.333,
     "ultGain": 1.667,
     "resonanceGain": 170.0,
-    "stunGain": 30.0,
+    "stunGain": 60,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -812,8 +812,8 @@
       "1001210102"
     ],
     "stunHits": [
-      15,
-      15
+      30,
+      30
     ],
     "buildupHits": [
       [
@@ -872,7 +872,7 @@
     "reactorGain": 4.0,
     "ultGain": 4.0,
     "resonanceGain": 409.0,
-    "stunGain": 35.0,
+    "stunGain": 70,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -892,9 +892,9 @@
       }
     ],
     "stunHits": [
-      7,
-      7,
-      21
+      14,
+      14,
+      42
     ],
     "buildupHits": [
       [
@@ -958,7 +958,7 @@
     "reactorGain": 10.89,
     "ultGain": 0.0,
     "resonanceGain": 858.0,
-    "stunGain": 194.0,
+    "stunGain": 388,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -970,8 +970,8 @@
       "1001300102"
     ],
     "stunHits": [
-      175,
-      19
+      350,
+      38
     ],
     "buildupHits": [
       [
@@ -1030,7 +1030,7 @@
     "reactorGain": 9.031,
     "ultGain": 16.516,
     "resonanceGain": 636,
-    "stunGain": 330,
+    "stunGain": 660,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1049,8 +1049,8 @@
       }
     ],
     "stunHits": [
-      10,
-      320
+      20,
+      640
     ],
     "buildupHits": [
       [
@@ -1109,7 +1109,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1183,7 +1183,7 @@
     "reactorGain": 104.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1263,7 +1263,7 @@
     "reactorGain": 5.772,
     "ultGain": 2.886,
     "resonanceGain": 296.0,
-    "stunGain": 237.0,
+    "stunGain": 474,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1283,9 +1283,9 @@
       }
     ],
     "stunHits": [
-      45,
-      96,
-      96
+      90,
+      192,
+      192
     ],
     "buildupHits": [
       [
@@ -1402,7 +1402,7 @@
     "reactorGain": 1.6,
     "ultGain": 0.8,
     "resonanceGain": 82.0,
-    "stunGain": 15.0,
+    "stunGain": 30,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1464,7 +1464,7 @@
     "reactorGain": 1.6,
     "ultGain": 0.8,
     "resonanceGain": 0.0,
-    "stunGain": 15.0,
+    "stunGain": 30,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -1528,7 +1528,7 @@
     "reactorGain": 2.0,
     "ultGain": 1.0,
     "resonanceGain": 102.0,
-    "stunGain": 18.0,
+    "stunGain": 36,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1590,7 +1590,7 @@
     "reactorGain": 2.333,
     "ultGain": 1.167,
     "resonanceGain": 120.0,
-    "stunGain": 22.0,
+    "stunGain": 44,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -1606,8 +1606,8 @@
       "1002102102"
     ],
     "stunHits": [
-      9,
-      13
+      18,
+      26
     ],
     "buildupHits": [
       [
@@ -1666,7 +1666,7 @@
     "reactorGain": 4.733,
     "ultGain": 2.367,
     "resonanceGain": 130.0,
-    "stunGain": 43.0,
+    "stunGain": 86,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -1687,8 +1687,8 @@
       }
     ],
     "stunHits": [
-      23,
-      20
+      46,
+      40
     ],
     "buildupHits": [
       [
@@ -1747,7 +1747,7 @@
     "reactorGain": 5.8,
     "ultGain": 2.9,
     "resonanceGain": 51.0,
-    "stunGain": 52.0,
+    "stunGain": 104,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -1762,9 +1762,9 @@
       "1002104103"
     ],
     "stunHits": [
-      9,
-      16,
-      27
+      18,
+      32,
+      54
     ],
     "buildupHits": [
       [
@@ -1828,7 +1828,7 @@
     "reactorGain": 8.667,
     "ultGain": 4.333,
     "resonanceGain": 443,
-    "stunGain": 77,
+    "stunGain": 154,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [
@@ -1851,9 +1851,9 @@
       }
     ],
     "stunHits": [
-      23,
-      38,
-      16
+      46,
+      76,
+      32
     ],
     "buildupHits": [
       [
@@ -1917,7 +1917,7 @@
     "reactorGain": 1.2,
     "ultGain": 0.6,
     "resonanceGain": 62,
-    "stunGain": 11,
+    "stunGain": 22,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -1991,7 +1991,7 @@
     "reactorGain": 2.0,
     "ultGain": 1.0,
     "resonanceGain": 102,
-    "stunGain": 18,
+    "stunGain": 36,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -2067,7 +2067,7 @@
     "reactorGain": 3.733,
     "ultGain": 1.867,
     "resonanceGain": 191,
-    "stunGain": 33,
+    "stunGain": 66,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -2145,7 +2145,7 @@
     "reactorGain": 3.333,
     "ultGain": 1.667,
     "resonanceGain": 170.0,
-    "stunGain": 30.0,
+    "stunGain": 60,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2157,8 +2157,8 @@
       "1002210102"
     ],
     "stunHits": [
-      12,
-      18
+      24,
+      36
     ],
     "buildupHits": [
       [
@@ -2217,7 +2217,7 @@
     "reactorGain": 3.333,
     "ultGain": 3.333,
     "resonanceGain": 340.0,
-    "stunGain": 30.0,
+    "stunGain": 60,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2237,9 +2237,9 @@
       }
     ],
     "stunHits": [
-      6,
-      9,
-      15
+      12,
+      18,
+      30
     ],
     "buildupHits": [
       [
@@ -2303,7 +2303,7 @@
     "reactorGain": 8.875,
     "ultGain": 0.0,
     "resonanceGain": 861.0,
-    "stunGain": 194.0,
+    "stunGain": 388,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2315,8 +2315,8 @@
       "1002300102"
     ],
     "stunHits": [
-      175,
-      19
+      350,
+      38
     ],
     "buildupHits": [
       [
@@ -2375,7 +2375,7 @@
     "reactorGain": 10.34,
     "ultGain": 17.17,
     "resonanceGain": 659,
-    "stunGain": 416,
+    "stunGain": 832,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2394,8 +2394,8 @@
       }
     ],
     "stunHits": [
-      96,
-      320
+      192,
+      640
     ],
     "buildupHits": [
       [
@@ -2454,7 +2454,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2528,7 +2528,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2596,7 +2596,7 @@
     "reactorGain": 3.367,
     "ultGain": 1.684,
     "resonanceGain": 174.0,
-    "stunGain": 156.0,
+    "stunGain": 312,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2616,9 +2616,9 @@
       }
     ],
     "stunHits": [
-      52,
-      52,
-      52
+      104,
+      104,
+      104
     ],
     "buildupHits": [
       [
@@ -2735,7 +2735,7 @@
     "reactorGain": 3.931,
     "ultGain": 1.966,
     "resonanceGain": 179.0,
-    "stunGain": 161.0,
+    "stunGain": 322,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2748,9 +2748,9 @@
       "1003110103"
     ],
     "stunHits": [
-      37,
-      51,
-      73
+      74,
+      102,
+      146
     ],
     "buildupHits": [
       [
@@ -2814,7 +2814,7 @@
     "reactorGain": 10.067,
     "ultGain": 5.033,
     "resonanceGain": 455.0,
-    "stunGain": 127.0,
+    "stunGain": 254,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2826,8 +2826,8 @@
       "1003200102"
     ],
     "stunHits": [
-      39,
-      88
+      78,
+      176
     ],
     "buildupHits": [
       [
@@ -2886,7 +2886,7 @@
     "reactorGain": 8.0,
     "ultGain": 1.5,
     "resonanceGain": 136.0,
-    "stunGain": 38.0,
+    "stunGain": 76,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2948,7 +2948,7 @@
     "reactorGain": 14.0,
     "ultGain": 7.0,
     "resonanceGain": 0.0,
-    "stunGain": 176.0,
+    "stunGain": 352,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -2960,8 +2960,8 @@
       "1003210102"
     ],
     "stunHits": [
-      88,
-      88
+      176,
+      176
     ],
     "buildupHits": [
       [
@@ -3020,7 +3020,7 @@
     "reactorGain": 7.0,
     "ultGain": 3.5,
     "resonanceGain": 0.0,
-    "stunGain": 88.0,
+    "stunGain": 176,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -3188,7 +3188,7 @@
     "reactorGain": 5.333,
     "ultGain": 2.667,
     "resonanceGain": 273.0,
-    "stunGain": 134.0,
+    "stunGain": 268,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -3200,8 +3200,8 @@
       "1004100102"
     ],
     "stunHits": [
-      67,
-      67
+      134,
+      134
     ],
     "buildupHits": [
       [
@@ -3260,7 +3260,7 @@
     "reactorGain": 1.8,
     "ultGain": 0.9,
     "resonanceGain": 75.0,
-    "stunGain": 45.0,
+    "stunGain": 90,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -3322,7 +3322,7 @@
     "reactorGain": 2.8,
     "ultGain": 1.4,
     "resonanceGain": 118.0,
-    "stunGain": 70.0,
+    "stunGain": 140,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -3336,8 +3336,8 @@
       "1004102102"
     ],
     "stunHits": [
-      35,
-      35
+      70,
+      70
     ],
     "buildupHits": [
       [
@@ -3396,7 +3396,7 @@
     "reactorGain": 3.467,
     "ultGain": 1.734,
     "resonanceGain": 207,
-    "stunGain": 90,
+    "stunGain": 180,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -3423,13 +3423,13 @@
       }
     ],
     "stunHits": [
-      12,
-      13,
-      13,
-      13,
-      13,
-      13,
-      13
+      24,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26
     ],
     "buildupHits": [
       [
@@ -3513,7 +3513,7 @@
     "reactorGain": 1.6,
     "ultGain": 0.8,
     "resonanceGain": 67,
-    "stunGain": 40,
+    "stunGain": 80,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -3584,7 +3584,7 @@
     "reactorGain": 5.334,
     "ultGain": 2.667,
     "resonanceGain": 317,
-    "stunGain": 179,
+    "stunGain": 358,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -3618,13 +3618,13 @@
       }
     ],
     "stunHits": [
-      23,
-      26,
-      26,
-      26,
-      26,
-      26,
-      26
+      46,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52
     ],
     "buildupHits": [
       [
@@ -3708,7 +3708,7 @@
     "reactorGain": 6.6,
     "ultGain": 3.3,
     "resonanceGain": 423.0,
-    "stunGain": 665.0,
+    "stunGain": 1330,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -3776,7 +3776,7 @@
     "reactorGain": 4.267,
     "ultGain": 2.133,
     "resonanceGain": 600.0,
-    "stunGain": 107.0,
+    "stunGain": 214,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -3838,7 +3838,7 @@
     "reactorGain": 1.883,
     "ultGain": 2.254,
     "resonanceGain": 0,
-    "stunGain": 114,
+    "stunGain": 228,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -3861,12 +3861,12 @@
       }
     ],
     "stunHits": [
-      19,
-      19,
-      19,
-      19,
-      19,
-      19
+      38,
+      38,
+      38,
+      38,
+      38,
+      38
     ],
     "buildupHits": [
       [
@@ -3945,7 +3945,7 @@
     "reactorGain": 13.604,
     "ultGain": 1.803,
     "resonanceGain": 671,
-    "stunGain": 412,
+    "stunGain": 824,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -3969,13 +3969,13 @@
     ],
     "cinematicPauseSec": 3.3333333,
     "stunHits": [
-      58,
-      59,
-      59,
-      59,
-      59,
-      59,
-      59
+      116,
+      118,
+      118,
+      118,
+      118,
+      118,
+      118
     ],
     "buildupHits": [
       [
@@ -4059,7 +4059,7 @@
     "reactorGain": 1.934,
     "ultGain": 0.967,
     "resonanceGain": 214,
-    "stunGain": 96,
+    "stunGain": 192,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -4086,13 +4086,13 @@
       }
     ],
     "stunHits": [
-      12,
-      14,
-      14,
-      14,
-      14,
-      14,
-      14
+      24,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28
     ],
     "buildupHits": [
       [
@@ -4176,7 +4176,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -4303,7 +4303,7 @@
     "reactorGain": 1.067,
     "ultGain": 0.533,
     "resonanceGain": 54.0,
-    "stunGain": 14.0,
+    "stunGain": 28,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -4372,7 +4372,7 @@
     "reactorGain": 1.933,
     "ultGain": 0.967,
     "resonanceGain": 98.0,
-    "stunGain": 25.0,
+    "stunGain": 50,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -4441,7 +4441,7 @@
     "reactorGain": 2.8,
     "ultGain": 1.4,
     "resonanceGain": 142.0,
-    "stunGain": 36.0,
+    "stunGain": 72,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -4468,8 +4468,8 @@
       }
     ],
     "stunHits": [
-      18,
-      18
+      36,
+      36
     ],
     "buildupHits": [
       [
@@ -4528,7 +4528,7 @@
     "reactorGain": 3.933,
     "ultGain": 1.967,
     "resonanceGain": 199.0,
-    "stunGain": 50.0,
+    "stunGain": 100,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -4601,7 +4601,7 @@
     "reactorGain": 3.6,
     "ultGain": 1.8,
     "resonanceGain": 183.0,
-    "stunGain": 45.0,
+    "stunGain": 90,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -4633,9 +4633,9 @@
       }
     ],
     "stunHits": [
-      15,
-      15,
-      15
+      30,
+      30,
+      30
     ],
     "buildupHits": [
       [
@@ -4699,7 +4699,7 @@
     "reactorGain": 6.667,
     "ultGain": 3.333,
     "resonanceGain": 338.0,
-    "stunGain": 84.0,
+    "stunGain": 168,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -4720,8 +4720,8 @@
       }
     ],
     "stunHits": [
-      42,
-      42
+      84,
+      84
     ],
     "buildupHits": [
       [
@@ -4780,7 +4780,7 @@
     "reactorGain": 20.733,
     "ultGain": 10.367,
     "resonanceGain": 1047.0,
-    "stunGain": 260.0,
+    "stunGain": 520,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -4793,9 +4793,9 @@
       "1005200103"
     ],
     "stunHits": [
-      89,
-      146,
-      25
+      178,
+      292,
+      50
     ],
     "buildupHits": [
       [
@@ -4859,7 +4859,7 @@
     "reactorGain": 0.0,
     "ultGain": 0.0,
     "resonanceGain": 187.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -4921,7 +4921,7 @@
     "reactorGain": 3.967,
     "ultGain": 1.983,
     "resonanceGain": 202.0,
-    "stunGain": 100.0,
+    "stunGain": 200,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -4940,8 +4940,8 @@
       }
     ],
     "stunHits": [
-      50,
-      50
+      100,
+      100
     ],
     "buildupHits": [
       [
@@ -5000,7 +5000,7 @@
     "reactorGain": 7.5,
     "ultGain": 0.0,
     "resonanceGain": 276.0,
-    "stunGain": 118.0,
+    "stunGain": 236,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5062,7 +5062,7 @@
     "reactorGain": 14.05,
     "ultGain": 16.175,
     "resonanceGain": 979.0,
-    "stunGain": 317.0,
+    "stunGain": 634,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5082,9 +5082,9 @@
       }
     ],
     "stunHits": [
-      35,
-      94,
-      188
+      70,
+      188,
+      376
     ],
     "buildupHits": [
       [
@@ -5148,7 +5148,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5216,7 +5216,7 @@
     "reactorGain": 0.0,
     "ultGain": 0.0,
     "resonanceGain": 63.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5331,7 +5331,7 @@
     "reactorGain": 1.093,
     "ultGain": 0.957,
     "resonanceGain": 46.0,
-    "stunGain": 28.0,
+    "stunGain": 56,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5400,7 +5400,7 @@
     "reactorGain": 1.76,
     "ultGain": 1.54,
     "resonanceGain": 74.0,
-    "stunGain": 46.0,
+    "stunGain": 92,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -5426,8 +5426,8 @@
       }
     ],
     "stunHits": [
-      23,
-      23
+      46,
+      46
     ],
     "buildupHits": [
       [
@@ -5486,7 +5486,7 @@
     "reactorGain": 3.334,
     "ultGain": 2.917,
     "resonanceGain": 141.0,
-    "stunGain": 84.0,
+    "stunGain": 168,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -5519,9 +5519,9 @@
       }
     ],
     "stunHits": [
-      28,
-      28,
-      28
+      56,
+      56,
+      56
     ],
     "buildupHits": [
       [
@@ -5585,7 +5585,7 @@
     "reactorGain": 1.027,
     "ultGain": 0.898,
     "resonanceGain": 43.0,
-    "stunGain": 26.0,
+    "stunGain": 52,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -5656,7 +5656,7 @@
     "reactorGain": 4.653,
     "ultGain": 4.072,
     "resonanceGain": 194.0,
-    "stunGain": 117.0,
+    "stunGain": 234,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -5728,7 +5728,7 @@
     "reactorGain": 2.733,
     "ultGain": 2.392,
     "resonanceGain": 114.0,
-    "stunGain": 70.0,
+    "stunGain": 140,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5740,8 +5740,8 @@
       "1006106102"
     ],
     "stunHits": [
-      35,
-      35
+      70,
+      70
     ],
     "buildupHits": [
       [
@@ -5800,7 +5800,7 @@
     "reactorGain": 2.733,
     "ultGain": 2.392,
     "resonanceGain": 114.0,
-    "stunGain": 69.0,
+    "stunGain": 138,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5862,7 +5862,7 @@
     "reactorGain": 2.4,
     "ultGain": 2.1,
     "resonanceGain": 100.0,
-    "stunGain": 61.0,
+    "stunGain": 122,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5924,7 +5924,7 @@
     "reactorGain": 1.333,
     "ultGain": 1.167,
     "resonanceGain": 57.0,
-    "stunGain": 36.0,
+    "stunGain": 72,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -5937,9 +5937,9 @@
       "1006301103"
     ],
     "stunHits": [
-      12,
-      12,
-      12
+      24,
+      24,
+      24
     ],
     "buildupHits": [
       [
@@ -6003,7 +6003,7 @@
     "reactorGain": 5.467,
     "ultGain": 4.784,
     "resonanceGain": 448.0,
-    "stunGain": 344.0,
+    "stunGain": 688,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6028,14 +6028,14 @@
       }
     ],
     "stunHits": [
-      43,
-      43,
-      43,
-      43,
-      43,
-      43,
-      43,
-      43
+      86,
+      86,
+      86,
+      86,
+      86,
+      86,
+      86,
+      86
     ],
     "buildupHits": [
       [
@@ -6124,7 +6124,7 @@
     "reactorGain": 16.5,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6192,7 +6192,7 @@
     "reactorGain": 10.0,
     "ultGain": 0.0,
     "resonanceGain": 590.0,
-    "stunGain": 480.0,
+    "stunGain": 960,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6261,7 +6261,7 @@
     "reactorGain": 1.657,
     "ultGain": 1.45,
     "resonanceGain": 70.0,
-    "stunGain": 156.0,
+    "stunGain": 312,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6279,8 +6279,8 @@
       }
     ],
     "stunHits": [
-      78,
-      78
+      156,
+      156
     ],
     "buildupHits": [
       [
@@ -6392,7 +6392,7 @@
     "reactorGain": 2.2,
     "ultGain": 1.1,
     "resonanceGain": 172.0,
-    "stunGain": 28.0,
+    "stunGain": 56,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6454,7 +6454,7 @@
     "reactorGain": 4.2,
     "ultGain": 6.6,
     "resonanceGain": 94.0,
-    "stunGain": 86.0,
+    "stunGain": 172,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6466,8 +6466,8 @@
       "1007101102"
     ],
     "stunHits": [
-      70,
-      16
+      140,
+      32
     ],
     "buildupHits": [
       [
@@ -6526,7 +6526,7 @@
     "reactorGain": 2.667,
     "ultGain": 1.333,
     "resonanceGain": 210.0,
-    "stunGain": 34.0,
+    "stunGain": 68,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -6541,8 +6541,8 @@
       "1007102102"
     ],
     "stunHits": [
-      17,
-      17
+      34,
+      34
     ],
     "buildupHits": [
       [
@@ -6601,7 +6601,7 @@
     "reactorGain": 2.311,
     "ultGain": 1.156,
     "resonanceGain": 184.0,
-    "stunGain": 32.0,
+    "stunGain": 64,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -6617,10 +6617,10 @@
       "1007103104"
     ],
     "stunHits": [
-      8,
-      8,
-      8,
-      8
+      16,
+      16,
+      16,
+      16
     ],
     "buildupHits": [
       [
@@ -6689,7 +6689,7 @@
     "reactorGain": 5.2,
     "ultGain": 2.6,
     "resonanceGain": 408.0,
-    "stunGain": 66.0,
+    "stunGain": 132,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -6703,8 +6703,8 @@
       "1007104102"
     ],
     "stunHits": [
-      33,
-      33
+      66,
+      66
     ],
     "buildupHits": [
       [
@@ -6763,7 +6763,7 @@
     "reactorGain": 4.0,
     "ultGain": 2.0,
     "resonanceGain": 469.0,
-    "stunGain": 50.0,
+    "stunGain": 100,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6825,7 +6825,7 @@
     "reactorGain": 1.389,
     "ultGain": 0.695,
     "resonanceGain": 67.0,
-    "stunGain": 18.0,
+    "stunGain": 36,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6887,7 +6887,7 @@
     "reactorGain": 3.133,
     "ultGain": 1.567,
     "resonanceGain": 151.0,
-    "stunGain": 40.0,
+    "stunGain": 80,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -6949,7 +6949,7 @@
     "reactorGain": 0.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7011,7 +7011,7 @@
     "reactorGain": 8.334,
     "ultGain": 4.167,
     "resonanceGain": 402.0,
-    "stunGain": 105.0,
+    "stunGain": 210,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -7026,9 +7026,9 @@
       "1007200203"
     ],
     "stunHits": [
-      35,
-      35,
-      35
+      70,
+      70,
+      70
     ],
     "buildupHits": [
       [
@@ -7092,7 +7092,7 @@
     "reactorGain": 2.48,
     "ultGain": 1.24,
     "resonanceGain": 240.0,
-    "stunGain": 184.0,
+    "stunGain": 368,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7106,10 +7106,10 @@
       "1007210104"
     ],
     "stunHits": [
-      46,
-      46,
-      46,
-      46
+      92,
+      92,
+      92,
+      92
     ],
     "buildupHits": [
       [
@@ -7178,7 +7178,7 @@
     "reactorGain": 15.0,
     "ultGain": 0.0,
     "resonanceGain": 81.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7240,7 +7240,7 @@
     "reactorGain": 17.133,
     "ultGain": 10.567,
     "resonanceGain": 0.0,
-    "stunGain": 130.0,
+    "stunGain": 260,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7308,7 +7308,7 @@
     "reactorGain": 13.133,
     "ultGain": 8.567,
     "resonanceGain": 494.0,
-    "stunGain": 440.0,
+    "stunGain": 880,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7383,7 +7383,7 @@
     "reactorGain": 22.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7510,7 +7510,7 @@
     "reactorGain": 2.333,
     "ultGain": 1.167,
     "resonanceGain": 211.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7572,7 +7572,7 @@
     "reactorGain": 1.333,
     "ultGain": 0.667,
     "resonanceGain": 121.0,
-    "stunGain": 12.0,
+    "stunGain": 24,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7634,7 +7634,7 @@
     "reactorGain": 2.8,
     "ultGain": 1.4,
     "resonanceGain": 254.0,
-    "stunGain": 25.0,
+    "stunGain": 50,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -7650,8 +7650,8 @@
       "1008102102"
     ],
     "stunHits": [
-      10,
-      15
+      20,
+      30
     ],
     "buildupHits": [
       [
@@ -7710,7 +7710,7 @@
     "reactorGain": 2.8,
     "ultGain": 1.4,
     "resonanceGain": 254.0,
-    "stunGain": 27.0,
+    "stunGain": 54,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -7729,10 +7729,10 @@
       "1008103104"
     ],
     "stunHits": [
-      4,
-      7,
       8,
-      8
+      14,
+      16,
+      16
     ],
     "buildupHits": [
       [
@@ -7801,7 +7801,7 @@
     "reactorGain": 5.6,
     "ultGain": 2.8,
     "resonanceGain": 507.0,
-    "stunGain": 51.0,
+    "stunGain": 102,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -7816,9 +7816,9 @@
       "1008104103"
     ],
     "stunHits": [
-      13,
-      13,
-      25
+      26,
+      26,
+      50
     ],
     "buildupHits": [
       [
@@ -7882,7 +7882,7 @@
     "reactorGain": 2.333,
     "ultGain": 1.167,
     "resonanceGain": 0.0,
-    "stunGain": 21.0,
+    "stunGain": 42,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7944,7 +7944,7 @@
     "reactorGain": 30.934,
     "ultGain": 15.467,
     "resonanceGain": 1895.0,
-    "stunGain": 235.0,
+    "stunGain": 470,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -7968,20 +7968,20 @@
       "1008200142"
     ],
     "stunHits": [
-      12,
-      17,
-      29,
-      17,
-      17,
-      23,
-      14,
-      14,
-      14,
-      14,
-      14,
-      14,
-      25,
-      11
+      24,
+      34,
+      58,
+      34,
+      34,
+      46,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      50,
+      22
     ],
     "buildupHits": [
       [
@@ -8100,7 +8100,7 @@
     "reactorGain": 9.0,
     "ultGain": 4.5,
     "resonanceGain": 885.0,
-    "stunGain": 81.0,
+    "stunGain": 162,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -8118,12 +8118,12 @@
       "1008200293"
     ],
     "stunHits": [
-      6,
-      8,
-      14,
+      12,
       16,
-      16,
-      21
+      28,
+      32,
+      32,
+      42
     ],
     "buildupHits": [
       [
@@ -8202,7 +8202,7 @@
     "reactorGain": 6.9,
     "ultGain": 3.45,
     "resonanceGain": 679.0,
-    "stunGain": 62.0,
+    "stunGain": 124,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -8219,11 +8219,11 @@
       "1008200391"
     ],
     "stunHits": [
-      8,
-      11,
-      11,
       16,
-      16
+      22,
+      22,
+      32,
+      32
     ],
     "buildupHits": [
       [
@@ -8297,7 +8297,7 @@
     "reactorGain": 7.334,
     "ultGain": 3.667,
     "resonanceGain": 664.0,
-    "stunGain": 316.0,
+    "stunGain": 632,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8311,10 +8311,10 @@
       "1008210104"
     ],
     "stunHits": [
-      63,
-      95,
-      95,
-      63
+      126,
+      190,
+      190,
+      126
     ],
     "buildupHits": [
       [
@@ -8383,7 +8383,7 @@
     "reactorGain": 0.272,
     "ultGain": 0.0,
     "resonanceGain": 72.0,
-    "stunGain": 9.0,
+    "stunGain": 18,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8445,7 +8445,7 @@
     "reactorGain": 3.134,
     "ultGain": 9.067,
     "resonanceGain": 570.0,
-    "stunGain": 280.0,
+    "stunGain": 560,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8470,10 +8470,10 @@
       }
     ],
     "stunHits": [
-      56,
-      56,
-      84,
-      84
+      112,
+      112,
+      168,
+      168
     ],
     "buildupHits": [
       [
@@ -8542,7 +8542,7 @@
     "reactorGain": 1.4,
     "ultGain": 1.4,
     "resonanceGain": 0.0,
-    "stunGain": 13.0,
+    "stunGain": 26,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8604,7 +8604,7 @@
     "reactorGain": 4.334,
     "ultGain": 9.667,
     "resonanceGain": 790.0,
-    "stunGain": 40.0,
+    "stunGain": 80,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -8634,12 +8634,12 @@
       }
     ],
     "stunHits": [
-      4,
-      4,
-      6,
       8,
       8,
-      10
+      12,
+      16,
+      16,
+      20
     ],
     "buildupHits": [
       [
@@ -8718,7 +8718,7 @@
     "reactorGain": 49.5,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8881,7 +8881,7 @@
     "reactorGain": 3.6,
     "ultGain": 3.15,
     "resonanceGain": 155.0,
-    "stunGain": 155.0,
+    "stunGain": 310,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -8950,7 +8950,7 @@
     "reactorGain": 3.067,
     "ultGain": 2.683,
     "resonanceGain": 132.0,
-    "stunGain": 132.0,
+    "stunGain": 264,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9019,7 +9019,7 @@
     "reactorGain": 4.933,
     "ultGain": 4.317,
     "resonanceGain": 212.0,
-    "stunGain": 212.0,
+    "stunGain": 424,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -9047,8 +9047,8 @@
       }
     ],
     "stunHits": [
-      106,
-      106
+      212,
+      212
     ],
     "buildupHits": [
       [
@@ -9107,7 +9107,7 @@
     "reactorGain": 1.833,
     "ultGain": 1.604,
     "resonanceGain": 79.0,
-    "stunGain": 79.0,
+    "stunGain": 158,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -9184,7 +9184,7 @@
     "reactorGain": 6.667,
     "ultGain": 5.833,
     "resonanceGain": 490.0,
-    "stunGain": 286.0,
+    "stunGain": 572,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -9210,8 +9210,8 @@
       }
     ],
     "stunHits": [
-      143,
-      143
+      286,
+      286
     ],
     "buildupHits": [
       [
@@ -9270,7 +9270,7 @@
     "reactorGain": 25.133,
     "ultGain": 21.992,
     "resonanceGain": 1612.0,
-    "stunGain": 1079.0,
+    "stunGain": 2158,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9285,11 +9285,11 @@
       "1009200105"
     ],
     "stunHits": [
-      195,
-      169,
-      286,
-      343,
-      86
+      390,
+      338,
+      572,
+      686,
+      172
     ],
     "buildupHits": [
       [
@@ -9363,7 +9363,7 @@
     "reactorGain": 4.0,
     "ultGain": 3.5,
     "resonanceGain": 172.0,
-    "stunGain": 172.0,
+    "stunGain": 344,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9425,7 +9425,7 @@
     "reactorGain": 1.267,
     "ultGain": 1.108,
     "resonanceGain": 55.0,
-    "stunGain": 55.0,
+    "stunGain": 110,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9487,7 +9487,7 @@
     "reactorGain": 11.267,
     "ultGain": 9.858,
     "resonanceGain": 484.0,
-    "stunGain": 484.0,
+    "stunGain": 968,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9516,8 +9516,8 @@
       }
     ],
     "stunHits": [
-      242,
-      242
+      484,
+      484
     ],
     "buildupHits": [
       [
@@ -9576,7 +9576,7 @@
     "reactorGain": 5.0,
     "ultGain": 0.0,
     "resonanceGain": 662.0,
-    "stunGain": 550.0,
+    "stunGain": 1100,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9638,7 +9638,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9706,7 +9706,7 @@
     "reactorGain": 0.0,
     "ultGain": 0.0,
     "resonanceGain": 48.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9827,7 +9827,7 @@
     "reactorGain": 0.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9889,7 +9889,7 @@
     "reactorGain": 2.067,
     "ultGain": 1.033,
     "resonanceGain": 162.0,
-    "stunGain": 26.0,
+    "stunGain": 52,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9951,7 +9951,7 @@
     "reactorGain": 3.942,
     "ultGain": 3.109,
     "resonanceGain": 131.0,
-    "stunGain": 50.0,
+    "stunGain": 100,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -9970,8 +9970,8 @@
       }
     ],
     "stunHits": [
-      21,
-      29
+      42,
+      58
     ],
     "buildupHits": [
       [
@@ -10030,7 +10030,7 @@
     "reactorGain": 3.2,
     "ultGain": 1.6,
     "resonanceGain": 252.0,
-    "stunGain": 42.0,
+    "stunGain": 84,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -10057,8 +10057,8 @@
       }
     ],
     "stunHits": [
-      17,
-      25
+      34,
+      50
     ],
     "buildupHits": [
       [
@@ -10117,7 +10117,7 @@
     "reactorGain": 4.0,
     "ultGain": 2.0,
     "resonanceGain": 315.0,
-    "stunGain": 50.0,
+    "stunGain": 100,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -10143,8 +10143,8 @@
       }
     ],
     "stunHits": [
-      20,
-      30
+      40,
+      60
     ],
     "buildupHits": [
       [
@@ -10203,7 +10203,7 @@
     "reactorGain": 6.0,
     "ultGain": 3.0,
     "resonanceGain": 473.0,
-    "stunGain": 76.0,
+    "stunGain": 152,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -10230,9 +10230,9 @@
       }
     ],
     "stunHits": [
-      23,
-      30,
-      23
+      46,
+      60,
+      46
     ],
     "buildupHits": [
       [
@@ -10296,7 +10296,7 @@
     "reactorGain": 8.667,
     "ultGain": 4.334,
     "resonanceGain": 680.0,
-    "stunGain": 110.0,
+    "stunGain": 220,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10309,9 +10309,9 @@
       "1016105103"
     ],
     "stunHits": [
-      33,
-      33,
-      44
+      66,
+      66,
+      88
     ],
     "buildupHits": [
       [
@@ -10375,7 +10375,7 @@
     "reactorGain": 4.0,
     "ultGain": 2.0,
     "resonanceGain": 314.0,
-    "stunGain": 50.0,
+    "stunGain": 100,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10437,7 +10437,7 @@
     "reactorGain": 6.5,
     "ultGain": 6.5,
     "resonanceGain": 714.0,
-    "stunGain": 83.0,
+    "stunGain": 166,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10450,9 +10450,9 @@
       "1016210203"
     ],
     "stunHits": [
-      25,
-      25,
-      33
+      50,
+      50,
+      66
     ],
     "buildupHits": [
       [
@@ -10516,7 +10516,7 @@
     "reactorGain": 15.6,
     "ultGain": 0.0,
     "resonanceGain": 891.0,
-    "stunGain": 250.0,
+    "stunGain": 500,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10578,7 +10578,7 @@
     "reactorGain": 25.0,
     "ultGain": 15.5,
     "resonanceGain": 765.0,
-    "stunGain": 315.0,
+    "stunGain": 630,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10591,9 +10591,9 @@
       "1016410103"
     ],
     "stunHits": [
-      105,
-      105,
-      105
+      210,
+      210,
+      210
     ],
     "buildupHits": [
       [
@@ -10657,7 +10657,7 @@
     "reactorGain": 65.993,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10731,7 +10731,7 @@
     "reactorGain": 6.733,
     "ultGain": 3.367,
     "resonanceGain": 529.0,
-    "stunGain": 336.0,
+    "stunGain": 672,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10744,9 +10744,9 @@
       "1016700103"
     ],
     "stunHits": [
-      168,
-      101,
-      67
+      336,
+      202,
+      134
     ],
     "buildupHits": [
       [
@@ -10863,7 +10863,7 @@
     "reactorGain": 2.0,
     "ultGain": 1.75,
     "resonanceGain": 114.0,
-    "stunGain": 18.0,
+    "stunGain": 36,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10926,7 +10926,7 @@
     "reactorGain": 1.733,
     "ultGain": 1.517,
     "resonanceGain": 99.0,
-    "stunGain": 16.0,
+    "stunGain": 32,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -10989,7 +10989,7 @@
     "reactorGain": 2.333,
     "ultGain": 2.042,
     "resonanceGain": 134.0,
-    "stunGain": 22.0,
+    "stunGain": 44,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -11006,8 +11006,8 @@
     ],
     "ashleyMode": "normal",
     "stunHits": [
-      11,
-      11
+      22,
+      22
     ],
     "buildupHits": [
       [
@@ -11066,7 +11066,7 @@
     "reactorGain": 1.6,
     "ultGain": 1.4,
     "resonanceGain": 92.0,
-    "stunGain": 16.0,
+    "stunGain": 32,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -11083,8 +11083,8 @@
     ],
     "ashleyMode": "normal",
     "stunHits": [
-      8,
-      8
+      16,
+      16
     ],
     "buildupHits": [
       [
@@ -11143,7 +11143,7 @@
     "reactorGain": 1.367,
     "ultGain": 1.196,
     "resonanceGain": 78.0,
-    "stunGain": 12.0,
+    "stunGain": 24,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -11208,7 +11208,7 @@
     "reactorGain": 3.156,
     "ultGain": 2.761,
     "resonanceGain": 180.0,
-    "stunGain": 28.0,
+    "stunGain": 56,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -11223,8 +11223,8 @@
     ],
     "ashleyMode": "normal",
     "stunHits": [
-      14,
-      14
+      28,
+      28
     ],
     "buildupHits": [
       [
@@ -11283,7 +11283,7 @@
     "reactorGain": 2.134,
     "ultGain": 0.0,
     "resonanceGain": 176.0,
-    "stunGain": 44.0,
+    "stunGain": 88,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -11305,10 +11305,10 @@
       }
     ],
     "stunHits": [
-      11,
-      11,
-      11,
-      11
+      22,
+      22,
+      22,
+      22
     ],
     "buildupHits": [
       [
@@ -11377,7 +11377,7 @@
     "reactorGain": 3.333,
     "ultGain": 2.917,
     "resonanceGain": 143,
-    "stunGain": 30,
+    "stunGain": 60,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -11501,7 +11501,7 @@
     "reactorGain": 0.011,
     "ultGain": 0.01,
     "resonanceGain": 35.0,
-    "stunGain": 6.0,
+    "stunGain": 12,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -11575,7 +11575,7 @@
     "reactorGain": 0.391,
     "ultGain": 0.34,
     "resonanceGain": 1190,
-    "stunGain": 204,
+    "stunGain": 408,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -11866,40 +11866,40 @@
       }
     ],
     "stunHits": [
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12
     ],
     "buildupHits": [
       [
@@ -12118,7 +12118,7 @@
     "reactorGain": 7.333,
     "ultGain": 6.417,
     "resonanceGain": 416.0,
-    "stunGain": 266.0,
+    "stunGain": 532,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12136,8 +12136,8 @@
       }
     ],
     "stunHits": [
-      133,
-      133
+      266,
+      266
     ],
     "buildupHits": [
       [
@@ -12196,7 +12196,7 @@
     "reactorGain": 0.477,
     "ultGain": 0.239,
     "resonanceGain": 0.0,
-    "stunGain": 5.0,
+    "stunGain": 10,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12258,7 +12258,7 @@
     "reactorGain": 0.917,
     "ultGain": 0.0,
     "resonanceGain": 76.0,
-    "stunGain": 18.0,
+    "stunGain": 36,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12328,7 +12328,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12402,7 +12402,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12517,7 +12517,7 @@
     "reactorGain": 3.067,
     "ultGain": 1.533,
     "resonanceGain": 257.0,
-    "stunGain": 39.0,
+    "stunGain": 78,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12579,7 +12579,7 @@
     "reactorGain": 2.533,
     "ultGain": 1.267,
     "resonanceGain": 212.0,
-    "stunGain": 32.0,
+    "stunGain": 64,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -12641,7 +12641,7 @@
     "reactorGain": 4.667,
     "ultGain": 2.333,
     "resonanceGain": 393.0,
-    "stunGain": 60.0,
+    "stunGain": 120,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -12658,9 +12658,9 @@
       "1502102103"
     ],
     "stunHits": [
-      18,
-      18,
-      24
+      36,
+      36,
+      48
     ],
     "buildupHits": [
       [
@@ -12724,7 +12724,7 @@
     "reactorGain": 2.667,
     "ultGain": 1.333,
     "resonanceGain": 223.0,
-    "stunGain": 34.0,
+    "stunGain": 68,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -12789,7 +12789,7 @@
     "reactorGain": 3.3,
     "ultGain": 1.65,
     "resonanceGain": 349.0,
-    "stunGain": 42.0,
+    "stunGain": 84,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -12823,10 +12823,10 @@
       }
     ],
     "stunHits": [
-      5,
-      15,
-      4,
-      18
+      10,
+      30,
+      8,
+      36
     ],
     "buildupHits": [
       [
@@ -12895,7 +12895,7 @@
     "reactorGain": 4.278,
     "ultGain": 2.139,
     "resonanceGain": 359.0,
-    "stunGain": 55.0,
+    "stunGain": 110,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -12927,9 +12927,9 @@
       }
     ],
     "stunHits": [
-      8,
-      19,
-      28
+      16,
+      38,
+      56
     ],
     "buildupHits": [
       [
@@ -12993,7 +12993,7 @@
     "reactorGain": 4.934,
     "ultGain": 2.467,
     "resonanceGain": 413.0,
-    "stunGain": 63.0,
+    "stunGain": 126,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13005,8 +13005,8 @@
       "1502200102"
     ],
     "stunHits": [
-      25,
-      38
+      50,
+      76
     ],
     "buildupHits": [
       [
@@ -13065,7 +13065,7 @@
     "reactorGain": 4.376,
     "ultGain": 4.376,
     "resonanceGain": 513.0,
-    "stunGain": 55.0,
+    "stunGain": 110,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13077,8 +13077,8 @@
       "1502200202"
     ],
     "stunHits": [
-      10,
-      45
+      20,
+      90
     ],
     "buildupHits": [
       [
@@ -13137,7 +13137,7 @@
     "reactorGain": 8.167,
     "ultGain": 4.583,
     "resonanceGain": 0.0,
-    "stunGain": 143.0,
+    "stunGain": 286,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13150,9 +13150,9 @@
       "1502200303"
     ],
     "stunHits": [
-      9,
-      40,
-      94
+      18,
+      80,
+      188
     ],
     "buildupHits": [
       [
@@ -13216,7 +13216,7 @@
     "reactorGain": 14.0,
     "ultGain": 3.0,
     "resonanceGain": 424.0,
-    "stunGain": 225.0,
+    "stunGain": 450,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13285,7 +13285,7 @@
     "reactorGain": 6.334,
     "ultGain": 3.167,
     "resonanceGain": 531.0,
-    "stunGain": 366.0,
+    "stunGain": 732,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13298,9 +13298,9 @@
       "1502202103"
     ],
     "stunHits": [
-      77,
-      116,
-      173
+      154,
+      232,
+      346
     ],
     "buildupHits": [
       [
@@ -13364,7 +13364,7 @@
     "reactorGain": 3.68,
     "ultGain": 3.68,
     "resonanceGain": 0.0,
-    "stunGain": 47.0,
+    "stunGain": 94,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13426,7 +13426,7 @@
     "reactorGain": 6.969,
     "ultGain": 0.0,
     "resonanceGain": 617.0,
-    "stunGain": 80.0,
+    "stunGain": 160,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13438,8 +13438,8 @@
       "1502300102"
     ],
     "stunHits": [
-      75,
-      5
+      150,
+      10
     ],
     "buildupHits": [
       [
@@ -13498,7 +13498,7 @@
     "reactorGain": 39.6,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13572,7 +13572,7 @@
     "reactorGain": 99.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 1150.0,
+    "stunGain": 2300,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13584,8 +13584,8 @@
       "1502510102"
     ],
     "stunHits": [
-      1000,
-      150
+      2000,
+      300
     ],
     "buildupHits": [
       [
@@ -13697,7 +13697,7 @@
     "reactorGain": 0.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13759,7 +13759,7 @@
     "reactorGain": 1.8,
     "ultGain": 0.9,
     "resonanceGain": 124.0,
-    "stunGain": 16.0,
+    "stunGain": 32,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13821,7 +13821,7 @@
     "reactorGain": 1.6,
     "ultGain": 0.8,
     "resonanceGain": 112.0,
-    "stunGain": 16.0,
+    "stunGain": 32,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -13833,8 +13833,8 @@
       "1503101102"
     ],
     "stunHits": [
-      8,
-      8
+      16,
+      16
     ],
     "buildupHits": [
       [
@@ -13893,7 +13893,7 @@
     "reactorGain": 3.867,
     "ultGain": 1.933,
     "resonanceGain": 267.0,
-    "stunGain": 36.0,
+    "stunGain": 72,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -13908,9 +13908,9 @@
       "1503102103"
     ],
     "stunHits": [
-      12,
-      12,
-      12
+      24,
+      24,
+      24
     ],
     "buildupHits": [
       [
@@ -13974,7 +13974,7 @@
     "reactorGain": 4.733,
     "ultGain": 2.367,
     "resonanceGain": 329.0,
-    "stunGain": 42.0,
+    "stunGain": 84,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -13993,13 +13993,13 @@
       "1503103107"
     ],
     "stunHits": [
-      6,
-      6,
-      6,
-      6,
-      6,
-      6,
-      6
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12
     ],
     "buildupHits": [
       [
@@ -14083,7 +14083,7 @@
     "reactorGain": 3.667,
     "ultGain": 1.834,
     "resonanceGain": 255.0,
-    "stunGain": 35.0,
+    "stunGain": 70,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -14100,11 +14100,11 @@
       "1503104105"
     ],
     "stunHits": [
-      7,
-      7,
-      7,
-      7,
-      7
+      14,
+      14,
+      14,
+      14,
+      14
     ],
     "buildupHits": [
       [
@@ -14178,7 +14178,7 @@
     "reactorGain": 2.0,
     "ultGain": 1.75,
     "resonanceGain": 166.0,
-    "stunGain": 18.0,
+    "stunGain": 36,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14201,8 +14201,8 @@
       }
     ],
     "stunHits": [
-      9,
-      9
+      18,
+      18
     ],
     "buildupHits": [
       [
@@ -14261,7 +14261,7 @@
     "reactorGain": 6.067,
     "ultGain": 5.308,
     "resonanceGain": 504.0,
-    "stunGain": 104.0,
+    "stunGain": 208,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14286,10 +14286,10 @@
       }
     ],
     "stunHits": [
-      26,
-      26,
-      26,
-      26
+      52,
+      52,
+      52,
+      52
     ],
     "buildupHits": [
       [
@@ -14358,7 +14358,7 @@
     "reactorGain": 6.6,
     "ultGain": 5.775,
     "resonanceGain": 552.0,
-    "stunGain": 240.0,
+    "stunGain": 480,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14376,14 +14376,14 @@
       "1503210108"
     ],
     "stunHits": [
-      30,
-      30,
-      30,
-      30,
-      30,
-      30,
-      30,
-      30
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60
     ],
     "buildupHits": [
       [
@@ -14472,7 +14472,7 @@
     "reactorGain": 0.667,
     "ultGain": 0.333,
     "resonanceGain": 0.0,
-    "stunGain": 6.0,
+    "stunGain": 12,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14534,7 +14534,7 @@
     "reactorGain": 4.546,
     "ultGain": 0.0,
     "resonanceGain": 260.0,
-    "stunGain": 160.0,
+    "stunGain": 320,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14560,16 +14560,16 @@
       }
     ],
     "stunHits": [
-      16,
-      16,
-      16,
-      16,
-      16,
-      16,
-      16,
-      16,
-      16,
-      16
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
     ],
     "buildupHits": [
       [
@@ -14668,7 +14668,7 @@
     "reactorGain": 3.334,
     "ultGain": 2.917,
     "resonanceGain": 276.0,
-    "stunGain": 56.0,
+    "stunGain": 112,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14682,10 +14682,10 @@
       "1503401104"
     ],
     "stunHits": [
-      14,
-      14,
-      14,
-      14
+      28,
+      28,
+      28,
+      28
     ],
     "buildupHits": [
       [
@@ -14754,7 +14754,7 @@
     "reactorGain": 28.278,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14828,7 +14828,7 @@
     "reactorGain": 39.6,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -14955,7 +14955,7 @@
     "reactorGain": 3.0,
     "ultGain": 6.0,
     "resonanceGain": 0.0,
-    "stunGain": 70.0,
+    "stunGain": 140,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15017,7 +15017,7 @@
     "reactorGain": 5.0,
     "ultGain": 0.0,
     "resonanceGain": 306.0,
-    "stunGain": 250.0,
+    "stunGain": 500,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15086,7 +15086,7 @@
     "reactorGain": 1.8,
     "ultGain": 0.9,
     "resonanceGain": 85.0,
-    "stunGain": 23.0,
+    "stunGain": 46,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15148,7 +15148,7 @@
     "reactorGain": 2.333,
     "ultGain": 1.167,
     "resonanceGain": 110.0,
-    "stunGain": 30.0,
+    "stunGain": 60,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -15164,8 +15164,8 @@
       "1504102102"
     ],
     "stunHits": [
-      15,
-      15
+      30,
+      30
     ],
     "buildupHits": [
       [
@@ -15224,7 +15224,7 @@
     "reactorGain": 2.933,
     "ultGain": 1.467,
     "resonanceGain": 138.0,
-    "stunGain": 37.0,
+    "stunGain": 74,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -15295,7 +15295,7 @@
     "reactorGain": 4.0,
     "ultGain": 2.0,
     "resonanceGain": 189.0,
-    "stunGain": 51.0,
+    "stunGain": 102,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -15310,9 +15310,9 @@
       "1504104103"
     ],
     "stunHits": [
-      17,
-      17,
-      17
+      34,
+      34,
+      34
     ],
     "buildupHits": [
       [
@@ -15376,7 +15376,7 @@
     "reactorGain": 4.667,
     "ultGain": 2.333,
     "resonanceGain": 219.0,
-    "stunGain": 59.0,
+    "stunGain": 118,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -15447,7 +15447,7 @@
     "reactorGain": 2.3,
     "ultGain": 1.15,
     "resonanceGain": 0.0,
-    "stunGain": 29.0,
+    "stunGain": 58,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15509,7 +15509,7 @@
     "reactorGain": 2.2,
     "ultGain": 1.1,
     "resonanceGain": 128.0,
-    "stunGain": 28.0,
+    "stunGain": 56,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15527,8 +15527,8 @@
       }
     ],
     "stunHits": [
-      14,
-      14
+      28,
+      28
     ],
     "buildupHits": [
       [
@@ -15587,7 +15587,7 @@
     "reactorGain": 4.634,
     "ultGain": 4.634,
     "resonanceGain": 287,
-    "stunGain": 63,
+    "stunGain": 126,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15616,13 +15616,13 @@
       }
     ],
     "stunHits": [
-      9,
-      9,
-      9,
-      9,
-      9,
-      9,
-      9
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18
     ],
     "buildupHits": [
       [
@@ -15706,7 +15706,7 @@
     "reactorGain": 1.96,
     "ultGain": 1.28,
     "resonanceGain": 0,
-    "stunGain": 25,
+    "stunGain": 50,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15775,7 +15775,7 @@
     "reactorGain": 2.476,
     "ultGain": 1.238,
     "resonanceGain": 90.0,
-    "stunGain": 104.0,
+    "stunGain": 208,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15793,8 +15793,8 @@
       }
     ],
     "stunHits": [
-      52,
-      52
+      104,
+      104
     ],
     "buildupHits": [
       [
@@ -15853,7 +15853,7 @@
     "reactorGain": 0.12,
     "ultGain": 0.06,
     "resonanceGain": 33,
-    "stunGain": 27,
+    "stunGain": 54,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -15922,7 +15922,7 @@
     "reactorGain": 1.2,
     "ultGain": 0.6,
     "resonanceGain": 330,
-    "stunGain": 270,
+    "stunGain": 540,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -15952,16 +15952,16 @@
       }
     ],
     "stunHits": [
-      27,
-      27,
-      27,
-      27,
-      27,
-      27,
-      27,
-      27,
-      27,
-      27
+      54,
+      54,
+      54,
+      54,
+      54,
+      54,
+      54,
+      54,
+      54,
+      54
     ],
     "buildupHits": [
       [
@@ -16060,7 +16060,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16128,7 +16128,7 @@
     "reactorGain": 88.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16255,7 +16255,7 @@
     "reactorGain": 2.667,
     "ultGain": 1.333,
     "resonanceGain": 216.0,
-    "stunGain": 34.0,
+    "stunGain": 68,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16317,7 +16317,7 @@
     "reactorGain": 1.2,
     "ultGain": 0.6,
     "resonanceGain": 98.0,
-    "stunGain": 16.0,
+    "stunGain": 32,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16379,7 +16379,7 @@
     "reactorGain": 2.0,
     "ultGain": 1.0,
     "resonanceGain": 162.0,
-    "stunGain": 26.0,
+    "stunGain": 52,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -16394,8 +16394,8 @@
       "1505102102"
     ],
     "stunHits": [
-      13,
-      13
+      26,
+      26
     ],
     "buildupHits": [
       [
@@ -16454,7 +16454,7 @@
     "reactorGain": 0.8,
     "ultGain": 0.4,
     "resonanceGain": 65.0,
-    "stunGain": 10.0,
+    "stunGain": 20,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -16518,7 +16518,7 @@
     "reactorGain": 0.401,
     "ultGain": 0.201,
     "resonanceGain": 33.0,
-    "stunGain": 6.0,
+    "stunGain": 12,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16580,7 +16580,7 @@
     "reactorGain": 6.667,
     "ultGain": 3.333,
     "resonanceGain": 0.0,
-    "stunGain": 84.0,
+    "stunGain": 168,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16642,7 +16642,7 @@
     "reactorGain": 14.667,
     "ultGain": 3.333,
     "resonanceGain": 540.0,
-    "stunGain": 334.0,
+    "stunGain": 668,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16704,7 +16704,7 @@
     "reactorGain": 6.667,
     "ultGain": 3.333,
     "resonanceGain": 0.0,
-    "stunGain": 84.0,
+    "stunGain": 168,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16766,7 +16766,7 @@
     "reactorGain": 8.333,
     "ultGain": 0.0,
     "resonanceGain": 134.0,
-    "stunGain": 84.0,
+    "stunGain": 168,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16778,8 +16778,8 @@
       "1505300102"
     ],
     "stunHits": [
-      42,
-      42
+      84,
+      84
     ],
     "buildupHits": [
       [
@@ -16838,7 +16838,7 @@
     "reactorGain": 0.0,
     "ultGain": 0.0,
     "resonanceGain": 50.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16954,7 +16954,7 @@
     "reactorGain": 6.285,
     "ultGain": 4.358,
     "resonanceGain": 354.0,
-    "stunGain": 132.0,
+    "stunGain": 264,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -16975,10 +16975,10 @@
       }
     ],
     "stunHits": [
-      10,
-      10,
-      56,
-      56
+      20,
+      20,
+      112,
+      112
     ],
     "buildupHits": [
       [
@@ -17047,7 +17047,7 @@
     "reactorGain": 66.0,
     "ultGain": 0.0,
     "resonanceGain": 0.0,
-    "stunGain": 0.0,
+    "stunGain": 0,
     "requiresStunned": true,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -17115,7 +17115,7 @@
     "reactorGain": 7.733,
     "ultGain": 3.867,
     "resonanceGain": 752.0,
-    "stunGain": 348.0,
+    "stunGain": 696,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -17127,8 +17127,8 @@
       "1505700102"
     ],
     "stunHits": [
-      174,
-      174
+      348,
+      348
     ],
     "buildupHits": [
       [
@@ -17240,7 +17240,7 @@
     "reactorGain": 2.8,
     "ultGain": 0.0,
     "resonanceGain": 231,
-    "stunGain": 56,
+    "stunGain": 112,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -17268,13 +17268,13 @@
       }
     ],
     "stunHits": [
-      8,
-      8,
-      8,
-      8,
-      8,
-      8,
-      8
+      16,
+      16,
+      16,
+      16,
+      16,
+      16,
+      16
     ],
     "buildupHits": [
       [
@@ -17358,7 +17358,7 @@
     "reactorGain": 3.734,
     "ultGain": 0.0,
     "resonanceGain": 310,
-    "stunGain": 75,
+    "stunGain": 150,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -17383,11 +17383,11 @@
       }
     ],
     "stunHits": [
-      15,
-      15,
-      15,
-      15,
-      15
+      30,
+      30,
+      30,
+      30,
+      30
     ],
     "buildupHits": [
       [
@@ -17461,7 +17461,7 @@
     "reactorGain": 6.0,
     "ultGain": 0.0,
     "resonanceGain": 497,
-    "stunGain": 119,
+    "stunGain": 238,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -17489,13 +17489,13 @@
       }
     ],
     "stunHits": [
-      17,
-      17,
-      17,
-      17,
-      17,
-      17,
-      17
+      34,
+      34,
+      34,
+      34,
+      34,
+      34,
+      34
     ],
     "buildupHits": [
       [
@@ -17579,7 +17579,7 @@
     "reactorGain": 6.333,
     "ultGain": 5.542,
     "resonanceGain": 662,
-    "stunGain": 56,
+    "stunGain": 112,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -17598,8 +17598,8 @@
       }
     ],
     "stunHits": [
-      28,
-      28
+      56,
+      56
     ],
     "buildupHits": [
       [
@@ -17658,7 +17658,7 @@
     "reactorGain": 9.067,
     "ultGain": 4.534,
     "resonanceGain": 554,
-    "stunGain": 416,
+    "stunGain": 832,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -17685,14 +17685,14 @@
       }
     ],
     "stunHits": [
-      50,
-      48,
-      53,
-      53,
-      53,
-      53,
-      53,
-      53
+      100,
+      96,
+      106,
+      106,
+      106,
+      106,
+      106,
+      106
     ],
     "buildupHits": [
       [
@@ -17842,7 +17842,7 @@
     "reactorGain": 0.057,
     "ultGain": 0.05,
     "resonanceGain": 175,
-    "stunGain": 30,
+    "stunGain": 60,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -17914,11 +17914,11 @@
       }
     ],
     "stunHits": [
-      6,
-      6,
-      6,
-      6,
-      6
+      12,
+      12,
+      12,
+      12,
+      12
     ],
     "buildupHits": [
       [
@@ -17992,7 +17992,7 @@
     "reactorGain": 2.133,
     "ultGain": 1.258,
     "resonanceGain": 88,
-    "stunGain": 14,
+    "stunGain": 28,
     "requiresStunned": false,
     "isComboStarter": false,
     "requiredPrevSkillIds": [
@@ -18063,7 +18063,7 @@
     "reactorGain": 10.334,
     "ultGain": 0.0,
     "resonanceGain": 1110,
-    "stunGain": 500,
+    "stunGain": 1000,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -18092,16 +18092,16 @@
     ],
     "cinematicPauseSec": 3.6166666,
     "stunHits": [
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
     ],
     "buildupHits": [
       [
@@ -18200,7 +18200,7 @@
     "reactorGain": 10.334,
     "ultGain": 0.0,
     "resonanceGain": 1110,
-    "stunGain": 500,
+    "stunGain": 1000,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
@@ -18227,16 +18227,16 @@
     ],
     "cinematicPauseSec": 3.6166666,
     "stunHits": [
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50,
-      50
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
     ],
     "buildupHits": [
       [
