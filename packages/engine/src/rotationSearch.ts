@@ -565,11 +565,14 @@ export function searchTeamRotations(
     }
     function compareExecutors() {
       if (!compareExecution || members.length < 2 && !executions.size) return
-      const trials: ExecutionTrial[] = [...executions.values()]
+      const trials: ExecutionTrial[] = []
+      const replayedSlots = new Set<number>()
       const executionId = best?.timeline.events.find(({ skillType }) => skillType === 'Execution')?.stepId
       const index = bestUnprojected.findIndex(({ id }) => id === executionId)
+      const limitPerSlot = compact && index >= 0
       if (index >= 0 && members.length > 1) {
         const reference = bestUnprojected[index]
+        replayedSlots.add(reference.slot)
         const steps = bestUnprojected.slice(0, index)
         const prefix = { steps, timeline: simulate(steps) }
         // Compare different actors from the same setup as the incumbent rotation.
@@ -582,15 +585,19 @@ export function searchTeamRotations(
           return false
         }, reference.startTick)
       }
+      trials.push(...executions.values())
       const replayed = new Set<string>()
       for (const { prefix, option, plan } of trials) {
+        if (limitPerSlot && replayedSlots.has(option.slot)) continue
         const step = makeStep(prefix.steps.length, option.slot, option.action.id, option.start)
         const candidate = [...prefix.steps, step]
         const key = plan + candidate.map(({ slot, actionId, startTick }) => `|${slot}:${actionId}:${startTick}`).join('')
         if (replayed.has(key) || sharesPrefix(bestUnprojected, candidate)) continue
         replayed.add(key)
         const branch = extend(prefix, step)
-        if (branch) consider(simulatePolicy(policy, branch, plan), plan)
+        if (!branch) continue
+        replayedSlots.add(option.slot)
+        consider(simulatePolicy(policy, branch, plan), plan)
       }
     }
     if (extraChainSlot !== undefined) {
