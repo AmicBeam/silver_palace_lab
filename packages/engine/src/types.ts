@@ -632,7 +632,8 @@ export interface PlayerBoxSnapshot {
   exactGears: OwnedSuitGearItem[]
 }
 
-export type RotationSearchDuration = number | 'stun_cycle' | 'kill'
+export type RotationObjective = 'repeatable' | 'kill'
+export type RotationSearchDuration = RotationObjective | number | 'stun_cycle'
 export type RotationSearchPolicy = 'damage' | 'break' | 'swap'
 
 export interface OptimizerRequest {

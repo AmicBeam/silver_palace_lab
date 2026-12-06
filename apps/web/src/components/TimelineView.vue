@@ -7,10 +7,9 @@ import {
   CHARACTER_MAP,
   ELEMENT_ICON_MAP,
   getRotationInsertableActions,
-  getFiniteEnemyHp,
   getDamageAtVisualTick,
+  getFiniteEnemyHp,
   resourceShortfall,
-  ROTATION_MODES,
   getChargeDurationTicks,
   visualTickFromCalculation,
 } from '@sp-lab/engine'
@@ -19,7 +18,7 @@ import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
-import RotationStartResources from './RotationStartResources.vue'
+import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 import { SKILL_COLORS } from './rotationPresentation'
 
 const store = useLabStore()
@@ -44,20 +43,11 @@ function chargeTicks(event: TimelineEventResult) {
   return getChargeDurationTicks(ACTION_MAP.get(event.actionId), event.durationTicks)
 }
 
-function barSpan(event: TimelineEventResult): number {
-  return (event.visualEndTick ?? event.endTick) - (event.visualStartTick ?? event.startTick)
-}
-
-function isPointBar(event: TimelineEventResult): boolean {
-  return event.skillType !== 'Ultimate' && barSpan(event) === 0
-}
-
 const cardLayout = computed(() => buildTimelineCardLayout(store.timelineResult.value.events))
 
 function barWidth(event: TimelineEventResult): number {
-  const width = cardLayout.value.cards.get(event.stepId)?.width ?? barSpan(event)
-  const minimum = event.skillType === 'Ultimate' || isPointBar(event) ? 5 * pxPerTick.value : 1
-  return Math.max(minimum, width * pxPerTick.value - 2)
+  const width = cardLayout.value.cards.get(event.stepId)!.width
+  return width * pxPerTick.value - (width > 5 ? 2 : 0)
 }
 
 function weaponGauges(charId: string, slot: number) {
@@ -671,24 +661,14 @@ function openStrategyModal() {
 <template>
   <div class="timeline-shell">
     <div class="card rotation-mode-bar">
-      <label>
-        排轴模式
-        <select v-model="store.rotationSettings.value.mode" class="field-select" @change="replenishTip = ''">
-          <option v-for="mode in ROTATION_MODES" :key="mode.id" :value="mode.id">{{ mode.label }}</option>
-        </select>
-      </label>
-      <RotationStartResources v-if="store.rotationSettings.value.mode === 'cycle'"
-        v-model="store.rotationSettings.value.startResources"
-        :character-ids="store.team.value.flatMap(({ characterId }) => characterId ? [characterId] : [])"
-        :full-ultimate="store.enemy.value.initialFullUlt" />
-      <label v-if="getFiniteEnemyHp(store.enemy.value) !== undefined">
-        <input v-model="store.rotationSettings.value.stopAtKill" type="checkbox" />
-        截到击杀
-      </label>
+      <RotationObjectiveSelect
+        v-model="store.rotationObjective.value"
+        :can-kill="store.canKillEnemy.value"
+        @update:model-value="replenishTip = ''"
+      />
       <template v-if="balance && store.steps.value.length">
         <span role="status" class="muted">
           {{ balance.sustainable ? '轮末资源覆盖起始值' : '本轮尚未闭合' }}
-          <template v-if="balance.carryoverStable === false"> · 跨轮增益或冷却尚未稳定</template>
         </span>
         <button v-if="deficits.length" type="button" class="btn btn-sm" @click="replenish">补资源</button>
         <details v-if="balance.resources.length">
@@ -1010,34 +990,30 @@ function openStrategyModal() {
                       selected: store.selectedStepId.value === ev.stepId,
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
-                      'point-action': isPointBar(ev),
+                      'narrow-action': barWidth(ev) < 60,
                     },
                   ]"
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick}px`,
-                    top: isPointBar(ev) ? '24px' : '36px',
                     width: `${barWidth(ev)}px`,
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
-                  :aria-label="ev.durationTicks === 0 ? ev.actionName : undefined"
+                  :aria-label="ev.actionName"
                   :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${ev.damage.toLocaleString()}`}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
                 >
-                  <span v-if="ev.durationTicks === 0 && ev.skillType !== 'Ultimate'" class="point-symbol">{{ ev.shortName }}</span>
-                  <template v-else>
-                    <img
-                      v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
-                      :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
-                      class="bar-skill-icon"
-                      alt=""
-                    />
-                    <div class="bar-text-col">
-                      <span class="bar-name">{{ ev.shortName }}</span>
-                      <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
-                    </div>
-                    <span v-if="ev.triggeredResonance" class="bar-res-dot" :title="ev.triggeredResonance.effectName">⚡</span>
-                  </template>
+                  <img
+                    v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
+                    :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
+                    class="bar-skill-icon"
+                    alt=""
+                  />
+                  <div class="bar-text-col">
+                    <span class="bar-name">{{ ev.shortName }}</span>
+                    <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
+                  </div>
+                  <span v-if="ev.triggeredResonance" class="bar-res-dot" :title="ev.triggeredResonance.effectName">⚡</span>
                 </button>
 
                 <div class="cursor-line" :style="{ left: `${cursorCanvasTick * pxPerTick}px` }" />
@@ -1356,7 +1332,6 @@ function openStrategyModal() {
 
 <style scoped>
 .rotation-mode-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 12px; font-size: .85rem; }
-.rotation-mode-bar label { display: flex; align-items: center; gap: 8px; }
 .rotation-mode-bar summary { cursor: pointer; }
 
 .timeline-shell {
@@ -1841,6 +1816,7 @@ function openStrategyModal() {
 /* Action Bars inside Fixed 108px Track */
 .action-bar {
   position: absolute;
+  top: 36px;
   height: 52px;
   border-radius: 8px;
   border: 1px solid rgba(0, 0, 0, 0.16);
@@ -1872,13 +1848,13 @@ function openStrategyModal() {
 .action-bar.stunnedHit {
   box-shadow: 0 0 0 2px var(--gold);
 }
-.action-bar.point-action {
-  width: auto;
-  min-width: 13px;
-  height: 15px;
-  border-radius: 3px;
-  padding: 0 2px;
-  font-size: 10px;
+.action-bar.narrow-action {
+  justify-content: center;
+  padding-inline: 3px;
+}
+.narrow-action .bar-skill-icon,
+.narrow-action .bar-res-dot {
+  display: none;
 }
 .time-stop-band {
   position: absolute;
@@ -1909,6 +1885,7 @@ function openStrategyModal() {
   line-height: 1.25;
 }
 .bar-name {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }

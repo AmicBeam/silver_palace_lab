@@ -26,6 +26,7 @@ import {
   searchTeamRotations,
   replayRotation,
   replenishRotation,
+  rotationSettingsForObjective,
   summarizeRotation,
   toVisualRotationSteps,
   visualEndTickForBattleDuration,
@@ -42,6 +43,7 @@ import type {
   RotationStep,
   RotationStatistics,
   RotationSearchPolicy,
+  RotationObjective,
   RotationSettings,
   StrategySimulationResult,
   TeamMemberBuild,
@@ -151,7 +153,18 @@ const formulaConfig = ref<FormulaConfig>(createDefaultFormulaConfig())
 
 const steps = ref<RotationStep[]>([])
 const rotationEndTick = ref(0)
-const rotationSettings = ref<RotationSettings>({ mode: 'single' })
+const rotationSettings = ref<RotationSettings>(rotationSettingsForObjective('repeatable'))
+const canKillEnemy = computed(() => getFiniteEnemyHp(ENEMY_MAP.get(enemyId.value) ?? getDefaultEnemy()) !== undefined)
+function setRotationObjective(objective: RotationObjective) {
+  rotationSettings.value = rotationSettingsForObjective(objective === 'kill' && canKillEnemy.value ? 'kill' : 'repeatable')
+}
+const rotationObjective = computed<RotationObjective>({
+  get: () => canKillEnemy.value && rotationSettings.value.stopAtKill ? 'kill' : 'repeatable',
+  set: setRotationObjective,
+})
+watch(canKillEnemy, (canKill) => {
+  if (!canKill && rotationSettings.value.stopAtKill) setRotationObjective('repeatable')
+})
 const undoStack = ref<Array<{ steps: RotationStep[]; endTick: number; settings: RotationSettings }>>([])
 const redoStack = ref<Array<{ steps: RotationStep[]; endTick: number; settings: RotationSettings }>>([])
 const cursorTick = ref<number>(0)
@@ -184,7 +197,7 @@ function restoreWorkspace() {
     team.value = saved.team
     lastCommittedTeamJson = JSON.stringify(saved.team)
     steps.value = saved.steps
-    rotationSettings.value = saved.rotationSettings ?? { mode: 'single' }
+    setRotationObjective(saved.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     rotationEndTick.value = Number.isFinite(saved.endTick) ? Math.max(0, saved.endTick) : 0
     cursorTick.value = Number.isFinite(saved.cursor) ? Math.max(0, saved.cursor) : 0
     selectedStepId.value = steps.value.find(({ id }) => id === saved.selected)?.id ?? steps.value[0]?.id ?? null
@@ -211,12 +224,6 @@ try {
 const ignoreStunWindowForEfficiency = ref(true)
 
 // Strategy state
-const strategyTargetSec = ref<number>(60)
-type DurationMode = 'stun_cycle' | 'fixed' | 'kill'
-function defaultDurationMode(id: string): DurationMode {
-  return getFiniteEnemyHp(ENEMY_MAP.get(id) ?? getDefaultEnemy()) === undefined ? 'stun_cycle' : 'kill'
-}
-const strategyDurationMode = ref<DurationMode>(defaultDurationMode(enemyId.value))
 const strategyResults = ref<StrategySimulationResult[]>([])
 const strategyRunning = ref<boolean>(false)
 
@@ -229,19 +236,18 @@ const optimizerResult = ref<OptimizerResult | null>(null)
 const optimizerOptions = reactive({
   lockedCharacterIds: [] as string[],
   bannedCharacterIds: [] as string[],
-  rotationSettings: { mode: 'single' } as RotationSettings,
-  targetSeconds: 45,
-  durationMode: defaultDurationMode(enemyId.value),
   enforceUniqueGear: true,
   twoTeams: false,
   rotationPolicy: 'damage' as RotationSearchPolicy,
   topK: 6,
 })
 
-watch(enemyId, (id) => {
-  strategyDurationMode.value = defaultDurationMode(id)
-  optimizerOptions.durationMode = defaultDurationMode(id)
-})
+watch([enemyId, rotationObjective], () => {
+  strategyResults.value = []
+  optimizerResult.value = null
+  simulationVersion += 1
+}, { flush: 'sync' })
+let simulationVersion = 0
 
 const initialized = ref(false)
 
@@ -644,7 +650,7 @@ export function useLabStore() {
     }
     team.value = importedTeam
     pushUndo()
-    rotationSettings.value = JSON.parse(JSON.stringify(item.rotationSettings ?? { mode: 'single' }))
+    setRotationObjective(item.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     const importedSteps: RotationStep[] = JSON.parse(JSON.stringify(item.steps))
     steps.value = toVisualRotationSteps(importedSteps.map((s) => ({
       ...s,
@@ -696,7 +702,8 @@ export function useLabStore() {
     if (strategyRunning.value) return
     strategyRunning.value = true
     strategyResults.value = []
-    const duration = strategyDurationMode.value === 'fixed' ? strategyTargetSec.value : strategyDurationMode.value
+    const duration = rotationObjective.value
+    const version = simulationVersion
     try {
       const res = await callWorker<StrategySimulationResult[]>(
         'evaluate_strategies',
@@ -708,7 +715,7 @@ export function useLabStore() {
         },
         () => searchTeamRotations(team.value, enemy.value, formulaConfig.value, duration),
       )
-      strategyResults.value = res
+      if (version === simulationVersion) strategyResults.value = res
     } finally {
       strategyRunning.value = false
     }
@@ -717,7 +724,7 @@ export function useLabStore() {
   function applyStrategyToManualTimeline(sim: StrategySimulationResult, destination: 'build' | 'timeline' = 'timeline') {
     pushUndo()
     steps.value = toVisualRotationSteps(sim.steps, formulaConfig.value)
-    rotationSettings.value = { ...rotationSettings.value, stopAtKill: sim.rotationSettings?.stopAtKill }
+    setRotationObjective(sim.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, sim.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
@@ -726,24 +733,26 @@ export function useLabStore() {
   }
 
   async function runBoxOptimizer() {
+    if (optimizerRunning.value) return
     optimizerRunning.value = true
+    const version = simulationVersion
     try {
       const req: OptimizerRequest = {
         box: activeBox.value,
         enemyId: enemyId.value,
         lockedCharacterIds: optimizerOptions.lockedCharacterIds,
         bannedCharacterIds: optimizerOptions.bannedCharacterIds,
-        duration: optimizerOptions.durationMode === 'fixed' ? optimizerOptions.targetSeconds : optimizerOptions.durationMode,
-        rotationSettings: optimizerOptions.rotationSettings,
+        duration: rotationObjective.value,
         enforceUniqueGear: optimizerOptions.enforceUniqueGear,
         twoTeams: optimizerOptions.twoTeams,
         rotationPolicy: optimizerOptions.rotationPolicy,
         topK: optimizerOptions.topK,
         formulaConfig: formulaConfig.value,
       }
-      optimizerResult.value = await callWorker<OptimizerResult>('optimize_box', req, () =>
+      const result = await callWorker<OptimizerResult>('optimize_box', req, () =>
         optimizeFromPlayerBox(req),
       )
+      if (version === simulationVersion) optimizerResult.value = result
     } finally {
       optimizerRunning.value = false
     }
@@ -757,7 +766,7 @@ export function useLabStore() {
     team.value = JSON.parse(JSON.stringify(cand.team))
     pushUndo()
     steps.value = toVisualRotationSteps(cand.steps, formulaConfig.value)
-    rotationSettings.value = JSON.parse(JSON.stringify(cand.rotationSettings ?? { mode: 'single' }))
+    setRotationObjective(cand.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, cand.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
@@ -811,7 +820,7 @@ export function useLabStore() {
     enemyId.value = plan.enemyId
     team.value = JSON.parse(JSON.stringify(plan.team))
     pushUndo()
-    rotationSettings.value = JSON.parse(JSON.stringify(plan.rotationSettings ?? { mode: 'single' }))
+    setRotationObjective(plan.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     steps.value = toVisualRotationSteps(plan.steps, formulaConfig.value)
     const visualSteps = plan.steps.filter((step) => step.timeBasis)
     const battleEnd = calculationTickFromVisual(plan.endTick ?? 0, buildVisualTimeline(visualSteps, formulaConfig.value).intervals)
@@ -930,6 +939,8 @@ export function useLabStore() {
     selectedStepId,
     timelineResult,
     rotationSettings,
+    rotationObjective,
+    canKillEnemy,
     rotationEndTick,
     replenishCurrentRotation,
     cursorHud,
@@ -948,8 +959,6 @@ export function useLabStore() {
     compactSteps,
     clearSteps,
     runCatalystOptimizer,
-    strategyTargetSec,
-    strategyDurationMode,
     strategyResults,
     strategyRunning,
     runAllStrategies,

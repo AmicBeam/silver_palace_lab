@@ -91,6 +91,7 @@ export interface TimelineCarryover {
 }
 
 interface TimelineReplayOptions {
+  teamStats?: ReturnType<typeof computeTeamStats>
   cyclic?: boolean
   carryover?: TimelineCarryover
   captureCarryover?: (state: TimelineCarryover) => void
@@ -536,7 +537,7 @@ export function simulateTimeline(
   previewWeaponResources = false,
   replay?: TimelineReplayOptions,
 ): TimelineResult {
-  const { members, distinctElements, phaseTransitionActive } = computeTeamStats(team, enemy)
+  const { members, distinctElements, phaseTransitionActive } = replay?.teamStats ?? computeTeamStats(team, enemy)
   const sortedSteps = [...steps].sort((a, b) => a.startTick - b.startTick)
   const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig) : undefined
   const calculationTick = (tick: number) => calculationTickFromVisual(tick, visualTimeline?.intervals)

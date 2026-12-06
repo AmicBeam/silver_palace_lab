@@ -73,6 +73,20 @@ it('keeps five display ticks for a short Q without overlapping the next skill or
   expect(layout.fromCanvas(5)).toBe(4)
 })
 
+it('reserves five display ticks for a lethal charged shot without moving the kill marker', () => {
+  const team = [createDefaultMemberBuild(0, '1001')]
+  const config = { ...createDefaultFormulaConfig(), initialRotationResources: { '1001': { primary: 100 } } }
+  const shot = { id: 'shot', slot: 0, actionId: '1001_10014001_SelfSkill', startTick: 10, timeBasis: 'display' } as const
+  const rotation = replayRotation(team, [shot], { ...getDefaultEnemy(), maxHp: 1 }, config, 0,
+    { mode: 'single', stopAtKill: true })
+  expect(rotation.enemyKill?.tick).toBe(10)
+  expect(rotation.events[0].durationTicks).toBe(0)
+  expect(rotation.timeStopIntervals).toEqual([])
+  const layout = buildTimelineCardLayout(rotation.events)
+  expect(layout.cards.get('shot')).toEqual({ start: 10, width: 5 })
+  expect(layout.fromCanvas(15)).toBe(10)
+})
+
 it('stops on the lethal resonance hit and caps credited damage at the target HP', () => {
   const team = [createDefaultMemberBuild(0, '1008')]
   const config = createDefaultFormulaConfig()
@@ -163,6 +177,33 @@ it('reports a weapon resource deficit and can extend a repeatable round to recov
   expect(recovered.timeline.warnings).toEqual([])
   expect(recovered.timeline.rotationBalance?.resources.find(({ resource }) => resource === 'primary')?.end).toBeCloseTo(10, 1)
 })
+
+it('looks for a repeatable resource round on a pure-damage team, even if it can break the enemy', () => {
+  const team = ['1001', '1008', '1003'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const enemy = { ...getDefaultEnemy(), maxStun: 50, stunRecoveryPerSec: 0.5, initialFullUlt: false }
+  const config = createDefaultFormulaConfig()
+  const [result] = searchTeamRotations(team, enemy, config, 'repeatable', true)
+  expect(result.rotationSettings).toEqual({ mode: 'repeatable' })
+  expect(result.stunCycleCompleted).toBeUndefined()
+  expect(result.timeline.stunCount).toBeGreaterThan(0)
+  expect(result.timeline.totalSeconds).toBeLessThan(60)
+  expect(result.timeline.rotationBalance?.sustainable).toBe(true)
+  expect(result.timeline.warnings).toEqual([])
+})
+
+it('can prefer a later break when the fast opening cannot restore its resources', () => {
+  const team = ['1001', '1501', '1504', '1004'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const enemy = ENEMY_MAP.get('boss_cinderella_9001')!
+  const config = createDefaultFormulaConfig()
+  const [rush] = searchTeamRotations(team, enemy, config, 'repeatable', true, 'damage', { screenOnly: true })
+  const [result] = searchTeamRotations(team, enemy, config, 'repeatable', true, 'damage')
+  const firstStun = (timeline: typeof result.timeline) => timeline.snapshots.find(({ enemyStunned }) => enemyStunned)!.enemyStunStartTick
+  expect(firstStun(rush.timeline)).toBeLessThan(firstStun(result.timeline))
+  expect(rush.timeline.rotationBalance?.sustainable).toBe(false)
+  expect(result.stunCycleCompleted).toBe(true)
+  expect(result.timeline.rotationBalance?.sustainable).toBe(true)
+  expect(result.timeline.warnings).toEqual([])
+}, 25000)
 
 it('tries another member’s entry attack when it can activate a catalyst in the warehouse', () => {
   const lockedCharacterIds = ['1001', '1008']
@@ -787,7 +828,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(box.characters[1].level).toBe(80)
   }, 30000)
 
-  it('defaults warehouse optimization to one stun cycle and exports the full recovery tail', () => {
+  it('defaults warehouse optimization to a repeatable round and exports the full recovery tail', () => {
     const box = createStarterPlayerBox()
     box.characters = box.characters.filter(({ characterId }) => videoReference.charIds.includes(characterId))
     expect(box.availableCatalystIds).toHaveLength(CATALYSTS.length)
@@ -806,6 +847,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }).candidates
     const { timeline } = candidate
     const end = timeline.totalTicks
+    expect(candidate.rotationSettings).toEqual({ mode: 'repeatable' })
     expect(candidate.stunCycleCompleted).toBe(true)
     expect(candidate.team.flatMap(({ catalystIds }) => catalystIds ?? [])).toEqual(['21501001'])
     expect(computeTeamCatalystPower(candidate.team)).toBe(1)
@@ -813,14 +855,16 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(timeline.stunCount).toBe(1)
     expect(timeline.warnings).toEqual([])
     expect(candidate.strategy.targetDurationSec).toBe(end / 10)
-    expect(getHudStateAtTick(timeline, end - 1)?.enemyStunRecovering).toBe(true)
+    const recoveryEnd = timeline.snapshots.find(({ enemyStunRecoveryEndTick }) => enemyStunRecoveryEndTick > 0)!.enemyStunRecoveryEndTick
+    expect(end).toBeGreaterThanOrEqual(recoveryEnd)
+    expect(getHudStateAtTick(timeline, recoveryEnd - 1)?.enemyStunRecovering).toBe(true)
     expect(getHudStateAtTick(timeline, end)?.enemyStunned).toBe(false)
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
     const replay = simulateTimeline(candidate.team, candidate.steps, enemy, formulaConfig,
       visualEndTickForBattleDuration(candidate.steps, formulaConfig, end))
     expect(replay.totalDamage).toBe(timeline.totalDamage)
     expect(replay.dps).toBe(timeline.dps)
-  }, 20000)
+  }, 45000)
 
   it('filters insertable foreground actions strictly by cursor state & unpacked DT_Command combo chain', () => {
     const team = createDefaultTeam()

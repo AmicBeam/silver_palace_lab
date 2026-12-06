@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { getFiniteEnemyHp } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationLoadButtons from './RotationLoadButtons.vue'
+import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 
 const store = useLabStore()
 </script>
@@ -21,26 +21,11 @@ const store = useLabStore()
           </span>
         </div>
         <div style="display: flex; gap: 8px; align-items: center">
-          <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400">
-            <span>模拟时长</span>
-            <select v-model="store.strategyDurationMode.value" class="field-select" :disabled="store.strategyRunning.value">
-              <option v-if="getFiniteEnemyHp(store.enemy.value) !== undefined" value="kill">击杀敌人</option>
-              <option value="stun_cycle">整套眩晕循环</option>
-              <option value="fixed">固定秒数</option>
-            </select>
-            <input
-              v-if="store.strategyDurationMode.value === 'fixed'"
-              v-model.number="store.strategyTargetSec.value"
-              type="number"
-              min="20"
-              max="180"
-              step="5"
-              class="field-input"
-              aria-label="固定秒数"
-              :disabled="store.strategyRunning.value"
-              style="width: 68px"
-            />
-          </label>
+          <RotationObjectiveSelect
+            v-model="store.rotationObjective.value"
+            :can-kill="store.canKillEnemy.value"
+            :disabled="store.strategyRunning.value"
+          />
           <button
             type="button"
             class="btn btn-sm btn-primary"
@@ -69,7 +54,10 @@ const store = useLabStore()
             <span v-if="res.timeline.enemyKill">
               {{ res.timeline.enemyKill.tick === null ? '180 秒内未击杀' : '已击杀' }}
             </span>
-            <span v-if="res.stunCycleCompleted === false">搜索上限内未完成首轮回韧</span>
+            <span v-if="res.timeline.rotationBalance">
+              {{ res.timeline.rotationBalance.sustainable ? '轮末资源覆盖起始值' : '轮末资源未补齐' }}
+            </span>
+            <span v-if="res.stunCycleCompleted === false">未完成首轮回韧</span>
             <span>总伤 {{ res.timeline.totalDamage.toLocaleString() }}</span>
             <span>步数 {{ res.steps.length }}</span>
             <span>破韧 {{ res.timeline.stunCount }} 次</span>

@@ -1,18 +1,21 @@
 import { CHARACTER_MAP } from './catalog'
 import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { getFirstStunRecoveryEndTick } from './stun'
+import { computeTeamStats } from './stats'
 import { getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from './timeline'
 import type { TimelineCarryover } from './timeline'
 import { buildVisualTimeline, calculationTickFromVisual, toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
 import type {
-  EnemyDef, FormulaConfig, RotationResource, RotationResourceBalance, RotationSettings, RotationStep, TeamMemberBuild, TimelineResult,
+  EnemyDef, FormulaConfig, RotationObjective, RotationResource, RotationResourceBalance, RotationSettings, RotationStep, TeamMemberBuild, TimelineResult,
 } from './types'
 
-export const ROTATION_MODES = [
-  { id: 'single', label: '单轮' },
-  { id: 'repeatable', label: '可循环单轮' },
-  { id: 'cycle', label: '循环轴' },
-] as const
+export function rotationSettingsForObjective(objective: RotationObjective): RotationSettings {
+  return objective === 'kill' ? { mode: 'single', stopAtKill: true } : { mode: 'repeatable' }
+}
+
+export function teamUsesStunWindow(team: TeamMemberBuild[]): boolean {
+  return team.some(({ characterId }) => characterId && CHARACTER_MAP.get(characterId)?.roleTag === '破势压制')
+}
 
 type ResourceField = 'slotUlt' | 'slotResource' | 'slotSecondaryResource' | 'slotAuxiliaryResource'
 const RESOURCE_FIELDS: ReadonlyArray<readonly [RotationResource, ResourceField, `${ResourceField}Max`]> = [
@@ -24,7 +27,7 @@ const RESOURCE_FIELDS: ReadonlyArray<readonly [RotationResource, ResourceField, 
 
 export const resourceShortfall = ({ start, end }: RotationResourceBalance) => Math.max(0, start - end - 0.05)
 
-function resourceBalance(team: TeamMemberBuild[], result: TimelineResult): RotationResourceBalance[] {
+export function measureRotationResources(team: TeamMemberBuild[], result: TimelineResult): RotationResourceBalance[] {
   const start = result.snapshots[0]
   const end = getHudStateAtTick(result, result.totalTicks)
   if (!start || !end) return []
@@ -57,7 +60,7 @@ export function replayRotation(
   let carryoverStable: boolean | undefined
   if (settings.mode === 'repeatable') {
     result = simulateTimeline(team, steps, enemy, effectiveConfig, endTick)
-    const recovery = getFirstStunRecoveryEndTick(result.snapshots)
+    const recovery = teamUsesStunWindow(team) ? getFirstStunRecoveryEndTick(result.snapshots) : 0
     if (killHp === undefined && recovery > result.totalTicks) {
       result = simulateTimeline(team, steps, enemy, effectiveConfig, visualEndTickForBattleDuration(steps, effectiveConfig, recovery))
     }
@@ -87,7 +90,7 @@ export function replayRotation(
     }
   }
   result = clip(result)
-  const resources = resourceBalance(team, result)
+  const resources = measureRotationResources(team, result)
   return {
     ...result,
     rotationBalance: {
@@ -118,15 +121,19 @@ export function replenishRotation(
     return { steps, timeline: result }
   }
 
+  const teamStats = computeTeamStats(team, enemy)
+  const simulate = (actions: RotationStep[], end = 0) =>
+    simulateTimeline(team, actions, enemy, effectiveConfig, end, false, { teamStats })
   let completed = toVisualRotationSteps(steps, effectiveConfig)
-  let timeline = simulateTimeline(team, completed, enemy, effectiveConfig,
+  let timeline = simulate(completed,
     visualEndTickForBattleDuration(completed, effectiveConfig, result.totalTicks))
   if (timeline.warnings.length) return { steps, timeline: result }
   let bestSteps = completed
   let bestTick = timeline.totalTicks
   let bestDeficit = deficit(timeline)
   const limit = timeline.totalTicks + 300
-  const baseStunCount = timeline.stunCount
+  const stunLimit = settings.mode === 'repeatable' && teamUsesStunWindow(team)
+    ? Math.max(1, timeline.stunCount) : Infinity
   const usedIds = new Set(completed.map(({ id }) => id))
   for (let attempt = 0; attempt < 16 && bestDeficit > 0 && timeline.totalTicks < limit; attempt++) {
     const boundary = visualEndTickForBattleDuration(completed, effectiveConfig, timeline.totalTicks)
@@ -150,19 +157,20 @@ export function replenishRotation(
     const current = deficit(timeline)
     for (const { step, value } of options) {
       const candidate = [...completed, step]
-      const replay = simulateTimeline(team, candidate, enemy, effectiveConfig)
-      if (replay.warnings.length || replay.totalTicks > limit ||
-        (settings.mode === 'repeatable' && replay.stunCount > baseStunCount)) continue
+      const replay = simulate(candidate)
+      if (replay.warnings.length || replay.totalTicks > limit || replay.stunCount > stunLimit) continue
       const score = (current - deficit(replay)) / Math.max(1, replay.totalTicks - timeline.totalTicks) + value * 0.0001
       if (!next || score > next.score) next = { steps: candidate, timeline: replay, score }
     }
 
     // Passive regeneration can close some gauges during an idle gap.
-    const rest = simulateTimeline(team, completed, enemy, effectiveConfig, visualEndTickForBattleDuration(
+    const rest = simulate(completed, visualEndTickForBattleDuration(
       completed, effectiveConfig, Math.min(limit, timeline.totalTicks + 10),
     ))
     const restScore = (current - deficit(rest)) / Math.max(1, rest.totalTicks - timeline.totalTicks)
-    if (restScore > (next?.score ?? 0)) next = { steps: completed, timeline: rest, score: restScore }
+    if (rest.stunCount <= stunLimit && restScore > (next?.score ?? 0)) {
+      next = { steps: completed, timeline: rest, score: restScore }
+    }
     if (!next) break
     if (next.steps !== completed) usedIds.add(id)
     completed = next.steps
@@ -172,6 +180,20 @@ export function replenishRotation(
       bestDeficit = remaining
       bestSteps = completed
       bestTick = timeline.totalTicks
+    }
+  }
+  if (bestDeficit > 0 && bestTick < limit) {
+    const current = simulate(bestSteps, visualEndTickForBattleDuration(bestSteps, effectiveConfig, bestTick))
+    const hud = getHudStateAtTick(current, current.totalTicks)!
+    const passive = measureRotationResources(team, current).filter((item) => resourceShortfall(item) > 0)
+      .map((item) => {
+        const rate = item.resource === 'ultimate' ? 0 : hud.slotResourceRates[item.resource][item.slot]
+        return rate > 0 ? Math.ceil(resourceShortfall(item) / rate * 10) : Infinity
+      })
+    const end = bestTick + Math.max(0, ...passive)
+    if (end <= limit) {
+      const rested = simulate(bestSteps, visualEndTickForBattleDuration(bestSteps, effectiveConfig, end))
+      if (rested.stunCount <= stunLimit && deficit(rested) < bestDeficit) bestTick = end
     }
   }
   let final = replayRotation(team, bestSteps, enemy, config, visualEndTickForBattleDuration(bestSteps, effectiveConfig, bestTick), settings)
@@ -189,7 +211,7 @@ export function replenishRotation(
 
   function deficit(replay: TimelineResult): number {
     const start = replay.snapshots[0]
-    return resourceBalance(team, replay).reduce((total, item) =>
+    return measureRotationResources(team, replay).reduce((total, item) =>
       total + resourceShortfall(item) / (start[RESOURCE_FIELDS.find(([id]) => id === item.resource)![2]][item.slot] || 1), 0)
   }
 }

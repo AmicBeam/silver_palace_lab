@@ -3,7 +3,7 @@ import type { ActionDef, FormulaConfig, RotationStep, TimelineEventResult, TimeS
 
 export const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2
 const LEGACY_MIN_MASK_TICKS = 5
-const MIN_ULTIMATE_CARD_TICKS = 5
+const MIN_ACTION_CARD_TICKS = 5
 const legacyMaskLimits = new Map([
   ['1504_15041005_Ultimate', 40], ['1501_15013001_Ultimate', 30], ['1501_15013002_Ultimate', 36],
   ['1501_15013003_Ultimate', 36],
@@ -128,13 +128,13 @@ export function visualEndTickForBattleDuration(steps: RotationStep[], config: Fo
     : battleEnd
 }
 
-/** Give short Q cards their own canvas space independently of combat and real time-stop intervals. */
+/** Reserve readable card space without adding any combat time or time-stop intervals. */
 export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) {
   const padding = events.flatMap((event, order) => {
     const start = event.visualStartTick ?? event.startTick
     const end = event.visualEndTick ?? event.endTick
-    const width = MIN_ULTIMATE_CARD_TICKS - (end - start)
-    return event.skillType === 'Ultimate' && width > 0 ? [{ tick: end, width, order }] : []
+    const width = MIN_ACTION_CARD_TICKS - (end - start)
+    return width > 0 ? [{ tick: end, width, order }] : []
   }).sort((a, b) => a.tick - b.tick || a.order - b.order)
   const toCanvas = (tick: number, beforeOrder = Infinity) => tick + padding.reduce((offset, item) =>
     offset + (item.tick < tick || (item.tick === tick && item.order < beforeOrder) ? item.width : 0), 0)
@@ -151,7 +151,7 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
   const cards = new Map(events.map((event, order) => {
     const start = toCanvas(event.visualStartTick ?? event.startTick, order)
     const end = toCanvas(event.visualEndTick ?? event.endTick, -Infinity)
-    const width = Math.max(event.skillType === 'Ultimate' ? MIN_ULTIMATE_CARD_TICKS : 0, end - start)
+    const width = Math.max(MIN_ACTION_CARD_TICKS, end - start)
     return [event.stepId, { start, width }]
   }))
   return { cards, toCanvas, fromCanvas }

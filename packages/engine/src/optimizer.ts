@@ -15,7 +15,7 @@ import {
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
 import { compareRotationResults, searchTeamRotations, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
-import { configForRotation, replenishRotation, replayRotation, resourceShortfall } from './rotationModes'
+import { configForRotation, replenishRotation, replayRotation, resourceShortfall, rotationSettingsForObjective } from './rotationModes'
 import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { visualEndTickForBattleDuration } from './timelineTiming'
 import { getFirstStunRecoveryEndTick } from './stun'
@@ -313,8 +313,11 @@ function replayWithLoadout(
     const end = visualEndTickForBattleDuration(rotation.steps, config, rotation.timeline.totalTicks)
     const timeline = replayRotation(team, rotation.steps, enemy, config, end, rotation.rotationSettings)
     const included = new Set(timeline.events.map(({ stepId }) => stepId))
+    const recovery = rotation.stunCycleCompleted === undefined ? 0 : getFirstStunRecoveryEndTick(timeline.snapshots)
     return { ...rotation, timeline, steps: timeline.enemyKill?.tick != null
-      ? rotation.steps.filter(({ id }) => included.has(id)) : rotation.steps }
+      ? rotation.steps.filter(({ id }) => included.has(id)) : rotation.steps,
+      strategy: { ...rotation.strategy, targetDurationSec: timeline.totalSeconds },
+      stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks }
   }
   const useStunCycle = rotation.stunCycleCompleted !== undefined
   const end = useStunCycle ? 0 : visualEndTickForBattleDuration(rotation.steps, config, rotation.timeline.totalTicks)
@@ -324,19 +327,8 @@ function replayWithLoadout(
 }
 
 function compareWarehouseRotations(a: StrategySimulationResult, b: StrategySimulationResult): number {
-  const left = a.timeline.rotationBalance
-  const right = b.timeline.rotationBalance
-  if (left && right) {
-    const byValidity = Number(Boolean(a.timeline.warnings.length)) - Number(Boolean(b.timeline.warnings.length))
-    const byBalance = Number(right.sustainable) - Number(left.sustainable)
-    if (byValidity || byBalance) return byValidity || byBalance
-    if (!left.sustainable) {
-      const count = (resources: typeof left.resources) => resources.filter((item) => resourceShortfall(item) > 0).length
-      const byDeficits = count(left.resources) - count(right.resources)
-      if (byDeficits) return byDeficits
-    }
-  }
-  return compareRotationResults(a, b)
+  const byValidity = Number(Boolean(a.timeline.warnings.length)) - Number(Boolean(b.timeline.warnings.length))
+  return byValidity || compareRotationResults(a, b)
 }
 
 /** Replay owned gear swaps on a legal rotation before replanning for the winning loadout. */
@@ -507,11 +499,11 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const elapsed = () => Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0)
   const enemy = ENEMY_MAP.get(req.enemyId) ?? getDefaultEnemy()
-  const requestedDuration = req.duration ?? req.targetDurationSec ?? 'stun_cycle'
+  const requestedDuration = req.duration ?? req.targetDurationSec ?? 'repeatable'
   const killHp = requestedDuration === 'kill' ? getFiniteEnemyHp(enemy) : undefined
-  const duration = requestedDuration === 'kill' && killHp === undefined ? 'stun_cycle' : requestedDuration
-  const settings = killHp === undefined ? req.rotationSettings
-    : { ...(req.rotationSettings ?? { mode: 'single' as const }), stopAtKill: true }
+  const duration = requestedDuration === 'kill' && killHp === undefined ? 'repeatable' : requestedDuration
+  const settings = duration === 'repeatable' || duration === 'kill'
+    ? rotationSettingsForObjective(duration) : req.rotationSettings
   const searchConfig = configForRotation(req.formulaConfig, settings)
   const useStunCycle = duration === 'stun_cycle'
   const banned = new Set(req.bannedCharacterIds)
@@ -528,6 +520,11 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   function preview(sq: OwnedCharacterItem[], box = req.box) {
     const equipped = assignBestGearFromBox(sq, box, req.enforceUniqueGear)
     const team = equipped.map((entry) => entry.build)
+    if (duration === 'repeatable') {
+      const sims = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy, { screenOnly: true })
+      evaluatedStrategies += sims.length
+      return { equipped, sim: sims[0] }
+    }
     const sims = evaluateTeamStrategies(team, enemy, searchConfig, typeof duration === 'number' ? duration : STUN_CYCLE_LIMIT_SEC)
     evaluatedStrategies += sims.length
     const [sim] = useStunCycle
@@ -538,11 +535,11 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   }
 
   function refine(equipped: AssignedLoadout[], box = req.box): RankedSquad | undefined {
-    const replan = (builds: TeamMemberBuild[], extraChainSlot?: number) => {
+    const replan = (builds: TeamMemberBuild[], extraChainSlot?: number, screenOnly = false) => {
       const search = (conserveUltimate = false) =>
-        searchTeamRotations(builds, enemy, searchConfig, duration, true, req.rotationPolicy, { extraChainSlot, conserveUltimate })[0]
+        searchTeamRotations(builds, enemy, searchConfig, duration, true, req.rotationPolicy, { extraChainSlot, conserveUltimate, screenOnly })[0]
       const initial = search()
-      if (!initial || !settings || settings.mode === 'single') return initial
+      if (!initial || !settings || settings.mode === 'single' || duration === 'repeatable') return initial
       const finish = (result: StrategySimulationResult) => {
         const end = visualEndTickForBattleDuration(result.steps, searchConfig, result.timeline.totalTicks)
         const replay = settings.mode === 'cycle' && typeof duration === 'number'
@@ -566,11 +563,13 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
     evaluatedStrategies++
     const recommended = improveGearFromBox(equipped, initial, enemy, { ...req, box })
     let sim = initial
+    const hasClosedRound = (rotation: StrategySimulationResult) =>
+      duration === 'repeatable' && rotation.timeline.rotationBalance?.sustainable && rotation.stunCycleCompleted !== false
     if (recommended.some((entry, index) => entry !== equipped[index])) {
       team = recommended.map((entry) => entry.build)
-      const replanned = replan(team)
-      if (replanned) evaluatedStrategies++
       const replay = replayWithLoadout(team, initial, enemy, req.formulaConfig)
+      const replanned = replan(team, undefined, hasClosedRound(replay))
+      if (replanned) evaluatedStrategies++
       sim = replanned && compareWarehouseRotations(replanned, replay) < 0 ? replanned : replay
     }
     const availableCatalystIds = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
@@ -582,7 +581,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       if (idsByMember.some((ids) => ids.length)) {
         const tuned = team.map((member, i) => ({ ...member, catalystIds: idsByMember[i] }))
         const replay = replayWithLoadout(tuned, sim, enemy, req.formulaConfig)
-        const replanned = replan(tuned)
+        const replanned = replan(tuned, undefined, hasClosedRound(replay))
         if (replanned) evaluatedStrategies++
         const best = [replay, ...(replanned ? [replanned] : [])]
           .filter((candidate) => !candidate.timeline.warnings.length).sort(compareWarehouseRotations)[0]
@@ -682,7 +681,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
     }
     const finalists: Array<{ harmonicDps: number; teams: [RankedSquad, RankedSquad] }> = []
     const pairedBalance = (entry: typeof finalists[number]) =>
-      entry.teams.filter(({ sim }) => sim.timeline.rotationBalance?.sustainable).length
+      entry.teams.filter(({ sim }) => sim.timeline.rotationBalance?.sustainable && sim.stunCycleCompleted !== false).length
     const comparePairs = (a: typeof finalists[number], b: typeof finalists[number]) =>
       pairedBalance(b) - pairedBalance(a) || b.harmonicDps - a.harmonicDps
     for (const { first, second } of paired.sort((a, b) => b.score - a.score).slice(0, topK + 2)) {
@@ -722,10 +721,12 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const prunedSquads = combinations(freeItems, needFree).map((picked) => [...lockedItems, ...picked])
     .filter(validTeam).map((sq) => ({ sq, score: scoreTeamHeuristic(sq) }))
     .sort((a, b) => b.score - a.score).slice(0, 18)
-  const shortlisted = prunedSquads.map(({ sq }) => preview(sq))
-    .flatMap(({ equipped, sim }) => sim ? [{ equipped, sim }] : [])
-    .sort((a, b) => compareRotationResults(a.sim, b.sim))
-  const ranked = shortlisted.slice(0, topK + 2).flatMap(({ equipped }) => {
+  const shortlisted = duration === 'repeatable' && prunedSquads.length <= topK + 2
+    ? prunedSquads.map(({ sq }) => assignBestGearFromBox(sq, req.box, req.enforceUniqueGear))
+    : prunedSquads.map(({ sq }) => preview(sq))
+      .flatMap(({ equipped, sim }) => sim ? [{ equipped, sim }] : [])
+      .sort((a, b) => compareRotationResults(a.sim, b.sim)).slice(0, topK + 2).map(({ equipped }) => equipped)
+  const ranked = shortlisted.flatMap((equipped) => {
     const result = refine(equipped)
     return result ? [result] : []
   }).sort((a, b) => compareWarehouseRotations(a.sim, b.sim))
