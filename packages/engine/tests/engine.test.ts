@@ -319,12 +319,41 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     // Locked character 1001 must appear in every candidate
     for (const c of res.candidates) {
       expect(c.team.some((m) => m.characterId === '1001')).toBe(true)
+      expect(c.timeline.totalSeconds).toBe(40)
+      expect(c.stunCycleCompleted).toBeUndefined()
     }
     // Candidates are sorted by DPS descending
     for (let i = 1; i < res.candidates.length; i++) {
       expect(res.candidates[i - 1].timeline.dps).toBeGreaterThanOrEqual(res.candidates[i].timeline.dps)
     }
   }, 15000)
+
+  it('defaults warehouse optimization to one stun cycle and exports the full recovery tail', () => {
+    const box = createStarterPlayerBox()
+    box.characters = box.characters.filter(({ characterId }) => videoReference.charIds.includes(characterId))
+    const formulaConfig = createDefaultFormulaConfig()
+    const [candidate] = optimizeFromPlayerBox({
+      box,
+      enemyId: videoReference.enemyId,
+      lockedCharacterIds: [],
+      bannedCharacterIds: [],
+      enforceUniqueGear: true,
+      topK: 1,
+      formulaConfig,
+    }).candidates
+    const { timeline } = candidate
+    const end = timeline.totalTicks
+    expect(candidate.stunCycleCompleted).toBe(true)
+    expect(timeline.stunCount).toBe(1)
+    expect(timeline.warnings).toEqual([])
+    expect(candidate.strategy.targetDurationSec).toBe(end / 10)
+    expect(getHudStateAtTick(timeline, end - 1)?.enemyStunRecovering).toBe(true)
+    expect(getHudStateAtTick(timeline, end)?.enemyStunned).toBe(false)
+    const enemy = ENEMY_MAP.get(videoReference.enemyId)!
+    const replay = simulateTimeline(candidate.team, candidate.steps, enemy, formulaConfig, end)
+    expect(replay.totalDamage).toBe(timeline.totalDamage)
+    expect(replay.dps).toBe(timeline.dps)
+  }, 20000)
 
   it('filters insertable foreground actions strictly by cursor state & unpacked DT_Command combo chain', () => {
     const team = createDefaultTeam()

@@ -1,4 +1,4 @@
-import type { ActionDef, EnemyDef } from './types'
+import type { ActionDef, CursorHudState, EnemyDef } from './types'
 import { clamp, trunc4 } from './fixed'
 
 export function estimateActionStunGain(action: ActionDef, stunGainRate: number, enemy: EnemyDef): number {
@@ -24,4 +24,16 @@ export function getStunRecoveryEndTick(enemy: EnemyDef, stunEndTick: number): nu
   if (stunEndTick < 0) return -1
   const rate = enemy.stunRecoveryPerSec && enemy.stunRecoveryPerSec > 0 ? enemy.stunRecoveryPerSec : 1334
   return stunEndTick + Math.ceil(enemy.maxStun / rate * 10)
+}
+
+export function getFirstStunRecoveryEndTick(snapshots: readonly CursorHudState[]): number {
+  let firstStart = -1
+  let recoveryEnd = 0
+  for (const snapshot of snapshots) {
+    if (firstStart < 0) firstStart = snapshot.enemyStunStartTick
+    if (firstStart < 0) continue
+    if (snapshot.enemyStunStartTick !== firstStart) break
+    recoveryEnd = Math.max(recoveryEnd, snapshot.enemyStunRecoveryEndTick)
+  }
+  return recoveryEnd
 }

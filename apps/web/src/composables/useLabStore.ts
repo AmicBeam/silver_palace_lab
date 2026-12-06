@@ -184,6 +184,7 @@ const optimizerResult = ref<OptimizerResult | null>(null)
 const optimizerOptions = reactive({
   lockedCharacterIds: [] as string[],
   bannedCharacterIds: [] as string[],
+  durationMode: 'stun_cycle' as 'stun_cycle' | 'fixed',
   targetDurationSec: 45,
   enforceUniqueGear: true,
   topK: 6,
@@ -649,7 +650,7 @@ export function useLabStore() {
         enemyId: enemyId.value,
         lockedCharacterIds: optimizerOptions.lockedCharacterIds,
         bannedCharacterIds: optimizerOptions.bannedCharacterIds,
-        targetDurationSec: optimizerOptions.targetDurationSec,
+        duration: optimizerOptions.durationMode === 'fixed' ? optimizerOptions.targetDurationSec : 'stun_cycle',
         enforceUniqueGear: optimizerOptions.enforceUniqueGear,
         topK: optimizerOptions.topK,
         formulaConfig: formulaConfig.value,

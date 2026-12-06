@@ -464,7 +464,14 @@ async function importBoxJson() {
 
       <div class="solver-controls">
         <label>
-          <span class="muted">模拟轴长(s)</span>
+          <span class="muted">模拟时长</span>
+          <select v-model="store.optimizerOptions.durationMode" class="field-select" :disabled="store.optimizerRunning.value">
+            <option value="stun_cycle">整套眩晕循环</option>
+            <option value="fixed">固定秒数</option>
+          </select>
+        </label>
+        <label v-if="store.optimizerOptions.durationMode === 'fixed'">
+          <span class="muted">固定秒数</span>
           <input
             v-model.number="store.optimizerOptions.targetDurationSec"
             type="number"
@@ -472,6 +479,7 @@ async function importBoxJson() {
             max="120"
             class="field-input"
             style="width: 80px"
+            :disabled="store.optimizerRunning.value"
           />
         </label>
         <label>
@@ -535,8 +543,11 @@ async function importBoxJson() {
                   <span class="pill">{{ cand.strategy.name }}</span>
                 </div>
                 <div class="muted">
-                  总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振
+                  时长 {{ cand.timeline.totalSeconds }}s · 总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振
                   {{ cand.timeline.resonanceCount }} 次
+                </div>
+                <div v-if="cand.stunCycleCompleted !== undefined" class="muted">
+                  {{ cand.stunCycleCompleted ? '首轮回韧结束' : '搜索上限内未完成首轮回韧' }}
                 </div>
               </div>
               <div class="lb-dps">

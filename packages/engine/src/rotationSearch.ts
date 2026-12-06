@@ -1,6 +1,6 @@
 import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, REACTOR_PIP_COST } from './catalog'
 import { computeTeamStats } from './stats'
-import { estimateActionStunGain } from './stun'
+import { estimateActionStunGain, getFirstStunRecoveryEndTick } from './stun'
 import {
   getAllowedForegroundActionsFromTimeline,
   getChargeDurationTicks,
@@ -9,7 +9,7 @@ import {
   simulateTimeline,
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
-import type { ActionDef, EnemyDef, FormulaConfig, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
+import type { ActionDef, EnemyDef, FormulaConfig, RotationSearchDuration, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
 
@@ -18,8 +18,6 @@ const policies = [
   { id: 'break', name: '破韧爆发轴', description: '加快破韧，优先争取处决和晕眩期爆发。', breakWeight: 12, reactorWeight: 0.30, switchWeight: 0 },
   { id: 'swap', name: '奇袭速切轴', description: '在反应釜充足时比较奇袭、脱手动作和换人机会。', breakWeight: 5, reactorWeight: 0.44, switchWeight: 0.07 },
 ]
-
-export type RotationSearchDuration = number | 'stun_cycle'
 
 interface MoveOption extends InsertableActionItem {
   slot: number
@@ -37,7 +35,7 @@ function canSchedule(action: ActionDef): boolean {
   return action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift')
 }
 
-function compareResults(a: StrategySimulationResult, b: StrategySimulationResult): number {
+export function compareRotationResults(a: StrategySimulationResult, b: StrategySimulationResult): number {
   return Number(b.stunCycleCompleted ?? false) - Number(a.stunCycleCompleted ?? false) || b.timeline.dps - a.timeline.dps
 }
 
@@ -120,11 +118,11 @@ export function searchTeamRotations(
     let timeline = initial.timeline
     let wait = 0
     const recoveryBoundary = () => untilRecovery && timeline.stunCount
-      ? Math.min(limit, timeline.snapshots.reduce((end, snap) => Math.max(end, snap.enemyStunRecoveryEndTick), 0))
+      ? getFirstStunRecoveryEndTick(timeline.snapshots)
       : 0
     let recoveryEnd = recoveryBoundary()
     while (wait < limit && steps.length < limit) {
-      const horizon = recoveryEnd || limit
+      const horizon = Math.min(recoveryEnd || limit, limit)
       const last = timeline.events.at(-1)
       const previous = last && ACTION_MAP.get(last.actionId)
       if ((last?.startTick ?? 0) + wait >= horizon) break
@@ -186,12 +184,12 @@ export function searchTeamRotations(
       timeline = best.result
       wait = 0
       recoveryEnd = recoveryBoundary()
-      if (timeline.totalTicks >= (recoveryEnd || limit)) break
+      if (timeline.totalTicks >= Math.min(recoveryEnd || limit, limit)) break
     }
 
     if (!steps.length) return
-    const end = recoveryEnd || limit
-    const completed = untilRecovery && recoveryEnd > 0 && timeline.snapshots.some((snap) => snap.enemyStunRecoveryEndTick === end)
+    const end = Math.min(recoveryEnd || limit, limit)
+    const completed = recoveryEnd > 0 && recoveryEnd <= limit
     const strategy: TeamStrategy = {
       id: `search_${policy.id}`, name: policy.name, description: policy.description,
       archetype: 'custom', targetDurationSec: end / 10, rules: [],
@@ -245,9 +243,9 @@ export function searchTeamRotations(
     let best = base
     for (const branch of candidates) {
       const result = simulatePolicy(policy, branch)
-      if (result && (!best || compareResults(result, best) < 0)) best = result
+      if (result && (!best || compareRotationResults(result, best) < 0)) best = result
     }
     if (best) results.push(best)
   }
-  return results.sort(compareResults)
+  return results.sort(compareRotationResults)
 }

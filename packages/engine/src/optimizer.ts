@@ -11,17 +11,20 @@ import {
   getDefaultEnemy,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
-import { searchTeamRotations } from './rotationSearch'
+import { compareRotationResults, searchTeamRotations, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
+import { getFirstStunRecoveryEndTick } from './stun'
 import { simulateTimeline } from './timeline'
 import { equipGear, getStandardSuitGear, resolveOwnedGear } from './gear'
 import type {
   EnemyDef,
+  FormulaConfig,
   OptimizerCandidate,
   OptimizerRequest,
   OptimizerResult,
   OptimizerUpgradeHint,
   OwnedCharacterItem,
   PlayerBoxSnapshot,
+  RotationSearchDuration,
   StrategySimulationResult,
   TeamMemberBuild,
 } from './types'
@@ -266,13 +269,42 @@ function exactSuitOptions(inventory: ExactGear[]): ExactGear[][] {
   return [...suits.values()].map(bestPiecePerSlot)
 }
 
+function clipToStunCycle(
+  team: TeamMemberBuild[], sim: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
+): StrategySimulationResult {
+  const recoveryEnd = getFirstStunRecoveryEndTick(sim.timeline.snapshots)
+  const limit = STUN_CYCLE_LIMIT_SEC * 10
+  const end = Math.min(recoveryEnd || limit, limit)
+  const included = new Set(sim.timeline.events.filter((event) => event.endTick <= end).map((event) => event.stepId))
+  const steps = sim.steps.filter((step) => included.has(step.id))
+  const timeline = steps.length === sim.steps.length && sim.timeline.totalTicks === end
+    ? sim.timeline
+    : simulateTimeline(team, steps, enemy, config, end)
+  return {
+    ...sim,
+    strategy: { ...sim.strategy, targetDurationSec: end / 10 },
+    steps,
+    timeline,
+    stunCycleCompleted: recoveryEnd > 0 && recoveryEnd <= limit,
+  }
+}
+
+function replayWithLoadout(
+  team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
+): StrategySimulationResult {
+  const useStunCycle = rotation.stunCycleCompleted !== undefined
+  const timeline = simulateTimeline(team, rotation.steps, enemy, config, useStunCycle ? 0 : rotation.timeline.totalTicks)
+  const replay = { ...rotation, timeline }
+  return useStunCycle ? clipToStunCycle(team, replay, enemy, config) : replay
+}
+
 /** Replay owned gear swaps on a legal rotation before replanning for the winning loadout. */
 function improveGearFromBox(
   initial: AssignedLoadout[], rotation: StrategySimulationResult, enemy: EnemyDef, req: OptimizerRequest,
 ): AssignedLoadout[] {
   const equipped = [...initial]
   const { box, enforceUniqueGear, formulaConfig } = req
-  let bestDamage = rotation.timeline.totalDamage
+  let bestReplay = rotation
   for (let index = 0; index < equipped.length; index++) {
     const others = equipped.filter((_, otherIndex) => otherIndex !== index)
     const char = CHARACTER_MAP.get(equipped[index].build.characterId!)!
@@ -281,10 +313,13 @@ function improveGearFromBox(
       const current = equipped[index]
       const build = { ...current.build, ...patch }
       const team = equipped.map((entry, slot) => slot === index ? build : entry.build)
-      const replay = simulateTimeline(team, rotation.steps, enemy, formulaConfig, rotation.timeline.totalTicks)
-      if (!replay.warnings.length && replay.totalDamage > bestDamage) {
+      const replay = replayWithLoadout(team, rotation, enemy, formulaConfig)
+      const improves = rotation.stunCycleCompleted === undefined
+        ? replay.timeline.totalDamage > bestReplay.timeline.totalDamage
+        : compareRotationResults(replay, bestReplay) < 0
+      if (!replay.timeline.warnings.length && improves) {
         equipped[index] = { ...current, ...ownership, build }
-        bestDamage = replay.totalDamage
+        bestReplay = replay
       }
     }
 
@@ -337,13 +372,19 @@ function improveGearFromBox(
 
 function generateUpgradeHints(
   team: TeamMemberBuild[],
-  baseDps: number,
-  enemyId: string,
-  req: OptimizerRequest,
+  baseline: StrategySimulationResult,
+  enemy: EnemyDef,
+  formulaConfig: FormulaConfig,
+  duration: RotationSearchDuration,
 ): OptimizerUpgradeHint[] {
   const hints: OptimizerUpgradeHint[] = []
-  const enemy = ENEMY_MAP.get(enemyId) ?? getDefaultEnemy()
+  const baseDps = baseline.timeline.dps
   if (baseDps <= 0) return hints
+  const estimate = (upgraded: TeamMemberBuild[]) => {
+    if (duration !== 'stun_cycle') return evaluateTeamStrategies(upgraded, enemy, formulaConfig, duration)[0]
+    const replay = replayWithLoadout(upgraded, baseline, enemy, formulaConfig)
+    if (!replay.timeline.warnings.length && replay.stunCycleCompleted === baseline.stunCycleCompleted) return replay
+  }
 
   // Hint 1: Upgrading main DPS revelation study to [5,5,5]
   const main = team[0]
@@ -351,7 +392,7 @@ function generateUpgradeHints(
     const upgraded = team.map((m, i) =>
       i === 0 ? { ...m, revelationStudyLevels: [5, 5, 5] as [number, number, number] } : m,
     )
-    const sim = evaluateTeamStrategies(upgraded, enemy, req.formulaConfig, req.targetDurationSec)[0]
+    const sim = estimate(upgraded)
     if (sim && sim.timeline.dps > baseDps) {
       const gain = ((sim.timeline.dps - baseDps) / baseDps) * 100
       const chName = CHARACTER_MAP.get(main.characterId ?? '')?.name ?? '主C'
@@ -372,7 +413,7 @@ function generateUpgradeHints(
         ? { ...m, skillLevels: { basic: nextLv, skill: nextLv, ultimate: nextLv, chain: nextLv } }
         : m,
     )
-    const sim = evaluateTeamStrategies(upgraded, enemy, req.formulaConfig, req.targetDurationSec)[0]
+    const sim = estimate(upgraded)
     if (sim && sim.timeline.dps > baseDps) {
       const gain = ((sim.timeline.dps - baseDps) / baseDps) * 100
       const chName = CHARACTER_MAP.get(main.characterId ?? '')?.name ?? '主C'
@@ -394,6 +435,8 @@ function generateUpgradeHints(
 export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const enemy = ENEMY_MAP.get(req.enemyId) ?? getDefaultEnemy()
+  const duration = req.duration ?? req.targetDurationSec ?? 'stun_cycle'
+  const useStunCycle = duration === 'stun_cycle'
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
 
@@ -417,24 +460,25 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
 
   // Stage 2 & Stage 3: Unique gear assignment + Strategy simulation ranking
   let evaluatedStrategies = 0
-  const shortlisted: Array<{ equipped: AssignedLoadout[]; estimatedDps: number }> = []
+  const shortlisted: Array<{ equipped: AssignedLoadout[]; sim: StrategySimulationResult }> = []
 
   for (const { sq } of prunedSquads) {
     const equipped = assignBestGearFromBox(sq, req.box, req.enforceUniqueGear)
     const team = equipped.map((entry) => entry.build)
-    const sims = evaluateTeamStrategies(team, enemy, req.formulaConfig, req.targetDurationSec)
+    const sims = evaluateTeamStrategies(team, enemy, req.formulaConfig, useStunCycle ? STUN_CYCLE_LIMIT_SEC : duration)
     evaluatedStrategies += sims.length
-    if (sims[0]) {
-      shortlisted.push({ equipped, estimatedDps: sims[0].timeline.dps })
-    }
+    const [sim] = useStunCycle
+      ? sims.map((entry) => clipToStunCycle(team, entry, enemy, req.formulaConfig)).sort(compareRotationResults)
+      : sims
+    if (sim) shortlisted.push({ equipped, sim })
   }
 
   const topK = Math.max(1, Math.min(12, req.topK || 6))
-  shortlisted.sort((a, b) => b.estimatedDps - a.estimatedDps)
+  shortlisted.sort((a, b) => compareRotationResults(a.sim, b.sim))
   const rankedCandidates: Array<{ team: TeamMemberBuild[]; sim: StrategySimulationResult }> = []
   for (const { equipped } of shortlisted.slice(0, topK + 2)) {
     const team = equipped.map((entry) => entry.build)
-    const [initial] = searchTeamRotations(team, enemy, req.formulaConfig, req.targetDurationSec, true)
+    const [initial] = searchTeamRotations(team, enemy, req.formulaConfig, duration, true)
     if (!initial) continue
     evaluatedStrategies++
     const recommended = improveGearFromBox(equipped, initial, enemy, req)
@@ -443,21 +487,20 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       rankedCandidates.push({ team, sim: initial })
       continue
     }
-    const [replanned] = searchTeamRotations(recommendedTeam, enemy, req.formulaConfig, req.targetDurationSec, true)
+    const [replanned] = searchTeamRotations(recommendedTeam, enemy, req.formulaConfig, duration, true)
     if (replanned) evaluatedStrategies++
-    const replay = simulateTimeline(recommendedTeam, initial.steps, enemy, req.formulaConfig, initial.timeline.totalTicks)
-    const best = replanned && replanned.timeline.dps > replay.dps
-      ? replanned
-      : { ...initial, timeline: replay }
+    const replay = replayWithLoadout(recommendedTeam, initial, enemy, req.formulaConfig)
+    const best = replanned && compareRotationResults(replanned, replay) < 0 ? replanned : replay
     rankedCandidates.push({ team: recommendedTeam, sim: best })
   }
-  rankedCandidates.sort((a, b) => b.sim.timeline.dps - a.sim.timeline.dps)
+  rankedCandidates.sort((a, b) => compareRotationResults(a.sim, b.sim))
   const candidates: OptimizerCandidate[] = rankedCandidates.slice(0, topK).map((entry, idx) => ({
     rank: idx + 1,
     team: entry.team,
     strategy: entry.sim.strategy,
     steps: entry.sim.steps,
     timeline: entry.sim.timeline,
+    stunCycleCompleted: entry.sim.stunCycleCompleted,
     phaseTransitionActive: entry.sim.timeline.phaseTransitionActive,
     gearAssignments: entry.team.map((m) => ({
       slot: m.slot,
@@ -466,7 +509,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       suitName: SUIT_MAP.get(m.suitId ?? '')?.name ?? '无套装',
       revelationName: REVELATION_MAP.get(m.revelationId ?? '')?.name ?? '无启示',
     })),
-    upgradeHints: idx < 3 ? generateUpgradeHints(entry.team, entry.sim.timeline.dps, enemy.id, req) : [],
+    upgradeHints: idx < 3 ? generateUpgradeHints(entry.team, entry.sim, enemy, req.formulaConfig, duration) : [],
   }))
 
   const elapsedMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0)

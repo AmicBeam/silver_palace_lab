@@ -583,12 +583,16 @@ export interface PlayerBoxSnapshot {
   exactGears: OwnedSuitGearItem[]
 }
 
+export type RotationSearchDuration = number | 'stun_cycle'
+
 export interface OptimizerRequest {
   box: PlayerBoxSnapshot
   enemyId: string
   lockedCharacterIds: string[]
   bannedCharacterIds: string[]
-  targetDurationSec: number
+  duration?: RotationSearchDuration
+  /** Fixed duration used by existing callers that omit duration. */
+  targetDurationSec?: number
   enforceUniqueGear: boolean
   topK: number
   formulaConfig: FormulaConfig
@@ -606,6 +610,7 @@ export interface OptimizerCandidate {
   strategy: TeamStrategy
   steps: RotationStep[]
   timeline: TimelineResult
+  stunCycleCompleted?: boolean
   phaseTransitionActive: boolean
   gearAssignments: Array<{
     slot: number
