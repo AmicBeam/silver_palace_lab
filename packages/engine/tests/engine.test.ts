@@ -672,6 +672,17 @@ describe('verified skill hits and state', () => {
     const enemy = getDefaultEnemy()
     const config = createDefaultFormulaConfig()
     const first = { id: 'charge1', slot: 0, actionId: '1009_10092002_level1_ChargeAttack', startTick: 0 }
+    const heavy = { ...first, id: 'heavy', actionId: '1009_10092001_ChargeAttack' }
+    const lowPressure = { ...config, initialRotationResources: { '1009': { primary: 29 } } }
+    expect(ACTION_MAP.get(heavy.actionId)?.shortName).toBe('蓄力重击')
+    for (const [settings, allowed, blocked] of [[lowPressure, heavy, first], [config, first, heavy]] as const) {
+      const options = getAllowedForegroundActionsAtTick(team, [], enemy, settings, 0, 0)
+      expect(options.find(({ action }) => action.id === allowed.actionId)?.allowed).toBe(true)
+      expect(options.find(({ action }) => action.id === blocked.actionId)?.allowed).toBe(false)
+    }
+    const normal = simulateTimeline(team, [heavy], enemy, lowPressure)
+    expect(normal.warnings).toEqual([])
+    expect(getHudStateAtTick(normal, 3)?.slotResource[0]).toBe(34)
     const second = { ...first, id: 'charge2', actionId: '1009_10092002_level2_ChargeAttack' }
     const levelOne = simulateTimeline(team, [first], enemy, config)
     expect(levelOne.warnings).toEqual([])

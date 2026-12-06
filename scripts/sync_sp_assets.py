@@ -1109,6 +1109,7 @@ def apply_character_resource_actions(actions: list[dict[str, Any]], damage_rows:
         gains(f"1009_{skill}_BasicAttack", "primary", events)
     lisa_charge = by_id["1009_10092001_ChargeAttack"]
     lisa_charge.update(**action_hit_stats(damage_rows, hitstop, ["1009200101"]),
+                       name="蓄力重击", shortName="蓄力重击",
                        durationTicks=12, weaponResources=[dict(track="primary", max=29.999, delta=5, tick=2)])
     # The normal L3 runtime shares the first two or five spins with its lower release branches.
     for level, spins, ticks, release, finish in (
