@@ -104,6 +104,10 @@ it('stops on the lethal resonance hit and caps credited damage at the target HP'
   expect(result.totalTicks).toBe(firstHit.tick)
   expect(result.totalDamage).toBe(hp)
   expect(result.events.map(({ stepId }) => stepId)).toEqual(['first'])
+  expect(result.resonances).toHaveLength(1)
+  expect(result.resonances[0].hits).toEqual([
+    expect.objectContaining({ tick: firstHit.tick, damage: Math.ceil(firstHit.damage / 2) }),
+  ])
   expect(getDamageAtVisualTick(result, firstHit.tick - 1)).toBe(event.breakdown.expectedDamage)
   expect(getDamageAtVisualTick(result, firstHit.tick)).toBe(hp)
 })
@@ -324,8 +328,20 @@ it('replays the cold resonance video reference with seven-hit Zero Degree from B
   expect(replay.totalDamage).toBe(reference.totalDamage)
   expect(replay.totalSeconds).toBe(reference.totalSeconds)
   expect(replay.events.some((event) => event.actionId === '1008_10082004_6_ChargeAttack')).toBe(true)
-  const hits = replay.events.find((event) => event.triggeredResonance?.hits?.length === 7)!.triggeredResonance!.hits!
+  const zeroDegree = replay.resonances.find(({ effectName, hits }) => effectName === '零度' && hits.length === 7)!
+  const { hits } = zeroDegree
   expect(hits.map(({ tick }) => tick - hits[0].tick)).toEqual([0, 3, 6, 9, 12, 15, 18])
+  expect(hits[0].tick - zeroDegree.triggerTick).toBe(5)
+  expect(zeroDegree.damage).toBe(hits.reduce((total, hit) => total + hit.damage, 0))
+  expect(zeroDegree.panel.attack).toBeGreaterThan(0)
+  const delayedTrigger = replay.resonances.find(({ stepId }) => stepId === 'cold_11')!
+  const delayedSource = replay.events.find(({ stepId }) => stepId === delayedTrigger.stepId)!
+  expect(delayedTrigger.triggerTick).toBeGreaterThan(delayedSource.startTick)
+  const darkStar = replay.resonances.find(({ stepId, effectName }) => stepId === 'cold_16' && effectName === '暗星')!
+  const source = replay.events.find(({ stepId }) => stepId === darkStar.stepId)!
+  expect(darkStar.hits).toEqual([expect.objectContaining({ visualTick: darkStar.visualTick, damage: darkStar.damage })])
+  expect(darkStar.damage).toBe(source.triggeredResonance?.damage)
+  expect(replay.resonances.reduce((total, resonance) => total + resonance.damage, 0)).toBe(replay.resonanceDamage)
   const cut = simulateTimeline(team, steps.slice(0, 8), enemy, config)
   expect(cut.events.at(-1)?.triggeredResonance?.hits?.length).toBeLessThan(7)
   expect(cut.resonanceDamage).toBe(cut.events.at(-1)?.triggeredResonance?.hits?.reduce((total, hit) => total + hit.damage, 0))

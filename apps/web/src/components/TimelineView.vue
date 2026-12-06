@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ACTION_MAP,
   buildTimelineCardLayout,
@@ -13,12 +13,13 @@ import {
   getChargeDurationTicks,
   visualTickFromCalculation,
 } from '@sp-lab/engine'
-import type { ActiveBuffInfo, ElementType, RotationResource, TimelineBuffSpan, TimelineEventResult } from '@sp-lab/engine'
+import type { ActiveBuffInfo, ElementType, RotationResource, TimelineBuffSpan, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
+import ResonanceInspector from './ResonanceInspector.vue'
 import { SKILL_COLORS } from './rotationPresentation'
 
 const store = useLabStore()
@@ -41,6 +42,10 @@ function gaugeChange(before: number, after: number, digits: number): string {
 
 function chargeTicks(event: TimelineEventResult) {
   return getChargeDurationTicks(ACTION_MAP.get(event.actionId), event.durationTicks)
+}
+
+function directDamage(event: TimelineEventResult) {
+  return event.damage - (event.triggeredResonance?.damage ?? 0)
 }
 
 const cardLayout = computed(() => buildTimelineCardLayout(store.timelineResult.value.events))
@@ -256,6 +261,39 @@ const selectedStep = computed(() =>
   store.steps.value.find((s) => s.id === store.selectedStepId.value) ?? null,
 )
 
+const selectedResonanceId = ref<string | null>(null)
+const selectedResonance = computed(() =>
+  store.timelineResult.value.resonances.find(({ id }) => id === selectedResonanceId.value),
+)
+const resonanceSource = computed(() =>
+  store.timelineResult.value.events.find(({ stepId }) => stepId === selectedResonance.value?.stepId),
+)
+const resonanceBuffs = computed(() => groupBuffLayers(selectedResonance.value?.activeBuffs ?? []))
+const resonanceMarkers = computed(() => {
+  const tracks = new Map<number, Array<{ left: number; events: TimelineResonanceEvent[] }>>()
+  const ordered = [...store.timelineResult.value.resonances].sort((a, b) => a.visualTick - b.visualTick)
+  for (const resonance of ordered) {
+    const track = tracks.get(resonance.slot) ?? []
+    const left = Math.max(11, cardLayout.value.toCanvas(resonance.visualTick) * pxPerTick.value)
+    const previous = track.at(-1)
+    if (previous && left - previous.left < 22) previous.events.push(resonance)
+    else track.push({ left, events: [resonance] })
+    tracks.set(resonance.slot, track)
+  }
+  return tracks
+})
+const resonanceAlternatives = computed(() => {
+  const resonance = selectedResonance.value
+  return resonance ? resonanceMarkers.value.get(resonance.slot)?.find(({ events }) =>
+    events.some(({ id }) => id === resonance.id))?.events ?? [] : []
+})
+watch(store.selectedStepId, (id) => {
+  if (id !== null) selectedResonanceId.value = null
+})
+watch(selectedResonance, (resonance) => {
+  if (!resonance) selectedResonanceId.value = null
+})
+
 const timeStopIntervals = computed(() => store.timelineResult.value.timeStopIntervals ?? [])
 const toVisualTick = (tick: number) => cardLayout.value.toCanvas(visualTickFromCalculation(tick, timeStopIntervals.value))
 const rulerTick = (tick: number) => cardLayout.value.toCanvas(
@@ -385,6 +423,7 @@ function handleInsertFromMenu(actionId: string) {
 }
 
 function onRulerClick(ev: MouseEvent) {
+  selectedResonanceId.value = null
   const target = ev.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   const x = Math.max(0, ev.clientX - rect.left)
@@ -392,8 +431,16 @@ function onRulerClick(ev: MouseEvent) {
 }
 
 function selectEvent(stepId: string, startTick: number) {
+  selectedResonanceId.value = null
   store.selectedStepId.value = stepId
   store.cursorTick.value = store.steps.value.find((step) => step.id === stepId)?.startTick ?? startTick
+}
+
+function selectResonance(resonance: TimelineResonanceEvent) {
+  insertMenu.value.open = false
+  store.selectedStepId.value = null
+  selectedResonanceId.value = resonance.id
+  store.cursorTick.value = resonance.visualTick
 }
 
 // Horizontal drag-to-move on action bars (0.1s snap)
@@ -532,6 +579,10 @@ function onKeyDown(ev: KeyboardEvent) {
     }
     if (showShortcutModal.value) {
       showShortcutModal.value = false
+      return
+    }
+    if (selectedResonanceId.value) {
+      selectedResonanceId.value = null
       return
     }
   }
@@ -999,7 +1050,7 @@ function openStrategyModal() {
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
                   :aria-label="ev.actionName"
-                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${ev.damage.toLocaleString()}`}`"
+                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${directDamage(ev).toLocaleString()}`}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
                 >
@@ -1011,9 +1062,24 @@ function openStrategyModal() {
                   />
                   <div class="bar-text-col">
                     <span class="bar-name">{{ ev.shortName }}</span>
-                    <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (ev.damage / 1000).toFixed(1) }}k</span>
+                    <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (directDamage(ev) / 1000).toFixed(1) }}k</span>
                   </div>
-                  <span v-if="ev.triggeredResonance" class="bar-res-dot" :title="ev.triggeredResonance.effectName">⚡</span>
+                </button>
+
+                <button
+                  v-for="marker in resonanceMarkers.get(m.slot) ?? []"
+                  :key="marker.events[0].id"
+                  type="button"
+                  class="resonance-marker"
+                  :style="{ left: `${marker.left}px` }"
+                  :aria-pressed="marker.events.some(({ id }) => id === selectedResonanceId)"
+                  :aria-label="marker.events.length === 1 ? `查看谐振·${marker.events[0].effectName}` : `查看 ${marker.events.length} 次谐振`"
+                  :title="marker.events.map((event) => `${(event.triggerTick / 10).toFixed(1)}s · ${event.effectName} · ${event.damage.toLocaleString()}`).join('\n')"
+                  @pointerdown.stop
+                  @click.stop="selectResonance(marker.events[0])"
+                >
+                  <span aria-hidden="true" class="resonance-marker-triangle" />
+                  <span v-if="marker.events.length > 1" aria-hidden="true" class="resonance-marker-count">{{ marker.events.length }}</span>
                 </button>
 
                 <div class="cursor-line" :style="{ left: `${cursorCanvasTick * pxPerTick}px` }" />
@@ -1097,8 +1163,16 @@ function openStrategyModal() {
 
       <!-- Right Column: Action Inspector (Real-time 4-layer breakdown + Active Buffs eaten by clicked action!) -->
       <aside class="card inspector-panel">
-        <h2 class="card-title">动作详情与乘区拆解</h2>
-        <div v-if="selectedEvent && selectedStep" class="inspector-body">
+        <h2 class="card-title">{{ selectedResonance ? '谐振详情与结算面板' : '动作详情与乘区拆解' }}</h2>
+        <ResonanceInspector
+          v-if="selectedResonance"
+          :resonance="selectedResonance"
+          :source="resonanceSource"
+          :alternatives="resonanceAlternatives"
+          :buffs="resonanceBuffs"
+          @select="selectResonance"
+        />
+        <div v-else-if="selectedEvent && selectedStep" class="inspector-body">
           <div class="ins-head">
             <div style="display: flex; align-items: center; gap: 8px">
               <img
@@ -1126,7 +1200,7 @@ function openStrategyModal() {
           <div v-if="selectedEvent.skillType !== 'Parry'" class="stat-grid">
             <div class="stat-tile">
               <span>动作期望伤害</span>
-              <strong style="color: var(--accent)">{{ selectedEvent.damage.toLocaleString() }}</strong>
+              <strong style="color: var(--accent)">{{ directDamage(selectedEvent).toLocaleString() }}</strong>
             </div>
             <div class="stat-tile">
               <span>暴击 / 非暴击</span>
@@ -1159,12 +1233,6 @@ function openStrategyModal() {
             </div>
           </div>
 
-          <div v-if="selectedEvent.triggeredResonance" class="res-trigger-box">
-            ⚡ 满槽触发谐振「{{ selectedEvent.triggeredResonance.effectName }}」 · +{{
-              selectedEvent.triggeredResonance.damage.toLocaleString()
-            }}
-          </div>
-
           <div class="ins-meta muted">
             <div>反应釜：{{ gaugeChange(selectedEvent.reactorBefore, selectedEvent.reactorAfter, 1) }}</div>
             <div>绝技条：{{ gaugeChange(selectedEvent.ultBefore, selectedEvent.ultAfter, 1) }}</div>
@@ -1195,7 +1263,7 @@ function openStrategyModal() {
             <div v-else class="muted" style="font-size: 12px">当前动作命中瞬间无额外临时 Buff（仅吃常驻面板与相变）。</div>
           </div>
         </div>
-        <div v-else class="muted">点击时间轴上的任意动作块查看四层乘区、资源变化与吃到的增益；在轨道任意处右键可插入前台动作。</div>
+        <div v-else class="muted">点击动作块查看动作详情，或点击小三角查看谐振结算。</div>
       </aside>
     </div>
 
@@ -1852,8 +1920,7 @@ function openStrategyModal() {
   justify-content: center;
   padding-inline: 3px;
 }
-.narrow-action .bar-skill-icon,
-.narrow-action .bar-res-dot {
+.narrow-action .bar-skill-icon {
   display: none;
 }
 .time-stop-band {
@@ -1894,9 +1961,39 @@ function openStrategyModal() {
   opacity: 0.86;
   font-weight: 500;
 }
-.bar-res-dot {
+.resonance-marker {
+  position: absolute;
+  top: 88px;
+  width: 22px;
+  height: 19px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+  z-index: 16;
+}
+.resonance-marker:hover,
+.resonance-marker:focus-visible,
+.resonance-marker[aria-pressed='true'] {
+  background: var(--bg-surface);
+  border-color: currentColor;
+}
+.resonance-marker-triangle {
+  width: 0;
+  height: 0;
+  border-inline: 5px solid transparent;
+  border-top: 7px solid currentColor;
+}
+.resonance-marker-count {
   font-size: 11px;
-  margin-left: auto;
+  line-height: 1;
 }
 .cursor-line {
   position: absolute;
@@ -2190,14 +2287,6 @@ function openStrategyModal() {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
-}
-.res-trigger-box {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(183, 121, 31, 0.14);
-  color: var(--gold);
-  font-weight: 600;
   font-size: 12px;
 }
 .ins-buff-box {

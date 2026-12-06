@@ -276,18 +276,18 @@ type ResonanceDamageInput = {
   useEnhancedAmplitude?: boolean
 }
 
-export function calculateResonanceHit(params: ResonanceDamageInput, scale: number): DamageBreakdown {
-  const spec = RESONANCE_SPECS[params.element]
-  const overflowBonus =
-    spec.supportsOverflowBonus && params.overflowResonance > 0
-      ? Math.floor(params.overflowResonance / 200) * 0.01
-      : 0
+export function getResonanceOverflowMultiplier(element: ElementType, overflowResonance: number): number {
+  const spec = RESONANCE_SPECS[element]
+  return spec.supportsOverflowBonus && overflowResonance > 0
+    ? 1 + Math.floor(overflowResonance / 200) * 0.01 : 1
+}
 
+export function calculateResonanceHit(params: ResonanceDamageInput, scale: number): DamageBreakdown {
   return calculateHitDamage({
     pipeline: 'element_abnormal',
     attackerLevel: params.triggerLevel,
     sourceStat: params.triggerStats.atk,
-    baseScale: scale * params.teamAvgResonanceBurst * (1 + overflowBonus),
+    baseScale: scale * params.teamAvgResonanceBurst * getResonanceOverflowMultiplier(params.element, params.overflowResonance),
     element: params.element,
     skillType: 'AbnAttack',
     stats: params.triggerStats,

@@ -15,7 +15,7 @@ import {
   ZERO_DEGREE_HIT_SCALE,
   getRevelationAffix,
 } from './catalog'
-import { calculateHitDamage, calculateResonanceHit } from './damage'
+import { calculateHitDamage, calculateResonanceHit, getResonanceOverflowMultiplier } from './damage'
 import { clamp, trunc4 } from './fixed'
 import { createMotiveBuffTracker } from './motiveBuffs'
 import { computeTeamStats, createZeroElemMap } from './stats'
@@ -40,6 +40,7 @@ import type {
   TeamMemberBuild,
   TimelineBuffSpan,
   TimelineEventResult,
+  TimelineResonanceEvent,
   TimelineResult,
 } from './types'
 
@@ -461,9 +462,10 @@ interface CatalystRuntimeMods {
   reactorGainOnResonance: number
 }
 
-function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, tick: number): {
+function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, tick: number, resonanceElement?: ElementType): {
   stats: StatMap
   activeInfos: ActiveBuffInfo[]
+  resonanceBuffs: ActiveBuffInfo[]
   catalystMods: CatalystRuntimeMods
   targetDamageTakenPct: number
 } {
@@ -473,6 +475,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
     resPen: { ...base.resPen },
   }
   const activeInfos: ActiveBuffInfo[] = []
+  const resonanceBuffs: ActiveBuffInfo[] = []
   let targetDamageTakenPct = 0
   const catalystMods: CatalystRuntimeMods = {
     resonanceRateBonus: 0,
@@ -483,14 +486,20 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
   for (const b of buffs) {
     if (tick < b.startTick || tick >= b.endTick) continue
     if (b.targetSlot !== 'team' && b.targetSlot !== slot) continue
-    activeInfos.push({
+    const info = {
       id: b.id,
       name: b.name,
       sourceSlot: b.sourceSlot,
       sourceName: b.sourceName,
       endTick: b.endTick,
       summary: b.summary,
-    })
+    }
+    activeInfos.push(info)
+    const { effects } = b
+    if (resonanceElement && (effects.atkPct || effects.flatAtk || effects.allDmg || effects.allResPen ||
+      effects.ampRate || effects.ampMult || effects.elemDmg?.[resonanceElement] || effects.targetDamageTakenPct)) {
+      resonanceBuffs.push(info)
+    }
     if (b.effects.atkPct) s.atkPct += b.effects.atkPct
     if (b.effects.flatAtk) s.flatAtk += b.effects.flatAtk
     if (b.effects.critRate) s.critRate += b.effects.critRate
@@ -520,7 +529,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
   }
   const extraAtk = trunc4(s.baseAtk * s.atkPct + s.flatAtk)
   s.atk = trunc4(s.baseAtk + extraAtk)
-  return { stats: s, activeInfos, catalystMods, targetDamageTakenPct }
+  return { stats: s, activeInfos, resonanceBuffs, catalystMods, targetDamageTakenPct }
 }
 
 /**
@@ -592,7 +601,10 @@ export function simulateTimeline(
   const researchNotes = team.filter(({ revelationId }) => revelationId === '72805295')
     .map(({ slot }) => ({ slot, expiries: [] as number[] }))
   const pomegranateKiss = new Set<number>()
-  type PendingResonanceHit = { tick: number; normalDamage: number; stunnedDamage: number }
+  const resonances: TimelineResonanceEvent[] = []
+  type PendingResonanceHit = {
+    tick: number; normalDamage: number; stunnedDamage: number; effectiveScale: number; resonance: TimelineResonanceEvent
+  }
   const pendingResonance = new Map<number, PendingResonanceHit[]>()
   const trackOverloadHits = teamElementSet.has('电激')
   const attackHitTicks: number[] = []
@@ -1020,7 +1032,9 @@ export function simulateTimeline(
     }
 
     // Compute live runtime stats
-    const { stats: liveStats, activeInfos, catalystMods, targetDamageTakenPct } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
+    const { stats: liveStats, activeInfos, resonanceBuffs, catalystMods, targetDamageTakenPct } = buildRuntimeStats(
+      computed.stats, buffs, step.slot, startTick, action.element,
+    )
     if (computed.activeSuitId === '2' && !computed.suitThresholdMet && liveStats.ampRate > 0.5) liveStats.ampMult += 0.42
     if (isAshleyFinisher) {
       ashleyQuenchEndTicks[step.slot] = undefined
@@ -1037,18 +1051,19 @@ export function simulateTimeline(
     const resonanceMultiplier = canBuildResonance
       ? getResonanceEfficiencyMultiplier((liveStats.resonanceEfficiency ?? 0) + catalystMods.resonanceRateBonus)
       : 1
-    const resonanceHits: Array<{ gain: number; tick: number; hitIndex: number }> = []
+    const resonanceHits: Array<{ gain: number; tick: number; visualTick: number; hitIndex: number }> = []
     const firstAttackHitIndex = attackHitTicks.length
     if (trackOverloadHits && successfulParry) attackHitTicks.push(startTick)
     let weightedDefenseLoss = 0
     let hitWeight = 0
     if (canBuildPursuit) {
       for (const [index, [pursuit, resonance, weight]] of (action.buildupHits ?? [[0, action.resonanceGain, 1]]).entries()) {
-        let tick = startTick
+        let visualTick = visualPosition.visualStartTick ?? startTick
         if ((canBuildResonance && resonance > 0) || (trackOverloadHits && action.hitCount > 0)) {
           const offset = action.buildupHitTicks?.[index] ?? 0
-          tick = Math.min(endTick, visualSpan ? calculationTick(step.startTick + offset) : startTick + offset)
+          visualTick = Math.min(visualSpan?.endTick ?? endTick, visualTick + offset)
         }
+        const tick = calculationTick(visualTick)
         // Damage rows that share one attack timing offer only one overload discharge.
         if (trackOverloadHits && action.hitCount > 0 && (weight > 0 || resonance > 0 || pursuit > 0) &&
           (attackHitTicks.length === firstAttackHitIndex || attackHitTicks.at(-1) !== tick)) {
@@ -1056,7 +1071,7 @@ export function simulateTimeline(
         }
         if (canBuildResonance && resonance > 0) {
           resonanceHits.push({ gain: getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? enemyPursuit : 1),
-            tick, hitIndex: attackHitTicks.length - 1 })
+            tick, visualTick, hitIndex: attackHitTicks.length - 1 })
         }
         enemyPursuit = addPursuit(enemyPursuit, liveStats.breakBoost, pursuit)
         if (isStunned) {
@@ -1089,7 +1104,9 @@ export function simulateTimeline(
 
     const hitDamage = action.hitCount > 0 ? breakdown.expectedDamage : 0
     if (!stepWarnings.length && hitDamage > 0 && action.skillType === 'Ultimate' && action.element === '凝结' && pomegranateKiss.delete(step.slot)) {
-      if (!catalystMods.blockStunAndResonance) resonanceHits.push({ gain: 100, tick: startTick, hitIndex: -1 })
+      if (!catalystMods.blockStunAndResonance) resonanceHits.push({
+        gain: 100, tick: startTick, visualTick: visualPosition.visualStartTick ?? startTick, hitIndex: -1,
+      })
     }
     if (action.hitCount === 0) {
       breakdown.expectedDamage = 0
@@ -1142,9 +1159,9 @@ export function simulateTimeline(
       }
     }
 
-    // Enemy Element Resonance build-up & Level-5 burst trigger
+    // Full gauges trigger resonance. Keep its own timestamp, snapshot and credited hits alongside the action totals.
     let triggeredResonance: TimelineEventResult['triggeredResonance']
-    for (const { gain, tick: triggerTick, hitIndex } of resonanceHits) {
+    for (const [index, { gain, tick: triggerTick, visualTick, hitIndex }] of resonanceHits.entries()) {
       enemyResonance[action.element] += gain
       if (enemyResonance[action.element] >= enemy.resonanceThreshold) {
         const overflow = enemyResonance[action.element] - enemy.resonanceThreshold
@@ -1167,22 +1184,58 @@ export function simulateTimeline(
         const hits = action.element === '凝结' && ch.id === '1008'
           ? [...spec.hits, [20, ZERO_DEGREE_HIT_SCALE] as const, [23, ZERO_DEGREE_HIT_SCALE] as const]
           : spec.hits
+        const firstScale = hits[0]?.[1] ?? 0
+        const firstHit = calculateResonanceHit(burstInput, firstScale)
+        const resonance: TimelineResonanceEvent = {
+          id: `${step.id}:${index}`, stepId: step.id, slot: step.slot, triggerTick, visualTick,
+          element: action.element, effectName: spec.name, damage: 0, hits: [],
+          panel: {
+            attack: firstHit.sourceStat,
+            teamAvgResonanceBurst: burstInput.teamAvgResonanceBurst,
+            ampRate: liveStats.ampRate,
+            ampMult: liveStats.ampMult,
+            effectiveAmpRate: clamp(liveStats.ampRate - enemy.critRes, 0, 1),
+            expectedAmpMult: firstHit.critOrAmpMult,
+            generalDmgMult: firstHit.generalDmgMult,
+            elemDmgMult: firstHit.elemDmgMult,
+            resNetMult: firstHit.resNetMult,
+            abnormalResMult: Math.max(0, 1 - enemy.abnormalRes),
+            finalDmgMult: firstHit.stage3FinalMult,
+            finalDmgFlat: liveStats.finalDmgFlat,
+            targetDamageTakenPct,
+            stunVulnerability: enemy.stunVulnerability ?? 0,
+            unstunnedDamageReduction: enemy.unstunnedDamageReduction ?? 0,
+            overflowResonance: overflow,
+            overflowMult: getResonanceOverflowMultiplier(action.element, overflow),
+          },
+          activeBuffs: resonanceBuffs,
+        }
+        resonances.push(resonance)
         let rDmg = 0
-        let previousDamage: { scale: number; normalDamage: number; stunnedDamage: number } | undefined
+        let previousDamage: { scale: number; normalDamage: number; stunnedDamage: number; effectiveScale: number } | undefined
         for (const [offset, scale] of hits) {
           if (offset === 0) {
-            rDmg += calculateResonanceHit(burstInput, scale).expectedDamage
+            const hit = scale === firstScale ? firstHit : calculateResonanceHit(burstInput, scale)
+            rDmg += hit.expectedDamage
+            resonance.hits.push({
+              tick: triggerTick, visualTick, damage: hit.expectedDamage, effectiveScale: hit.effectiveScale, isStunned,
+            })
             continue
           }
           if (previousDamage?.scale !== scale) {
+            const normal = !isStunned && scale === firstScale
+              ? firstHit : calculateResonanceHit({ ...burstInput, isStunned: false }, scale)
+            const stunned = isStunned && scale === firstScale
+              ? firstHit : calculateResonanceHit({ ...burstInput, isStunned: true }, scale)
             previousDamage = {
               scale,
-              normalDamage: calculateResonanceHit({ ...burstInput, isStunned: false }, scale).expectedDamage,
-              stunnedDamage: calculateResonanceHit({ ...burstInput, isStunned: true }, scale).expectedDamage,
+              normalDamage: normal.expectedDamage,
+              stunnedDamage: stunned.expectedDamage,
+              effectiveScale: normal.effectiveScale,
             }
           }
-          const { normalDamage, stunnedDamage } = previousDamage
-          const pending = { tick: triggerTick + offset, normalDamage, stunnedDamage }
+          const { normalDamage, stunnedDamage, effectiveScale } = previousDamage
+          const pending = { tick: triggerTick + offset, normalDamage, stunnedDamage, effectiveScale, resonance }
           if (action.element === '电激') {
             overloads.push({ eventIndex: events.length, triggerTick, hitIndex, discharge: pending })
           } else {
@@ -1197,6 +1250,7 @@ export function simulateTimeline(
             summary: '全队凝结伤害+15% · 40秒' }, startTick)
         }
         resonanceDamage += rDmg
+        resonance.damage += rDmg
         resonanceCount += 1
         slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + rDmg
         if (isStunned) stunWindowDamage += rDmg
@@ -1306,12 +1360,14 @@ export function simulateTimeline(
     const resonance = event.triggeredResonance!
     resonance.hits = []
     pendingHits.sort((a, b) => a.tick - b.tick)
-    for (const { tick, normalDamage, stunnedDamage } of pendingHits) {
+    for (const { tick, normalDamage, stunnedDamage, effectiveScale, resonance: burst } of pendingHits) {
       if (tick > lastEndTick) break
       const isStunned = getHudStateAtTick({ snapshots }, tick)?.enemyStunned ?? false
       const damage = isStunned ? stunnedDamage : normalDamage
       resonance.hits.push({ tick, damage, isStunned })
       resonance.damage += damage
+      burst.damage += damage
+      burst.hits.push({ tick, visualTick: visualTickFromCalculation(tick, visualTimeline?.intervals), damage, effectiveScale, isStunned })
       event.damage += damage
       slotDamage[event.slot] += damage
       resonanceDamage += damage
@@ -1347,6 +1403,7 @@ export function simulateTimeline(
     slotDamage,
     slotShare,
     events,
+    resonances,
     buffSpans,
     snapshots,
     warnings,

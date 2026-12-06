@@ -443,6 +443,46 @@ export interface TimelineEventResult {
   ashleyQuenchEndTick?: number
 }
 
+export interface TimelineResonanceHit {
+  tick: number
+  visualTick: number
+  damage: number
+  effectiveScale: number
+  isStunned: boolean
+}
+
+export interface TimelineResonanceEvent {
+  id: string
+  stepId: string
+  slot: number
+  element: ElementType
+  effectName: string
+  triggerTick: number
+  visualTick: number
+  damage: number
+  hits: TimelineResonanceHit[]
+  panel: {
+    attack: number
+    teamAvgResonanceBurst: number
+    ampRate: number
+    ampMult: number
+    effectiveAmpRate: number
+    expectedAmpMult: number
+    generalDmgMult: number
+    elemDmgMult: number
+    resNetMult: number
+    abnormalResMult: number
+    finalDmgMult: number
+    finalDmgFlat: number
+    targetDamageTakenPct: number
+    stunVulnerability: number
+    unstunnedDamageReduction: number
+    overflowResonance: number
+    overflowMult: number
+  }
+  activeBuffs: ActiveBuffInfo[]
+}
+
 export interface CursorHudState {
   tick: number
   visualTick?: number
@@ -513,6 +553,7 @@ export interface TimelineResult {
   slotDamage: Record<number, number>
   slotShare: Record<number, number>
   events: TimelineEventResult[]
+  resonances: TimelineResonanceEvent[]
   buffSpans: TimelineBuffSpan[]
   snapshots: CursorHudState[]
   warnings: Array<{ tick: number; stepId?: string; message: string }>

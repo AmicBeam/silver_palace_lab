@@ -1,0 +1,126 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { ActiveBuffInfo, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
+
+const props = defineProps<{
+  resonance: TimelineResonanceEvent
+  source?: Pick<TimelineEventResult, 'characterName' | 'actionName'>
+  alternatives: TimelineResonanceEvent[]
+  buffs: Array<ActiveBuffInfo & { stacks: number }>
+}>()
+const emit = defineEmits<{ select: [resonance: TimelineResonanceEvent] }>()
+const time = (tick: number) => `${(tick / 10).toFixed(1)}s`
+const multiplier = (value: number) => `${value.toFixed(3)}×`
+const percent = (value: number) => `${(value * 100).toFixed(1)}%`
+const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
+
+const stats = computed(() => {
+  const { panel, hits } = props.resonance
+  const entries = [
+    { label: '触发者攻击力', value: numberFormat.format(panel.attack) },
+    { label: '同属性平均谐振爆发', value: multiplier(panel.teamAvgResonanceBurst) },
+    { label: '振幅系数 / 净触发率', value: `${percent(panel.ampRate)} / ${percent(panel.effectiveAmpRate)}` },
+    { label: '振幅倍率 / 期望乘数', value: `${percent(panel.ampMult)} / ${multiplier(panel.expectedAmpMult)}` },
+    { label: '通用池 × 元素池', value: `${multiplier(panel.generalDmgMult)} · ${multiplier(panel.elemDmgMult)}` },
+    { label: '属性抗性净区 × 异常抗性', value: `${multiplier(panel.resNetMult)} · ${multiplier(panel.abnormalResMult)}` },
+    { label: '终伤乘数', value: multiplier(panel.finalDmgMult) },
+  ]
+  if (panel.finalDmgFlat) entries.push({ label: '固定终伤', value: numberFormat.format(panel.finalDmgFlat) })
+  if (panel.targetDamageTakenPct) entries.push({ label: '目标受到伤害加成', value: percent(panel.targetDamageTakenPct) })
+  if (hits.some(({ isStunned }) => isStunned)) {
+    entries.push({ label: '晕眩命中易伤', value: multiplier(1 + panel.stunVulnerability) })
+  }
+  if (panel.unstunnedDamageReduction && hits.some(({ isStunned }) => !isStunned)) {
+    entries.push({ label: '非晕眩命中减伤', value: percent(panel.unstunnedDamageReduction) })
+  }
+  if (panel.overflowMult > 1) entries.push({
+    label: `溢出 ${numberFormat.format(panel.overflowResonance)} 点`, value: multiplier(panel.overflowMult),
+  })
+  return entries
+})
+
+function chooseResonance(event: Event) {
+  const id = (event.target as HTMLSelectElement).value
+  const resonance = props.alternatives.find((candidate) => candidate.id === id)
+  if (resonance) emit('select', resonance)
+}
+</script>
+
+<template>
+  <div class="resonance-details">
+    <label v-if="alternatives.length > 1" class="resonance-choice">
+      选择谐振
+      <select class="field-select" :value="resonance.id" @change="chooseResonance">
+        <option v-for="event in alternatives" :key="event.id" :value="event.id">
+          {{ time(event.triggerTick) }} · {{ event.effectName }} · {{ numberFormat.format(event.damage) }}
+        </option>
+      </select>
+    </label>
+    <div class="resonance-heading">
+      <div>
+        <strong>{{ resonance.effectName }}</strong>
+        <div class="muted resonance-source">
+          {{ time(resonance.triggerTick) }}<template v-if="source"> · {{ source.characterName }} · {{ source.actionName }}</template>
+        </div>
+      </div>
+      <span class="pill" :class="`elem-${resonance.element}`">{{ resonance.element }}</span>
+    </div>
+    <div class="resonance-total">
+      <span>谐振伤害</span>
+      <strong>{{ numberFormat.format(resonance.damage) }}</strong>
+    </div>
+    <dl class="resonance-panel">
+      <div v-for="stat in stats" :key="stat.label">
+        <dt>{{ stat.label }}</dt>
+        <dd>{{ stat.value }}</dd>
+      </div>
+    </dl>
+    <section v-if="resonance.hits.length" class="resonance-section">
+      <h3>结算明细</h3>
+      <table>
+        <thead><tr><th>时刻</th><th>结算倍率</th><th>伤害</th></tr></thead>
+        <tbody>
+          <tr v-for="(hit, index) in resonance.hits" :key="index">
+            <td>{{ time(hit.tick) }}<span v-if="hit.isStunned" class="stunned-label">晕眩</span></td>
+            <td>{{ multiplier(hit.effectiveScale) }}</td>
+            <td>{{ numberFormat.format(hit.damage) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <p v-else class="muted">本轴内没有结算命中。</p>
+    <section v-if="buffs.length" class="resonance-section">
+      <h3>生效增益</h3>
+      <div v-for="buff in buffs" :key="`${buff.id}:${buff.sourceSlot}`" class="resonance-buff">
+        <strong>{{ buff.name }}<template v-if="buff.stacks > 1"> ×{{ buff.stacks }}</template></strong>
+        <div class="muted">{{ buff.summary }} · {{ buff.sourceName }}</div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.resonance-details { display: grid; gap: 10px; font-size: 12px; }
+.resonance-choice { display: flex; gap: 8px; align-items: center; }
+.resonance-choice select { min-width: 0; flex: 1; }
+.resonance-heading,
+.resonance-total,
+.resonance-panel div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.resonance-heading strong { font-size: 15px; }
+.resonance-source { margin-top: 2px; }
+.resonance-total { padding: 7px 9px; border-radius: 6px; background: var(--accent-soft); }
+.resonance-total strong { color: var(--accent); font-size: 17px; font-variant-numeric: tabular-nums; }
+.resonance-panel { margin: 0; }
+.resonance-panel div { padding: 3px 0; }
+.resonance-panel dt,
+.resonance-section th { color: var(--text-secondary); }
+.resonance-panel dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.resonance-section { border-top: 1px solid var(--border-subtle); padding-top: 7px; }
+.resonance-section h3 { margin: 0 0 4px; font-size: 12px; }
+.resonance-section table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.resonance-section th,
+.resonance-section td { text-align: right; padding: 3px 0; }
+.resonance-section :is(th, td):first-child { text-align: left; }
+.stunned-label { margin-left: 3px; color: var(--gold); font-size: 10px; }
+.resonance-buff { margin-top: 4px; padding: 4px 7px; border-left: 2px solid var(--success); background: var(--bg-subtle); }
+</style>
