@@ -9,7 +9,7 @@ import {
   simulateTimeline,
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
-import type { EnemyDef, FormulaConfig, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy } from './types'
+import type { ActionDef, EnemyDef, FormulaConfig, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
 
@@ -25,6 +25,20 @@ interface MoveOption extends InsertableActionItem {
   slot: number
   start: number
   score: number
+}
+
+interface SearchBranch {
+  steps: RotationStep[]
+  timeline: TimelineResult
+}
+
+function canSchedule(action: ActionDef): boolean {
+  // Reactive counters require an enemy attack, which this rotation search does not schedule.
+  return action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift')
+}
+
+function compareResults(a: StrategySimulationResult, b: StrategySimulationResult): number {
+  return Number(b.stunCycleCompleted ?? false) - Number(a.stunCycleCompleted ?? false) || b.timeline.dps - a.timeline.dps
 }
 
 /** Search every member's currently legal actions against the same engine used by the manual axis. */
@@ -51,6 +65,8 @@ export function searchTeamRotations(
   const buildsSecondaryResource = new Set<string>()
   const followUpDamage = new Map<string, number>()
   const modeFollowUpDamage = new Map<number, number>()
+  const teamBuffActions = new Map<number, Array<{ action: ActionDef; buffIds: string[] }>>()
+  const openingBuffs = new Map(opening.buffSpans.map((buff) => [`${buff.sourceSlot}:${buff.id}`, buff.endTick]))
   let typicalDps = 1
   for (const member of members) {
     const actions = ACTIONS_BY_CHAR.get(member.characterId!) ?? []
@@ -59,6 +75,13 @@ export function searchTeamRotations(
       const sample = simulateTimeline(team, [{ id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }], enemy, config, 0, true)
       const key = `${member.slot}:${action.id}`
       actionDamage.set(key, sample.totalDamage)
+      const buffIds = sample.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
+        buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0)).map((buff) => buff.id)
+      if (canSchedule(action) && buffIds.length) {
+        const support = teamBuffActions.get(member.slot) ?? []
+        support.push({ action, buffIds })
+        teamBuffActions.set(member.slot, support)
+      }
       if (action.ashleyMode === 'flare') {
         modeFollowUpDamage.set(member.slot, Math.max(modeFollowUpDamage.get(member.slot) ?? 0, sample.totalDamage))
       }
@@ -77,13 +100,29 @@ export function searchTeamRotations(
     }
   }
 
-  const results: StrategySimulationResult[] = []
-  for (const policy of compact ? policies.slice(0, 1) : policies) {
-    const steps: RotationStep[] = []
-    let timeline = opening
-    let wait = 0
-    let recoveryEnd = 0
+  const makeStep = (length: number, slot: number, actionId: string, startTick: number): RotationStep =>
+    ({ id: `search_${length + 1}`, slot, actionId, startTick })
 
+  function extend(branch: SearchBranch, step: RotationStep): SearchBranch | undefined {
+    const steps = [...branch.steps, step]
+    const timeline = simulateTimeline(team, steps, enemy, config)
+    const event = timeline.events.find(({ stepId }) => stepId === step.id)
+    if (!event || event.warnings.length) return
+    return { steps, timeline }
+  }
+
+  function simulatePolicy(
+    policy: typeof policies[number],
+    initial: SearchBranch,
+    visit?: (branch: SearchBranch, options: MoveOption[], horizon: number) => void,
+  ): StrategySimulationResult | undefined {
+    const steps = [...initial.steps]
+    let timeline = initial.timeline
+    let wait = 0
+    const recoveryBoundary = () => untilRecovery && timeline.stunCount
+      ? Math.min(limit, timeline.snapshots.reduce((end, snap) => Math.max(end, snap.enemyStunRecoveryEndTick), 0))
+      : 0
+    let recoveryEnd = recoveryBoundary()
     while (wait < limit && steps.length < limit) {
       const horizon = recoveryEnd || limit
       const last = timeline.events.at(-1)
@@ -102,8 +141,7 @@ export function searchTeamRotations(
           CATALYST_MAP.get(buff.id.slice('catalyst_'.length))?.effects.blockStunAndResonance)
         for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
           const action = item.action
-          // Reactive counters require an enemy attack, which this rotation search does not schedule.
-          if (!item.allowed || action.skillType === 'Parry' || action.inputKey.startsWith('Shift') || start + item.durationTicks > horizon) continue
+          if (!item.allowed || !canSchedule(action) || start + item.durationTicks > horizon) continue
           const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
           const startsStunBlock = action.skillType === 'ChainSkill' && blockingCatalystSlots.has(member.slot)
           const breakValue = hud.enemyStunned || stunBlocked || startsStunBlock ? 0 :
@@ -126,11 +164,10 @@ export function searchTeamRotations(
         }
       }
 
+      visit?.({ steps, timeline }, options, horizon)
       let best: { step: RotationStep; result: typeof timeline; score: number } | undefined
       for (const option of options.sort((a, b) => b.score - a.score).slice(0, compact ? 2 : 4)) {
-        const step = {
-          id: `search_${steps.length + 1}`, slot: option.slot, actionId: option.action.id, startTick: option.start,
-        }
+        const step = makeStep(steps.length, option.slot, option.action.id, option.start)
         const result = simulateTimeline(team, [...steps, step], enemy, config)
         const event = result.events.at(-1)
         if (!event || event.warnings.length) continue
@@ -148,24 +185,69 @@ export function searchTeamRotations(
       steps.push(best.step)
       timeline = best.result
       wait = 0
-      if (untilRecovery && timeline.stunCount) {
-        const stunEnd = timeline.snapshots.reduce((end, snap) => Math.max(end, snap.enemyStunRecoveryEndTick), 0)
-        if (stunEnd) recoveryEnd = Math.min(stunEnd, limit)
-      }
+      recoveryEnd = recoveryBoundary()
       if (timeline.totalTicks >= (recoveryEnd || limit)) break
     }
 
-    if (!steps.length) continue
+    if (!steps.length) return
     const end = recoveryEnd || limit
     const completed = untilRecovery && recoveryEnd > 0 && timeline.snapshots.some((snap) => snap.enemyStunRecoveryEndTick === end)
     const strategy: TeamStrategy = {
       id: `search_${policy.id}`, name: policy.name, description: policy.description,
       archetype: 'custom', targetDurationSec: end / 10, rules: [],
     }
-    results.push({
+    return {
       strategy, steps, timeline: simulateTimeline(team, steps, enemy, config, end), ruleHits: {},
       stunCycleCompleted: untilRecovery ? completed : undefined,
-    })
+    }
   }
-  return results.sort((a, b) => Number(b.stunCycleCompleted ?? false) - Number(a.stunCycleCompleted ?? false) || b.timeline.dps - a.timeline.dps)
+
+  const results: StrategySimulationResult[] = []
+  for (const policy of compact ? policies.slice(0, 1) : policies) {
+    // A setup can cost immediate damage but raise damage across many later actions.
+    // Replan the full tail from legal team-buff setups and keep it only if the simulated result improves.
+    const branches = new Map<string, { branch: SearchBranch; coverage: number }>()
+    const base = simulatePolicy(policy, { steps: [], timeline: opening }, (prefix, options, horizon) => {
+      for (const [slot, support] of teamBuffActions) {
+        const available = options.filter((option) => option.slot === slot)
+        for (const { action, buffIds } of support) {
+          const missingBuffIds = buffIds.filter((id) => !branches.has(`${slot}:${id}`))
+          if (!missingBuffIds.length) continue
+          const direct = available.find((option) => option.action.id === action.id)
+          const starter = direct ?? available.find((option) => action.requiredPrevSkillIds.includes(option.action.skillId))
+          if (!starter) continue
+          let branch = extend(prefix, makeStep(prefix.steps.length, slot, starter.action.id, starter.start))
+          if (!branch) continue
+          if (!direct) {
+            const start = prepareInsertionTick(branch.steps, config, slot, starter.start + starter.durationTicks)
+            const follow = getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, slot, start)
+              .find((item) => item.action.id === action.id)
+            if (!follow?.allowed || start + follow.durationTicks > horizon) continue
+            branch = extend(branch, makeStep(branch.steps.length, slot, action.id, start))
+            if (!branch) continue
+          }
+          for (const id of missingBuffIds) {
+            const priorEnd = prefix.timeline.buffSpans.reduce((end, span) =>
+              span.id === id && span.sourceSlot === slot ? Math.max(end, span.endTick) : end, 0)
+            const buff = branch.timeline.buffSpans.find((span) => span.id === id && span.sourceSlot === slot && span.endTick > priorEnd)
+            if (!buff) continue
+            const coverage = Math.min(horizon, buff.endTick) - Math.max(priorEnd, branch.timeline.totalTicks, buff.startTick)
+            if (coverage > 0) branches.set(`${slot}:${id}`, { branch, coverage })
+          }
+        }
+      }
+    })
+    const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage).map(({ branch }) => branch)
+    const candidates = [...new Set(ranked)].filter((branch) => !base || !branch.steps.every((step, index) => {
+      const other = base.steps[index]
+      return step.slot === other?.slot && step.startTick === other.startTick && step.actionId === other.actionId
+    })).slice(0, compact ? 2 : 3)
+    let best = base
+    for (const branch of candidates) {
+      const result = simulatePolicy(policy, branch)
+      if (result && (!best || compareResults(result, best) < 0)) best = result
+    }
+    if (best) results.push(best)
+  }
+  return results.sort(compareResults)
 }

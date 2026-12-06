@@ -879,8 +879,30 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getHudStateAtTick(baseline, horizon)).toMatchObject({ enemyStunned: false, enemyVulnerabilityPct: 100 })
     const results = searchTeamRotations(team, enemy, config, videoReference.totalSeconds)
     expect(results[0].timeline.totalDamage).toBeGreaterThanOrEqual(baseline.totalDamage)
+    expect(results[0].timeline.buffSpans.some(({ id }) => id === 'rosy_floral_rhythm_crit')).toBe(true)
     expect(results[0].steps.map((step) => step.actionId)).not.toEqual(videoReference.steps.map((step) => step.actionId))
     expect(results.every((result) => result.timeline.totalTicks === horizon && !result.timeline.warnings.length)).toBe(true)
+  }, 20000)
+
+  it('considers the full team buff from Rosy’s legal E follow-up in the default stun-cycle search', () => {
+    const enemy = ENEMY_MAP.get(videoReference.enemyId)!
+    const team = videoReference.team as TeamMemberBuild[]
+    const [best] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle')
+    expect(best.stunCycleCompleted).toBe(true)
+    expect(best.timeline.warnings).toEqual([])
+    const shotIndex = best.timeline.events.findIndex(({ actionId }) => actionId === '1504_15044002_SelfSkill')
+    expect(shotIndex).toBeGreaterThan(0)
+    const shot = best.timeline.events[shotIndex]
+    const skill = best.timeline.events[shotIndex - 1]
+    expect(skill.actionId).toBe('1504_15042002_ChargeAttack')
+    expect(shot.startTick).toBeGreaterThanOrEqual(skill.endTick)
+    const buff = best.timeline.buffSpans.find(({ id }) => id === 'rosy_floral_rhythm_crit')
+    expect(buff).toMatchObject({
+      startTick: shot.endTick, endTick: shot.endTick + 400,
+      summary: '全队暴击伤害+50% · 40秒',
+    })
+    expect(best.timeline.events.some(({ slot, damage, activeBuffs }) =>
+      slot !== shot.slot && damage > 0 && activeBuffs.some(({ id }) => id === buff?.id))).toBe(true)
   }, 20000)
 
   it('blocks dry shots, applies timed weapon resources, and separates Ashley’s two ultimate casts', () => {
