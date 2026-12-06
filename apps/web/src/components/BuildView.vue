@@ -176,6 +176,17 @@ function onCharacterChange(slot: number, nextId: string | null) {
 
 const currentGear = computed(() => currentMember.value ? getEquippedGear(currentMember.value) : [])
 const currentSuitId = computed(() => currentComputed.value?.activeSuitId ?? null)
+const currentSuitTotals = computed(() => {
+  if (!currentSuitId.value) return []
+  const totals = { ...currentComputed.value?.suitBonuses }
+  for (const piece of currentGear.value) {
+    for (const { key, value } of [...piece.main, ...piece.sub]) {
+      totals[key] = (totals[key] ?? 0) + value
+    }
+  }
+  return Object.entries(totals).filter(([, value]) => value !== 0)
+    .map(([key, value]) => ({ key, ...formatGearAttribute({ key, value }) }))
+})
 const showIndividualGear = computed(() =>
   !currentSuitId.value && (currentMember.value?.gearIds !== undefined || currentGear.value.length > 0),
 )
@@ -817,6 +828,13 @@ function clearAllTeamCatalysts() {
                 </select>
               </label>
             </div>
+            <div v-if="currentSuitTotals.length" class="gear-set-totals" aria-label="四件套总加成"
+              title="四件行装属性与当前生效的常驻套装加成">
+              <span class="field-label">四件套总加成</span>
+              <span v-for="stat in currentSuitTotals" :key="stat.key" class="pill">
+                {{ stat.label }} <strong>{{ stat.valueText }}</strong>
+              </span>
+            </div>
             <div v-if="showIndividualGear" class="gear-piece-grid">
               <div v-for="slot in GEAR_SLOTS" :key="slot" class="gear-piece">
                 <span class="field-label">{{ slot }}</span>
@@ -837,7 +855,7 @@ function clearAllTeamCatalysts() {
           <div v-if="currentComputed?.suitThresholdDesc" class="threshold-box">
             <span>4 件套阈值：{{ currentComputed.suitThresholdDesc }}</span>
             <span class="pill" :class="currentComputed.suitThresholdMet ? 'pill-success' : 'pill-danger'">
-              {{ currentComputed.suitThresholdMet ? '已达标生效' : '尚未达标' }}
+              {{ currentComputed.suitThresholdMet ? '已达标' : '尚未达标' }}
             </span>
           </div>
 
@@ -1410,6 +1428,19 @@ function clearAllTeamCatalysts() {
 }
 .gear-set-row--suit {
   grid-template-columns: minmax(140px, 1fr) repeat(2, minmax(78px, auto));
+}
+.gear-set-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-top: 9px;
+}
+.gear-set-totals .field-label {
+  margin: 0;
+}
+.gear-set-totals .pill {
+  background: var(--bg-surface);
 }
 .gear-piece {
   min-width: 0;

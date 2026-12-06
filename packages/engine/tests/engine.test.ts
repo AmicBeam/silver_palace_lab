@@ -698,6 +698,51 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getEquippedGear(member).map(({ level, rarity }) => [level, rarity])).toEqual(profile)
   })
 
+  it('applies suit 7’s cast stacks only above its amplitude threshold', () => {
+    const member = createDefaultMemberBuild(0, '1004')
+    member.motiveId = null
+    member.revelationId = null
+    member.enableTalents = false
+    equipGear(member, getStandardSuitGear('7'))
+    const enemy = getDefaultEnemy()
+    const formulaConfig = createDefaultFormulaConfig()
+    const steps = [0, 65, 130, 220].map((startTick) => ({
+      id: `skill-${startTick}`, slot: 0, startTick, actionId: '1004_10044001_SelfSkill',
+    }))
+    const low = computeTeamStats([member], enemy).members.get(0)!
+    expect(low.stats.ampRate).toBe(0.5)
+    expect(low).toMatchObject({ suitThresholdDesc: '振幅系数 > 50%', suitThresholdMet: false, suitBonuses: { ampRate: 0.15 } })
+    expect(simulateTimeline([member], steps, enemy, formulaConfig).buffSpans.some(({ id }) => id === 'life_simulacrum')).toBe(false)
+
+    member.revelationId = '72705135'
+    member.revelationStudyLevels = [0, 5, 0]
+    expect(computeTeamStats([member], enemy).members.get(0)?.suitThresholdMet).toBe(true)
+    const result = simulateTimeline([member], steps, enemy, formulaConfig)
+    const spans = result.buffSpans.filter(({ id }) => id === 'life_simulacrum')
+    expect(spans.map(({ startTick, endTick, summary }) => [startTick, endTick, summary])).toEqual([
+      [0, 65, '攻击力+8% · 1层 · 8秒'],
+      [65, 210, '攻击力+16% · 2层 · 8秒'],
+      [220, 300, '攻击力+8% · 1层 · 8秒'],
+    ])
+    expect(result.warnings).toEqual([])
+  })
+
+  it('includes the active threshold bonus in the static total for suit 2', () => {
+    const member = createDefaultMemberBuild(0, '1008')
+    member.enableTalents = true
+    member.revelationId = null
+    equipGear(member, getStandardSuitGear('2', 4, 1, 20))
+    const enemy = getDefaultEnemy()
+    expect(computeTeamStats([member], enemy).members.get(0)).toMatchObject({
+      suitThresholdMet: false, suitBonuses: { ampMult: 0.42 },
+    })
+    member.revelationId = '72705135'
+    member.revelationStudyLevels = [0, 5, 0]
+    expect(computeTeamStats([member], enemy).members.get(0)).toMatchObject({
+      suitThresholdMet: true, suitBonuses: { ampMult: 0.84 },
+    })
+  })
+
   it('enforces single execution per stun window and preserves post-execution stun vulnerability', () => {
     const team = createDefaultTeam()
     const enemy = { ...getDefaultEnemy(), maxStun: 190, stunDurationSec: 5.0 }

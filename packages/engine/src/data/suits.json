@@ -10,7 +10,7 @@
     "threshold": {
       "stat": "ampMult",
       "minValue": 1.5,
-      "desc": "当角色振幅倍率高于150%"
+      "desc": "振幅倍率 > 150%"
     }
   },
   {
@@ -21,7 +21,11 @@
     "fourPieceBonuses": {
       "ampMult": 0.42
     },
-    "threshold": null
+    "threshold": {
+      "stat": "ampRate",
+      "minValue": 0.5,
+      "desc": "振幅系数 > 50%"
+    }
   },
   {
     "id": "3",
@@ -34,7 +38,7 @@
     "threshold": {
       "stat": "ultChargeEff",
       "minValue": 1.5,
-      "desc": "当角色绝技准备效率高于150%"
+      "desc": "绝技准备效率 > 150%"
     }
   },
   {
@@ -48,7 +52,7 @@
     "threshold": {
       "stat": "critDmg",
       "minValue": 1.5,
-      "desc": "当角色暴击伤害高于150%"
+      "desc": "暴击伤害 > 150%"
     }
   },
   {
@@ -56,11 +60,13 @@
     "name": "医者的宣誓",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201051.png",
     "effectText": "使装备角色治疗效果加成提升12%。当角色绝技准备效率高于150%时，除自身以外的全队角色的攻击力提升8%。",
-    "fourPieceBonuses": {},
+    "fourPieceBonuses": {
+      "healBonus": 0.12
+    },
     "threshold": {
       "stat": "ultChargeEff",
       "minValue": 1.5,
-      "desc": "当角色绝技准备效率高于150%"
+      "desc": "绝技准备效率 > 150%"
     }
   },
   {
@@ -73,8 +79,8 @@
     },
     "threshold": {
       "stat": "breakBoost",
-      "minValue": 200,
-      "desc": "当角色击破增势高于200点"
+      "minValue": 200.0,
+      "desc": "击破增势 > 200点"
     }
   },
   {
@@ -85,7 +91,11 @@
     "fourPieceBonuses": {
       "ampRate": 0.15
     },
-    "threshold": null
+    "threshold": {
+      "stat": "ampRate",
+      "minValue": 0.5,
+      "desc": "振幅系数 > 50%"
+    }
   },
   {
     "id": "8",
@@ -95,7 +105,11 @@
     "fourPieceBonuses": {
       "allDmg": 0.08
     },
-    "threshold": null
+    "threshold": {
+      "stat": "allDmg",
+      "minValue": 0.3,
+      "desc": "伤害加成 > 30%"
+    }
   },
   {
     "id": "9",
@@ -116,7 +130,7 @@
     "threshold": {
       "stat": "stunDmgBonus",
       "minValue": 1.0,
-      "desc": "当角色晕眩效率伤害加深高于100%"
+      "desc": "晕眩效率伤害加深 > 100%"
     }
   },
   {
@@ -130,7 +144,7 @@
     "threshold": {
       "stat": "ultChargeEff",
       "minValue": 1.5,
-      "desc": "当角色绝技准备效率高于150%"
+      "desc": "绝技准备效率 > 150%"
     }
   },
   {
@@ -152,7 +166,7 @@
     "threshold": {
       "stat": "critRate",
       "minValue": 0.7,
-      "desc": "当角色暴击率高于70%"
+      "desc": "暴击率 > 70%"
     }
   }
 ]

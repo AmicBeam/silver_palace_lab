@@ -77,9 +77,15 @@ export interface ComputedMemberStats {
     def: number
   }
   activeSuitId?: string
+  suitBonuses: Record<string, number>
   suitThresholdMet: boolean
   suitThresholdDesc: string | null
   activeSources: string[]
+}
+
+const conditionalSelfSuitBonuses: Record<string, Record<string, number>> = {
+  '2': { ampMult: 0.42 },
+  '11': { atkPct: 0.12 },
 }
 
 function applyStatBonus(stats: StatMap, key: string, value: number, charElement: ElementType): void {
@@ -276,8 +282,9 @@ export function computeTeamStats(
       ? gear[0].suitId
       : undefined
     const suit = activeSuitId ? SUIT_MAP.get(activeSuitId) : undefined
+    const suitBonuses = { ...suit?.fourPieceBonuses }
     if (suit) {
-      for (const [k, v] of Object.entries(suit.fourPieceBonuses)) {
+      for (const [k, v] of Object.entries(suitBonuses)) {
         applyStatBonus(stats, k, v, ch.element)
       }
       activeSources.push(`演绎·${suit.name}(4件)`)
@@ -323,10 +330,11 @@ export function computeTeamStats(
       suitThresholdDesc = suit.threshold.desc
       const currentVal = (stats as unknown as Record<string, number>)[suit.threshold.stat] ?? 0
       suitThresholdMet = currentVal > suit.threshold.minValue
-      // Apply self conditional bonus if suit 11 (狩猎与被猎: 绝技准备效率>150% -> ATK +12%)
-      if (suitThresholdMet && suit.id === '11') {
-        stats.atkPct += 0.12
-        activeSources.push('套装阈值达成·攻击+12%')
+      if (suitThresholdMet) {
+        for (const [key, value] of Object.entries(conditionalSelfSuitBonuses[suit.id] ?? {})) {
+          applyStatBonus(stats, key, value, ch.element)
+          suitBonuses[key] = (suitBonuses[key] ?? 0) + value
+        }
       }
     }
 
@@ -356,6 +364,7 @@ export function computeTeamStats(
         def: Math.floor(stats.def),
       },
       activeSuitId,
+      suitBonuses,
       suitThresholdMet,
       suitThresholdDesc,
       activeSources,

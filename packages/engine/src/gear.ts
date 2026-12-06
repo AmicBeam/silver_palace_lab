@@ -9,6 +9,7 @@ const statLabels = {
   flatHp: '生命值', flatAtk: '攻击力', flatDef: '防御力', hpPct: '生命值百分比', atkPct: '攻击力百分比',
   allDmg: '伤害加成', critRate: '暴击率', critDmg: '暴击伤害', ampRate: '振幅系数', ampMult: '振幅倍率',
   ultChargeEff: '绝技准备效率', stunDmgBonus: '晕眩效率伤害加深', breakBoost: '击破增势',
+  healBonus: '治疗效果加成',
 } as const
 
 type GearStatKey = keyof typeof statLabels
@@ -100,8 +101,8 @@ export function resolveOwnedGear(item: OwnedSuitGearItem): GearPiece | undefined
   return getStandardSuitGear(item.suitId, 4, rarity).find((piece) => piece.slot === item.slot)
 }
 
-export function formatGearAttribute({ key, value }: GearAttribute) {
+export function formatGearAttribute({ key, value }: { key: string; value: number }) {
   const fixed = key.startsWith('flat') || key === 'breakBoost'
   const displayed = fixed ? value : value * 100
-  return { label: statLabels[key], valueText: `+${Number(displayed.toFixed(fixed ? 2 : 4))}${fixed ? '' : '%'}` }
+  return { label: statLabels[key as GearStatKey] ?? key, valueText: `+${Number(displayed.toFixed(fixed ? 2 : 4))}${fixed ? '' : '%'}` }
 }

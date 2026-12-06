@@ -113,6 +113,7 @@ STAT_LABEL_MAP = {
     "暴击伤害": "critDmg",
     "振幅系数": "ampRate",
     "振幅倍率": "ampMult",
+    "绝技准备效率": "ultChargeEff",
     "晕眩效率伤害加深": "stunDmgBonus",
     "提升绝技准备效率": "ultChargeEff",
     "击破增势": "breakBoost",
@@ -446,25 +447,15 @@ def parse_suit(sid: int) -> dict[str, Any]:
     # Extract primary piece icon for this suit
     m_icon = re.search(r'/icons/Item_L/T_ItemLarge_Equipment_\d+\.png', page)
     icon_url = f"{WIKI_BASE}{m_icon.group(0)}" if m_icon else ""
-    # Parse threshold condition if any (e.g. "振幅倍率高于150%")
-    threshold = None
-    m_th = re.search(r"当角色(振幅倍率|绝技准备效率|晕眩效率伤害加深|暴击率|暴击伤害|攻击力)高于(\d+(?:\.\d+)?)%", effect_text)
-    if m_th:
-        stat_k = STAT_LABEL_MAP.get(m_th.group(1), "")
-        if not stat_k and m_th.group(1) == "绝技准备效率":
-            stat_k = "ultChargeEff"
-        threshold = {
-            "stat": stat_k,
-            "minValue": float(m_th.group(2)) / 100.0,
-            "desc": m_th.group(0),
-        }
+    threshold = parse_suit_threshold(effect_text)
     four_piece_bonuses = parse_stat_bonuses_from_text(effect_text)
-    break_bonus = re.search(r"使装备角色击破增势增加(\d+)点", effect_text)
-    break_threshold = re.search(r"当角色击破增势高于(\d+)点", effect_text)
-    if break_bonus:
-        four_piece_bonuses["breakBoost"] = float(break_bonus.group(1))
-    if break_threshold:
-        threshold = {"stat": "breakBoost", "minValue": float(break_threshold.group(1)), "desc": break_threshold.group(0)}
+    for pattern, key, factor in (
+        (r"使装备角色击破增势增加(\d+)点", "breakBoost", 1),
+        (r"使装备角色治疗效果加成提升(\d+(?:\.\d+)?)%", "healBonus", 0.01),
+    ):
+        bonus = re.search(pattern, effect_text)
+        if bonus:
+            four_piece_bonuses[key] = float(bonus.group(1)) * factor
     return {
         "id": str(sid),
         "name": name or f"套装#{sid}",
@@ -473,6 +464,21 @@ def parse_suit(sid: int) -> dict[str, Any]:
         "fourPieceBonuses": four_piece_bonuses,
         "threshold": threshold,
     }
+
+
+def parse_suit_threshold(effect_text: str) -> dict[str, Any] | None:
+    m_th = re.search(
+        r"当角色(?:的)?(振幅系数|振幅倍率|绝技准备效率|晕眩效率伤害加深|暴击率|暴击伤害|攻击力|伤害加成|击破增势)高于(\d+(?:\.\d+)?)(%|点)",
+        effect_text,
+    )
+    if m_th:
+        label, amount, unit = m_th.groups()
+        return {
+            "stat": STAT_LABEL_MAP[label],
+            "minValue": parse_num(f"{amount}%" if unit == "%" else amount),
+            "desc": f"{label} > {amount}{unit}",
+        }
+    return None
 
 
 def parse_revelation(rid: str, raw: dict[str, Any]) -> dict[str, Any]:

@@ -138,6 +138,11 @@ function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], 
   }
 }
 
+const skillCastSuitBuffs = {
+  '7': { id: 'life_simulacrum', stat: 'atkPct', conditionStat: 'ampRate', name: '生命伪像', label: '攻击力', perStack: 0.08, duration: 80 },
+  '8': { id: 'elite_thunder', stat: 'stunDmgBonus', conditionStat: 'allDmg', name: '雷光', label: '晕眩效率伤害加深', perStack: 0.125, duration: 140 },
+} as const
+
 function triggerBuiltinBuffs(
   buffs: RuntimeBuff[],
   upsert: (buff: RuntimeBuff) => void,
@@ -153,7 +158,20 @@ function triggerBuiltinBuffs(
   if (!ch) return { reactorRefund: 0 }
   let reactorRefund = 0
 
-  const suitName = computed.activeSuitId ? SUIT_MAP.get(computed.activeSuitId)?.name : undefined
+  const suit = computed.activeSuitId ? SUIT_MAP.get(computed.activeSuitId) : undefined
+  const suitName = suit?.name
+  const skillCastBuff = skillCastSuitBuffs[computed.activeSuitId as keyof typeof skillCastSuitBuffs]
+  if (skillCastBuff && suit?.threshold && action.skillType === 'SelfSkill' &&
+      buildRuntimeStats(computed.stats, buffs, slot, tick).stats[skillCastBuff.conditionStat] > suit.threshold.minValue) {
+    const { id, stat, name, label, perStack, duration } = skillCastBuff
+    const previous = buffs.find((buff) => buff.id === id && buff.sourceSlot === slot && buff.endTick > tick)
+    const stacks = Math.min(2, 1 + Math.round((previous?.effects[stat] ?? 0) / perStack))
+    upsert({
+      id, name, sourceSlot: slot, sourceName: suitName ?? name,
+      targetSlot: slot, startTick: tick, endTick: tick + duration, effects: { [stat]: stacks * perStack },
+      summary: `${label}+${stacks * perStack * 100}% · ${stacks}层 · ${duration / 10}秒`,
+    })
+  }
 
   if (computed.suitThresholdMet && computed.activeSuitId === '13' && action.ultCost > 0) {
     upsert({
