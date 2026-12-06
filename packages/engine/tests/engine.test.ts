@@ -1261,6 +1261,34 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       slot !== 0 && activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)
   })
 
+  it('compares saving ready ultimates for the stun window in the warehouse search', () => {
+    const team = ['1001', '1009'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const enemy = { ...getDefaultEnemy(), maxStun: 2800, stunVulnerability: 0.8, initialFullUlt: true }
+    const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle', true)
+    expect(result.stunCycleCompleted).toBe(true)
+    expect(result.timeline.warnings).toEqual([])
+    const ultimates = result.timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
+    expect(ultimates.map(({ slot, isStunnedHit }) => [slot, isStunnedHit]).sort()).toEqual([[0, true], [1, true]])
+    expect(result.timeline.dps).toBeGreaterThan(12_931)
+  })
+
+  it('compares damaging team buff actions together in the same stun cycle', () => {
+    const team = ['1505', '1003', '1008'].map((id, slot) => ({
+      ...createDefaultMemberBuild(slot, id), constellation: id === '1003' ? 2 : 1,
+    }))
+    const enemy = { ...getDefaultEnemy(), maxStun: 2500, initialFullUlt: true }
+    const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle', true)
+    expect(result.stunCycleCompleted).toBe(true)
+    expect(result.timeline.warnings).toEqual([])
+    for (const actionId of ['1505_15054001_full_SelfSkill', '1003_10032011_SelfSkill']) {
+      expect(result.timeline.events.find((event) => event.actionId === actionId)?.damage).toBeGreaterThan(0)
+    }
+    expect(result.timeline.events.some(({ slot, damage, activeBuffs }) => slot === 2 && damage > 0 &&
+      activeBuffs.some(({ id }) => id === 'cynthia_sweetness') &&
+      activeBuffs.some(({ id }) => id === 'firtho_needle_team_atk'))).toBe(true)
+    expect(result.timeline.dps).toBeGreaterThan(15_465)
+  })
+
   it.each([[0, 10], [1, 20]])('applies Argos’s team buff at constellation %i only with Weak Point Break', (constellation, percent) => {
     const team = ['1007', '1001'].map((id, slot) => ({
       ...createDefaultMemberBuild(slot, id), constellation, motiveId: null, revelationId: null,

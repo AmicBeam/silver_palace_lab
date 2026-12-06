@@ -13,7 +13,7 @@ import {
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
 import { getForegroundReleaseTicks, toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
-import type { ActionDef, EnemyDef, FormulaConfig, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
+import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
 
@@ -27,6 +27,9 @@ interface MoveOption extends InsertableActionItem {
   slot: number
   start: number
   score: number
+  stunGain: number
+  stunRemaining: number
+  savesResource: boolean
 }
 
 interface SearchBranch {
@@ -38,6 +41,34 @@ interface TeamBuffAction {
   action: ActionDef
   buffIds: string[]
   setup?: { stateId: string; openerId: string; followUpId: string }
+}
+
+type SearchPlan = 'immediate' | 'prepare' | 'reserve'
+
+function sharesPrefix(steps: readonly RotationStep[], prefix: readonly RotationStep[]): boolean {
+  return prefix.every((step, index) => {
+    const other = steps[index]
+    return step.slot === other?.slot && step.startTick === other.startTick && step.actionId === other.actionId
+  })
+}
+
+function spendsWeaponResource(action: ActionDef, hud: CursorHudState, slot: number): boolean {
+  if (!action.weaponResources?.length) return false
+  const values = { primary: hud.slotResource, secondary: hud.slotSecondaryResource, auxiliary: hud.slotAuxiliaryResource }
+  const maxima = { primary: hud.slotResourceMax, secondary: hud.slotSecondaryResourceMax, auxiliary: hud.slotAuxiliaryResourceMax }
+  return action.weaponResources.some(({ track, delta, set }) => {
+    const maximum = maxima[track][slot]
+    const spent = set === undefined ? -(delta ?? 0) : values[track][slot] - set
+    return maximum > 0 && spent >= maximum / 2
+  })
+}
+
+function isBuffStarter(action: ActionDef, support: TeamBuffAction, hud: CursorHudState, slot: number): boolean {
+  const { setup } = support
+  if (setup && !hud.activeBuffs.some((buff) => buff.sourceSlot === slot && buff.id === setup.stateId)) {
+    return action.id === setup.openerId
+  }
+  return action.id === support.action.id || support.action.requiredPrevSkillIds.includes(action.skillId)
 }
 
 function canSchedule(action: ActionDef): boolean {
@@ -135,6 +166,7 @@ export function searchTeamRotations(
   function simulatePolicy(
     policy: typeof ROTATION_SEARCH_POLICIES[number],
     initial: SearchBranch,
+    plan: SearchPlan = 'immediate',
     visit?: (branch: SearchBranch, options: MoveOption[], horizon: number) => void,
   ): StrategySimulationResult | undefined {
     const steps = [...initial.steps]
@@ -159,41 +191,72 @@ export function searchTeamRotations(
           ? last.startTick + getForegroundReleaseTicks(previous, last.durationTicks)
           : last?.endTick ?? 0
         const target = finishAt !== undefined && release <= finishAt ? Math.min(release + wait, finishAt) : release + wait
-        const start = prepareInsertionTick(steps, config, member.slot, target)
-        const hud = getHudStateAtTick(timeline, start)!
-        const stunBlocked = hud.activeBuffs.some((buff) => buff.sourceSlot === member.slot && buff.id.startsWith('catalyst_') &&
-          CATALYST_MAP.get(buff.id.slice('catalyst_'.length))?.effects.blockStunAndResonance)
-        for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
-          const action = item.action
-          if (!item.allowed || !canSchedule(action) || start + item.durationTicks > horizon) continue
-          if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
-          if (finishAt !== undefined) {
-            const isFinisher = action.id === ASHLEY_FINISHER_ID
-            if (isFinisher ? start !== finishAt : start + item.durationTicks > finishAt || start >= finishAt) continue
+        const earliest = prepareInsertionTick(steps, config, member.slot, target)
+        const earliestHud = getHudStateAtTick(timeline, earliest)!
+        const starts = [earliest]
+        const scheduledStun = earliestHud.enemyStunStartTick
+        if (plan !== 'immediate' && finishAt === undefined && scheduledStun > earliest && scheduledStun < horizon) {
+          starts.push(prepareInsertionTick(steps, config, member.slot, scheduledStun))
+        }
+        for (const start of starts) {
+          const hud = start === earliest ? earliestHud : getHudStateAtTick(timeline, start)!
+          const stunBlocked = hud.activeBuffs.some((buff) => buff.sourceSlot === member.slot && buff.id.startsWith('catalyst_') &&
+            CATALYST_MAP.get(buff.id.slice('catalyst_'.length))?.effects.blockStunAndResonance)
+          const upcomingBuffs = plan === 'immediate' ? [] : (teamBuffActions.get(member.slot) ?? []).filter(({ buffIds }) =>
+            buffIds.some((id) => !timeline.buffSpans.some((buff) => buff.sourceSlot === member.slot &&
+              buff.id === id && buff.endTick >= Math.min(horizon, start + 50))))
+          for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, config, member.slot, start)) {
+            const action = item.action
+            if (!item.allowed || !canSchedule(action) || start + item.durationTicks > horizon) continue
+            if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
+            if (finishAt !== undefined) {
+              const isFinisher = action.id === ASHLEY_FINISHER_ID
+              if (isFinisher ? start !== finishAt : start + item.durationTicks > finishAt || start >= finishAt) continue
+            }
+            const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
+            const startsStunBlock = action.skillType === 'ChainSkill' && blockingCatalystSlots.has(member.slot)
+            const gain = hud.enemyStunned || stunBlocked || startsStunBlock ? 0 : stunGain(action, member.slot)
+            const breakValue = policy.breakWeight * gain / Math.max(1, enemy.maxStun)
+            const reactorValue = policy.reactorWeight * Math.min(hud.reactorMax - hud.reactorEnergy, action.reactorGain) / REACTOR_PIP_COST
+            const executeValue = action.skillType === 'Execution' ? 1.5 : 0
+            const continuation = Math.min(typicalDps, followUpDamage.get(`${member.slot}:${action.skillId}`) ?? 0) * 0.12
+            const resourceGain = buildsSecondaryResource.has(`${member.slot}:${action.id}`) ? 0.08 : 0
+            const entersMode = action.ashleyMode === 'normal' && action.ultCost > 0 &&
+              action.weaponResources?.some((change) => change.track === 'primary' && (change.set ?? 0) > 0)
+            const modeChange = entersMode ? Math.min(typicalDps * 2, modeFollowUpDamage.get(member.slot) ?? 0) : 0
+            const swapValue = switches && (action.reactorCost > 0 || release < (last?.endTick ?? 0)) ? policy.switchWeight : 0
+            const durationSec = (start + item.durationTicks - (last?.startTick ?? 0)) / 10
+            // Admit hybrids and their legal setup even when their immediate damage alone ranks lower.
+            const setup = upcomingBuffs.find((support) => isBuffStarter(action, support, hud, member.slot))
+            const setupValue = setup ? typicalDps * 0.15 * Math.min(5, (horizon - start - item.durationTicks) / 10) : 0
+            const extra = continuation + modeChange + setupValue + typicalDps *
+              (breakValue + reactorValue + executeValue + resourceGain + swapValue)
+            const score = (direct * (hud.enemyStunned ? hud.enemyVulnerabilityPct / 100 : 1) + extra) / (0.3 + durationSec)
+            const spendsResource = plan !== 'immediate' && !hud.enemyStunned && (
+              action.ultCost > 0 ||
+              (action.reactorCost > 0 && hud.reactorEnergy - action.reactorCost + action.reactorGain < REACTOR_PIP_COST - 0.2) ||
+              spendsWeaponResource(action, hud, member.slot)
+            )
+            options.push({ ...item, slot: member.slot, start, score, stunGain: gain,
+              stunRemaining: hud.enemyMaxStun - hud.enemyStun,
+              savesResource: !spendsResource || (plan === 'prepare' && Boolean(setup)) })
           }
-          const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
-          const startsStunBlock = action.skillType === 'ChainSkill' && blockingCatalystSlots.has(member.slot)
-          const breakValue = hud.enemyStunned || stunBlocked || startsStunBlock ? 0 :
-            policy.breakWeight * stunGain(action, member.slot) / Math.max(1, enemy.maxStun)
-          const reactorValue = policy.reactorWeight * Math.min(hud.reactorMax - hud.reactorEnergy, action.reactorGain) / REACTOR_PIP_COST
-          const executeValue = action.skillType === 'Execution' ? 1.5 : 0
-          const continuation = Math.min(typicalDps, followUpDamage.get(`${member.slot}:${action.skillId}`) ?? 0) * 0.12
-          const resourceGain = buildsSecondaryResource.has(`${member.slot}:${action.id}`) ? 0.08 : 0
-          const entersMode = action.ashleyMode === 'normal' && action.ultCost > 0 &&
-            action.weaponResources?.some((change) => change.track === 'primary' && (change.set ?? 0) > 0)
-          const modeChange = entersMode ? Math.min(typicalDps * 2, modeFollowUpDamage.get(member.slot) ?? 0) : 0
-          const swapValue = switches && (action.reactorCost > 0 || release < (last?.endTick ?? 0)) ? policy.switchWeight : 0
-          const durationSec = (start + item.durationTicks - (last?.startTick ?? 0)) / 10
-          const extra = continuation + modeChange + typicalDps *
-            (breakValue + reactorValue + executeValue + resourceGain + swapValue)
-          const score = (direct * (hud.enemyStunned ? hud.enemyVulnerabilityPct / 100 : 1) + extra) / (0.3 + durationSec)
-          options.push({ ...item, slot: member.slot, start, score })
         }
       }
 
       visit?.({ steps, timeline }, options, horizon)
+      // Estimate whether ordinary attacks can reach the next window before the search horizon.
+      // This gate only builds alternative rotations. Completed, replayed rotations still compete on actual damage.
+      const canSave = plan !== 'immediate' && options.some((option) => {
+        if (!option.savesResource || option.stunGain <= 0) return false
+        const readyIn = (option.start + option.durationTicks - (last?.startTick ?? 0)) *
+          Math.max(1, option.stunRemaining / option.stunGain)
+        return readyIn < horizon - (last?.startTick ?? 0) && (plan === 'reserve' || readyIn <= 50)
+      })
+      const ranked = (canSave ? options.filter(({ savesResource }) => savesResource) : options)
+        .sort((a, b) => b.score - a.score).slice(0, compact ? 2 : 4)
       let best: { step: RotationStep; result: typeof timeline; score: number } | undefined
-      for (const option of options.sort((a, b) => b.score - a.score).slice(0, compact ? 2 : 4)) {
+      for (const option of ranked) {
         const step = makeStep(steps.length, option.slot, option.action.id, option.start)
         const result = simulateTimeline(team, [...steps, step], enemy, config)
         const event = result.events.at(-1)
@@ -243,68 +306,108 @@ export function searchTeamRotations(
     }
   }
 
+  type SetupBranch = { branch: SearchBranch; coverage: number; hasSetup: boolean }
+  const knownBuffs = new Set([...teamBuffActions].flatMap(([slot, actions]) =>
+    actions.flatMap(({ buffIds }) => buffIds.map((id) => `${slot}:${id}`))))
+
+  function collectSetups(
+    prefix: SearchBranch, options: MoveOption[], horizon: number,
+    openings: Map<string, SetupBranch>, overlaps: Map<string, SetupBranch>,
+  ) {
+    const currentBuffs = knownBuffs.size > 1 ? prefix.timeline.buffSpans.filter((buff) =>
+      buff.endTick > (prefix.timeline.events.at(-1)?.startTick ?? 0) &&
+      knownBuffs.has(`${buff.sourceSlot}:${buff.id}`)) : []
+    for (const [slot, support] of teamBuffActions) {
+      const available = options.filter((option) => option.slot === slot)
+      for (const { action, buffIds, setup } of support) {
+        const missingBuffIds = buffIds.filter((id) => {
+          const key = `${slot}:${id}`
+          return !openings.has(key) || (!overlaps.has(key) && currentBuffs.some((buff) =>
+            buff.sourceSlot !== slot || buff.id !== id))
+        })
+        if (!missingBuffIds.length) continue
+        const direct = available.find((option) => option.action.id === action.id)
+        let starter = direct ?? available.find((option) => action.requiredPrevSkillIds.includes(option.action.skillId))
+        const needsSetup = setup && !(
+          starter && getHudStateAtTick(prefix.timeline, starter.start)?.activeBuffs.some(
+            (buff) => buff.id === setup.stateId && buff.sourceSlot === slot,
+          )
+        )
+        if (needsSetup) starter = available.find((option) => option.action.id === setup.openerId)
+        if (!starter) continue
+        let branch = extend(prefix, makeStep(prefix.steps.length, slot, starter.action.id, starter.start))
+        if (!branch) continue
+        const followUpIds = needsSetup ? [setup.followUpId, action.id] : starter === direct ? [] : [action.id]
+        for (const actionId of followUpIds) {
+          const start = prepareInsertionTick(branch.steps, config, slot, branch.timeline.events.at(-1)!.endTick)
+          const follow: InsertableActionItem | undefined = getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, slot, start)
+            .find((item) => item.action.id === actionId)
+          branch = follow?.allowed && start + follow.durationTicks <= horizon
+            ? extend(branch, makeStep(branch.steps.length, slot, actionId, start))
+            : undefined
+          if (!branch) break
+        }
+        if (!branch) continue
+        for (const id of missingBuffIds) {
+          const priorEnd = prefix.timeline.buffSpans.reduce((end, span) =>
+            span.id === id && span.sourceSlot === slot ? Math.max(end, span.endTick) : end, 0)
+          const buff = branch.timeline.buffSpans.find((span) => span.id === id && span.sourceSlot === slot && span.endTick > priorEnd)
+          if (!buff) continue
+          const coverage = Math.min(horizon, buff.endTick) - Math.max(priorEnd, branch.timeline.totalTicks, buff.startTick)
+          const key = `${slot}:${id}`
+          if (coverage > 0 && !openings.has(key)) openings.set(key, { branch, coverage, hasSetup: Boolean(setup) })
+          if (overlaps.has(key)) continue
+          const overlap = currentBuffs.reduce((best, prior) => prior.sourceSlot === slot && prior.id === id ? best :
+            Math.max(best, Math.min(horizon, buff.endTick, prior.endTick) -
+              Math.max(branch.timeline.totalTicks, buff.startTick, prior.startTick)), 0)
+          if (overlap > 0) overlaps.set(key, { branch, coverage: overlap, hasSetup: Boolean(setup) })
+        }
+      }
+    }
+  }
+
   const results: StrategySimulationResult[] = []
   const preferred = ROTATION_SEARCH_POLICIES.find(({ id }) => id === preferredPolicy)
   const policies = preferred ? [preferred] : compact ? ROTATION_SEARCH_POLICIES.slice(0, 1) : ROTATION_SEARCH_POLICIES
   for (const policy of policies) {
-    // A setup can cost immediate damage but raise damage across many later actions.
-    // Replan the full tail from legal team-buff setups and keep it only if the simulated result improves.
-    const branches = new Map<string, { branch: SearchBranch; coverage: number; hasSetup: boolean }>()
-    const base = simulatePolicy(policy, { steps: [], timeline: opening }, (prefix, options, horizon) => {
-      for (const [slot, support] of teamBuffActions) {
-        const available = options.filter((option) => option.slot === slot)
-        for (const { action, buffIds, setup } of support) {
-          const missingBuffIds = buffIds.filter((id) => !branches.has(`${slot}:${id}`))
-          if (!missingBuffIds.length) continue
-          const direct = available.find((option) => option.action.id === action.id)
-          let starter = direct ?? available.find((option) => action.requiredPrevSkillIds.includes(option.action.skillId))
-          const needsSetup = setup && !(
-            starter && getHudStateAtTick(prefix.timeline, starter.start)?.activeBuffs.some(
-              (buff) => buff.id === setup.stateId && buff.sourceSlot === slot,
-            )
-          )
-          if (needsSetup) starter = available.find((option) => option.action.id === setup.openerId)
-          if (!starter) continue
-          let branch = extend(prefix, makeStep(prefix.steps.length, slot, starter.action.id, starter.start))
-          if (!branch) continue
-          const followUpIds = needsSetup ? [setup.followUpId, action.id] : starter === direct ? [] : [action.id]
-          for (const actionId of followUpIds) {
-            const start = prepareInsertionTick(branch.steps, config, slot, branch.timeline.events.at(-1)!.endTick)
-            const follow: InsertableActionItem | undefined = getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, slot, start)
-              .find((item) => item.action.id === actionId)
-            branch = follow?.allowed && start + follow.durationTicks <= horizon
-              ? extend(branch, makeStep(branch.steps.length, slot, actionId, start))
-              : undefined
-            if (!branch) break
-          }
-          if (!branch) continue
-          for (const id of missingBuffIds) {
-            const priorEnd = prefix.timeline.buffSpans.reduce((end, span) =>
-              span.id === id && span.sourceSlot === slot ? Math.max(end, span.endTick) : end, 0)
-            const buff = branch.timeline.buffSpans.find((span) => span.id === id && span.sourceSlot === slot && span.endTick > priorEnd)
-            if (!buff) continue
-            const coverage = Math.min(horizon, buff.endTick) - Math.max(priorEnd, branch.timeline.totalTicks, buff.startTick)
-            if (coverage > 0) branches.set(`${slot}:${id}`, { branch, coverage, hasSetup: Boolean(setup) })
-          }
-        }
-      }
-    })
-    const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage).filter(({ branch }) => !base || !branch.steps.every((step, index) => {
-      const other = base.steps[index]
-      return step.slot === other?.slot && step.startTick === other.startTick && step.actionId === other.actionId
-    }))
+    const branches = new Map<string, SetupBranch>()
+    const overlaps = new Map<string, SetupBranch>()
+    const openingBranch = { steps: [], timeline: opening }
+    const base = simulatePolicy(policy, openingBranch, 'immediate', (prefix, options, horizon) =>
+      collectSetups(prefix, options, horizon, branches, overlaps))
+    const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage)
+      .filter(({ branch }) => !base || !sharesPrefix(base.steps, branch.steps))
     const uniqueBranches = [...new Set(ranked.filter(({ hasSetup }) => !hasSetup).map(({ branch }) => branch))]
     const candidates = new Set(uniqueBranches.slice(0, compact ? 2 : 3))
     // Give a state-dependent setup a full replay even if direct buffs cover more of the horizon.
     const setupCandidate = ranked.find(({ hasSetup }) => hasSetup)
     if (setupCandidate) candidates.add(setupCandidate.branch)
-    let best = base && projectResult(base)
-    for (const branch of candidates) {
-      const result = simulatePolicy(policy, branch)
-      if (!result) continue
+    let best: StrategySimulationResult | undefined
+    let bestUnprojected: RotationStep[] = []
+    const consider = (result?: StrategySimulationResult) => {
+      if (!result) return
       const projected = projectResult(result)
-      if (!best || compareRotationResults(projected, best) < 0) best = projected
+      const warningOrder = Number(Boolean(projected.timeline.warnings.length)) - Number(Boolean(best?.timeline.warnings.length))
+      if (!best || warningOrder < 0 || (warningOrder === 0 && compareRotationResults(projected, best) < 0)) {
+        best = projected
+        bestUnprojected = result.steps
+      }
     }
+    consider(base)
+    const plans: SearchPlan[] = base?.timeline.stunCount ? (compact ? ['reserve'] : ['prepare', 'reserve'])
+      : teamBuffActions.size > 1 ? ['prepare'] : []
+    for (const plan of plans) {
+      consider(simulatePolicy(policy, openingBranch, plan))
+    }
+    const firstSetup = candidates.values().next().value
+    for (const branch of candidates) {
+      consider(simulatePolicy(policy, branch, 'immediate', branch === firstSetup && knownBuffs.size > 1
+        ? (prefix, options, horizon) => collectSetups(prefix, options, horizon, branches, overlaps)
+        : undefined))
+    }
+    const combined = [...overlaps.values()].sort((a, b) => b.coverage - a.coverage).find(({ branch }) =>
+      !sharesPrefix(bestUnprojected, branch.steps))
+    if (combined) consider(simulatePolicy(policy, combined.branch))
     if (best) results.push(best)
   }
   return results.sort(compareRotationResults)
