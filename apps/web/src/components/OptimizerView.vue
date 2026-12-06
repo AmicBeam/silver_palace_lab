@@ -25,6 +25,7 @@ import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 
 const store = useLabStore()
+const maxLockedCharacters = 4
 const expandedCandidateKey = ref<string | null>('1:0')
 const rankedEntries = computed(() => {
   const result = store.optimizerResult.value
@@ -193,6 +194,7 @@ async function toggleOwnedChar(charId: string) {
   if (idx >= 0) {
     if (box.characters.length <= 1) return
     box.characters.splice(idx, 1)
+    store.optimizerOptions.lockedCharacterIds = store.optimizerOptions.lockedCharacterIds.filter((id) => id !== charId)
   } else {
     box.characters.push({ characterId: charId, level: 80, constellation: 0, skillLevel: 10 })
   }
@@ -211,7 +213,7 @@ function toggleLockedChar(charId: string) {
   const arr = store.optimizerOptions.lockedCharacterIds
   const idx = arr.indexOf(charId)
   if (idx >= 0) arr.splice(idx, 1)
-  else if (arr.length < 3) arr.push(charId)
+  else if (arr.length < maxLockedCharacters) arr.push(charId)
 }
 
 function exportBoxJson() {
@@ -231,6 +233,7 @@ async function importBoxJson() {
     parsed.id = store.activeBox.value.id
     parsed.importSource = 'json'
     Object.assign(store.activeBox.value, ensureDefaultBoxOwnership(parsed))
+    store.optimizerOptions.lockedCharacterIds = store.optimizerOptions.lockedCharacterIds.filter((id) => ownedCharMap.value.has(id))
     await store.persistActiveBox()
     showImport.value = false
     importText.value = ''
@@ -365,6 +368,8 @@ async function importBoxJson() {
               type="button"
               class="btn btn-sm"
               :class="{ 'btn-primary': store.optimizerOptions.lockedCharacterIds.includes(ch.id) }"
+              :aria-pressed="store.optimizerOptions.lockedCharacterIds.includes(ch.id)"
+              :disabled="store.optimizerOptions.lockedCharacterIds.length >= maxLockedCharacters && !store.optimizerOptions.lockedCharacterIds.includes(ch.id)"
               title="锁定为寻优必带角色"
               @click="toggleLockedChar(ch.id)"
             >
