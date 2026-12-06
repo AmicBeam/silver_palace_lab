@@ -257,7 +257,7 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
         const motiveGold = Math.max(1, Math.trunc(m.motiveRefinement || 0))
         if (banner === 'limited') limitedGold += motiveGold
         else if (banner === 'standard') standardGold += motiveGold
-        else unclassifiedMotiveCount++
+        else if (banner !== 'excluded') unclassifiedMotiveCount++
       }
     }
   }

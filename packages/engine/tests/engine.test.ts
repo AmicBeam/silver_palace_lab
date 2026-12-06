@@ -135,14 +135,14 @@ it('ends automated and warehouse kill searches at lethal damage', () => {
   expect(candidate.timeline.enemyKill?.maxHp).toBe(getDefaultEnemy().maxHp)
 })
 
-it('counts each confirmed motive in its banner while the detective and detective constellations are free', () => {
+it('counts banner gold while excluding the detective, detective constellations, and Mirror Riddle refinements', () => {
   const team = [
     { ...createDefaultMemberBuild(0, '1001'), constellation: 6, motiveId: '12051001', motiveRefinement: 2 },
     { ...createDefaultMemberBuild(1, '1501'), constellation: 1, motiveId: '12053001', motiveRefinement: 3 },
     { ...createDefaultMemberBuild(2, '1502'), constellation: 0, motiveId: '12052002', motiveRefinement: 1 },
   ]
   expect(computeTeamInvestmentCost(team)).toMatchObject({
-    goldCost: 8, limitedGold: 5, standardGold: 3, unclassifiedMotiveCount: 1,
+    goldCost: 6, limitedGold: 5, standardGold: 1, unclassifiedMotiveCount: 1,
   })
 })
 
