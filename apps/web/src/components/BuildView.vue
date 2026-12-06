@@ -50,7 +50,6 @@ const draggedCatalyst = ref<string | null>(null)
 const catalystOptimizerRunning = ref(false)
 const catalystOptimizerStatus = ref('')
 const showLoadoutRank = ref(false)
-const showTalents = ref(false)
 const exportModalOpen = ref(false)
 const comparisonOpen = ref(false)
 const selectedMetric = ref<PanelMetric | null>(null)
@@ -98,17 +97,11 @@ const currentTalents = computed(() => {
       return `${index + 1}/${max} · ${formatGearAttribute({ key, value: bonus }).valueText}`
     })
     return {
-      key, max, level, label: formatGearAttribute({ key, value: 0 }).label,
+      key, level, label: formatGearAttribute({ key, value: 0 }).label,
       options: [`0/${max}`, ...options],
     }
   })
 })
-const talentProgress = computed(() => {
-  const selected = currentTalents.value.reduce((total, { level }) => total + level, 0)
-  const available = currentTalents.value.reduce((total, { max }) => total + max, 0)
-  return `${selected}/${available}`
-})
-
 function setTalentLevel(key: string, level: number) {
   const member = currentMember.value
   member.talentLevels = { ...member.talentLevels, [key]: level }
@@ -822,12 +815,9 @@ function clearAllTeamCatalysts() {
               <span class="field-label">奇袭技等级</span>
               <input v-model.number="currentMember.skillLevels.chain" type="number" min="1" max="20" class="field-input" />
             </label>
-            <button v-if="currentTalents.length" type="button" class="btn btn-sm talent-toggle"
-              :aria-expanded="showTalents" aria-controls="talent-levels" @click="showTalents = !showTalents">
-              天赋树 <span class="muted">{{ talentProgress }}</span>
-            </button>
           </div>
-          <div v-if="currentTalents.length" v-show="showTalents" id="talent-levels" class="talent-levels">
+          <div v-if="currentTalents.length" id="talent-levels" class="talent-levels" role="group" aria-labelledby="talent-level-label">
+            <span id="talent-level-label" class="field-label">天赋树</span>
             <label v-for="talent in currentTalents" :key="talent.key" class="talent-level">
               <span>{{ talent.label }}</span>
               <select :value="talent.level" class="field-select"
@@ -1306,16 +1296,15 @@ function clearAllTeamCatalysts() {
   gap: 6px 10px;
   align-items: end;
 }
-.talent-toggle {
-  min-height: 34px;
-  padding-inline: 6px;
-  white-space: nowrap;
-}
 .talent-levels {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px 12px;
   margin-top: -7px;
+}
+.talent-levels .field-label {
+  margin: 0;
 }
 .talent-level {
   display: inline-flex;
