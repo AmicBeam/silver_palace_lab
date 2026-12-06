@@ -689,7 +689,12 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     for sid, key, short, ticks, cost, hit_id in (
         ("10032010", "E", "点按E", 8, 5, "10031015"), ("10032011", "长按 E", "蓄力E", 21, 10, "10031016"),
     ):
-        save({**firtho, **hit_stats([hit_id]), "id": f"1003_{sid}_SelfSkill", "skillId": sid,
+        stats = hit_stats([hit_id])
+        # This CBT2 short-E row has an unverified outlier far above the character's whole gauge.
+        # Do not credit the 2042 points or guess the intended decimal value.
+        if hit_id == "10031015" and stats["ultGain"] == 2042:
+            stats["ultGain"] = 0
+        save({**firtho, **stats, "id": f"1003_{sid}_SelfSkill", "skillId": sid,
               "name": f"第二心脏 · {short}", "shortName": short, "skillType": "SelfSkill", "inputKey": key,
               "durationTicks": ticks, "cooldownTicks": 0, "isComboStarter": True, "requiredPrevSkillIds": [],
               "comboSource": "dt_command", "weaponResources": [resource("primary", minimum=cost, delta=-cost)]})

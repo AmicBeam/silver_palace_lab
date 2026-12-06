@@ -652,6 +652,18 @@ describe('verified skill hits and state', () => {
     expect(run(3).breakdown.effectiveScale).toBeCloseTo(base + pelletScale * 0.4 * 4, 3)
   })
 
+  it('excludes the unverified outlier in Firtho’s tap skill charge and preserves the hold skill share', () => {
+    const team = ['1003', '1001', '1004', '1505'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: false }
+    const config = createDefaultFormulaConfig()
+    const tap = { id: 'tap', slot: 0, actionId: '1003_10032010_SelfSkill', startTick: 0 }
+    const tapped = simulateTimeline(team, [tap], enemy, config)
+    expect(tapped.events[0].damage).toBeGreaterThan(0)
+    expect(getHudStateAtTick(tapped, 1)?.slotUlt).toEqual([0, 0, 0, 0])
+    const held = simulateTimeline(team, [{ ...tap, actionId: '1003_10032011_SelfSkill' }], enemy, config)
+    expect(getHudStateAtTick(held, 1)?.slotUlt[1]).toBeCloseTo(6.825)
+  })
+
   it('allows Ashley’s full-heat heavy in either form and freezes Quench with the second constellation', () => {
     const team = [{ ...createDefaultMemberBuild(0, '1501'), constellation: 3 }]
     const enemy = { ...getDefaultEnemy(), initialFullUlt: true }
