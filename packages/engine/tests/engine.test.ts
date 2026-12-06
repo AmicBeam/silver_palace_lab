@@ -674,7 +674,7 @@ describe('verified skill hits and state', () => {
     const first = { id: 'charge1', slot: 0, actionId: '1009_10092002_level1_ChargeAttack', startTick: 0 }
     const heavy = { ...first, id: 'heavy', actionId: '1009_10092001_ChargeAttack' }
     const lowPressure = { ...config, initialRotationResources: { '1009': { primary: 29 } } }
-    expect(ACTION_MAP.get(heavy.actionId)?.shortName).toBe('蓄力重击')
+    expect(ACTION_MAP.get(heavy.actionId)).toMatchObject({ name: '低压重击', shortName: '低压重击', chargeTicks: 5 })
     for (const [settings, allowed, blocked] of [[lowPressure, heavy, first], [config, first, heavy]] as const) {
       const options = getAllowedForegroundActionsAtTick(team, [], enemy, settings, 0, 0)
       expect(options.find(({ action }) => action.id === allowed.actionId)?.allowed).toBe(true)

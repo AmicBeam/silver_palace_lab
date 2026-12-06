@@ -57,9 +57,11 @@ export const REVELATIONS = revelationsRaw as unknown as RevelationDef[]
 export const REVELATION_AFFIXES = revelationAffixesRaw as unknown as RevelationAffixDef[]
 const unpackedActions = (actionsRaw as unknown as ActionDef[]).map((action) => {
   if (!action.name.includes('蓄力') && !(action.skillType === 'ChargeAttack' && action.inputKey === '长按 LMB')) return action
+  const chargeTicks = action.chargeTicks ?? 5
+  if (action.id === '1009_10092001_ChargeAttack') return { ...action, chargeTicks }
   const name = action.name.startsWith('蓄力') ? action.name : `蓄力·${action.name.replace('蓄力', '')}`
   const shortName = action.shortName.startsWith('蓄力') ? action.shortName : `蓄力 ${action.shortName}`
-  return { ...action, name, shortName, chargeTicks: action.chargeTicks ?? 5 }
+  return { ...action, name, shortName, chargeTicks }
 })
 const parryActions = CHARACTERS.map((character): ActionDef => ({
   id: `${character.id}_parry_success`,
