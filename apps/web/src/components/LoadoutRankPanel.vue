@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { equipGear, getEquippedGear, getSuitGearMatchingLoadout, type CharacterLoadoutRankingResult } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import LoadoutRankComparison from './LoadoutRankComparison.vue'
 
 const props = defineProps<{
   slotIndex: number
@@ -11,6 +12,17 @@ const store = useLabStore()
 const rankTab = ref<'motives' | 'suits' | 'revelations'>('motives')
 const loading = ref(false)
 const result = ref<CharacterLoadoutRankingResult | null>(null)
+const dpsHeading = computed(() => store.rotationSettings.value.mode === 'repeatable' ? '全队首轮 DPS' : '全队期望 DPS')
+const noImprovementLabel = computed(() => {
+  const ranks = result.value
+  if (ranks) {
+    const gains = [...ranks.motives, ...ranks.suits, ...ranks.revelations].filter((item) => item.deltaDps > 0)
+    if (gains.length && gains.every((item) => item.rotationCheck?.label === '循环自检未通过')) {
+      return '暂无可循环的提升'
+    }
+  }
+  return '暂无可直接替换的提升'
+})
 
 async function refreshRanking() {
   loading.value = true
@@ -111,7 +123,7 @@ watch(
           <template v-if="result.bestLoadout.improved">
             ⚡ 一键自动择优（{{ result.bestLoadout.combinedDps.toLocaleString() }} DPS · +{{ result.bestLoadout.combinedDeltaPct }}%）
           </template>
-          <template v-else>暂无可直接替换的提升</template>
+          <template v-else>{{ noImprovementLabel }}</template>
         </button>
       </div>
     </div>
@@ -132,8 +144,8 @@ watch(
             <th>#</th>
             <th>同职业动机</th>
             <th>星级 / Lv.80 攻</th>
-            <th>全队期望 DPS</th>
-            <th>相对当前 / 强度条</th>
+            <th>{{ dpsHeading }}</th>
+            <th>相对当前 / 校验</th>
             <th>操作</th>
           </tr>
         </thead>
@@ -153,19 +165,11 @@ watch(
             <td style="white-space: nowrap">
               <span style="color: #d97706">{{ '★'.repeat(item.rarity) }}</span> · {{ item.atkLv80 }}
             </td>
-            <td>
+            <td class="rank-dps" :class="{ muted: item.rotationCheck }">
               <strong>{{ item.dps.toLocaleString() }}</strong>
-              <small v-if="item.rotationCheck" class="rank-issue" :title="item.rotationCheck.detail">{{ item.rotationCheck.label }}</small>
             </td>
-            <td style="min-width: 170px">
-              <div class="bar-cell">
-                <div class="progress-track" style="flex: 1">
-                  <div class="progress-fill" :style="{ width: `${item.pctOfBest}%`, background: idx === 0 ? 'var(--gold)' : 'var(--accent)' }" />
-                </div>
-                <span class="pct-val" :class="item.deltaDps >= 0 ? 'pos' : 'neg'">
-                  {{ item.pctOfBaseline.toFixed(1) }}%
-                </span>
-              </div>
+            <td class="rank-comparison">
+              <LoadoutRankComparison :item="item" :first="idx === 0" />
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
@@ -186,8 +190,8 @@ watch(
             <th>#</th>
             <th>演绎 4 件套</th>
             <th>阈值门槛</th>
-            <th>全队期望 DPS</th>
-            <th>相对当前 / 强度条</th>
+            <th>{{ dpsHeading }}</th>
+            <th>相对当前 / 校验</th>
             <th>操作</th>
           </tr>
         </thead>
@@ -200,7 +204,6 @@ watch(
                 <div>
                   <strong>{{ item.name }}</strong>
                   <div class="muted rank-desc suit-effect" :title="item.effectText">{{ item.effectText }}</div>
-                  <small v-if="item.stockIssue" class="rank-issue" :title="item.stockIssue">仓库不可装</small>
                 </div>
               </div>
             </td>
@@ -214,19 +217,11 @@ watch(
               </span>
               <span v-else class="muted">无阈值</span>
             </td>
-            <td>
+            <td class="rank-dps" :class="{ muted: item.rotationCheck || item.stockIssue }">
               <strong>{{ item.dps.toLocaleString() }}</strong>
-              <small v-if="item.rotationCheck" class="rank-issue" :title="item.rotationCheck.detail">{{ item.rotationCheck.label }}</small>
             </td>
-            <td style="min-width: 170px">
-              <div class="bar-cell">
-                <div class="progress-track" style="flex: 1">
-                  <div class="progress-fill" :style="{ width: `${item.pctOfBest}%`, background: idx === 0 ? 'var(--gold)' : 'var(--accent)' }" />
-                </div>
-                <span class="pct-val" :class="item.deltaDps >= 0 ? 'pos' : 'neg'">
-                  {{ item.pctOfBaseline.toFixed(1) }}%
-                </span>
-              </div>
+            <td class="rank-comparison">
+              <LoadoutRankComparison :item="item" :first="idx === 0" />
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
@@ -247,8 +242,8 @@ watch(
             <th>#</th>
             <th>启示（5 号位）</th>
             <th>主属性 / 研读副词条</th>
-            <th>全队期望 DPS</th>
-            <th>相对当前 / 强度条</th>
+            <th>{{ dpsHeading }}</th>
+            <th>相对当前 / 校验</th>
             <th>操作</th>
           </tr>
         </thead>
@@ -268,19 +263,11 @@ watch(
               <div><strong>{{ item.mainStatLabel }}</strong></div>
               <div class="muted">{{ item.substatLabels.join(' / ') }}</div>
             </td>
-            <td>
+            <td class="rank-dps" :class="{ muted: item.rotationCheck }">
               <strong>{{ item.dps.toLocaleString() }}</strong>
-              <small v-if="item.rotationCheck" class="rank-issue" :title="item.rotationCheck.detail">{{ item.rotationCheck.label }}</small>
             </td>
-            <td style="min-width: 170px">
-              <div class="bar-cell">
-                <div class="progress-track" style="flex: 1">
-                  <div class="progress-fill" :style="{ width: `${item.pctOfBest}%`, background: idx === 0 ? 'var(--gold)' : 'var(--accent)' }" />
-                </div>
-                <span class="pct-val" :class="item.deltaDps >= 0 ? 'pos' : 'neg'">
-                  {{ item.pctOfBaseline.toFixed(1) }}%
-                </span>
-              </div>
+            <td class="rank-comparison">
+              <LoadoutRankComparison :item="item" :first="idx === 0" />
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
@@ -302,10 +289,11 @@ watch(
   flex-direction: column;
   gap: 10px;
 }
-.rank-issue {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-muted);
+.rank-dps {
+  white-space: nowrap;
+}
+.rank-comparison {
+  min-width: 170px;
 }
 .rank-top-bar {
   display: flex;
@@ -360,23 +348,5 @@ watch(
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
-}
-.bar-cell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.pct-val {
-  min-width: 48px;
-  text-align: right;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.pos {
-  color: var(--success);
-}
-.neg {
-  color: var(--danger);
 }
 </style>

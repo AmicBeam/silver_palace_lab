@@ -142,7 +142,12 @@ export function rankLoadoutForSlot(params: {
   const check = ({ timeline, stunCycleCompleted }: ReturnType<typeof score>): RotationCheck | undefined => {
     if (timeline.warnings.length) return { label: '动作校验未通过', detail: timeline.warnings[0].message }
     if (timeline.rotationBalance && !timeline.rotationBalance.sustainable) {
-      return { label: '循环自检未通过', detail: timeline.rotationBalance.repeatability?.warnings[0]?.message }
+      const repeatability = timeline.rotationBalance.repeatability
+      const warning = repeatability?.warnings[0]
+      return {
+        label: '循环自检未通过',
+        detail: repeatability && warning ? `第 ${repeatability.rounds} 轮 · ${warning.message}` : undefined,
+      }
     }
     if (stunCycleCompleted === false) return { label: '眩晕循环未完成' }
     if (requireKill && timeline.enemyKill?.tick == null) return { label: '未击杀' }
@@ -151,6 +156,8 @@ export function rankLoadoutForSlot(params: {
   const baselineDps = Math.max(1, baseline.timeline.dps)
   const compare = (a: { score: ReturnType<typeof score> }, b: { score: ReturnType<typeof score> }) =>
     compareRotationResults(a.score, b.score)
+  const bestAvailableDps = (rows: { dps: number; rotationCheck?: RotationCheck; stockIssue?: string }[]) =>
+    Math.max(baselineDps, ...rows.filter((row) => !row.rotationCheck && !row.stockIssue).map(({ dps }) => dps))
 
   // 1. Profession-matching Motives ranking
   const stockedRefinements = new Map<string, number>()
@@ -185,7 +192,7 @@ export function rankLoadoutForSlot(params: {
     }
   })
   motiveRaw.sort(compare)
-  const bestMotiveDps = Math.max(baselineDps, ...motiveRaw.map(({ dps }) => dps))
+  const bestMotiveDps = bestAvailableDps(motiveRaw)
   const motives: MotiveRankItem[] = motiveRaw.map(({ score: _score, ...x }) => ({
     ...x,
     pctOfBest: Number(((x.dps / bestMotiveDps) * 100).toFixed(1)),
@@ -240,7 +247,7 @@ export function rankLoadoutForSlot(params: {
     }
   })
   suitRaw.sort(compare)
-  const bestSuitDps = Math.max(baselineDps, ...suitRaw.map(({ dps }) => dps))
+  const bestSuitDps = bestAvailableDps(suitRaw)
   const suits: SuitRankItem[] = suitRaw.map(({ score: _score, ...x }) => ({
     ...x,
     pctOfBest: Number(((x.dps / bestSuitDps) * 100).toFixed(1)),
@@ -268,7 +275,7 @@ export function rankLoadoutForSlot(params: {
     }
   })
   revRaw.sort(compare)
-  const bestRevDps = Math.max(baselineDps, ...revRaw.map(({ dps }) => dps))
+  const bestRevDps = bestAvailableDps(revRaw)
   const revelations: RevelationRankItem[] = revRaw.map(({ score: _score, ...x }) => ({
     ...x,
     pctOfBest: Number(((x.dps / bestRevDps) * 100).toFixed(1)),
