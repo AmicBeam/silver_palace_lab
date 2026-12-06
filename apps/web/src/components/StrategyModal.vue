@@ -55,7 +55,7 @@ const store = useLabStore()
               {{ res.timeline.enemyKill.tick === null ? '180 秒内未击杀' : '已击杀' }}
             </span>
             <span v-if="res.timeline.rotationBalance">
-              {{ res.timeline.rotationBalance.sustainable ? '轮末资源覆盖起始值' : '轮末资源未补齐' }}
+              {{ res.timeline.rotationBalance.sustainable ? '可循环' : '循环自检未通过' }}
             </span>
             <span v-if="res.stunCycleCompleted === false">未完成首轮回韧</span>
             <span>总伤 {{ res.timeline.totalDamage.toLocaleString() }}</span>

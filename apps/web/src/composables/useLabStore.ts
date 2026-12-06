@@ -119,7 +119,7 @@ const ownedPublications = ref<PlazaRotationItem[]>([])
 const planTitle = ref('')
 const planNote = ref('')
 const plazaRefreshVersion = ref(0)
-const clipboardStep = ref<RotationStep | null>(null)
+const clipboardSteps = ref<RotationStep[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
 const teamUndoStack = ref<string[]>([])
@@ -466,10 +466,12 @@ export function useLabStore() {
     }
   }
 
-  function deleteStep(stepId: string) {
+  function deleteSteps(stepIds: readonly string[]) {
+    if (!stepIds.length) return
+    const removed = new Set(stepIds)
     pushUndo()
-    steps.value = steps.value.filter((s) => s.id !== stepId)
-    if (selectedStepId.value === stepId) selectedStepId.value = steps.value[0]?.id ?? null
+    steps.value = steps.value.filter((s) => !removed.has(s.id))
+    if (selectedStepId.value !== null && removed.has(selectedStepId.value)) selectedStepId.value = steps.value[0]?.id ?? null
   }
 
   function updateStep(stepId: string, patch: Partial<RotationStep>) {
@@ -492,33 +494,30 @@ export function useLabStore() {
     cursorTick.value = steps.value.find((step) => step.id === stepId)?.startTick ?? clamped
   }
 
-  function copySelectedStep(): boolean {
-    if (!selectedStepId.value) return false
-    const found = steps.value.find((s) => s.id === selectedStepId.value)
-    if (!found) return false
-    clipboardStep.value = JSON.parse(JSON.stringify(found))
+  function copySteps(stepIds: readonly string[]): boolean {
+    const selected = new Set(stepIds)
+    const found = steps.value.filter((step) => selected.has(step.id)).sort((a, b) => a.startTick - b.startTick)
+    if (!found.length) return false
+    clipboardSteps.value = found.map((step) => ({ ...step }))
     return true
   }
 
-  function pasteStepAtCursor(): boolean {
-    if (!clipboardStep.value) return false
-    const act = ACTION_MAP.get(clipboardStep.value.actionId)
-    if (!act) return false
+  function pasteStepsAtCursor(): boolean {
+    const [first] = clipboardSteps.value
+    if (!first) return false
     pushUndo()
     const startTick = prepareInsertionTick(
       steps.value,
       formulaConfig.value,
-      clipboardStep.value.slot,
+      first.slot,
       cursorTick.value,
     )
-    const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-    const next: RotationStep = {
-      ...JSON.parse(JSON.stringify(clipboardStep.value)),
-      id,
-      startTick,
-      timeBasis: 'display',
-    }
-    const normalized = normalizeRotationSteps([...steps.value, next], formulaConfig.value, [id])
+    const prefix = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    const pasted = clipboardSteps.value.map((step, index): RotationStep => ({
+      ...step, id: `${prefix}_${index}`, startTick: startTick + step.startTick - first.startTick, timeBasis: 'display',
+    }))
+    const normalized = normalizeRotationSteps([...steps.value, ...pasted], formulaConfig.value, pasted.map(({ id }) => id))
+    const id = pasted.at(-1)!.id
     steps.value = normalized
     selectedStepId.value = id
     cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(id)?.endTick ?? startTick
@@ -917,7 +916,7 @@ export function useLabStore() {
     planTitle,
     planNote,
     plazaRefreshVersion,
-    clipboardStep,
+    clipboardSteps,
     runLoadoutRankingForSlot,
     publishCurrentToPlaza,
     importPlazaRotation,
@@ -951,11 +950,11 @@ export function useLabStore() {
     clearComparisonSnapshot,
     insertActionAtCursor,
     insertComboAtCursor,
-    deleteStep,
+    deleteSteps,
     updateStep,
     moveStepTick,
-    copySelectedStep,
-    pasteStepAtCursor,
+    copySteps,
+    pasteStepsAtCursor,
     compactSteps,
     clearSteps,
     runCatalystOptimizer,

@@ -27,6 +27,13 @@ const store = useLabStore()
 const replenishTip = ref('')
 const balance = computed(() => store.timelineResult.value.rotationBalance)
 const deficits = computed(() => balance.value?.resources.filter((item) => resourceShortfall(item) > 0) ?? [])
+const repeatability = computed(() => balance.value?.repeatability)
+const balanceLabel = computed(() => {
+  if (balance.value?.sustainable) return '可循环'
+  if (!repeatability.value) return '本轮尚未闭合'
+  const { warnings, rounds } = repeatability.value
+  return warnings.length ? `第 ${rounds} 轮有动作未通过自检` : `已检查 ${rounds} 轮，资源尚未稳定`
+})
 function balanceResourceName(characterId: string, key: RotationResource) {
   const resource = CHARACTER_MAP.get(characterId)?.weaponResource
   return ({ ultimate: '绝技能量', primary: resource?.name, secondary: resource?.secondaryName, auxiliary: resource?.auxiliaryName })[key] ?? '个人资源'
@@ -79,6 +86,14 @@ const TRACK_FIXED_WIDTH = 260
 const pxPerTick = ref<number>(DEFAULT_PX_PER_TICK)
 const tracksScrollRef = ref<HTMLElement | null>(null)
 const tracksCanvasRef = ref<HTMLElement | null>(null)
+const boxedStepIds = ref<string[]>([])
+const selectedIds = computed(() => store.selectedStepId.value ? [store.selectedStepId.value]
+  : boxedStepIds.value.filter((id) => store.steps.value.some((step) => step.id === id)))
+type SelectionRect = { left: number; top: number; width: number; height: number }
+const marquee = ref<{
+  pointerId: number; x: number; y: number; baseIds: string[]; ids: string[]; rect?: SelectionRect
+} | null>(null)
+let ignoreLaneClick = false
 const scrollbarRef = ref<HTMLElement | null>(null)
 const scrollMetrics = ref({ left: 0, max: 0, viewport: 1, content: 1 })
 const thumbRatio = computed(() => scrollMetrics.value.viewport / scrollMetrics.value.content)
@@ -300,7 +315,10 @@ const resonanceAlternatives = computed(() => {
     events.some(({ id }) => id === resonance.id))?.events ?? [] : []
 })
 watch(store.selectedStepId, (id) => {
-  if (id !== null) selectedResonanceId.value = null
+  if (id !== null) {
+    selectedResonanceId.value = null
+    boxedStepIds.value = []
+  }
 })
 watch(selectedResonance, (resonance) => {
   if (!resonance) selectedResonanceId.value = null
@@ -435,7 +453,9 @@ function handleInsertFromMenu(actionId: string) {
 }
 
 function onRulerClick(ev: MouseEvent) {
+  if (ignoreLaneClick) return
   selectedResonanceId.value = null
+  boxedStepIds.value = []
   const target = ev.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
   const x = Math.max(0, ev.clientX - rect.left)
@@ -443,6 +463,7 @@ function onRulerClick(ev: MouseEvent) {
 }
 
 function selectEvent(stepId: string, startTick: number) {
+  boxedStepIds.value = []
   selectedResonanceId.value = null
   store.selectedStepId.value = stepId
   store.cursorTick.value = store.steps.value.find((step) => step.id === stepId)?.startTick ?? startTick
@@ -450,9 +471,47 @@ function selectEvent(stepId: string, startTick: number) {
 
 function selectResonance(resonance: TimelineResonanceEvent) {
   insertMenu.value.open = false
+  boxedStepIds.value = []
   store.selectedStepId.value = null
   selectedResonanceId.value = resonance.id
   store.cursorTick.value = resonance.visualTick
+}
+
+function onLanePointerDown(event: PointerEvent) {
+  const canvas = tracksCanvasRef.value
+  if (event.button !== 0 || !canvas || (event.target as HTMLElement).closest('button, .sp-buff-line')) return
+  const bounds = canvas.getBoundingClientRect()
+  const baseIds = event.ctrlKey || event.metaKey ? [...selectedIds.value] : []
+  marquee.value = { pointerId: event.pointerId, x: event.clientX - bounds.left,
+    y: event.clientY - bounds.top, baseIds, ids: baseIds }
+  event.preventDefault()
+}
+
+function updateMarquee(event: PointerEvent) {
+  const state = marquee.value
+  const canvas = tracksCanvasRef.value
+  const viewport = tracksScrollRef.value?.getBoundingClientRect()
+  if (!state || event.pointerId !== state.pointerId || !canvas || !viewport) return
+  const bounds = canvas.getBoundingClientRect()
+  const labelsRight = canvas.querySelector('.track-label')?.getBoundingClientRect().right ?? viewport.left
+  const x = Math.max(labelsRight, Math.min(event.clientX, viewport.right)) - bounds.left
+  const y = Math.max(0, Math.min(event.clientY, viewport.bottom) - bounds.top)
+  if (!state.rect && Math.max(Math.abs(x - state.x), Math.abs(y - state.y)) < 4) return
+  const left = Math.min(x, state.x)
+  const top = Math.min(y, state.y)
+  state.rect = { left, top, width: Math.abs(x - state.x), height: Math.abs(y - state.y) }
+  const ids = new Set(state.baseIds)
+  for (const bar of canvas.querySelectorAll<HTMLElement>('.action-bar[data-step-id]')) {
+    const rect = bar.getBoundingClientRect()
+    if (rect.right >= bounds.left + left && rect.left <= bounds.left + left + state.rect.width &&
+      rect.bottom >= bounds.top + top && rect.top <= bounds.top + top + state.rect.height) ids.add(bar.dataset.stepId!)
+  }
+  state.ids = [...ids]
+}
+
+function deleteSelection() {
+  store.deleteSteps(selectedIds.value)
+  boxedStepIds.value = []
 }
 
 // Horizontal drag-to-move on action bars (0.1s snap)
@@ -460,6 +519,7 @@ function onBarPointerDown(ev: PointerEvent, stepId: string, startTick: number) {
   if (ev.button !== 0) return
   ev.stopPropagation()
   insertMenu.value.open = false
+  boxedStepIds.value = []
   dragState.value = {
     stepId,
     originClientX: ev.clientX,
@@ -477,6 +537,7 @@ function onGlobalPointerDown(ev: PointerEvent) {
 }
 
 function onGlobalPointerMove(ev: PointerEvent) {
+  if (marquee.value) return updateMarquee(ev)
   if (thumbGrab !== null) return moveScrollbar(ev.clientX)
   const zd = zoomDrag.value
   if (zd) {
@@ -498,7 +559,19 @@ function onGlobalPointerMove(ev: PointerEvent) {
   store.cursorTick.value = d.previewTick
 }
 
-function onGlobalPointerUp() {
+function onGlobalPointerUp(event: PointerEvent) {
+  const state = marquee.value
+  if (state && event.pointerId === state.pointerId) {
+    updateMarquee(event)
+    marquee.value = null
+    if (!state.rect) return
+    ignoreLaneClick = true
+    window.setTimeout(() => { ignoreLaneClick = false }, 0)
+    selectedResonanceId.value = null
+    store.selectedStepId.value = state.ids.length === 1 ? state.ids[0] : null
+    boxedStepIds.value = state.ids.length === 1 ? [] : state.ids
+    return
+  }
   thumbGrab = null
   if (zoomDrag.value) {
     lastRightClickAt = zoomDrag.value.moved ? 0 : Date.now()
@@ -516,6 +589,10 @@ function onGlobalPointerUp() {
   } else {
     selectEvent(d.stepId, d.originTick)
   }
+}
+
+function cancelMarquee() {
+  marquee.value = null
 }
 
 function getBarStartTick(stepId: string, defaultStartTick: number): number {
@@ -597,6 +674,11 @@ function onKeyDown(ev: KeyboardEvent) {
       selectedResonanceId.value = null
       return
     }
+    if (marquee.value || boxedStepIds.value.length) {
+      cancelMarquee()
+      boxedStepIds.value = []
+      return
+    }
   }
   if (isEditableTarget(ev.target)) return
 
@@ -622,11 +704,11 @@ function onKeyDown(ev: KeyboardEvent) {
     // If user selected text anywhere on page, preserve native text copy!
     const selectedText = window.getSelection()?.toString().trim()
     if (selectedText) return
-    if (store.copySelectedStep()) ev.preventDefault()
+    if (store.copySteps(selectedIds.value)) ev.preventDefault()
     return
   }
   if (mod && key === 'v') {
-    if (store.pasteStepAtCursor()) ev.preventDefault()
+    if (store.pasteStepsAtCursor()) ev.preventDefault()
     return
   }
   if (mod && ev.key === 'Backspace') {
@@ -634,9 +716,9 @@ function onKeyDown(ev: KeyboardEvent) {
     store.compactSteps()
     return
   }
-  if ((ev.key === 'Delete' || ev.key === 'Backspace') && store.selectedStepId.value) {
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedIds.value.length) {
     ev.preventDefault()
-    store.deleteStep(store.selectedStepId.value)
+    deleteSelection()
     return
   }
   if (mod || ev.altKey) return
@@ -676,6 +758,7 @@ onMounted(() => {
   window.addEventListener('pointerdown', onGlobalPointerDown)
   window.addEventListener('pointermove', onGlobalPointerMove)
   window.addEventListener('pointerup', onGlobalPointerUp)
+  window.addEventListener('pointercancel', cancelMarquee)
   window.addEventListener('keydown', onKeyDown)
 })
 
@@ -684,6 +767,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onGlobalPointerDown)
   window.removeEventListener('pointermove', onGlobalPointerMove)
   window.removeEventListener('pointerup', onGlobalPointerUp)
+  window.removeEventListener('pointercancel', cancelMarquee)
   window.removeEventListener('keydown', onKeyDown)
 })
 
@@ -730,15 +814,21 @@ function openStrategyModal() {
         @update:model-value="replenishTip = ''"
       />
       <template v-if="balance && store.steps.value.length">
-        <span role="status" class="muted">
-          {{ balance.sustainable ? '轮末资源覆盖起始值' : '本轮尚未闭合' }}
+        <span role="status" class="muted" :title="repeatability?.warnings[0]?.message">
+          {{ balanceLabel }}
         </span>
-        <button v-if="deficits.length" type="button" class="btn btn-sm" @click="replenish">补资源</button>
+        <button v-if="!balance.sustainable && deficits.length" type="button" class="btn btn-sm" @click="replenish">补资源</button>
         <details v-if="balance.resources.length">
-          <summary>资源收支</summary>
+          <summary>{{ repeatability ? '首轮资源收支' : '资源收支' }}</summary>
           <div v-for="entry in balance.resources" :key="`${entry.slot}:${entry.resource}`">
             {{ CHARACTER_MAP.get(entry.characterId)?.name }} · {{ balanceResourceName(entry.characterId, entry.resource) }}
             {{ gaugeChange(entry.start, entry.end, 1) }}
+          </div>
+        </details>
+        <details v-if="repeatability?.warnings.length">
+          <summary>第 {{ repeatability.rounds }} 轮自检</summary>
+          <div v-for="(warning, index) in repeatability.warnings" :key="index">
+            {{ (warning.tick / 10).toFixed(1) }}s · {{ warning.message }}
           </div>
         </details>
         <span v-if="replenishTip" class="muted" role="status">{{ replenishTip }}</span>
@@ -875,24 +965,24 @@ function openStrategyModal() {
             <button
               type="button"
               class="btn btn-sm"
-              :disabled="!store.selectedStepId.value"
-              @click="store.copySelectedStep()"
+              :disabled="!selectedIds.length"
+              @click="store.copySteps(selectedIds)"
             >
               复制
             </button>
             <button
               type="button"
               class="btn btn-sm"
-              :disabled="!store.clipboardStep.value"
-              @click="store.pasteStepAtCursor()"
+              :disabled="!store.clipboardSteps.value.length"
+              @click="store.pasteStepsAtCursor()"
             >
               粘贴
             </button>
             <button
               type="button"
               class="btn btn-sm btn-danger"
-              :disabled="!store.selectedStepId.value"
-              @click="store.selectedStepId.value && store.deleteStep(store.selectedStepId.value)"
+              :disabled="!selectedIds.length"
+              @click="deleteSelection"
             >
               删除选中
             </button>
@@ -955,7 +1045,6 @@ function openStrategyModal() {
                         <img :src="CHARACTER_MAP.get(m.characterId)!.professionIconUrl" class="cs-mini-ic" alt="" />
                       </div>
                       <div class="cs-sub-row">
-                        <span v-if="store.cursorHud.value.activeSlot === m.slot" class="pill pill-accent">前台</span>
                         <span class="muted">占比 {{ store.timelineResult.value.slotShare[m.slot] ?? 0 }}%</span>
                       </div>
                     </div>
@@ -1013,6 +1102,7 @@ function openStrategyModal() {
               <div
                 class="track-lane"
                 @click="onRulerClick"
+                @pointerdown="onLanePointerDown"
                 @contextmenu="onLaneContextMenu($event, m.slot)"
               >
                 <div
@@ -1050,7 +1140,7 @@ function openStrategyModal() {
                   :class="[
                     `bar-${ev.skillType}`,
                     {
-                      selected: store.selectedStepId.value === ev.stepId,
+                      selected: (marquee?.rect ? marquee.ids : selectedIds).includes(ev.stepId),
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
                       'narrow-action': barWidth(ev) < 60,
@@ -1098,6 +1188,10 @@ function openStrategyModal() {
                 <div class="cursor-line" :style="{ left: `${cursorCanvasTick * pxPerTick}px` }" />
               </div>
             </div>
+            <div v-if="marquee?.rect" class="selection-marquee" aria-hidden="true" :style="{
+              left: `${marquee.rect.left}px`, top: `${marquee.rect.top}px`,
+              width: `${marquee.rect.width}px`, height: `${marquee.rect.height}px`,
+            }" />
           </div>
         </div>
 
@@ -1280,6 +1374,7 @@ function openStrategyModal() {
             <div v-else class="muted" style="font-size: 12px">当前动作命中瞬间无额外临时 Buff（仅吃常驻面板与相变）。</div>
           </div>
         </div>
+        <div v-else-if="selectedIds.length > 1" class="muted" role="status">已选中 {{ selectedIds.length }} 个动作</div>
         <div v-else class="muted">点击动作块查看动作详情，或点击小三角查看谐振结算。</div>
       </aside>
     </div>
@@ -1706,7 +1801,15 @@ function openStrategyModal() {
   display: none;
 }
 .tracks-canvas {
+  position: relative;
   min-width: 100%;
+}
+.selection-marquee {
+  position: absolute;
+  z-index: 24;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .ruler-row {
   display: flex;

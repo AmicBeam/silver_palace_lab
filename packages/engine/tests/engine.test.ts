@@ -184,6 +184,46 @@ it('reports a weapon resource deficit and can extend a repeatable round to recov
   expect(recovered.timeline.rotationBalance?.resources.find(({ resource }) => resource === 'primary')?.end).toBeCloseTo(10, 1)
 })
 
+it('accepts a late ultimate when the next round can fund it before casting', () => {
+  const team = [createDefaultMemberBuild(0, '1001')]
+  const enemy = { ...getDefaultEnemy(), maxStun: 100_000 }
+  const config = createDefaultFormulaConfig()
+  const charge = Array.from({ length: 40 }, (_, i) => ({
+    id: `charge_${i}`, slot: 0, actionId: '1001_perfect_dodge', startTick: 20 * i,
+  }))
+  const q = { id: 'q', slot: 0, actionId: '1001_10013001_Ultimate', startTick: 800 }
+  const settings = { mode: 'repeatable' } as const
+  const result = replayRotation(team, [...charge, q], enemy, config, 0, settings)
+  expect(result.rotationBalance).toMatchObject({ sustainable: true, repeatability: { rounds: 2, warnings: [] } })
+  expect(result.rotationBalance?.resources).toContainEqual(expect.objectContaining({ resource: 'ultimate', start: 130, end: 0 }))
+  expect(replenishRotation(team, [...charge, q], enemy, config, 0, settings).steps).toEqual([...charge, q])
+
+  const short = replayRotation(team, [...charge.slice(0, 10), { ...q, startTick: 200 }], enemy, config, 0, settings)
+  expect(short.warnings).toEqual([])
+  expect(short.rotationBalance).toMatchObject({ sustainable: false, repeatability: { rounds: 2,
+    warnings: [expect.objectContaining({ stepId: 'q', message: expect.stringContaining('绝技能量不足') })] } })
+})
+
+it('checks beyond two legal rounds when ammo is gradually depleted', () => {
+  const team = [createDefaultMemberBuild(0, '1001')]
+  const result = replayRotation(team, [{ id: 'shot', slot: 0, actionId: '1001_10011051_BasicAttack', startTick: 0 }],
+    getDefaultEnemy(), createDefaultFormulaConfig(), 0, { mode: 'repeatable' })
+  expect(result.rotationBalance).toMatchObject({ sustainable: false, repeatability: { rounds: 7,
+    warnings: [expect.objectContaining({ stepId: 'shot', message: expect.stringContaining('子弹不足') })] } })
+})
+
+it('locates the real next-round resource blocks in the curated burning rotation', () => {
+  const enemy = ENEMY_MAP.get(plazaReference.enemyId)!
+  const result = replayRotation(plazaReference.team as TeamMemberBuild[], plazaReference.steps as RotationStep[],
+    enemy, createDefaultFormulaConfig(), 0, { mode: 'repeatable' })
+  expect(result.warnings).toEqual([])
+  expect(result.rotationBalance).toMatchObject({ sustainable: false, repeatability: { rounds: 2 } })
+  expect(result.rotationBalance?.repeatability?.warnings).toEqual(expect.arrayContaining([
+    expect.objectContaining({ tick: 0, message: expect.stringContaining('玫瑰花瓣不足（0/6）') }),
+    expect.objectContaining({ tick: 467, message: expect.stringContaining('侦探 绝技 Q: 绝技能量不足') }),
+  ]))
+})
+
 it('looks for a repeatable resource round on a pure-damage team, even if it can break the enemy', () => {
   const team = ['1001', '1008', '1003'].map((id, slot) => createDefaultMemberBuild(slot, id))
   const enemy = { ...getDefaultEnemy(), maxStun: 50, stunRecoveryPerSec: 0.5, initialFullUlt: false }

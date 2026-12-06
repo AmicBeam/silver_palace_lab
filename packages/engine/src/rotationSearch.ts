@@ -101,7 +101,8 @@ export function compareRotationResults(a: StrategySimulationResult, b: StrategyS
     const byBalance = Number(second.sustainable) - Number(first.sustainable)
     if (byBalance) return byBalance
     if (!first.sustainable) {
-      const shortfalls = (balance: typeof first) => balance.resources.filter((resource) => resourceShortfall(resource) > 0).length
+      const shortfalls = (balance: typeof first) => balance.repeatability?.warnings.length ??
+        balance.resources.filter((resource) => resourceShortfall(resource) > 0).length
       const byDeficits = shortfalls(first) - shortfalls(second)
       if (byDeficits) return byDeficits
     }
@@ -646,8 +647,9 @@ export function searchTeamRotations(
       !sharesPrefix(bestUnprojected, branch.steps))
     if (combined) consider(simulatePolicy(policy, combined.branch, 'immediate',
       (prefix, options) => collectExecutions(prefix, options)))
-    if (repeatable && best?.timeline.rotationBalance?.resources.some(
-      (resource) => resource.resource === 'ultimate' && resourceShortfall(resource) > 0,
+    const balance = best?.timeline.rotationBalance
+    if (repeatable && !balance?.sustainable && balance?.repeatability?.warnings.some(
+      ({ message }) => message.includes('绝技能量不足'),
     )) consider(simulatePolicy(policy, openingBranch, 'save_ultimate',
       (prefix, options) => collectExecutions(prefix, options, 'save_ultimate')), 'save_ultimate')
     compareExecutors()

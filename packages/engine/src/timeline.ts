@@ -35,6 +35,7 @@ import type {
   ElementType,
   EnemyDef,
   FormulaConfig,
+  RotationResourceState,
   RotationStep,
   StatMap,
   TeamMemberBuild,
@@ -96,6 +97,8 @@ interface TimelineReplayOptions {
   cyclic?: boolean
   carryover?: TimelineCarryover
   captureCarryover?: (state: TimelineCarryover) => void
+  initialResources?: RotationResourceState
+  captureResources?: (start: RotationResourceState, end: RotationResourceState) => void
 }
 
 export const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
@@ -553,7 +556,7 @@ export function simulateTimeline(
 
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
-  const weapon = createWeaponResources(team, formulaConfig.initialRotationResources)
+  const weapon = createWeaponResources(team, formulaConfig.initialRotationResources, replay?.initialResources)
   const ashleyQuenchEndTicks = [...(replay?.carryover?.quenchEnds ?? [])]
   const slotCooldowns: Array<Record<string, number>> = Array.from({ length: 4 }, (_, slot) =>
     ({ ...replay?.carryover?.cooldowns[slot] }))
@@ -564,11 +567,15 @@ export function simulateTimeline(
     if (ch && m.slot >= 0 && m.slot < 4) {
       slotUltMax[m.slot] = ch.ultMax
       // 假想实验开局全队 4 人满绝技能量
-      const initial = formulaConfig.initialRotationResources?.[ch.id]?.ultimate
+      const initial = replay?.initialResources?.[m.slot]?.ultimate ?? formulaConfig.initialRotationResources?.[ch.id]?.ultimate
       slotUlt[m.slot] = initial !== undefined && Number.isFinite(initial)
         ? clamp(initial, 0, ch.ultMax) : enemy.initialFullUlt ? ch.ultMax : 0
     }
   }
+  const readResources = () => slotUlt.map((ultimate, slot) => ({
+    ultimate, primary: weapon.values.primary[slot], secondary: weapon.values.secondary[slot], auxiliary: weapon.values.auxiliary[slot],
+  }))
+  const openingResources = replay?.captureResources && readResources()
 
   // Team avg resonance burst per element
   const elemBurstAvg: Record<ElementType, number> = createZeroElemMap()
@@ -1326,6 +1333,7 @@ export function simulateTimeline(
     advanceWithResources(lastEndTick)
     recordSnapshot(lastEndTick)
   }
+  if (openingResources) replay?.captureResources?.(openingResources, readResources())
   replay?.captureCarryover?.({
     buffs: [...buffs, ...pendingBuffs].filter(({ endTick }) => endTick > lastEndTick)
       .map((buff) => ({ ...buff, startTick: Math.max(0, buff.startTick - lastEndTick), endTick: buff.endTick - lastEndTick }))

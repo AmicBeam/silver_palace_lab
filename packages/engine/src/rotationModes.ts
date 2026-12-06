@@ -6,7 +6,8 @@ import { getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimel
 import type { TimelineCarryover } from './timeline'
 import { buildVisualTimeline, calculationTickFromVisual, toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
 import type {
-  EnemyDef, FormulaConfig, RotationObjective, RotationResource, RotationResourceBalance, RotationSettings, RotationStep, TeamMemberBuild, TimelineResult,
+  EnemyDef, FormulaConfig, RotationObjective, RotationResource, RotationResourceBalance, RotationResourceState,
+  RotationSettings, RotationStep, TeamMemberBuild, TimelineResult,
 } from './types'
 
 export function rotationSettingsForObjective(objective: RotationObjective): RotationSettings {
@@ -47,6 +48,60 @@ export function configForRotation(config: FormulaConfig, settings?: RotationSett
   } : resources }
 }
 
+function replayRepeatableRound(
+  team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef, config: FormulaConfig, endTick: number,
+): TimelineResult {
+  const teamStats = computeTeamStats(team, enemy)
+  function simulate(end: number, initialResources?: RotationResourceState) {
+    let boundary!: { start: RotationResourceState; end: RotationResourceState }
+    const timeline = simulateTimeline(team, steps, enemy, config, end, false, {
+      teamStats, initialResources,
+      captureResources: (start, finish) => { boundary = { start, end: finish } },
+    })
+    return { timeline, ...boundary }
+  }
+
+  let first = simulate(endTick)
+  const recovery = teamUsesStunWindow(team) ? getFirstStunRecoveryEndTick(first.timeline.snapshots) : 0
+  if (recovery > first.timeline.totalTicks) {
+    endTick = visualEndTickForBattleDuration(steps, config, recovery)
+    first = simulate(endTick)
+  }
+  endTick = visualEndTickForBattleDuration(steps, config, first.timeline.totalTicks)
+
+  let rounds = 1
+  let warnings = first.timeline.warnings
+  let sustainable = false
+  const checkedStarts = [first.start]
+  let remaining = first.end
+  const plannedActions = new Map(first.timeline.events.map(({ stepId, actionId }) => [stepId, actionId]))
+  while (!warnings.length) {
+    // Reaching a previously validated opening state proves that the same resource sequence can repeat.
+    if (checkedStarts.some((start) => start.every((slot, index) => RESOURCE_FIELDS.every(([resource]) =>
+      Math.abs(slot[resource] - remaining[index][resource]) <= 1e-8)))) {
+      sustainable = true
+      break
+    }
+    if (rounds >= 16) break
+    checkedStarts.push(remaining)
+    const next = simulate(endTick, remaining)
+    rounds++
+    warnings = next.timeline.warnings
+    if (!warnings.length) {
+      const changed = next.timeline.events.find(({ stepId, actionId }) => plannedActions.get(stepId) !== actionId)
+      if (changed) warnings = [{ tick: changed.startTick, stepId: changed.stepId,
+        message: `${changed.characterName}的资源使动作变为「${changed.actionName}」` }]
+    }
+    remaining = next.end
+  }
+  return {
+    ...first.timeline,
+    rotationBalance: {
+      resources: measureRotationResources(team, first.timeline), sustainable, repeatability: { rounds, warnings },
+    },
+  }
+}
+
 export function replayRotation(
   team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef, config: FormulaConfig, endTick = 0,
   settings: RotationSettings = { mode: 'single' },
@@ -56,14 +111,11 @@ export function replayRotation(
   const killHp = settings.stopAtKill ? getFiniteEnemyHp(enemy) : undefined
   const clip = (timeline: TimelineResult) => killHp === undefined ? timeline : clipTimelineToEnemyKill(timeline, killHp)
   if (settings.mode === 'single') return clip(simulateTimeline(team, steps, enemy, effectiveConfig, endTick))
+  if (settings.mode === 'repeatable' && killHp === undefined) return replayRepeatableRound(team, steps, enemy, effectiveConfig, endTick)
   let result: TimelineResult
   let carryoverStable: boolean | undefined
   if (settings.mode === 'repeatable') {
     result = simulateTimeline(team, steps, enemy, effectiveConfig, endTick)
-    const recovery = teamUsesStunWindow(team) ? getFirstStunRecoveryEndTick(result.snapshots) : 0
-    if (killHp === undefined && recovery > result.totalTicks) {
-      result = simulateTimeline(team, steps, enemy, effectiveConfig, visualEndTickForBattleDuration(steps, effectiveConfig, recovery))
-    }
   } else {
     let applied: TimelineCarryover | undefined
     let previous: TimelineCarryover | undefined
@@ -180,6 +232,11 @@ export function replenishRotation(
       bestDeficit = remaining
       bestSteps = completed
       bestTick = timeline.totalTicks
+      if (settings.mode === 'repeatable') {
+        const checked = replayRotation(team, completed, enemy, config,
+          visualEndTickForBattleDuration(completed, effectiveConfig, bestTick), settings)
+        if (checked.rotationBalance?.sustainable) return { steps: completed, timeline: checked }
+      }
     }
   }
   if (bestDeficit > 0 && bestTick < limit) {

@@ -348,6 +348,7 @@ export interface FormulaConfig {
 export type RotationMode = 'single' | 'repeatable' | 'cycle'
 export type RotationResource = 'ultimate' | WeaponResourceTrack
 export type RotationStartResources = Record<string, Partial<Record<RotationResource, number>>>
+export type RotationResourceState = Array<Record<RotationResource, number>>
 
 export interface RotationSettings {
   mode: RotationMode
@@ -563,7 +564,12 @@ export interface TimelineResult {
   warnings: Array<{ tick: number; stepId?: string; message: string }>
   enemyKill?: { maxHp: number; tick: number | null }
   initialCooldowns?: Array<Partial<Record<SkillType, number>>>
-  rotationBalance?: { resources: RotationResourceBalance[]; sustainable: boolean; carryoverStable?: boolean }
+  rotationBalance?: {
+    resources: RotationResourceBalance[]
+    sustainable: boolean
+    carryoverStable?: boolean
+    repeatability?: { rounds: number; warnings: TimelineResult['warnings'] }
+  }
 }
 
 export interface TimeStopInterval {
