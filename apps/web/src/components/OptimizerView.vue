@@ -19,9 +19,17 @@ import {
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import AssetPicker from './AssetPicker.vue'
+import RotationLoadButtons from './RotationLoadButtons.vue'
 
 const store = useLabStore()
-const expandedCandidateIdx = ref<number | null>(0)
+const expandedCandidateKey = ref<string | null>('1:0')
+const rankedEntries = computed(() => {
+  const result = store.optimizerResult.value
+  if (!result) return []
+  return result.pairs ?? result.candidates.map((candidate) => ({
+    rank: candidate.rank, teams: [candidate], harmonicDps: undefined,
+  }))
+})
 const motiveProfFilter = ref<string>('全部')
 const motiveRarityFilter = ref<number>(0) // 0=全部(4★/5★), 5=仅5★, 4=仅4★
 const showRevSuitDetails = ref(false)
@@ -545,8 +553,12 @@ async function importBoxJson() {
           />
         </label>
         <label style="display: flex; align-items: center; gap: 6px; font-size: 12px">
-          <input v-model="store.optimizerOptions.enforceUniqueGear" type="checkbox" />
+          <input v-model="store.optimizerOptions.enforceUniqueGear" type="checkbox" :disabled="store.optimizerRunning.value" />
           <span>严格独占装备（不重复穿戴）</span>
+        </label>
+        <label class="two-team-toggle">
+          <input v-model="store.optimizerOptions.twoTeams" type="checkbox" :disabled="store.optimizerRunning.value" />
+          <span>同时寻优两队</span>
         </label>
         <button
           type="button"
@@ -557,12 +569,16 @@ async function importBoxJson() {
           {{ store.optimizerRunning.value ? '多线程求解中...' : '开始计算最优 DPS 打法' }}
         </button>
       </div>
+      <p v-if="store.optimizerOptions.twoTeams" class="muted pair-note">
+        两队各 4 人，角色互不重复，按两队 DPS 的调和平均值排名。必带角色可在任一队。
+      </p>
 
       <div v-if="!store.optimizerResult.value" class="empty-opt">
         点击「开始计算最优 DPS 打法」，按仓库中的角色、动机、演绎、启示和催化剂模拟并排名。
       </div>
 
       <div v-else>
+        <p v-if="store.optimizerResult.value.message" class="empty-opt" role="status">{{ store.optimizerResult.value.message }}</p>
         <p class="muted" style="margin: 8px 0 12px">
           已评估 {{ store.optimizerResult.value.evaluatedTeams }} 套高协同 4 人组合 ×
           {{ store.optimizerResult.value.evaluatedStrategies }} 次策略模拟 · 耗时
@@ -570,86 +586,77 @@ async function importBoxJson() {
         </p>
 
         <div class="leaderboard-list">
-          <div
-            v-for="(cand, idx) in store.optimizerResult.value.candidates"
-            :key="cand.rank"
-            class="lb-card"
-          >
-            <div class="lb-head" @click="expandedCandidateIdx = expandedCandidateIdx === idx ? null : idx">
-              <div class="lb-rank">#{{ cand.rank }}</div>
-              <div class="lb-avatars">
-                <img
-                  v-for="m in cand.team"
-                  :key="m.slot"
-                  :src="CHARACTER_MAP.get(m.characterId!)?.avatarUrl"
-                  class="avatar"
-                  :title="CHARACTER_MAP.get(m.characterId!)?.name"
-                  alt=""
-                />
+          <section v-for="entry in rankedEntries" :key="entry.rank" :class="{ 'lb-pair': entry.harmonicDps !== undefined }">
+            <header v-if="entry.harmonicDps !== undefined" class="pair-heading">
+              <strong>#{{ entry.rank }} · 双队组合</strong>
+              <span>调和平均 DPS <strong>{{ entry.harmonicDps.toLocaleString('zh-CN', { maximumFractionDigits: 1 }) }}</strong></span>
+            </header>
+            <div
+              v-for="(cand, idx) in entry.teams"
+              :key="`${entry.rank}:${idx}`"
+              class="lb-card"
+            >
+              <div class="lb-head" @click="expandedCandidateKey = expandedCandidateKey === `${entry.rank}:${idx}` ? null : `${entry.rank}:${idx}`">
+                <div class="lb-rank">{{ entry.harmonicDps === undefined ? `#${cand.rank}` : `队 ${idx + 1}` }}</div>
+                <div class="lb-avatars">
+                  <img
+                    v-for="m in cand.team"
+                    :key="m.slot"
+                    :src="CHARACTER_MAP.get(m.characterId!)?.avatarUrl"
+                    class="avatar"
+                    :title="CHARACTER_MAP.get(m.characterId!)?.name"
+                    alt=""
+                  />
+                </div>
+                <div class="lb-main">
+                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+                    <strong>{{ cand.gearAssignments.map((g) => g.characterName).join(' / ') }}</strong>
+                    <span v-if="cand.phaseTransitionActive" class="pill pill-gold">三色相变</span>
+                    <span class="pill">{{ cand.strategy.name }}</span>
+                  </div>
+                  <div class="muted">
+                    时长 {{ cand.timeline.totalSeconds }}s · 总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振
+                    {{ cand.timeline.resonanceCount }} 次
+                    · 催化剂功率 {{ computeTeamCatalystPower(cand.team) }} / {{ catalystPowerLimit }}
+                  </div>
+                  <div v-if="cand.stunCycleCompleted !== undefined" class="muted">
+                    {{ cand.stunCycleCompleted ? '首轮回韧结束' : '搜索上限内未完成首轮回韧' }}
+                  </div>
+                </div>
+                <div class="lb-dps">
+                  <strong style="color: var(--accent); font-size: 18px">{{ cand.timeline.dps.toLocaleString() }}</strong>
+                  <span class="muted">期望 DPS</span>
+                </div>
               </div>
-              <div class="lb-main">
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
-                  <strong>{{ cand.gearAssignments.map((g) => g.characterName).join(' / ') }}</strong>
-                  <span v-if="cand.phaseTransitionActive" class="pill pill-gold">三色相变</span>
-                  <span class="pill">{{ cand.strategy.name }}</span>
-                </div>
-                <div class="muted">
-                  时长 {{ cand.timeline.totalSeconds }}s · 总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振
-                  {{ cand.timeline.resonanceCount }} 次
-                  · 催化剂功率 {{ computeTeamCatalystPower(cand.team) }} / {{ catalystPowerLimit }}
-                </div>
-                <div v-if="cand.stunCycleCompleted !== undefined" class="muted">
-                  {{ cand.stunCycleCompleted ? '首轮回韧结束' : '搜索上限内未完成首轮回韧' }}
-                </div>
-              </div>
-              <div class="lb-dps">
-                <strong style="color: var(--accent); font-size: 18px">{{ cand.timeline.dps.toLocaleString() }}</strong>
-                <span class="muted">期望 DPS</span>
+
+              <div v-if="expandedCandidateKey === `${entry.rank}:${idx}`" class="lb-detail">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>角色</th>
+                      <th>分配动机</th>
+                      <th>演绎套装</th>
+                      <th>分配启示</th>
+                      <th>催化剂</th>
+                      <th>伤害占比</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="g in cand.gearAssignments" :key="g.slot">
+                      <td><strong>{{ g.characterName }}</strong></td>
+                      <td>{{ g.motiveName }}</td>
+                      <td>{{ g.suitName }}</td>
+                      <td>{{ g.revelationName }}</td>
+                      <td>{{ equippedCatalystNames(cand.team.find(({ slot }) => slot === g.slot)?.catalystIds) }}</td>
+                      <td>{{ cand.timeline.slotShare[g.slot] }}%</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <RotationLoadButtons style="margin-top: 10px" @load="store.loadCandidateIntoWorkspace(cand, $event)" />
               </div>
             </div>
-
-            <div v-if="expandedCandidateIdx === idx" class="lb-detail">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>角色</th>
-                    <th>分配动机</th>
-                    <th>演绎套装</th>
-                    <th>分配启示</th>
-                    <th>催化剂</th>
-                    <th>伤害占比</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="g in cand.gearAssignments" :key="g.slot">
-                    <td><strong>{{ g.characterName }}</strong></td>
-                    <td>{{ g.motiveName }}</td>
-                    <td>{{ g.suitName }}</td>
-                    <td>{{ g.revelationName }}</td>
-                    <td>{{ equippedCatalystNames(cand.team.find(({ slot }) => slot === g.slot)?.catalystIds) }}</td>
-                    <td>{{ cand.timeline.slotShare[g.slot] }}%</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <div style="display: flex; gap: 8px; margin-top: 10px">
-                <button
-                  type="button"
-                  class="btn btn-sm btn-primary"
-                  @click="store.loadCandidateIntoWorkspace(idx, 'timeline')"
-                >
-                  载入配装与动作轴到排轴页
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  @click="store.loadCandidateIntoWorkspace(idx, 'build')"
-                >
-                  载入到配装页查看面板
-                </button>
-              </div>
-            </div>
-          </div>
+          </section>
         </div>
       </div>
     </section>
@@ -861,6 +868,13 @@ async function importBoxJson() {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border-subtle);
 }
+.two-team-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.pair-note { margin: 8px 0 0; }
 .empty-opt {
   padding: 32px 16px;
   text-align: center;
@@ -871,6 +885,22 @@ async function importBoxJson() {
   flex-direction: column;
   gap: 10px;
 }
+.lb-pair {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+}
+.pair-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.pair-heading span strong { color: var(--accent); }
 .lb-card {
   border: 1px solid var(--border-subtle);
   border-radius: 10px;

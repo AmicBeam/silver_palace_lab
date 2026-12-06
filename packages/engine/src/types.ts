@@ -617,6 +617,7 @@ export interface OptimizerRequest {
   /** Fixed duration used by existing callers that omit duration. */
   targetDurationSec?: number
   enforceUniqueGear: boolean
+  twoTeams?: boolean
   topK: number
   formulaConfig: FormulaConfig
 }
@@ -650,4 +651,6 @@ export interface OptimizerResult {
   evaluatedStrategies: number
   elapsedMs: number
   candidates: OptimizerCandidate[]
+  pairs?: Array<{ rank: number; harmonicDps: number; teams: [OptimizerCandidate, OptimizerCandidate] }>
+  message?: string
 }

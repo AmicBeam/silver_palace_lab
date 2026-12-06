@@ -38,6 +38,7 @@ export interface HitDamageInput {
   nonBreakCoefficient?: number
   targetDefenseLoss?: number
   targetStunVulnerability?: number
+  targetDamageTakenPct?: number
   unStunnedDmgReducePct?: number
 }
 
@@ -94,8 +95,11 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     nonBreakCoefficient = 0,
     targetDefenseLoss = 1,
     targetStunVulnerability = enemy.stunVulnerability ?? 0,
+    targetDamageTakenPct = 0,
     unStunnedDmgReducePct = enemy.unstunnedDamageReduction ?? 0,
   } = input
+  const applyTargetDamageTaken = (value: number) =>
+    targetDamageTakenPct ? trunc4(value * rateMultiplier(targetDamageTakenPct)) : value
 
   // True Damage pipeline (Guide §1.1 2026/11/29 errata):
   // Skips multiplier bonus, general/elem dmg, res, defense, crit, zero-invalid, stage 2 & stage 3.
@@ -124,7 +128,7 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   if (pipeline === 'normal_dot') {
     const effScale = trunc4(baseScale + scaleFlatAdd)
     const raw = trunc4((trunc4(sourceStat * effScale) + flatSkillDamage) * modeMultiplier + modeFlatAdd)
-    const dmg = finalizeDamage(raw, false)
+    const dmg = finalizeDamage(applyTargetDamageTaken(raw), false)
     return {
       pipeline,
       sourceStat,
@@ -254,9 +258,9 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     critOrAmpMult,
     stage2Mult,
     stage3FinalMult,
-    expectedDamage: finalizeDamage(expectedVal),
-    nonCritDamage: finalizeDamage(nonCritVal),
-    critDamage: finalizeDamage(critVal),
+    expectedDamage: finalizeDamage(applyTargetDamageTaken(expectedVal)),
+    nonCritDamage: finalizeDamage(applyTargetDamageTaken(nonCritVal)),
+    critDamage: finalizeDamage(applyTargetDamageTaken(critVal)),
   }
 }
 
@@ -273,6 +277,7 @@ export function calculateResonanceBurst(params: {
   enemy: EnemyDef
   isStunned: boolean
   overflowResonance: number
+  targetDamageTakenPct?: number
   useEnhancedAmplitude?: boolean
 }): { effectName: string; breakdown: DamageBreakdown } {
   const spec = RESONANCE_SPECS[params.element]
@@ -292,6 +297,7 @@ export function calculateResonanceBurst(params: {
     stats: params.triggerStats,
     enemy: params.enemy,
     isStunned: params.isStunned,
+    targetDamageTakenPct: params.targetDamageTakenPct,
     useEnhancedAmplitude: params.useEnhancedAmplitude,
   })
   return { effectName: spec.name, breakdown }

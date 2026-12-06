@@ -551,6 +551,37 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }
   }, 60000)
 
+  it('ranks disjoint four-person squads by the harmonic mean and shares the strict inventory', () => {
+    const box = createStarterPlayerBox()
+    box.motives = box.motives.filter(({ motiveId }) => motiveId === '12051001')
+    box.revelations = box.revelations.slice(0, 1)
+    box.availableCatalystIds = []
+    box.mode = 'exact'
+    box.exactGears = getStandardSuitGear('13').map(({ id }) => ({ uid: id, gearId: id }))
+    const request = {
+      box, enemyId: 'thought_exp_max', twoTeams: true, lockedCharacterIds: ['1504'],
+      bannedCharacterIds: [], enforceUniqueGear: true, topK: 2, duration: 6,
+      formulaConfig: createDefaultFormulaConfig(),
+    }
+    const result = optimizeFromPlayerBox(request)
+    expect(result.pairs).toHaveLength(2)
+    expect(result.pairs![0].harmonicDps).toBeGreaterThanOrEqual(result.pairs![1].harmonicDps)
+    for (const { teams: [a, b], harmonicDps } of result.pairs!) {
+      expect(a.team).toHaveLength(4)
+      expect(b.team).toHaveLength(4)
+      const characters = [...a.team, ...b.team]
+      expect(new Set(characters.map(({ characterId }) => characterId)).size).toBe(8)
+      expect(characters.map(({ characterId }) => characterId)).toContain('1504')
+      expect(characters.flatMap(({ gearIds }) => gearIds ?? []).length).toBeLessThanOrEqual(4)
+      expect(characters.filter(({ motiveId }) => motiveId).length).toBeLessThanOrEqual(1)
+      expect(characters.filter(({ revelationId }) => revelationId).length).toBeLessThanOrEqual(1)
+      expect(harmonicDps).toBeCloseTo(2 * a.timeline.dps * b.timeline.dps / (a.timeline.dps + b.timeline.dps), 6)
+    }
+    expect(optimizeFromPlayerBox({ ...request, bannedCharacterIds: ['1504'] })).toMatchObject({
+      pairs: [], message: expect.stringContaining('8 名'),
+    })
+  }, 30000)
+
   it('defaults warehouse optimization to one stun cycle and exports the full recovery tail', () => {
     const box = createStarterPlayerBox()
     box.characters = box.characters.filter(({ characterId }) => videoReference.charIds.includes(characterId))
@@ -1121,6 +1152,38 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('includes the innate reactor refund alongside Alf’s ultimate hit gains', () => {
     expect(ACTION_MAP.get('1004_10044002_Ultimate')?.reactorGain).toBeCloseTo(10 + 0.5101 + 6 * 0.5157, 3)
+  })
+
+  it('uses Cynthia’s full charge to amplify teammate damage after the hit and expires it at 40 seconds', () => {
+    const team = [createDefaultMemberBuild(0, '1505'), createDefaultMemberBuild(1, '1001')]
+    team[0].constellation = 0
+    team[0].motiveId = null
+    team[1].motiveId = null
+    team.forEach((member) => { member.revelationId = null })
+    const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
+    const config = createDefaultFormulaConfig()
+    const full = { id: 'charge', slot: 0, actionId: '1505_15054001_full_SelfSkill', startTick: 0 }
+    const hit = { id: 'hit', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 30 }
+    const late = { ...hit, id: 'late', startTick: 425 }
+    const result = simulateTimeline(team, [full, hit, late], enemy, config)
+    const baseline = simulateTimeline(team, [hit, late], enemy, config)
+    expect(result.warnings).toEqual([])
+    expect(result.buffSpans.find(({ id }) => id === 'cynthia_sweetness')).toMatchObject({
+      startTick: 25, endTick: 425, targetSlot: 'team', summary: '敌人受到伤害+10% · 40秒',
+    })
+    expect(result.events[1].damage / baseline.events[0].damage).toBeCloseTo(1.10, 2)
+    expect(result.events[2].damage).toBe(baseline.events[1].damage)
+    const firstStage = simulateTimeline(team, [{ ...full, actionId: '1505_15054001_SelfSkill' }, hit], enemy, config)
+    expect(firstStage.buffSpans.some(({ id }) => id === 'cynthia_sweetness')).toBe(false)
+  })
+
+  it('considers full charge as a team setup during rotation search', () => {
+    const team = ['1505', '1501', '1504', '1004'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const [result] = searchTeamRotations(team, ENEMY_MAP.get('boss_cinderella_9001')!, createDefaultFormulaConfig(), 30, true)
+    expect(result.timeline.warnings).toEqual([])
+    expect(result.steps.some(({ actionId }) => actionId === '1505_15054001_full_SelfSkill')).toBe(true)
+    expect(result.timeline.events.some(({ slot, activeBuffs }) =>
+      slot !== 0 && activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)
   })
 
   it('charges distinct depots for Alf’s boosted heavy, Lorin’s skill and Grimm’s camera', () => {

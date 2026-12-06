@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useLabStore } from '../composables/useLabStore'
+import RotationLoadButtons from './RotationLoadButtons.vue'
 
 const store = useLabStore()
 </script>
@@ -15,7 +16,7 @@ const store = useLabStore()
         <div>
           <strong>智能排轴</strong>
           <span class="muted" style="margin-left: 8px; font-weight: 400">
-            一键生成候选轴并导入当前时间轴微调
+            生成可载入工作区的候选轴
           </span>
         </div>
         <div style="display: flex; gap: 8px; align-items: center">
@@ -69,15 +70,7 @@ const store = useLabStore()
             <span>破韧 {{ res.timeline.stunCount }} 次</span>
             <span>谐振 {{ res.timeline.resonanceCount }} 次</span>
           </div>
-          <div style="margin-top: 10px; display: flex; gap: 6px">
-            <button
-              type="button"
-              class="btn btn-sm btn-primary"
-              @click.stop="store.applyStrategyToManualTimeline(res)"
-            >
-              导入到排轴时间轴
-            </button>
-          </div>
+          <RotationLoadButtons style="margin-top: 10px" @load="store.applyStrategyToManualTimeline(res, $event)" />
         </div>
       </div>
 

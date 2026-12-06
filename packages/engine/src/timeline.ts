@@ -65,6 +65,7 @@ export interface RuntimeBuff {
     skillDmg?: number
     stunDmgBonus?: number
     allDmg?: number
+    targetDamageTakenPct?: number
     ultDmg?: number
     ultChargeEff?: number
     defIgnore?: number
@@ -83,6 +84,7 @@ export interface RuntimeBuff {
 export const ASHLEY_QUENCH_BUFF_ID = 'ashley_ult_quench'
 export const ASHLEY_QUENCH_ACTION_ID = '1501_15013001_Ultimate'
 export const ASHLEY_FINISHER_ID = '1501_15013002_Ultimate'
+const CYNTHIA_FULL_CHARGE_ID = '1505_15054001_full_SelfSkill'
 const ALF_AMMO_CHARGE_ID = '1004_10042001_full_ChargeAttack'
 const ALF_EMPTY_CHARGE_ID = '1004_10042001_empty_ChargeAttack'
 
@@ -447,6 +449,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
   stats: StatMap
   activeInfos: ActiveBuffInfo[]
   catalystMods: CatalystRuntimeMods
+  targetDamageTakenPct: number
 } {
   const s: StatMap = {
     ...base,
@@ -454,6 +457,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
     resPen: { ...base.resPen },
   }
   const activeInfos: ActiveBuffInfo[] = []
+  let targetDamageTakenPct = 0
   const catalystMods: CatalystRuntimeMods = {
     resonanceRateBonus: 0,
     blockStunAndResonance: false,
@@ -479,6 +483,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
     if (b.effects.skillDmg) s.skillDmg += b.effects.skillDmg
     if (b.effects.stunDmgBonus) s.stunDmgBonus += b.effects.stunDmgBonus
     if (b.effects.allDmg) s.allDmg += b.effects.allDmg
+    targetDamageTakenPct += b.effects.targetDamageTakenPct ?? 0
     if (b.effects.ultDmg) s.ultDmg += b.effects.ultDmg
     if (b.effects.ultChargeEff) s.ultChargeEff += b.effects.ultChargeEff
     if (b.effects.defIgnore) s.defIgnore += b.effects.defIgnore
@@ -499,7 +504,7 @@ function buildRuntimeStats(base: StatMap, buffs: RuntimeBuff[], slot: number, ti
   }
   const extraAtk = trunc4(s.baseAtk * s.atkPct + s.flatAtk)
   s.atk = trunc4(s.baseAtk + extraAtk)
-  return { stats: s, activeInfos, catalystMods }
+  return { stats: s, activeInfos, catalystMods, targetDamageTakenPct }
 }
 
 /**
@@ -593,6 +598,11 @@ export function simulateTimeline(
     const add = (id: string, name: string, duration: number, effects: RuntimeBuff['effects'], summary: string, target: number | 'team' = slot) => {
       registerBuff({ id, name, sourceSlot: slot, sourceName: char.name, targetSlot: target,
         startTick: endTick, endTick: endTick + duration, effects, summary }, startTick)
+    }
+    if (hit && action.id === CYNTHIA_FULL_CHARGE_ID) {
+      const percent = build.constellation >= 1 ? 17.5 : 10
+      add('cynthia_sweetness', '甜度过量', 400, { targetDamageTakenPct: percent / 100 },
+        `敌人受到伤害+${percent}% · 40秒`, 'team')
     }
     for (const rule of constellationActionBuffs[char.id] ?? []) {
       if (action.skillType === rule.skillType && build.constellation >= rule.level) {
@@ -922,7 +932,7 @@ export function simulateTimeline(
     }
 
     // Compute live runtime stats
-    const { stats: liveStats, activeInfos, catalystMods } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
+    const { stats: liveStats, activeInfos, catalystMods, targetDamageTakenPct } = buildRuntimeStats(computed.stats, buffs, step.slot, startTick)
     if (isAshleyFinisher) {
       ashleyQuenchEndTicks[step.slot] = undefined
       for (const buff of [...buffs, ...buffSpans]) {
@@ -970,6 +980,7 @@ export function simulateTimeline(
       isStunned,
       nonBreakCoefficient: ch.nonBreakCoefficient,
       targetDefenseLoss: hitWeight > 0 ? weightedDefenseLoss / hitWeight : enemyPursuit,
+      targetDamageTakenPct,
       isCrit: 'expected',
       useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
     })
@@ -1044,6 +1055,7 @@ export function simulateTimeline(
           enemy,
           isStunned,
           overflowResonance: overflow,
+          targetDamageTakenPct,
           useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
         })
         const rDmg = resBurst.breakdown.expectedDamage

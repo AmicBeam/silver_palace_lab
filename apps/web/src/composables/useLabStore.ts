@@ -13,7 +13,6 @@ import {
   createDefaultTeam,
   createStarterPlayerBox,
   ensureDefaultBoxOwnership,
-  generateDefaultStrategiesForTeam,
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
@@ -24,7 +23,6 @@ import {
   prepareInsertionTick,
   rankLoadoutForSlot,
   searchTeamRotations,
-  simulateStrategy,
   simulateTimeline,
   summarizeRotation,
   toVisualRotationSteps,
@@ -36,6 +34,7 @@ import type {
   CharacterLoadoutRankingResult,
   FormulaConfig,
   OptimizerRequest,
+  OptimizerCandidate,
   OptimizerResult,
   PlayerBoxSnapshot,
   RotationStep,
@@ -146,18 +145,47 @@ watch(
 const enemyId = ref<string>('thought_exp_max')
 const formulaConfig = ref<FormulaConfig>(createDefaultFormulaConfig())
 
-// Initialize starter rotation from default strategy so the site has live data immediately on load!
-const initialStrategies = generateDefaultStrategiesForTeam(team.value, 45)
-const initialSim = initialStrategies[0]
-  ? simulateStrategy(team.value, initialStrategies[0], getDefaultEnemy(), formulaConfig.value)
-  : null
-
-const steps = ref<RotationStep[]>(toVisualRotationSteps(initialSim?.steps ?? [], formulaConfig.value))
+const steps = ref<RotationStep[]>([])
 const rotationEndTick = ref(0)
 const undoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
 const redoStack = ref<Array<{ steps: RotationStep[]; endTick: number }>>([])
 const cursorTick = ref<number>(0)
-const selectedStepId = ref<string | null>(steps.value[0]?.id ?? null)
+const selectedStepId = ref<string | null>(null)
+const workspaceStorageKey = 'sp-lab-last-workspace-v1'
+let workspaceReady = false
+
+function persistWorkspace() {
+  if (!workspaceReady) return
+  try {
+    localStorage.setItem(workspaceStorageKey, JSON.stringify({
+      planId: activePlanId.value, title: planTitle.value, note: planNote.value, enemyId: enemyId.value,
+      team: team.value, steps: steps.value, endTick: rotationEndTick.value, cursor: cursorTick.value, selected: selectedStepId.value,
+    }))
+  } catch {
+    // The workspace remains available for the current session.
+  }
+}
+watch([activePlanId, planTitle, planNote, enemyId, team, steps, rotationEndTick, cursorTick, selectedStepId],
+  persistWorkspace, { deep: true, flush: 'post' })
+
+function restoreWorkspace() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(workspaceStorageKey) ?? 'null')
+    if (!saved || !Array.isArray(saved.team) || !Array.isArray(saved.steps) || !ENEMY_MAP.has(saved.enemyId)) return
+    activePlanId.value = savedPlans.value.some(({ id }) => id === saved.planId) ? saved.planId : null
+    planTitle.value = typeof saved.title === 'string' ? saved.title : ''
+    planNote.value = typeof saved.note === 'string' ? saved.note : ''
+    enemyId.value = saved.enemyId
+    team.value = saved.team
+    lastCommittedTeamJson = JSON.stringify(saved.team)
+    steps.value = saved.steps
+    rotationEndTick.value = Number.isFinite(saved.endTick) ? Math.max(0, saved.endTick) : 0
+    cursorTick.value = Number.isFinite(saved.cursor) ? Math.max(0, saved.cursor) : 0
+    selectedStepId.value = steps.value.find(({ id }) => id === saved.selected)?.id ?? steps.value[0]?.id ?? null
+  } catch {
+    // A fresh workspace starts with no rotation.
+  }
+}
 
 interface ComparisonSnapshot {
   savedAt: number
@@ -194,6 +222,7 @@ const optimizerOptions = reactive({
   durationMode: 'stun_cycle' as 'stun_cycle' | 'fixed',
   targetDurationSec: 45,
   enforceUniqueGear: true,
+  twoTeams: false,
   topK: 6,
 })
 
@@ -658,14 +687,14 @@ export function useLabStore() {
     }
   }
 
-  function applyStrategyToManualTimeline(sim: StrategySimulationResult) {
+  function applyStrategyToManualTimeline(sim: StrategySimulationResult, destination: 'build' | 'timeline' = 'timeline') {
     pushUndo()
     steps.value = toVisualRotationSteps(sim.steps, formulaConfig.value)
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, sim.timeline.totalTicks)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     strategyModalOpen.value = false
-    activePage.value = 'timeline'
+    activePage.value = destination
   }
 
   async function runBoxOptimizer() {
@@ -678,6 +707,7 @@ export function useLabStore() {
         bannedCharacterIds: optimizerOptions.bannedCharacterIds,
         duration: optimizerOptions.durationMode === 'fixed' ? optimizerOptions.targetDurationSec : 'stun_cycle',
         enforceUniqueGear: optimizerOptions.enforceUniqueGear,
+        twoTeams: optimizerOptions.twoTeams,
         topK: optimizerOptions.topK,
         formulaConfig: formulaConfig.value,
       }
@@ -689,11 +719,11 @@ export function useLabStore() {
     }
   }
 
-  function loadCandidateIntoWorkspace(candidateIndex: number, goTo: 'build' | 'timeline' = 'timeline') {
-    const cand = optimizerResult.value?.candidates[candidateIndex]
-    if (!cand) return
+  function loadCandidateIntoWorkspace(cand: OptimizerCandidate, goTo: 'build' | 'timeline' = 'timeline') {
     workspaceVersion += 1
     activePlanId.value = null
+    planTitle.value = cand.gearAssignments.map(({ characterName }) => characterName).join(' / ')
+    planNote.value = ''
     team.value = JSON.parse(JSON.stringify(cand.team))
     pushUndo()
     steps.value = toVisualRotationSteps(cand.steps, formulaConfig.value)
@@ -741,7 +771,7 @@ export function useLabStore() {
     }
   }
 
-  function loadSavedPlan(plan: SavedRotationPlan) {
+  function loadSavedPlan(plan: SavedRotationPlan, destination: 'build' | 'timeline' = 'timeline') {
     workspaceVersion += 1
     activePlanId.value = plan.id
     planTitle.value = plan.title
@@ -755,7 +785,7 @@ export function useLabStore() {
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, battleEnd)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
-    activePage.value = 'timeline'
+    activePage.value = destination
   }
 
   async function deleteSavedPlan(id: string) {
@@ -774,6 +804,7 @@ export function useLabStore() {
   async function initFromIndexedDb() {
     if (initialized.value) return
     initialized.value = true
+    const version = workspaceVersion
     const [loadedBoxes, loadedPlans, loadedCfg] = await Promise.all([
       storage.loadBoxes(),
       storage.loadPlans(),
@@ -789,7 +820,7 @@ export function useLabStore() {
         }
       }
     } else {
-      await storage.saveBox(boxes.value[0])
+      await storage.saveBox(boxes.value[0]).catch(() => undefined)
     }
     savedPlans.value = loadedPlans
     if (loadedCfg) {
@@ -802,10 +833,13 @@ export function useLabStore() {
         initialReactorEnergy: 0,
       }
     }
+    if (workspaceVersion === version && !steps.value.length) restoreWorkspace()
+    workspaceReady = true
     // Sync Detective gender preference on startup (e.g. if user chose Male Detective)
     if (detectiveGender.value === 'male') {
       await setDetectiveGender('male')
     }
+    persistWorkspace()
   }
 
   return {

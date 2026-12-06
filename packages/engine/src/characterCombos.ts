@@ -210,8 +210,8 @@ const guides: Record<string, CharacterComboGuide[]> = {
     {
       name: '二级蓄力接延长绝技',
       condition: '绝技就绪，延长效果需要对应本性',
-      description: '蓄力达到二级后接 Q。该本性可把绝技延长至 8 秒，并持续施加甜度过量。',
-      steps: [['长按左键', '二级蓄力'], ['Q', '绝技']],
+      description: '长按 E 蓄满并命中后可施加甜度过量。本性 II 可使后续绝技延长至 8 秒，并持续施加甜度过量。',
+      steps: [['长按 E', '二级蓄力技能'], ['Q', '绝技']],
     },
     {
       name: '攒甜度释放猫骑士',

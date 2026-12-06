@@ -6,6 +6,7 @@ import {
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationPresentation from './RotationPresentation.vue'
+import RotationLoadButtons, { type RotationDestination } from './RotationLoadButtons.vue'
 import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 import {
@@ -164,10 +165,10 @@ async function openDetails(item: RotationCard) {
   detailDialog.value?.showModal()
 }
 
-function openOnTimeline(item: RotationCard) {
+function loadRotation(item: RotationCard, destination: RotationDestination) {
   detailDialog.value?.close()
-  if (item.plan) store.loadSavedPlan(item.plan)
-  else void store.importPlazaRotation(item, 'timeline')
+  if (item.plan) store.loadSavedPlan(item.plan, destination)
+  else void store.importPlazaRotation(item, destination)
 }
 
 async function removeLocalAxis(item: RotationCard) {
@@ -461,9 +462,7 @@ onMounted(loadPlaza)
             >
               👍 {{ item.likeCount }}
             </button>
-            <button type="button" class="btn btn-sm btn-primary" @click="openOnTimeline(item)">
-              {{ item.source === 'local' ? '打开时间轴' : '导入排轴' }}
-            </button>
+            <RotationLoadButtons @load="loadRotation(item, $event)" />
           </div>
         </div>
       </article>
@@ -526,9 +525,7 @@ onMounted(loadPlaza)
             :disabled="managing" @click="removeLocalAxis(selected)">删除</button>
           <button v-else-if="selected.isOwner" type="button" class="btn btn-sm btn-danger"
             :disabled="managing" @click="unpublish(selected)">下架</button>
-          <button type="button" class="btn btn-primary" @click="openOnTimeline(selected)">
-            {{ selected.source === 'local' ? '打开时间轴' : '导入排轴' }}
-          </button>
+          <RotationLoadButtons @load="loadRotation(selected, $event)" />
         </footer>
       </div>
     </dialog>

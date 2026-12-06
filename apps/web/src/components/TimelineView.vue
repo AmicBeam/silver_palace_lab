@@ -28,6 +28,32 @@ function chargeTicks(event: TimelineEventResult) {
   return getChargeDurationTicks(ACTION_MAP.get(event.actionId), event.durationTicks)
 }
 
+function barSpan(event: TimelineEventResult): number {
+  return (event.visualEndTick ?? event.endTick) - (event.visualStartTick ?? event.startTick)
+}
+
+function isPointBar(event: TimelineEventResult): boolean {
+  return event.skillType !== 'Ultimate' && barSpan(event) === 0
+}
+
+function barWidth(event: TimelineEventResult): number {
+  const minimum = event.skillType === 'Ultimate' || isPointBar(event) ? 5 * pxPerTick.value : 1
+  return Math.max(minimum, barSpan(event) * pxPerTick.value - 2)
+}
+
+const stackedUltimateIds = computed(() => {
+  const events = store.timelineResult.value.events
+  const ids = events.filter((event) => {
+    if (event.skillType !== 'Ultimate' || barSpan(event) >= 5) return false
+    const start = event.visualStartTick ?? event.startTick
+    return events.some((following) => {
+      const nextStart = following.visualStartTick ?? following.startTick
+      return following.stepId !== event.stepId && following.slot === event.slot && nextStart >= start && nextStart < start + 5
+    })
+  }).map(({ stepId }) => stepId)
+  return new Set(ids)
+})
+
 function weaponGauges(charId: string, slot: number) {
   const resource = CHARACTER_MAP.get(charId)?.weaponResource
   const hud = store.cursorHud.value
@@ -935,14 +961,14 @@ function openStrategyModal() {
                       selected: store.selectedStepId.value === ev.stepId,
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
-                      'point-action': (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick),
+                      'point-action': isPointBar(ev),
+                      'stacked-ultimate': stackedUltimateIds.has(ev.stepId),
                     },
                   ]"
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick}px`,
-                    top: (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick) ? '24px' : '36px',
-                    width: (ev.visualEndTick ?? ev.endTick) === (ev.visualStartTick ?? ev.startTick) ? `${5 * pxPerTick}px`
-                      : `${Math.max(1, ((ev.visualEndTick ?? ev.endTick) - (ev.visualStartTick ?? ev.startTick)) * pxPerTick - 2)}px`,
+                    top: isPointBar(ev) || stackedUltimateIds.has(ev.stepId) ? '24px' : '36px',
+                    width: `${barWidth(ev)}px`,
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
                   :aria-label="ev.durationTicks === 0 ? ev.actionName : undefined"
@@ -950,7 +976,7 @@ function openStrategyModal() {
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
                 >
-                  <span v-if="ev.durationTicks === 0" class="point-symbol">{{ ev.shortName }}</span>
+                  <span v-if="ev.durationTicks === 0 && ev.skillType !== 'Ultimate'" class="point-symbol">{{ ev.shortName }}</span>
                   <template v-else>
                     <img
                       v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
@@ -1779,6 +1805,9 @@ function openStrategyModal() {
   white-space: nowrap;
   z-index: 8;
   user-select: none;
+}
+.action-bar.stacked-ultimate {
+  z-index: 9;
 }
 .action-bar:active,
 .action-bar.dragging {

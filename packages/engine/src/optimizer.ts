@@ -1,4 +1,5 @@
 import {
+  ACTION_MAP,
   CATALYSTS,
   CATALYST_MAP,
   CHARACTERS,
@@ -438,61 +439,69 @@ function generateUpgradeHints(
   return hints.sort((a, b) => b.estimatedGainPct - a.estimatedGainPct)
 }
 
-/**
- * Pure frontend JS/TS 3-Stage Pruned Optimal DPS Solver based on Player Box Cache.
- * Designed to run inside a browser Web Worker (or directly in Vitest / Node).
- */
+type RankedSquad = { team: TeamMemberBuild[]; sim: StrategySimulationResult; equipped: AssignedLoadout[] }
+
+function harmonicMean(a: number, b: number): number {
+  return a > 0 && b > 0 ? 2 / (1 / a + 1 / b) : 0
+}
+
+function remainingInventory(box: PlayerBoxSnapshot, squad: RankedSquad): PlayerBoxSnapshot {
+  const motives = new Set(squad.equipped.map(({ motiveUid }) => motiveUid))
+  const revelations = new Set(squad.equipped.map(({ revelationUid }) => revelationUid))
+  const pieces = new Set(squad.equipped.flatMap(({ suitUids }) => suitUids))
+  const catalysts = new Set(squad.team.flatMap(({ catalystIds }) => catalystIds ?? []))
+  return {
+    ...box,
+    motives: box.motives.filter(({ uid }) => !motives.has(uid)),
+    revelations: box.revelations.filter(({ uid }) => !revelations.has(uid)),
+    exactGears: box.exactGears.filter(({ uid }) => !pieces.has(uid)),
+    availableCatalystIds: (box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)).filter((id) => !catalysts.has(id)),
+  }
+}
+
+function hasInventoryConflict(a: RankedSquad, b: RankedSquad): boolean {
+  const used = new Set(a.equipped.flatMap(({ motiveUid, revelationUid, suitUids }, index) => [
+    motiveUid ? `m:${motiveUid}` : '',
+    revelationUid ? `r:${revelationUid}` : '',
+    ...suitUids.map((id) => `g:${id}`),
+    ...(a.team[index].catalystIds ?? []).map((id) => `c:${id}`),
+  ]).filter(Boolean))
+  return b.equipped.some(({ motiveUid, revelationUid, suitUids }, index) =>
+    used.has(`m:${motiveUid}`) || used.has(`r:${revelationUid}`) || suitUids.some((id) => used.has(`g:${id}`)) ||
+    (b.team[index].catalystIds ?? []).some((id) => used.has(`c:${id}`)))
+}
+
 export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  const elapsed = () => Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0)
   const enemy = ENEMY_MAP.get(req.enemyId) ?? getDefaultEnemy()
   const duration = req.duration ?? req.targetDurationSec ?? 'stun_cycle'
   const useStunCycle = duration === 'stun_cycle'
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
-
-  const pool = req.box.characters.filter(
-    (c) => CHARACTER_MAP.has(c.characterId) && !banned.has(c.characterId),
-  )
-  const lockedItems = pool.filter((c) => locked.has(c.characterId)).slice(0, 4)
-  const freeItems = pool.filter((c) => !locked.has(c.characterId))
-
-  const squadSize = Math.min(4, pool.length)
-  const needFree = Math.max(0, squadSize - lockedItems.length)
-
-  // Stage 1: Generate & heuristically prune 4-char squads (never include both Female & Male Detective 1001/1002)
-  const rawCombos = combinations(freeItems, needFree)
-    .map((picked) => [...lockedItems, ...picked])
-    .filter((sq) => !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002')))
-  const prunedSquads = rawCombos
-    .map((sq) => ({ sq, hScore: scoreTeamHeuristic(sq) }))
-    .sort((a, b) => b.hScore - a.hScore)
-    .slice(0, 18)
-
-  // Stage 2 & Stage 3: Unique gear assignment + Strategy simulation ranking
+  const topK = Math.max(1, Math.min(12, req.topK || 6))
+  const pool = req.box.characters.filter((c) => CHARACTER_MAP.has(c.characterId) && !banned.has(c.characterId))
+  const validTeam = (sq: OwnedCharacterItem[]) =>
+    !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002'))
   let evaluatedStrategies = 0
-  const shortlisted: Array<{ equipped: AssignedLoadout[]; sim: StrategySimulationResult }> = []
 
-  for (const { sq } of prunedSquads) {
-    const equipped = assignBestGearFromBox(sq, req.box, req.enforceUniqueGear)
+  function preview(sq: OwnedCharacterItem[], box = req.box) {
+    const equipped = assignBestGearFromBox(sq, box, req.enforceUniqueGear)
     const team = equipped.map((entry) => entry.build)
     const sims = evaluateTeamStrategies(team, enemy, req.formulaConfig, useStunCycle ? STUN_CYCLE_LIMIT_SEC : duration)
     evaluatedStrategies += sims.length
     const [sim] = useStunCycle
       ? sims.map((entry) => clipToStunCycle(team, entry, enemy, req.formulaConfig)).sort(compareRotationResults)
       : sims
-    if (sim) shortlisted.push({ equipped, sim })
+    return { equipped, sim }
   }
 
-  const topK = Math.max(1, Math.min(12, req.topK || 6))
-  const availableCatalystIds = req.box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
-  shortlisted.sort((a, b) => compareRotationResults(a.sim, b.sim))
-  const rankedCandidates: Array<{ team: TeamMemberBuild[]; sim: StrategySimulationResult }> = []
-  for (const { equipped } of shortlisted.slice(0, topK + 2)) {
+  function refine(equipped: AssignedLoadout[], box = req.box): RankedSquad | undefined {
     let team = equipped.map((entry) => entry.build)
     const [initial] = searchTeamRotations(team, enemy, req.formulaConfig, duration, true)
-    if (!initial) continue
+    if (!initial) return
     evaluatedStrategies++
-    const recommended = improveGearFromBox(equipped, initial, enemy, req)
+    const recommended = improveGearFromBox(equipped, initial, enemy, { ...req, box })
     let sim = initial
     if (recommended.some((entry, index) => entry !== equipped[index])) {
       team = recommended.map((entry) => entry.build)
@@ -501,7 +510,8 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       const replay = replayWithLoadout(team, initial, enemy, req.formulaConfig)
       sim = replanned && compareRotationResults(replanned, replay) < 0 ? replanned : replay
     }
-    if (availableCatalystIds.length) {
+    const availableCatalystIds = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
+    if (availableCatalystIds.length && sim.steps.some(({ actionId }) => ACTION_MAP.get(actionId)?.skillType === 'ChainSkill')) {
       const { idsByMember } = optimizeTeamCatalysts({
         team, steps: sim.steps, enemy, formulaConfig: req.formulaConfig, availableCatalystIds,
         endTick: visualEndTickForBattleDuration(sim.steps, req.formulaConfig, sim.timeline.totalTicks),
@@ -519,33 +529,116 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
         }
       }
     }
-    rankedCandidates.push({ team, sim })
+    return { team, sim, equipped: recommended }
   }
-  rankedCandidates.sort((a, b) => compareRotationResults(a.sim, b.sim))
-  const candidates: OptimizerCandidate[] = rankedCandidates.slice(0, topK).map((entry, idx) => ({
-    rank: idx + 1,
-    team: entry.team,
-    strategy: entry.sim.strategy,
-    steps: entry.sim.steps,
-    timeline: entry.sim.timeline,
-    stunCycleCompleted: entry.sim.stunCycleCompleted,
-    phaseTransitionActive: entry.sim.timeline.phaseTransitionActive,
-    gearAssignments: entry.team.map((m) => ({
-      slot: m.slot,
-      characterName: CHARACTER_MAP.get(m.characterId ?? '')?.name ?? '-',
-      motiveName: MOTIVE_MAP.get(m.motiveId ?? '')?.name ?? '无动机',
-      suitName: SUIT_MAP.get(m.suitId ?? '')?.name ?? '无套装',
-      revelationName: REVELATION_MAP.get(m.revelationId ?? '')?.name ?? '无启示',
-    })),
-    upgradeHints: idx < 3 ? generateUpgradeHints(entry.team, entry.sim, enemy, req.formulaConfig, duration) : [],
-  }))
 
-  const elapsedMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0)
+  function toCandidate(entry: RankedSquad, rank: number, includeHints: boolean): OptimizerCandidate {
+    return {
+      rank,
+      team: entry.team,
+      strategy: entry.sim.strategy,
+      steps: entry.sim.steps,
+      timeline: entry.sim.timeline,
+      stunCycleCompleted: entry.sim.stunCycleCompleted,
+      phaseTransitionActive: entry.sim.timeline.phaseTransitionActive,
+      gearAssignments: entry.team.map((m) => ({
+        slot: m.slot,
+        characterName: CHARACTER_MAP.get(m.characterId ?? '')?.name ?? '-',
+        motiveName: MOTIVE_MAP.get(m.motiveId ?? '')?.name ?? '无动机',
+        suitName: SUIT_MAP.get(m.suitId ?? '')?.name ?? '无套装',
+        revelationName: REVELATION_MAP.get(m.revelationId ?? '')?.name ?? '无启示',
+      })),
+      upgradeHints: includeHints ? generateUpgradeHints(entry.team, entry.sim, enemy, req.formulaConfig, duration) : [],
+    }
+  }
+
+  if (req.twoTeams) {
+    const characterKey = (id: string) => id === '1002' ? '1001' : id
+    const characters = [...new Map(pool.map((member) => [characterKey(member.characterId), member])).values()]
+    const unavailable = [...locked].some((id) => !characters.some((member) => characterKey(member.characterId) === characterKey(id)))
+    if (characters.length < 8 || unavailable || locked.size > 8) {
+      return { candidates: [], pairs: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
+        message: '双队寻优需要至少 8 名不同的可用角色，并包含所有必带角色。' }
+    }
+    const bitByCharacter = new Map(characters.map(({ characterId }, i) => [characterKey(characterId), 1 << i]))
+    const lockedMask = [...locked].reduce((mask, id) => mask | bitByCharacter.get(characterKey(id))!, 0)
+    const groups = combinations(characters, 4).map((squad) => ({
+      squad, mask: squad.reduce((mask, { characterId }) => mask | bitByCharacter.get(characterKey(characterId))!, 0),
+      score: scoreTeamHeuristic(squad),
+    }))
+    const possible: Array<{ first: number; second: number; score: number }> = []
+    for (const [first, a] of groups.entries()) {
+      for (let second = first + 1; second < groups.length; second++) {
+        const b = groups[second]
+        if ((a.mask & b.mask) || ((a.mask | b.mask) & lockedMask) !== lockedMask) continue
+        possible.push({ first, second, score: harmonicMean(a.score, b.score) })
+      }
+    }
+
+    // Score pairings together before spending full rotation searches on the finalists.
+    const previews = new Map<number, ReturnType<typeof preview>>()
+    const pairLimit = characters.length === 8 ? possible.length : Math.max(18, topK * 3)
+    const paired = possible.sort((a, b) => b.score - a.score).slice(0, pairLimit).flatMap(({ first, second }) => {
+      for (const index of [first, second]) {
+        if (!previews.has(index)) previews.set(index, preview(groups[index].squad))
+      }
+      const a = previews.get(first)?.sim
+      const b = previews.get(second)?.sim
+      return a && b ? [{ first, second, score: harmonicMean(a.timeline.dps, b.timeline.dps) }] : []
+    })
+    const refined = new Map<number, RankedSquad | undefined>()
+    function independent(index: number) {
+      if (!refined.has(index)) refined.set(index, refine(previews.get(index)!.equipped))
+      return refined.get(index)
+    }
+    const finalists: Array<{ harmonicDps: number; teams: [RankedSquad, RankedSquad] }> = []
+    for (const { first, second } of paired.sort((a, b) => b.score - a.score).slice(0, topK + 2)) {
+      const a = independent(first)
+      const b = independent(second)
+      if (!a || !b) continue
+      const trials: Array<[RankedSquad, RankedSquad]> = []
+      if (req.enforceUniqueGear && hasInventoryConflict(a, b)) {
+        // Try giving each squad first pick of the inventory and score the joint result.
+        const remainingA = remainingInventory(req.box, b)
+        const remainingB = remainingInventory(req.box, a)
+        const limitedA = refine(assignBestGearFromBox(groups[first].squad, remainingA, true), remainingA)
+        const limitedB = refine(assignBestGearFromBox(groups[second].squad, remainingB, true), remainingB)
+        if (limitedA) trials.push([limitedA, b])
+        if (limitedB) trials.push([a, limitedB])
+      } else {
+        trials.push([a, b])
+      }
+      const [best] = trials.filter((teams) => teams.every(({ sim }) => !sim.timeline.warnings.length))
+        .map((teams) => ({ teams, harmonicDps: harmonicMean(teams[0].sim.timeline.dps, teams[1].sim.timeline.dps) }))
+        .sort((left, right) => right.harmonicDps - left.harmonicDps)
+      if (best) finalists.push(best)
+    }
+    const pairs = finalists.sort((a, b) => b.harmonicDps - a.harmonicDps).slice(0, topK)
+      .map(({ teams, harmonicDps }, index) => ({
+        rank: index + 1, harmonicDps,
+        teams: [toCandidate(teams[0], 1, false), toCandidate(teams[1], 2, false)] as [OptimizerCandidate, OptimizerCandidate],
+      }))
+    return { candidates: [], pairs, evaluatedTeams: previews.size, evaluatedStrategies, elapsedMs: elapsed(),
+      ...(!pairs.length && { message: '当前仓库和条件下没有可回放的双队结果。' }) }
+  }
+
+  const lockedItems = pool.filter((c) => locked.has(c.characterId)).slice(0, 4)
+  const freeItems = pool.filter((c) => !locked.has(c.characterId))
+  const squadSize = Math.min(4, pool.length)
+  const needFree = Math.max(0, squadSize - lockedItems.length)
+  const prunedSquads = combinations(freeItems, needFree).map((picked) => [...lockedItems, ...picked])
+    .filter(validTeam).map((sq) => ({ sq, score: scoreTeamHeuristic(sq) }))
+    .sort((a, b) => b.score - a.score).slice(0, 18)
+  const shortlisted = prunedSquads.map(({ sq }) => preview(sq))
+    .flatMap(({ equipped, sim }) => sim ? [{ equipped, sim }] : [])
+    .sort((a, b) => compareRotationResults(a.sim, b.sim))
+  const ranked = shortlisted.slice(0, topK + 2).flatMap(({ equipped }) => {
+    const result = refine(equipped)
+    return result ? [result] : []
+  }).sort((a, b) => compareRotationResults(a.sim, b.sim))
   return {
-    evaluatedTeams: prunedSquads.length,
-    evaluatedStrategies,
-    elapsedMs,
-    candidates,
+    evaluatedTeams: prunedSquads.length, evaluatedStrategies, elapsedMs: elapsed(),
+    candidates: ranked.slice(0, topK).map((entry, index) => toCandidate(entry, index + 1, index < 3)),
   }
 }
 
