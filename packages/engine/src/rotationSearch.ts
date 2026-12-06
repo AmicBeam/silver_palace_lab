@@ -13,15 +13,15 @@ import {
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
 import { getForegroundReleaseTicks, toVisualRotationSteps, visualEndTickForBattleDuration } from './timelineTiming'
-import type { ActionDef, EnemyDef, FormulaConfig, RotationSearchDuration, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
+import type { ActionDef, EnemyDef, FormulaConfig, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
 
-const policies = [
+export const ROTATION_SEARCH_POLICIES = [
   { id: 'damage', name: '综合输出轴', description: '比较连段、增益、切人和资源，优先提升整体输出。', breakWeight: 3, reactorWeight: 0.22, switchWeight: 0 },
   { id: 'break', name: '破韧爆发轴', description: '加快破韧，优先争取处决和晕眩期爆发。', breakWeight: 12, reactorWeight: 0.30, switchWeight: 0 },
   { id: 'swap', name: '奇袭速切轴', description: '在反应釜充足时比较奇袭、脱手动作和换人机会。', breakWeight: 5, reactorWeight: 0.44, switchWeight: 0.07 },
-]
+] as const
 
 interface MoveOption extends InsertableActionItem {
   slot: number
@@ -46,7 +46,7 @@ export function compareRotationResults(a: StrategySimulationResult, b: StrategyS
 /** Search every member's currently legal actions against the same engine used by the manual axis. */
 export function searchTeamRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
-  duration: RotationSearchDuration, compact = false,
+  duration: RotationSearchDuration, compact = false, preferredPolicy?: RotationSearchPolicy,
 ): StrategySimulationResult[] {
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
   if (!members.length) return []
@@ -116,7 +116,7 @@ export function searchTeamRotations(
   }
 
   function simulatePolicy(
-    policy: typeof policies[number],
+    policy: typeof ROTATION_SEARCH_POLICIES[number],
     initial: SearchBranch,
     visit?: (branch: SearchBranch, options: MoveOption[], horizon: number) => void,
   ): StrategySimulationResult | undefined {
@@ -213,7 +213,9 @@ export function searchTeamRotations(
   }
 
   const results: StrategySimulationResult[] = []
-  for (const policy of compact ? policies.slice(0, 1) : policies) {
+  const preferred = ROTATION_SEARCH_POLICIES.find(({ id }) => id === preferredPolicy)
+  const policies = preferred ? [preferred] : compact ? ROTATION_SEARCH_POLICIES.slice(0, 1) : ROTATION_SEARCH_POLICIES
+  for (const policy of policies) {
     // A setup can cost immediate damage but raise damage across many later actions.
     // Replan the full tail from legal team-buff setups and keep it only if the simulated result improves.
     const branches = new Map<string, { branch: SearchBranch; coverage: number }>()

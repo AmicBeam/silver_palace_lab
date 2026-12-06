@@ -8,8 +8,10 @@ import {
   GEAR_LEVELS,
   GEAR_PIECES,
   GEAR_RARITIES,
+  ROTATION_SEARCH_POLICIES,
   computeTeamCatalystPower,
   ensureDefaultBoxOwnership,
+  getBoxCharacterLevelLimit,
   getTeamCatalystPowerLimit,
   resolveOwnedGear,
   MOTIVES,
@@ -39,6 +41,15 @@ const showImport = ref(false)
 const statusTip = ref('')
 const ownedCatalystIds = computed(() => new Set(store.activeBox.value.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)))
 const catalystPowerLimit = computed(() => getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower))
+const maxCharacterLevel = computed(() => getBoxCharacterLevelLimit(store.activeBox.value.maxCharacterLevel))
+
+async function changeCharacterLevelLimit(event: Event) {
+  const input = event.target as HTMLInputElement
+  const level = getBoxCharacterLevelLimit(input.valueAsNumber)
+  input.value = String(level)
+  store.activeBox.value.maxCharacterLevel = level
+  await store.persistActiveBox()
+}
 
 async function toggleCatalyst(id: string) {
   const next = new Set(ownedCatalystIds.value)
@@ -301,7 +312,14 @@ async function importBoxJson() {
       </div>
 
       <!-- Owned Characters -->
-      <h3 class="sub-h3">1. 已拥有角色（已选 {{ store.activeBox.value.characters.length }} / {{ store.visibleCharacters.value.length }}）</h3>
+      <div class="char-box-heading">
+        <h3 class="sub-h3">1. 已拥有角色（已选 {{ store.activeBox.value.characters.length }} / {{ store.visibleCharacters.value.length }}）</h3>
+        <label class="char-level-cap">
+          <span class="muted">最大角色等级</span>
+          <input type="number" min="1" max="80" step="1" class="field-input"
+            :value="maxCharacterLevel" @change="changeCharacterLevelLimit" :disabled="store.optimizerRunning.value" />
+        </label>
+      </div>
       <div class="char-box-grid">
         <div
           v-for="ch in store.visibleCharacters.value"
@@ -523,6 +541,12 @@ async function importBoxJson() {
 
       <div class="solver-controls">
         <label>
+          <span class="muted">排轴权重</span>
+          <select v-model="store.optimizerOptions.rotationPolicy" class="field-select" :disabled="store.optimizerRunning.value">
+            <option v-for="policy in ROTATION_SEARCH_POLICIES" :key="policy.id" :value="policy.id">{{ policy.name }}</option>
+          </select>
+        </label>
+        <label>
           <span class="muted">模拟时长</span>
           <select v-model="store.optimizerOptions.durationMode" class="field-select" :disabled="store.optimizerRunning.value">
             <option value="stun_cycle">整套眩晕循环</option>
@@ -685,6 +709,17 @@ async function importBoxJson() {
   margin: 14px 0 8px;
   color: var(--text-secondary);
 }
+.char-box-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 14px 0 8px;
+}
+.char-box-heading .sub-h3 { margin: 0; }
+.char-level-cap { display: flex; align-items: center; gap: 6px; }
+.char-level-cap .field-input { width: 64px; }
 .char-box-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

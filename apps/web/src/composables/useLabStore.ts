@@ -39,6 +39,7 @@ import type {
   PlayerBoxSnapshot,
   RotationStep,
   RotationStatistics,
+  RotationSearchPolicy,
   StrategySimulationResult,
   TeamMemberBuild,
   TimelineResult,
@@ -223,6 +224,7 @@ const optimizerOptions = reactive({
   targetDurationSec: 45,
   enforceUniqueGear: true,
   twoTeams: false,
+  rotationPolicy: 'damage' as RotationSearchPolicy,
   topK: 6,
 })
 
@@ -708,6 +710,7 @@ export function useLabStore() {
         duration: optimizerOptions.durationMode === 'fixed' ? optimizerOptions.targetDurationSec : 'stun_cycle',
         enforceUniqueGear: optimizerOptions.enforceUniqueGear,
         twoTeams: optimizerOptions.twoTeams,
+        rotationPolicy: optimizerOptions.rotationPolicy,
         topK: optimizerOptions.topK,
         formulaConfig: formulaConfig.value,
       }

@@ -597,6 +597,7 @@ export interface PlayerBoxSnapshot {
   updatedAt: string
   quickGearRarity?: number
   quickGearLevel?: number
+  maxCharacterLevel?: number
   quickSubstatTier?: 'starter' | 'standard' | 'endgame'
   characters: OwnedCharacterItem[]
   motives: OwnedMotiveItem[]
@@ -607,6 +608,7 @@ export interface PlayerBoxSnapshot {
 }
 
 export type RotationSearchDuration = number | 'stun_cycle'
+export type RotationSearchPolicy = 'damage' | 'break' | 'swap'
 
 export interface OptimizerRequest {
   box: PlayerBoxSnapshot
@@ -618,6 +620,7 @@ export interface OptimizerRequest {
   targetDurationSec?: number
   enforceUniqueGear: boolean
   twoTeams?: boolean
+  rotationPolicy?: RotationSearchPolicy
   topK: number
   formulaConfig: FormulaConfig
 }

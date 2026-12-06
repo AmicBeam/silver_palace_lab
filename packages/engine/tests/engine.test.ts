@@ -533,6 +533,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       bannedCharacterIds: [],
       targetDurationSec: 40,
       enforceUniqueGear: true,
+      rotationPolicy: 'break',
       topK: 4,
       formulaConfig: createDefaultFormulaConfig(),
     })
@@ -542,6 +543,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     // Locked character 1001 must appear in every candidate
     for (const c of res.candidates) {
       expect(c.team.some((m) => m.characterId === '1001')).toBe(true)
+      expect(c.team.every(({ level }) => level === 60)).toBe(true)
+      expect(c.strategy.id).toBe('search_break')
       expect(c.timeline.totalSeconds).toBe(40)
       expect(c.stunCycleCompleted).toBeUndefined()
     }
@@ -553,6 +556,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('ranks disjoint four-person squads by the harmonic mean and shares the strict inventory', () => {
     const box = createStarterPlayerBox()
+    box.maxCharacterLevel = 55
+    box.characters[0].level = 45
     box.motives = box.motives.filter(({ motiveId }) => motiveId === '12051001')
     box.revelations = box.revelations.slice(0, 1)
     box.availableCatalystIds = []
@@ -561,6 +566,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const request = {
       box, enemyId: 'thought_exp_max', twoTeams: true, lockedCharacterIds: ['1504'],
       bannedCharacterIds: [], enforceUniqueGear: true, topK: 2, duration: 6,
+      rotationPolicy: 'swap' as const,
       formulaConfig: createDefaultFormulaConfig(),
     }
     const result = optimizeFromPlayerBox(request)
@@ -572,6 +578,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       const characters = [...a.team, ...b.team]
       expect(new Set(characters.map(({ characterId }) => characterId)).size).toBe(8)
       expect(characters.map(({ characterId }) => characterId)).toContain('1504')
+      expect(characters.find(({ characterId }) => characterId === '1001')?.level).toBe(45)
+      expect(characters.filter(({ characterId }) => characterId !== '1001').every(({ level }) => level === 55)).toBe(true)
+      expect([a.strategy.id, b.strategy.id]).toEqual(['search_swap', 'search_swap'])
       expect(characters.flatMap(({ gearIds }) => gearIds ?? []).length).toBeLessThanOrEqual(4)
       expect(characters.filter(({ motiveId }) => motiveId).length).toBeLessThanOrEqual(1)
       expect(characters.filter(({ revelationId }) => revelationId).length).toBeLessThanOrEqual(1)
@@ -580,6 +589,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(optimizeFromPlayerBox({ ...request, bannedCharacterIds: ['1504'] })).toMatchObject({
       pairs: [], message: expect.stringContaining('8 名'),
     })
+    expect(box.characters[1].level).toBe(80)
   }, 30000)
 
   it('defaults warehouse optimization to one stun cycle and exports the full recovery tail', () => {
@@ -972,6 +982,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     }
     expect(box.revelations.length).toBe(REVELATIONS.length)
     expect(box.availableSuitIds.length).toBe(SUITS.length)
+    expect(box.maxCharacterLevel).toBe(60)
+    expect(ensureDefaultBoxOwnership({ ...box, maxCharacterLevel: undefined }).maxCharacterLevel).toBe(60)
+    expect(ensureDefaultBoxOwnership({ ...box, maxCharacterLevel: 100 }).maxCharacterLevel).toBe(80)
   })
 
   it('pushes overlapped actions forward and preserves downstream gaps on move/insert (NTE-style)', () => {

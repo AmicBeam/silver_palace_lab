@@ -34,6 +34,10 @@ import type {
   TeamMemberBuild,
 } from './types'
 
+export function getBoxCharacterLevelLimit(value?: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(1, Math.min(80, Math.trunc(value))) : 60
+}
+
 export function createStarterPlayerBox(): PlayerBoxSnapshot {
   const starterCharIds = ['1001', '1004', '1007', '1501', '1502', '1503', '1504', '1505']
   // Default own ALL 3-star motives (共感 5), plus starter 4-star/5-star sample motives
@@ -59,6 +63,7 @@ export function createStarterPlayerBox(): PlayerBoxSnapshot {
     updatedAt: new Date().toISOString(),
     quickGearRarity: 5,
     quickGearLevel: 80,
+    maxCharacterLevel: getBoxCharacterLevelLimit(),
     characters: starterCharIds.map((id) => ({
       characterId: id,
       level: 80,
@@ -83,7 +88,7 @@ export function ensureDefaultBoxOwnership(box: PlayerBoxSnapshot): PlayerBoxSnap
   const catalystIds = Array.isArray(box.availableCatalystIds)
     ? [...new Set(box.availableCatalystIds.filter((id) => CATALYST_MAP.has(id)))]
     : CATALYSTS.map(({ id }) => id)
-  box = { ...box, availableCatalystIds: catalystIds }
+  box = { ...box, availableCatalystIds: catalystIds, maxCharacterLevel: getBoxCharacterLevelLimit(box.maxCharacterLevel) }
   if ((box.schemaVersion ?? 1) >= 2) {
     if (box.quickGearRarity != null && box.quickGearLevel != null) return box
     return { ...box, quickGearRarity: box.quickGearRarity ?? 5, quickGearLevel: box.quickGearLevel ?? 80 }
@@ -480,7 +485,10 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
   const topK = Math.max(1, Math.min(12, req.topK || 6))
-  const pool = req.box.characters.filter((c) => CHARACTER_MAP.has(c.characterId) && !banned.has(c.characterId))
+  const levelLimit = getBoxCharacterLevelLimit(req.box.maxCharacterLevel)
+  const pool = req.box.characters
+    .filter((c) => CHARACTER_MAP.has(c.characterId) && !banned.has(c.characterId))
+    .map((c) => ({ ...c, level: Math.min(c.level, levelLimit) }))
   const validTeam = (sq: OwnedCharacterItem[]) =>
     !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002'))
   let evaluatedStrategies = 0
@@ -497,15 +505,17 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
   }
 
   function refine(equipped: AssignedLoadout[], box = req.box): RankedSquad | undefined {
+    const replan = (builds: TeamMemberBuild[]) =>
+      searchTeamRotations(builds, enemy, req.formulaConfig, duration, true, req.rotationPolicy)[0]
     let team = equipped.map((entry) => entry.build)
-    const [initial] = searchTeamRotations(team, enemy, req.formulaConfig, duration, true)
+    const initial = replan(team)
     if (!initial) return
     evaluatedStrategies++
     const recommended = improveGearFromBox(equipped, initial, enemy, { ...req, box })
     let sim = initial
     if (recommended.some((entry, index) => entry !== equipped[index])) {
       team = recommended.map((entry) => entry.build)
-      const [replanned] = searchTeamRotations(team, enemy, req.formulaConfig, duration, true)
+      const replanned = replan(team)
       if (replanned) evaluatedStrategies++
       const replay = replayWithLoadout(team, initial, enemy, req.formulaConfig)
       sim = replanned && compareRotationResults(replanned, replay) < 0 ? replanned : replay
@@ -519,7 +529,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
       if (idsByMember.some((ids) => ids.length)) {
         const tuned = team.map((member, i) => ({ ...member, catalystIds: idsByMember[i] }))
         const replay = replayWithLoadout(tuned, sim, enemy, req.formulaConfig)
-        const [replanned] = searchTeamRotations(tuned, enemy, req.formulaConfig, duration, true)
+        const replanned = replan(tuned)
         if (replanned) evaluatedStrategies++
         const best = [replay, ...(replanned ? [replanned] : [])]
           .filter((candidate) => !candidate.timeline.warnings.length).sort(compareRotationResults)[0]
