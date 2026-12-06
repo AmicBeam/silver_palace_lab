@@ -1,12 +1,13 @@
 <script setup lang="ts">
 export type RotationDestination = 'build' | 'timeline'
 
+defineProps<{ timelineOnly?: boolean }>()
 const emit = defineEmits<{ load: [destination: RotationDestination] }>()
 </script>
 
 <template>
   <div class="rotation-load-buttons">
-    <button type="button" class="btn btn-sm load-build" @click.stop="emit('load', 'build')">载入并跳转配装</button>
+    <button v-if="!timelineOnly" type="button" class="btn btn-sm load-build" @click.stop="emit('load', 'build')">载入并跳转配装</button>
     <button type="button" class="btn btn-sm btn-primary" @click.stop="emit('load', 'timeline')">载入并跳转排轴</button>
   </div>
 </template>

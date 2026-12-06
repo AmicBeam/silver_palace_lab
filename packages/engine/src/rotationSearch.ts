@@ -34,6 +34,12 @@ interface SearchBranch {
   timeline: TimelineResult
 }
 
+interface TeamBuffAction {
+  action: ActionDef
+  buffIds: string[]
+  setup?: { stateId: string; openerId: string; followUpId: string }
+}
+
 function canSchedule(action: ActionDef): boolean {
   // Reactive counters require an enemy attack, which this rotation search does not schedule.
   return action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift')
@@ -69,11 +75,12 @@ export function searchTeamRotations(
   const buildsSecondaryResource = new Set<string>()
   const followUpDamage = new Map<string, number>()
   const modeFollowUpDamage = new Map<number, number>()
-  const teamBuffActions = new Map<number, Array<{ action: ActionDef; buffIds: string[] }>>()
+  const teamBuffActions = new Map<number, TeamBuffAction[]>()
   const openingBuffs = new Map(opening.buffSpans.map((buff) => [`${buff.sourceSlot}:${buff.id}`, buff.endTick]))
   let typicalDps = 1
   for (const member of members) {
     const actions = ACTIONS_BY_CHAR.get(member.characterId!) ?? []
+    const support: TeamBuffAction[] = []
     for (const action of actions) {
       if (action.skillType === 'Parry') continue
       const sample = simulateTimeline(team, [{ id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }], enemy, config, 0, true)
@@ -82,9 +89,7 @@ export function searchTeamRotations(
       const buffIds = sample.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
         buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0)).map((buff) => buff.id)
       if (canSchedule(action) && buffIds.length) {
-        const support = teamBuffActions.get(member.slot) ?? []
         support.push({ action, buffIds })
-        teamBuffActions.set(member.slot, support)
       }
       if (action.ashleyMode === 'flare') {
         modeFollowUpDamage.set(member.slot, Math.max(modeFollowUpDamage.get(member.slot) ?? 0, sample.totalDamage))
@@ -102,6 +107,18 @@ export function searchTeamRotations(
         followUpDamage.set(key, Math.max(followUpDamage.get(key) ?? 0, sample.totalDamage))
       }
     }
+    if (member.characterId === '1007') {
+      support.push({
+        action: ACTION_MAP.get('1007_10072002_ChargeAttack')!,
+        buffIds: ['argos_weak_point_team'],
+        setup: {
+          stateId: 'argos_weak_point',
+          openerId: '1007_10074001_SelfSkill',
+          followUpId: '1007_10072001_ChargeAttack',
+        },
+      })
+    }
+    if (support.length) teamBuffActions.set(member.slot, support)
   }
 
   const makeStep = (length: number, slot: number, actionId: string, startTick: number): RotationStep =>
@@ -218,42 +235,55 @@ export function searchTeamRotations(
   for (const policy of policies) {
     // A setup can cost immediate damage but raise damage across many later actions.
     // Replan the full tail from legal team-buff setups and keep it only if the simulated result improves.
-    const branches = new Map<string, { branch: SearchBranch; coverage: number }>()
+    const branches = new Map<string, { branch: SearchBranch; coverage: number; hasSetup: boolean }>()
     const base = simulatePolicy(policy, { steps: [], timeline: opening }, (prefix, options, horizon) => {
       for (const [slot, support] of teamBuffActions) {
         const available = options.filter((option) => option.slot === slot)
-        for (const { action, buffIds } of support) {
+        for (const { action, buffIds, setup } of support) {
           const missingBuffIds = buffIds.filter((id) => !branches.has(`${slot}:${id}`))
           if (!missingBuffIds.length) continue
           const direct = available.find((option) => option.action.id === action.id)
-          const starter = direct ?? available.find((option) => action.requiredPrevSkillIds.includes(option.action.skillId))
+          let starter = direct ?? available.find((option) => action.requiredPrevSkillIds.includes(option.action.skillId))
+          const needsSetup = setup && !(
+            starter && getHudStateAtTick(prefix.timeline, starter.start)?.activeBuffs.some(
+              (buff) => buff.id === setup.stateId && buff.sourceSlot === slot,
+            )
+          )
+          if (needsSetup) starter = available.find((option) => option.action.id === setup.openerId)
           if (!starter) continue
           let branch = extend(prefix, makeStep(prefix.steps.length, slot, starter.action.id, starter.start))
           if (!branch) continue
-          if (!direct) {
-            const start = prepareInsertionTick(branch.steps, config, slot, starter.start + starter.durationTicks)
-            const follow = getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, slot, start)
-              .find((item) => item.action.id === action.id)
-            if (!follow?.allowed || start + follow.durationTicks > horizon) continue
-            branch = extend(branch, makeStep(branch.steps.length, slot, action.id, start))
-            if (!branch) continue
+          const followUpIds = needsSetup ? [setup.followUpId, action.id] : starter === direct ? [] : [action.id]
+          for (const actionId of followUpIds) {
+            const start = prepareInsertionTick(branch.steps, config, slot, branch.timeline.events.at(-1)!.endTick)
+            const follow: InsertableActionItem | undefined = getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, slot, start)
+              .find((item) => item.action.id === actionId)
+            branch = follow?.allowed && start + follow.durationTicks <= horizon
+              ? extend(branch, makeStep(branch.steps.length, slot, actionId, start))
+              : undefined
+            if (!branch) break
           }
+          if (!branch) continue
           for (const id of missingBuffIds) {
             const priorEnd = prefix.timeline.buffSpans.reduce((end, span) =>
               span.id === id && span.sourceSlot === slot ? Math.max(end, span.endTick) : end, 0)
             const buff = branch.timeline.buffSpans.find((span) => span.id === id && span.sourceSlot === slot && span.endTick > priorEnd)
             if (!buff) continue
             const coverage = Math.min(horizon, buff.endTick) - Math.max(priorEnd, branch.timeline.totalTicks, buff.startTick)
-            if (coverage > 0) branches.set(`${slot}:${id}`, { branch, coverage })
+            if (coverage > 0) branches.set(`${slot}:${id}`, { branch, coverage, hasSetup: Boolean(setup) })
           }
         }
       }
     })
-    const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage).map(({ branch }) => branch)
-    const candidates = [...new Set(ranked)].filter((branch) => !base || !branch.steps.every((step, index) => {
+    const ranked = [...branches.values()].sort((a, b) => b.coverage - a.coverage).filter(({ branch }) => !base || !branch.steps.every((step, index) => {
       const other = base.steps[index]
       return step.slot === other?.slot && step.startTick === other.startTick && step.actionId === other.actionId
-    })).slice(0, compact ? 2 : 3)
+    }))
+    const uniqueBranches = [...new Set(ranked.map(({ branch }) => branch))]
+    const candidates = new Set(uniqueBranches.slice(0, compact ? 2 : 3))
+    // Give a state-dependent setup a full replay even if direct buffs cover more of the horizon.
+    const setupCandidate = ranked.find(({ hasSetup }) => hasSetup)
+    if (setupCandidate) candidates.add(setupCandidate.branch)
     let best = base
     for (const branch of candidates) {
       const result = simulatePolicy(policy, branch)

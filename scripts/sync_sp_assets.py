@@ -1052,7 +1052,7 @@ def apply_character_resource_actions(actions: list[dict[str, Any]], damage_rows:
 
     # Lisa's E/Q command IDs are paired to the damage prefix used by the corresponding runtime.
     by_id["1009_10093011_SelfSkill"]["skillId"] = "10094001"
-    by_id["1009_10094001_Ultimate"]["skillId"] = "10093001"
+    by_id["1009_10094001_Ultimate"].update(skillId="10093001", name="绝技 Q", shortName="Q")
     spend("1009_10093011_SelfSkill", "secondary", 60, drain=True)
     by_id["1009_10093011_SelfSkill"]["weaponResources"] += [
         dict(track="primary", delta=30, tick=13), dict(track="primary", delta=15, tick=19),

@@ -70,7 +70,7 @@ const store = useLabStore()
             <span>破韧 {{ res.timeline.stunCount }} 次</span>
             <span>谐振 {{ res.timeline.resonanceCount }} 次</span>
           </div>
-          <RotationLoadButtons style="margin-top: 10px" @load="store.applyStrategyToManualTimeline(res, $event)" />
+          <RotationLoadButtons timeline-only style="margin-top: 10px" @load="store.applyStrategyToManualTimeline(res, $event)" />
         </div>
       </div>
 

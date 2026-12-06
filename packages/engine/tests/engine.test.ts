@@ -1199,6 +1199,40 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       slot !== 0 && activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)
   })
 
+  it.each([[0, 10], [1, 20]])('applies Argos’s team buff at constellation %i only with Weak Point Break', (constellation, percent) => {
+    const team = ['1007', '1001'].map((id, slot) => ({
+      ...createDefaultMemberBuild(slot, id), constellation, motiveId: null, revelationId: null,
+    }))
+    const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
+    const config = createDefaultFormulaConfig()
+    const skill = { id: 'e', slot: 0, actionId: '1007_10074001_SelfSkill', startTick: 0 }
+    const first = { id: 'z1', slot: 0, actionId: '1007_10072001_ChargeAttack', startTick: 13 }
+    const second = { id: 'z2', slot: 0, actionId: '1007_10072002_ChargeAttack', startTick: 26 }
+    const hit = { id: 'hit', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 54 }
+    const late = { ...hit, id: 'late', startTick: 453 }
+    const result = simulateTimeline(team, [skill, first, second, hit, late], enemy, config)
+    const unbuffed = simulateTimeline(team, [first, second, hit, late], enemy, config)
+    expect(result.warnings).toEqual([])
+    expect(result.buffSpans.find(({ id }) => id === 'argos_weak_point_team')).toMatchObject({
+      startTick: 53, endTick: 453, targetSlot: 'team', summary: `全队伤害+${percent}% · 40秒`,
+    })
+    expect(unbuffed.buffSpans.some(({ id }) => id === 'argos_weak_point_team')).toBe(false)
+    expect(result.events[3].damage).toBeGreaterThan(unbuffed.events[2].damage)
+    expect(result.events[4].damage).toBe(unbuffed.events[3].damage)
+  })
+
+  it('compares Argos’s skill and both charge stages as a team setup during compact rotation search', () => {
+    const team = ['1007', '1501', '1004', '1504'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    team[0].constellation = 0
+    const [result] = searchTeamRotations(team, getDefaultEnemy(), createDefaultFormulaConfig(), 30, true)
+    expect(result.timeline.warnings).toEqual([])
+    expect(result.steps.slice(0, 3).map(({ actionId }) => actionId)).toEqual([
+      '1007_10074001_SelfSkill', '1007_10072001_ChargeAttack', '1007_10072002_ChargeAttack',
+    ])
+    expect(result.timeline.events.some(({ slot, activeBuffs }) =>
+      slot !== 0 && activeBuffs.some(({ id }) => id === 'argos_weak_point_team'))).toBe(true)
+  })
+
   it('charges distinct depots for Alf’s boosted heavy, Lorin’s skill and Grimm’s camera', () => {
     const team = ['1004', '1006', '1005'].map((id, slot) => createDefaultMemberBuild(slot, id))
     const config = createDefaultFormulaConfig()
