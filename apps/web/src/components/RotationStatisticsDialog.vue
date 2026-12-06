@@ -19,9 +19,10 @@ onMounted(() => dialog.value?.showModal())
 const percent = (part: number, total: number) => total > 0 ? part / total * 100 : 0
 const rate = (amount: number, seconds: number) => seconds > 0 ? amount / seconds : null
 const damageRate = (member?: MemberContribution) => rate(member?.damage ?? 0, member?.fieldSeconds ?? 0)
-const stunRate = (member?: MemberContribution) => ignoreStunWindow.value
-  ? rate(member?.stunApplied ?? 0, member?.normalFieldSeconds ?? 0)
-  : rate((member?.stunApplied ?? 0) + (member?.stunPotentialWhileStunned ?? 0), member?.fieldSeconds ?? 0)
+const stunRate = (member?: MemberContribution) => rate(
+  member?.stunApplied ?? 0,
+  (ignoreStunWindow.value ? member?.normalFieldSeconds : member?.fieldSeconds) ?? 0,
+)
 
 function comparisonRows<T extends { id: string; name: string }>(current: T[], previous: T[] = []) {
   const now = new Map(current.map((item) => [item.id, item]))
@@ -123,12 +124,11 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
             <h3 id="team-contribution-heading">角色贡献</h3>
             <label class="stun-option">
               <input v-model="ignoreStunWindow" type="checkbox" />
-              晕眩期间不计入削韧效率
+              扣除晕眩期站场时间
             </label>
           </div>
           <p class="muted contribution-note">
-            每秒伤害按角色总伤和站场时间计算。回韧计入晕眩期。
-            {{ ignoreStunWindow ? '削韧效率扣除晕眩期间的站场时间。' : '削韧效率计入晕眩期间的理论削韧值。' }}
+            {{ ignoreStunWindow ? '每秒削韧 = 实际削韧 ÷ 非晕眩站场时间。回韧计入晕眩期。' : '每秒削韧 = 实际削韧 ÷ 全部站场时间。' }}
           </p>
           <div class="table-scroll">
             <table aria-label="角色贡献">
