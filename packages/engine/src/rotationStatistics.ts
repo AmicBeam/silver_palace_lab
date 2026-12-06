@@ -6,7 +6,6 @@ export interface ActionContribution {
   name: string
   count: number
   directDamage: number
-  durationTicks: number
   resonanceGain: number
   stunApplied: number
 }
@@ -83,13 +82,12 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
     if (!action) {
       action = {
         id: event.actionId, name: event.actionName, count: 0, directDamage: 0,
-        durationTicks: 0, resonanceGain: 0, stunApplied: 0,
+        resonanceGain: 0, stunApplied: 0,
       }
       actions.set(action.id, action)
       member.actions.push(action)
     }
     action.count++
-    action.durationTicks += event.durationTicks
     action.resonanceGain += getActionResonanceGain(event)
     const directDamage = event.breakdown.expectedDamage
     if (event.isStunnedHit) member.stunWindowDamage += directDamage

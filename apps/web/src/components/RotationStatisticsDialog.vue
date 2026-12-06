@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { ActionContribution, MemberContribution, RotationStatistics } from '@sp-lab/engine'
+import type { MemberContribution, RotationStatistics } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import ComparisonValue from './ComparisonValue.vue'
 
@@ -19,7 +19,7 @@ onMounted(() => dialog.value?.showModal())
 const percent = (part: number, total: number) => total > 0 ? part / total * 100 : 0
 const rate = (amount: number, seconds: number) => seconds > 0 ? amount / seconds : null
 const damageRate = (member?: MemberContribution) => rate(member?.damage ?? 0, member?.fieldSeconds ?? 0)
-const actionResonanceRate = (action?: ActionContribution) => rate(action?.resonanceGain ?? 0, (action?.durationTicks ?? 0) / 10)
+const totalResonanceGain = (member?: MemberContribution) => member?.actions.reduce((sum, action) => sum + (action.resonanceGain ?? 0), 0) ?? 0
 const stunRate = (member?: MemberContribution) => rate(
   member?.stunApplied ?? 0,
   (ignoreStunWindow.value ? member?.normalFieldSeconds : member?.fieldSeconds) ?? 0,
@@ -38,6 +38,11 @@ function comparisonRows<T extends { id: string; name: string }>(current: T[], pr
 
 const members = computed(() => comparisonRows(statistics.value.members, baseline.value?.members))
 const person = computed(() => members.value.find(({ id }) => id === memberId.value))
+const resonanceGainTotal = computed(() => totalResonanceGain(person.value?.current))
+const previousResonanceGainTotal = computed(() => {
+  const member = person.value?.previous
+  return member?.resonanceCount === undefined ? undefined : totalResonanceGain(member)
+})
 const actions = computed(() => comparisonRows(person.value?.current?.actions ?? [], person.value?.previous?.actions)
   .sort((a, b) => (b.current?.directDamage ?? b.previous?.directDamage ?? 0) - (a.current?.directDamage ?? a.previous?.directDamage ?? 0)))
 const title = computed(() => props.mode === 'build' ? '配装对比' : '排轴统计')
@@ -169,7 +174,7 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
                   <th scope="col">伤害</th>
                   <th scope="col">伤害占比</th>
                   <th scope="col" title="动作命中注入的谐振值，包含满槽触发前的溢出值">谐振累积</th>
-                  <th scope="col" title="谐振累积值除以这些动作的计时器总耗时">每秒累积</th>
+                  <th scope="col" title="该动作的谐振累积值占角色总累积值的比例">累积占比</th>
                   <th scope="col">削韧</th>
                   <th scope="col">削韧占比</th>
                 </tr>
@@ -180,8 +185,8 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
                   <td><ComparisonValue :value="entry.current?.count ?? 0" :baseline="baseline && (entry.previous?.count ?? 0)" /></td>
                   <td><ComparisonValue :value="entry.current?.directDamage ?? 0" :baseline="baseline && (entry.previous?.directDamage ?? 0)" /></td>
                   <td><ComparisonValue :value="percent(entry.current?.directDamage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(entry.previous?.directDamage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
-                  <td><ComparisonValue :value="entry.current?.resonanceGain ?? 0" :baseline="person.previous?.resonanceCount === undefined ? undefined : entry.previous?.resonanceGain ?? 0" /></td>
-                  <td><ComparisonValue :value="actionResonanceRate(entry.current)" :baseline="actionResonanceRate(entry.previous)" :digits="1" /></td>
+                  <td><ComparisonValue :value="entry.current?.resonanceGain ?? 0" :baseline="previousResonanceGainTotal === undefined ? undefined : entry.previous?.resonanceGain ?? 0" /></td>
+                  <td><ComparisonValue :value="percent(entry.current?.resonanceGain ?? 0, resonanceGainTotal)" :baseline="previousResonanceGainTotal === undefined ? undefined : percent(entry.previous?.resonanceGain ?? 0, previousResonanceGainTotal)" :digits="1" unit="%" /></td>
                   <td><ComparisonValue :value="entry.current?.stunApplied ?? 0" :baseline="baseline && (entry.previous?.stunApplied ?? 0)" /></td>
                   <td><ComparisonValue :value="percent(entry.current?.stunApplied ?? 0, person.current?.stunApplied ?? 0)" :baseline="baseline && percent(entry.previous?.stunApplied ?? 0, person.previous?.stunApplied ?? 0)" :digits="1" unit="%" /></td>
                 </tr>

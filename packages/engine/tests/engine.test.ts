@@ -1257,7 +1257,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(rosy.stunPotentialWhileStunned).toBeGreaterThan(0)
     expect(alf.actions).toHaveLength(1)
     expect(alf.actions[0]).toMatchObject({
-      count: 2, directDamage: alf.directDamage, resonanceGain: 162, durationTicks: 8, stunApplied: 80,
+      count: 2, directDamage: alf.directDamage, resonanceGain: 162, stunApplied: 80,
     })
     expect(alf.resonanceCount).toBe(2)
     expect(alf.resonanceDamage).toBeGreaterThan(0)
