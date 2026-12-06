@@ -22,17 +22,25 @@ export function getChargeDurationTicks(action: ActionDef | undefined, durationTi
   return Math.min(action?.chargeTicks ?? 0, Math.max(0, durationTicks - 1))
 }
 
-export function getForegroundReleaseTicks(action: ActionDef | undefined, duration: number): number {
-  if (action?.locksForeground || action?.skillType === 'Ultimate' || action?.skillType === 'Execution') return duration
+export function getForegroundReleaseTicks(action: ActionDef | undefined, duration: number, requested = 0): number {
+  if (action?.locksForeground || action?.skillType === 'Ultimate' || action?.skillType === 'Execution') {
+    return Math.max(requested, duration)
+  }
   const charge = getChargeDurationTicks(action, duration)
-  if (charge) return Math.min(duration, charge + MIN_FOREGROUND_SWITCH_GAP_TICKS)
-  return Math.min(duration, action?.foregroundReleaseTicks ?? duration)
+  if (charge) return Math.max(requested, Math.min(duration, charge + MIN_FOREGROUND_SWITCH_GAP_TICKS))
+  if (action?.foregroundReleaseTicks !== undefined) return Math.max(requested, Math.min(duration, action.foregroundReleaseTicks))
+  for (const [start, end] of action?.coaxialWindows ?? []) {
+    const tick = Math.max(requested, start, MIN_FOREGROUND_SWITCH_GAP_TICKS)
+    if (tick < end && tick < duration) return tick
+  }
+  return Math.max(requested, duration)
 }
 
 interface VisualSpan {
   step: RotationStep
   endTick: number
   releaseTick: number
+  duration: number
 }
 
 export interface VisualTimeline {
@@ -68,6 +76,7 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
     step,
     endTick: start + mask + duration,
     releaseTick: start + mask + getForegroundReleaseTicks(action, duration),
+    duration,
   }
   layout.spans.set(step.id, span)
   return span
@@ -158,10 +167,19 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
   return { cards, toCanvas, fromCanvas }
 }
 
-export function getEarliestVisualStart(layout: VisualTimeline, slot: number): number {
-  let earliest = 0
+export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0): number {
+  let earliest = requested
+  let previous: VisualSpan | undefined
   for (const span of layout.spans.values()) {
     earliest = Math.max(earliest, span.step.slot === slot ? span.endTick : span.releaseTick)
+    previous = span
+  }
+  if (previous && previous.step.slot !== slot && earliest < previous.endTick) {
+    const action = ACTION_MAP.get(previous.step.actionId)
+    if (action?.coaxialWindows) {
+      const start = previous.endTick - previous.duration
+      return start + getForegroundReleaseTicks(action, previous.duration, earliest - start)
+    }
   }
   return earliest
 }
@@ -184,7 +202,7 @@ export function moveSelectedStepEarlier(
   let endShift = -shift
   const moved = ordered.slice(index).map((step) => {
     const proposedStart = step.startTick + endShift
-    const legalStart = Math.max(proposedStart, getEarliestVisualStart(layout, step.slot))
+    const legalStart = getEarliestVisualStart(layout, step.slot, proposedStart)
     // A later action may share a lane with a lingering action in the fixed prefix.
     endShift += legalStart - proposedStart
     const movedStep = { ...step, startTick: legalStart }

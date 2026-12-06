@@ -242,6 +242,8 @@ export interface ActionDef {
   cinematicPauseSec?: number
   timeStopMaskTicks?: number
   foregroundReleaseTicks?: number
+  /** Runtime intervals for switching out while the current action continues. End ticks are exclusive. */
+  coaxialWindows?: Array<[startTick: number, endTick: number]>
   comboSource: 'dt_command' | 'heuristic'
   iconUrl: string
   sourceIds: string[]

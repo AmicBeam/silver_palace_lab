@@ -503,10 +503,11 @@ export function searchTeamRotations(
       if (best.step.startTick - (last?.endTick ?? 0) >= 5 && !rush && !restoring) {
         const { step: nextStep, result: nextResult } = best
         const planned = nextResult.events.find(({ stepId }) => stepId === nextStep.id)!
-        const gapOptions = moves.filter(({ action, start, durationTicks, slot }) =>
-          action.ultCost === 0 && action.reactorCost === 0 && start < nextStep.startTick &&
-          start + (slot === nextStep.slot ? durationTicks : getForegroundReleaseTicks(action, durationTicks)) <= nextStep.startTick,
-        ).sort((a, b) => b.score - a.score).slice(0, 3)
+        const gapOptions = moves.filter(({ action, start, durationTicks, slot }) => {
+          if (action.ultCost !== 0 || action.reactorCost !== 0 || start >= nextStep.startTick) return false
+          const available = nextStep.startTick - start
+          return (slot === nextStep.slot ? durationTicks : getForegroundReleaseTicks(action, durationTicks, available)) <= available
+        }).sort((a, b) => b.score - a.score).slice(0, 3)
         for (const option of gapOptions) {
           const step = makeStep(steps.length, option.slot, option.action.id, option.start)
           const follow = makeStep(steps.length + 1, nextStep.slot, nextStep.actionId, nextStep.startTick)

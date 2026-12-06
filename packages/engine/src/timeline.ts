@@ -25,7 +25,7 @@ import { prepareMotiveChargeBonuses } from './ultimate'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
-  getEarliestVisualStart, MIN_FOREGROUND_SWITCH_GAP_TICKS, usesVisualTimeline, visualTickFromCalculation,
+  getEarliestVisualStart, getForegroundReleaseTicks, MIN_FOREGROUND_SWITCH_GAP_TICKS, usesVisualTimeline, visualTickFromCalculation,
 } from './timelineTiming'
 export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
 import type {
@@ -1706,20 +1706,29 @@ export function prepareInsertionTick(
   let tick = Math.max(0, Math.round(targetTick))
   if (usesVisualTimeline(steps)) {
     const prior = steps.filter((step) => step.startTick < tick)
-    return Math.max(tick, getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot))
+    return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot, tick)
   }
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
   for (let pass = 0; pass < sorted.length + 1; pass++) {
     let pushed = false
+    let previous: RotationStep | undefined
     for (const s of sorted) {
       const act = ACTION_MAP.get(s.actionId)
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
       const start = Math.max(0, Math.round(s.startTick))
+      if (start < tick) previous = s
       const end = start + (s.slot === slot ? dur : getForegroundLockTicks(act, dur))
       if (start < tick && tick < end) {
         tick = end
         pushed = true
       }
+    }
+    const action = previous && ACTION_MAP.get(previous.actionId)
+    if (previous && previous.slot !== slot && action?.coaxialWindows) {
+      const duration = getEffectiveDurationTicks(action, formulaConfig, previous.durationTicksOverride)
+      const release = previous.startTick + getForegroundReleaseTicks(action, duration, tick - previous.startTick)
+      pushed ||= release > tick
+      tick = release
     }
     if (!pushed) break
   }
@@ -1760,7 +1769,7 @@ export function normalizeRotationSteps(
     if (visual) {
       const layout = buildVisualTimeline([], formulaConfig)
       for (const step of ordered) {
-        step.startTick = Math.max(step.startTick, getEarliestVisualStart(layout, step.slot))
+        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick)
         appendVisualStep(layout, step, formulaConfig)
       }
       return
@@ -1770,6 +1779,7 @@ export function normalizeRotationSteps(
     let prevSlot: number | null = null
     let prevStartTick: number | null = null
     let prevDuration = 0
+    let prevAction: ActionDef | undefined
 
     for (const step of ordered) {
       const act = ACTION_MAP.get(step.actionId)
@@ -1790,6 +1800,9 @@ export function normalizeRotationSteps(
       // 3. Minimum stagger between different characters' action starts
       if (prevSlot !== null && prevSlot !== step.slot && prevStartTick !== null && prevDuration > 0) {
         start = Math.max(start, prevStartTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
+        if (prevAction?.coaxialWindows) {
+          start = prevStartTick + getForegroundReleaseTicks(prevAction, prevDuration, start - prevStartTick)
+        }
       }
 
       step.startTick = start
@@ -1798,6 +1811,7 @@ export function normalizeRotationSteps(
       prevSlot = step.slot
       prevStartTick = start
       prevDuration = dur
+      prevAction = act
       const lockTicks = getForegroundLockTicks(act, dur)
       if (lockTicks > 0) {
         foregroundLocks.push(start + lockTicks)
@@ -1866,16 +1880,18 @@ export function compactRotationSteps(
 ): RotationStep[] {
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
   const slotEnds = new Map<number, number>()
-  let tick = 0
-  return sorted.map((step, index) => {
-    const act = ACTION_MAP.get(step.actionId)
-    const dur = act ? getEffectiveDurationTicks(act, formulaConfig, step.durationTicksOverride) : 10
-    tick = Math.max(tick, slotEnds.get(step.slot) ?? 0)
-    const next = { ...step, startTick: tick }
-    slotEnds.set(step.slot, tick + dur)
-    const charge = getChargeDurationTicks(act, dur)
-    const switches = sorted[index + 1]?.slot !== step.slot
-    tick += charge && switches ? charge + MIN_FOREGROUND_SWITCH_GAP_TICKS : dur
+  let previous: { step: RotationStep; action: ActionDef | undefined; duration: number } | undefined
+  return sorted.map((step) => {
+    const action = ACTION_MAP.get(step.actionId)
+    const duration = action ? getEffectiveDurationTicks(action, formulaConfig, step.durationTicksOverride) : 10
+    let startTick = slotEnds.get(step.slot) ?? 0
+    if (previous && previous.step.slot !== step.slot) {
+      const offset = startTick - previous.step.startTick
+      startTick = previous.step.startTick + getForegroundReleaseTicks(previous.action, previous.duration, offset)
+    }
+    const next = { ...step, startTick }
+    slotEnds.set(step.slot, startTick + duration)
+    previous = { step: next, action, duration }
     return next
   })
 }

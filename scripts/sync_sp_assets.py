@@ -14,6 +14,7 @@ from __future__ import annotations
 import concurrent.futures
 import html
 import json
+import math
 import os
 import re
 import subprocess
@@ -1100,7 +1101,7 @@ def apply_character_resource_actions(actions: list[dict[str, Any]], damage_rows:
         ))
 
     # Lisa's E/Q command IDs are paired to the damage prefix used by the corresponding runtime.
-    by_id["1009_10093011_SelfSkill"]["skillId"] = "10094001"
+    by_id["1009_10093011_SelfSkill"].update(skillId="10094001", buildupHitTicks=[13, 19])
     by_id["1009_10094001_Ultimate"].update(skillId="10093001", name="绝技 Q", shortName="Q")
     by_id["1009_10091021_BasicAttack"].update(name="普攻 A2", shortName="A2")
     spend("1009_10093011_SelfSkill", "secondary", 60, drain=True)
@@ -1690,7 +1691,82 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
     })
     attach_stun_hits(actions, dmg_raw)
     attach_buildup_hits(actions, dmg_raw)
+    apply_coaxial_windows(actions, load_coaxial_skill_paths(), gh_fetch_json)
     return actions
+
+
+def load_coaxial_skill_paths() -> dict[str, str]:
+    directory = "LogicRes/Configs/Data/PawnUniqueSkillDTs"
+    tables = [entry["path"] for entry in gh_fetch_json(directory)
+              if (match := re.fullmatch(r"DT_SkillData_Hero_.*_(\d+)\.json", entry["name"]))
+              and int(match[1]) in CHAR_IDS]
+    paths: dict[str, set[str]] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        for table, data in zip(tables, pool.map(gh_fetch_json, tables)):
+            character_id = table.rsplit("_", 1)[1].removesuffix(".json")
+            for skill_id, row in data[0]["Rows"].items():
+                path = (row.get("SkillDataObj") or {}).get("ObjectPath", "")
+                if path.startswith("SilverPalace/Content/SPSkill/"):
+                    runtime_path = path.split("/Content/", 1)[1].rsplit(".", 1)[0] + ".json"
+                    paths.setdefault(f"{character_id}:{skill_id}", set()).add(runtime_path)
+    return {key: next(iter(choices)) for key, choices in paths.items() if len(choices) == 1}
+
+
+def runtime_frame(props: dict, boundary: str) -> int:
+    return props.get(boundary + "Frame", round(props.get(boundary + "Time", 0) * 60))
+
+
+def get_runtime_coaxial_windows(runtime: list[dict], source_ids: set[str]) -> list[list[int]]:
+    skill = next((entry for entry in runtime if entry["Type"] == "SPSkillUniData"), None)
+    if not skill:
+        return []
+    by_name = {entry["Name"]: entry for entry in runtime}
+    matches = []
+    for state in skill["Properties"].get("TaskConfigData", []):
+        records = [by_name.get(ref["ObjectName"].rsplit(":", 1)[-1].rstrip("'"))
+                   for ref in state["Value"].get("ConfigList", [])]
+        if any(record is None for record in records):
+            continue
+        attacks = [record["Properties"] for record in records if record["Type"] == "ANConfigFieldAttack"]
+        if not source_ids.issubset({str(attack.get("AttackEventInfo", {}).get("AttackInfoID")) for attack in attacks}):
+            continue
+        # The simulator settles direct damage and its gains on the action event. Until
+        # they settle per hit, only use the part of a window after all authored hits,
+        # conditional field effects, resource operations and foreground locks finish.
+        effects = attacks + [record["Properties"] for record in records
+                             if record["Type"] == "ANConfigConsumeDepot" or
+                             (record["Type"] == "ANConfigAtomicState" and record["Properties"].get("bUnSwitchable"))]
+        release = max(max(runtime_frame(props, "Start"), runtime_frame(props, "End")) for props in effects)
+        windows = []
+        for record in records:
+            props = record["Properties"]
+            if record["Type"] != "ANConfigSetCoaxialWindow" or not props.get("bTaskContinueEnable") or props.get("CoaxialWindowType"):
+                continue
+            start = math.ceil(max(release, runtime_frame(props, "Start")) / 6)
+            end = math.ceil(runtime_frame(props, "End") / 6)
+            if start < end:
+                windows.append([start, end])
+        matches.append(sorted(windows))
+    return matches[0] if matches and all(windows == matches[0] for windows in matches) else []
+
+
+def apply_coaxial_windows(actions: list[dict], paths: dict[str, str], load_runtime) -> None:
+    candidates = []
+    for action in actions:
+        path = paths.get(f"{action['characterId']}:{action['skillId']}")
+        if (not path or not action["sourceIds"] or action.get("combatUnavailableReason") or action.get("locksForeground")
+                or action.get("chargeTicks") or "蓄力" in action["name"] or "foregroundReleaseTicks" in action
+                or action["skillType"] in {"Ultimate", "Execution", "AssistantAttack"}
+                or (action["skillType"] == "ChargeAttack" and action["inputKey"] == "长按 LMB")):
+            continue
+        candidates.append((action, path))
+    runtime_paths = sorted({path for _, path in candidates})
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        runtimes = dict(zip(runtime_paths, pool.map(load_runtime, runtime_paths)))
+    for action, path in candidates:
+        windows = get_runtime_coaxial_windows(runtimes[path], set(action["sourceIds"]))
+        if windows:
+            action["coaxialWindows"] = windows
 
 
 def attach_stun_hits(actions: list[dict[str, Any]], damage_rows: dict) -> None:
