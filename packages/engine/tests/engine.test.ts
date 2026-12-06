@@ -225,6 +225,17 @@ it('can finish a kill during the stun window without forcing execution', () => {
   expect(result.timeline.events.some(({ skillType }) => skillType === 'Execution')).toBe(false)
 })
 
+it('switches executors when that lets an already scheduled execution close the round', () => {
+  const team = ['1004', '1501', '1504', '1001'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const enemy = { ...getDefaultEnemy(), maxStun: 4000 }
+  const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'repeatable', true)
+  const executions = result.timeline.events.filter(({ skillType }) => skillType === 'Execution')
+  expect(executions.map(({ characterId }) => characterId)).toEqual(['1001'])
+  expect(result.stunCycleCompleted).toBe(true)
+  expect(result.timeline.rotationBalance?.sustainable).toBe(true)
+  expect(result.timeline.warnings).toEqual([])
+}, 20000)
+
 it('tries another member’s entry attack when it can activate a catalyst in the warehouse', () => {
   const lockedCharacterIds = ['1001', '1008']
   const box = createStarterPlayerBox()

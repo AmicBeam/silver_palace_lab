@@ -209,6 +209,7 @@ export function searchTeamRotations(
     initial: SearchBranch,
     plan: SearchPlan = 'immediate',
     visit?: (branch: SearchBranch, options: MoveOption[], horizon: number) => void | false,
+    earliestNextTick = 0,
   ): StrategySimulationResult | undefined {
     const steps = [...initial.steps]
     let timeline = initial.timeline
@@ -237,7 +238,8 @@ export function searchTeamRotations(
         const release = switches && last
           ? last.startTick + getForegroundReleaseTicks(previous, last.durationTicks)
           : last?.endTick ?? 0
-        const target = finishAt !== undefined && release <= finishAt ? Math.min(release + wait, finishAt) : release + wait
+        const requested = Math.max(release + wait, earliestNextTick)
+        const target = finishAt !== undefined && release <= finishAt ? Math.min(requested, finishAt) : requested
         const earliest = prepareInsertionTick(steps, config, member.slot, target)
         const earliestHud = getHudStateAtTick(timeline, earliest)!
         const starts = [earliest]
@@ -385,6 +387,7 @@ export function searchTeamRotations(
       steps.push(best.step)
       timeline = best.result
       wait = 0
+      earliestNextTick = 0
       recoveryEnd = recoveryBoundary()
       if (resourceRound && !(extraChainSlot !== undefined && visit)) {
         const event = timeline.events.at(-1)!
@@ -526,6 +529,70 @@ export function searchTeamRotations(
       if (trial) results.push(projectResult(trial))
       continue
     }
+    type ExecutionTrial = { prefix: SearchBranch; option: MoveOption; plan: SearchPlan }
+    const executions = new Map<string, ExecutionTrial & { position: number }>()
+    function collectExecutions(prefix: SearchBranch, options: MoveOption[], plan: SearchPlan = 'immediate') {
+      if (!compareExecution || prefix.timeline.events.some(({ skillType }) => skillType === 'Execution')) return
+      for (const option of options) {
+        if (option.action.skillType !== 'Execution') continue
+        const hud = getHudStateAtTick(prefix.timeline, option.start)!
+        const age = option.start - hud.enemyStunStartTick
+        const remaining = hud.enemyStunEndTick - option.start
+        const nearOpening = age <= remaining
+        const key = `${option.slot}:${nearOpening ? 'opening' : 'closing'}`
+        const position = nearOpening ? age : remaining
+        const previous = executions.get(key)
+        if (previous && (position > previous.position || (position === previous.position && option.score <= previous.option.score))) continue
+        executions.set(key, { prefix: { steps: [...prefix.steps], timeline: prefix.timeline }, option, position, plan })
+      }
+    }
+    let best: StrategySimulationResult | undefined
+    let bestUnprojected: RotationStep[] = []
+    let bestPlan: SearchPlan = 'immediate'
+    const considered = new Set<string>()
+    const consider = (result?: StrategySimulationResult, plan: SearchPlan = 'immediate') => {
+      if (!result) return
+      const key = result.steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
+      if (considered.has(key)) return
+      considered.add(key)
+      const projected = projectResult(result)
+      const warningOrder = Number(Boolean(projected.timeline.warnings.length)) - Number(Boolean(best?.timeline.warnings.length))
+      if (!best || warningOrder < 0 || (warningOrder === 0 && compareRotationResults(projected, best) < 0)) {
+        best = projected
+        bestUnprojected = result.steps
+        bestPlan = plan
+      }
+    }
+    function compareExecutors() {
+      if (!compareExecution || members.length < 2 && !executions.size) return
+      const trials: ExecutionTrial[] = [...executions.values()]
+      const executionId = best?.timeline.events.find(({ skillType }) => skillType === 'Execution')?.stepId
+      const index = bestUnprojected.findIndex(({ id }) => id === executionId)
+      if (index >= 0 && members.length > 1) {
+        const reference = bestUnprojected[index]
+        const steps = bestUnprojected.slice(0, index)
+        const prefix = { steps, timeline: simulate(steps) }
+        // Compare different actors from the same setup as the incumbent rotation.
+        simulatePolicy(policy, prefix, bestPlan, (_, options) => {
+          for (const option of options) {
+            if (option.action.skillType === 'Execution' && option.slot !== reference.slot) {
+              trials.push({ prefix, option, plan: bestPlan })
+            }
+          }
+          return false
+        }, reference.startTick)
+      }
+      const replayed = new Set<string>()
+      for (const { prefix, option, plan } of trials) {
+        const step = makeStep(prefix.steps.length, option.slot, option.action.id, option.start)
+        const candidate = [...prefix.steps, step]
+        const key = plan + candidate.map(({ slot, actionId, startTick }) => `|${slot}:${actionId}:${startTick}`).join('')
+        if (replayed.has(key) || sharesPrefix(bestUnprojected, candidate)) continue
+        replayed.add(key)
+        const branch = extend(prefix, step)
+        if (branch) consider(simulatePolicy(policy, branch, plan), plan)
+      }
+    }
     if (extraChainSlot !== undefined) {
       let chainPrefix: SearchBranch | undefined
       simulatePolicy(policy, openingBranch, 'immediate', (prefix, options) => {
@@ -535,25 +602,12 @@ export function searchTeamRotations(
         if (chain) chainPrefix = extend(prefix, makeStep(prefix.steps.length, chain.slot, chain.action.id, chain.start))
         if (chainPrefix) return false
       })
-      const alternative = chainPrefix && simulatePolicy(policy, chainPrefix, resourceRound ? 'recover' : 'immediate')
-      if (alternative) results.push(projectResult(alternative))
+      const plan = resourceRound ? 'recover' : 'immediate'
+      if (chainPrefix) consider(simulatePolicy(policy, chainPrefix, plan,
+        (prefix, options) => collectExecutions(prefix, options, plan)), plan)
+      compareExecutors()
+      if (best) results.push(best)
       continue
-    }
-    const executions = new Map<string, { prefix: SearchBranch; option: MoveOption; position: number; plan: SearchPlan }>()
-    function collectExecutions(prefix: SearchBranch, options: MoveOption[], plan: SearchPlan = 'immediate') {
-      if (!compareExecution || prefix.timeline.events.some(({ skillType }) => skillType === 'Execution')) return
-      for (const option of options) {
-        if (option.action.skillType !== 'Execution') continue
-        const hud = getHudStateAtTick(prefix.timeline, option.start)!
-        const age = option.start - hud.enemyStunStartTick
-        const remaining = hud.enemyStunEndTick - option.start
-        const nearOpening = age <= remaining
-        const key = nearOpening ? 'opening' : 'closing'
-        const position = nearOpening ? age : remaining
-        const previous = executions.get(key)
-        if (previous && (position > previous.position || (position === previous.position && option.score <= previous.option.score))) continue
-        executions.set(key, { prefix: { steps: [...prefix.steps], timeline: prefix.timeline }, option, position, plan })
-      }
     }
     const base = simulatePolicy(policy, openingBranch, 'immediate', (prefix, options, horizon) => {
       collectSetups(prefix, options, horizon, branches, overlaps)
@@ -566,48 +620,30 @@ export function searchTeamRotations(
     // Give a state-dependent setup a full replay even if direct buffs cover more of the horizon.
     const setupCandidate = ranked.find(({ hasSetup }) => hasSetup)
     if (setupCandidate) candidates.add(setupCandidate.branch)
-    let best: StrategySimulationResult | undefined
-    let bestUnprojected: RotationStep[] = []
-    const considered = new Set<string>()
-    const consider = (result?: StrategySimulationResult) => {
-      if (!result) return
-      const key = result.steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
-      if (considered.has(key)) return
-      considered.add(key)
-      const projected = projectResult(result)
-      const warningOrder = Number(Boolean(projected.timeline.warnings.length)) - Number(Boolean(best?.timeline.warnings.length))
-      if (!best || warningOrder < 0 || (warningOrder === 0 && compareRotationResults(projected, best) < 0)) {
-        best = projected
-        bestUnprojected = result.steps
-      }
-    }
     consider(base)
     const plans: SearchPlan[] = resourceRound ? ['recover']
       : usesStunWindow && (repeatable || killHp !== undefined) ? ['rush', 'delay', ...(compact ? [] : ['reserve' as const])]
       : base?.timeline.stunCount ? (compact ? ['reserve'] : ['prepare', 'reserve'])
       : teamBuffActions.size > 1 ? ['prepare'] : []
     for (const plan of plans) {
-      consider(simulatePolicy(policy, openingBranch, plan, (prefix, options) => collectExecutions(prefix, options, plan)))
+      consider(simulatePolicy(policy, openingBranch, plan, (prefix, options) => collectExecutions(prefix, options, plan)), plan)
     }
     const firstSetup = candidates.values().next().value
     for (const branch of candidates) {
-      consider(simulatePolicy(policy, branch, 'immediate', branch === firstSetup && knownBuffs.size > 1
-        ? (prefix, options, horizon) => collectSetups(prefix, options, horizon, branches, overlaps)
-        : undefined))
+      consider(simulatePolicy(policy, branch, 'immediate', (prefix, options, horizon) => {
+        if (branch === firstSetup && knownBuffs.size > 1) collectSetups(prefix, options, horizon, branches, overlaps)
+        collectExecutions(prefix, options)
+      }))
     }
     const combined = [...overlaps.values()].sort((a, b) => b.coverage - a.coverage).find(({ branch }) =>
       !sharesPrefix(bestUnprojected, branch.steps))
-    if (combined) consider(simulatePolicy(policy, combined.branch))
+    if (combined) consider(simulatePolicy(policy, combined.branch, 'immediate',
+      (prefix, options) => collectExecutions(prefix, options)))
     if (repeatable && best?.timeline.rotationBalance?.resources.some(
       (resource) => resource.resource === 'ultimate' && resourceShortfall(resource) > 0,
     )) consider(simulatePolicy(policy, openingBranch, 'save_ultimate',
-      (prefix, options) => collectExecutions(prefix, options, 'save_ultimate')))
-    if (!best?.timeline.events.some(({ skillType }) => skillType === 'Execution')) {
-      for (const { prefix, option, plan } of executions.values()) {
-        const branch = extend(prefix, makeStep(prefix.steps.length, option.slot, option.action.id, option.start))
-        if (branch) consider(simulatePolicy(policy, branch, plan))
-      }
-    }
+      (prefix, options) => collectExecutions(prefix, options, 'save_ultimate')), 'save_ultimate')
+    compareExecutors()
     if (best) results.push(best)
   }
   return results.sort(compareRotationResults)
