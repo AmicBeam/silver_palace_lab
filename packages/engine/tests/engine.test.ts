@@ -66,7 +66,7 @@ import {
   visualTickFromCalculation,
 } from '../src/index'
 import type { EnemyDef, RotationStep, StatMap, StrategySimulationResult, TeamMemberBuild } from '../src/types'
-import { addPursuit, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
+import { addPursuit, estimateActionStunGain, getFirstStunRecoveryEndTick, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
 
 it('keeps five display ticks for a short Q without overlapping the next skill or claiming a time stop', () => {
   const team = [createDefaultMemberBuild(0, '1007')]
@@ -1278,7 +1278,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(rank!.suits.length).toBe(13)
     expect(rank!.revelations.length).toBe(30)
     expect(rank!.motives[0].dps).toBeGreaterThanOrEqual(rank!.motives[rank!.motives.length - 1].dps)
-    expect(rank!.bestLoadout.combinedDps).toBeGreaterThan(0)
+    expect(rank!.bestLoadout.combinedDps).toBeGreaterThanOrEqual(rank!.baselineDps)
+    expect(rankLoadoutForSlot({ team, slot: 0, steps: [], enemy, formulaConfig: config })?.bestLoadout)
+      .toMatchObject({ combinedDps: 0, combinedDeltaPct: 0, improved: false })
 
     const inv = computeTeamInvestmentCost(team)
     expect(inv.goldCost).toBeGreaterThan(0)
@@ -2126,6 +2128,52 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(candidate.team[0].suitId).toBe('13')
     expect(candidate.timeline.warnings).toEqual([])
   }, 15000)
+
+  it('rechecks owned suits after the final warehouse rotation and distinguishes an unrepeatable swap', () => {
+    const box = createStarterPlayerBox()
+    const ids = ['1001', '1004', '1505', '1009']
+    box.characters = ids.map((characterId) => ({
+      characterId, level: 60, constellation: characterId === '1001' ? 2 : 0, skillLevel: 10,
+    }))
+    box.motives = MOTIVES.map(({ id, rarity }) => ({ uid: id, motiveId: id, refinement: rarity <= 3 ? 5 : 1 }))
+    const enemy = ENEMY_MAP.get('boss_cinderella_9001')!
+    const formulaConfig = createDefaultFormulaConfig()
+    const [candidate] = optimizeFromPlayerBox({
+      box, enemyId: enemy.id, lockedCharacterIds: ids, bannedCharacterIds: [],
+      topK: 1, enforceUniqueGear: true, formulaConfig, duration: 'repeatable', rotationPolicy: 'damage',
+    }).candidates
+    const { team, timeline, steps, rotationSettings } = candidate
+    const endTick = visualEndTickForBattleDuration(steps, formulaConfig, timeline.totalTicks)
+    expect(timeline.rotationBalance?.sustainable).toBe(true)
+    for (const member of team) {
+      for (const suitId of box.availableSuitIds) {
+        if (suitId === member.suitId) continue
+        const swapped = { ...member }
+        equipGear(swapped, getStandardSuitGear(suitId))
+        const trial = replayRotation(team.map((entry) => entry === member ? swapped : entry), steps, enemy,
+          formulaConfig, endTick, rotationSettings)
+        const recovery = getFirstStunRecoveryEndTick(trial.snapshots)
+        expect(compareRotationResults({ timeline: trial, stunCycleCompleted: recovery > 0 && recovery <= trial.totalTicks },
+          candidate), `${member.characterId} / ${suitId}`).toBeGreaterThanOrEqual(0)
+      }
+    }
+
+    const slot = team.find(({ characterId }) => characterId === '1009')!.slot
+    const rank = rankLoadoutForSlot({
+      team, slot, steps, enemy, formulaConfig, endTick, rotationSettings,
+      suitInventory: {
+        mode: 'exact', availableSuitIds: [], enforceUniqueGear: true,
+        exactGears: getStandardSuitGear('2').map(({ id }) => ({ uid: id, gearId: id })),
+      },
+    })!
+    const service = rank.suits.find(({ id }) => id === '2')!
+    expect(service.dps).toBeGreaterThan(rank.baselineDps)
+    expect(service.rotationCheck).toMatchObject({
+      label: '循环自检未通过', detail: expect.stringContaining('咯噔队长 绝技 Q: 绝技能量不足'),
+    })
+    expect(service.stockIssue).toBeTruthy()
+    expect(rank.bestLoadout.suitId).not.toBe('2')
+  }, 90_000)
 
   it('replays fixed per-piece stats, ignores saved rolls and activates a suit at four pieces', () => {
     const member = createDefaultMemberBuild(0, '1001')

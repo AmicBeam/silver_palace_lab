@@ -77,7 +77,10 @@ function isBuffStarter(action: ActionDef, support: TeamBuffAction, hud: CursorHu
   return action.id === support.action.id || support.action.requiredPrevSkillIds.includes(action.skillId)
 }
 
-type ComparableRotation = Pick<StrategySimulationResult, 'timeline' | 'stunCycleCompleted'>
+type ComparableRotation = {
+  timeline: Pick<TimelineResult, 'dps' | 'warnings' | 'enemyKill' | 'rotationBalance'>
+  stunCycleCompleted?: boolean
+}
 
 export function compareRotationResults(a: ComparableRotation, b: ComparableRotation): number {
   const byValidity = Number(Boolean(a.timeline.warnings.length)) - Number(Boolean(b.timeline.warnings.length))
@@ -215,11 +218,11 @@ export function findRotationImprovements({
   const rotationSettings = rotationSettingsForObjective(duration)
   const timeline = replayRotation(team, steps, enemy, formulaConfig, endTick, rotationSettings)
   const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
-  const current: ComparableRotation = {
+  const current = {
     timeline,
     stunCycleCompleted: duration === 'repeatable' && teamUsesStunWindow(team)
       ? recovery > 0 && recovery <= timeline.totalTicks : undefined,
-  }
+  } satisfies ComparableRotation
   const currentResult: StrategySimulationResult = {
     ...current, steps, rotationSettings, ruleHits: {},
     strategy: {

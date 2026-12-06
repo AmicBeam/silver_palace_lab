@@ -75,6 +75,13 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_plaza_dps ON plaza_rotations(dps DESC);
   CREATE INDEX IF NOT EXISTS idx_plaza_enemy ON plaza_rotations(enemy_id);
   CREATE INDEX IF NOT EXISTS idx_plaza_gold ON plaza_rotations(gold_cost);
+  CREATE TABLE IF NOT EXISTS rotation_shares (
+    token TEXT PRIMARY KEY,
+    owner_hash TEXT NOT NULL,
+    source_plan_id TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    UNIQUE (owner_hash, source_plan_id)
+  );
 `)
 
 const rotationColumns = new Set(db.prepare('PRAGMA table_info(plaza_rotations)').all().map((column) => column.name))
@@ -280,6 +287,38 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/health') {
       const countRow = db.prepare('SELECT COUNT(*) AS c FROM plaza_rotations').get()
       return sendJson(res, 200, { ok: true, mode: 'sqlite', count: countRow?.c ?? 0 })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/plaza/shares') {
+      const owner = requestOwnerHash(req)
+      if (!owner) return sendJson(res, 401, { error: '请刷新页面后重试分享。' })
+      const { sourcePlanId, snapshot } = await readJsonBody(req) ?? {}
+      if (typeof sourcePlanId !== 'string' || !/^plan_[a-zA-Z0-9_-]{1,100}$/.test(sourcePlanId) ||
+          !snapshot || typeof snapshot.title !== 'string' || !snapshot.title.trim() ||
+          typeof snapshot.enemyId !== 'string' || !Number.isFinite(snapshot.totalSeconds) ||
+          !Array.isArray(snapshot.team) || !snapshot.team.length || snapshot.team.length > 4 ||
+          !snapshot.team.every((member) => member && Number.isInteger(member.slot)) ||
+          !Array.isArray(snapshot.steps) || !snapshot.steps.length ||
+          !snapshot.steps.every((step) => step && typeof step.actionId === 'string' && Number.isFinite(step.startTick))) {
+        return sendJson(res, 400, { error: '请先保存要分享的排轴。' })
+      }
+      const token = crypto.randomBytes(18).toString('base64url')
+      const saved = db.prepare(`INSERT INTO rotation_shares (token, owner_hash, source_plan_id, snapshot_json)
+        VALUES (?, ?, ?, ?) ON CONFLICT (owner_hash, source_plan_id) DO UPDATE
+        SET snapshot_json = excluded.snapshot_json RETURNING token`)
+        .get(token, owner, sourcePlanId, JSON.stringify(snapshot))
+      return sendJson(res, 200, { token: saved.token })
+    }
+
+    const shareMatch = /^\/api\/plaza\/shares\/([A-Za-z0-9_-]{24})$/.exec(pathname)
+    if (req.method === 'GET' && shareMatch) {
+      const token = shareMatch[1]
+      const saved = db.prepare('SELECT snapshot_json FROM rotation_shares WHERE token = ?').get(token)
+      if (!saved) return sendJson(res, 404, { error: '分享链接无效。' })
+      const { sourcePlanId: _plan, ...snapshot } = JSON.parse(saved.snapshot_json)
+      return sendJson(res, 200, {
+        item: { ...snapshot, id: `share_${token}`, isOwner: false, likeCount: 0, importCount: 0 },
+      })
     }
 
     if (req.method === 'GET' && pathname === '/api/plaza/rotations') {

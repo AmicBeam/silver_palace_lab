@@ -362,7 +362,9 @@ function visitOwnedGearAlternatives(
     }, { revelationUid: revelation.uid })
   }
   const offerGear = (pieces: ReturnType<typeof getStandardSuitGear>, suitUids: string[]) => {
-    const next = { ...equipped[index].build }
+    const current = equipped[index].build
+    if (pieces.length === current.gearIds?.length && pieces.every(({ id }) => current.gearIds?.includes(id))) return
+    const next = { ...current }
     equipGear(next, pieces)
     offer(next, { suitUids })
   }
@@ -395,17 +397,16 @@ function visitOwnedGearAlternatives(
 
 function improveGearFromBox(
   initial: AssignedLoadout[], rotation: StrategySimulationResult, enemy: EnemyDef, req: OptimizerRequest,
-  scope: 'all' | 'motives' = 'all',
+  untilStable = false,
 ): RankedSquad {
   const equipped = [...initial]
   const { box, enforceUniqueGear, formulaConfig } = req
-  const visit = scope === 'motives' ? visitOwnedMotiveAlternatives : visitOwnedGearAlternatives
   let bestReplay = rotation
   let beforePass: StrategySimulationResult
   do {
     beforePass = bestReplay
     for (let index = 0; index < equipped.length; index++) {
-      visit(equipped, index, box, enforceUniqueGear, (patch, ownership) => {
+      visitOwnedGearAlternatives(equipped, index, box, enforceUniqueGear, (patch, ownership) => {
         const current = equipped[index]
         const build = { ...current.build, ...patch }
         const team = equipped.map((entry, slot) => slot === index ? build : entry.build)
@@ -419,8 +420,8 @@ function improveGearFromBox(
         }
       })
     }
-    // Another slot's motive can change the value of an earlier swap.
-  } while (scope === 'motives' && bestReplay !== beforePass)
+    // A teammate's new gear can change threshold buffs and the value of earlier swaps.
+  } while (untilStable && bestReplay !== beforePass)
   return { equipped, team: equipped.map(({ build }) => build), sim: bestReplay }
 }
 
@@ -697,7 +698,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
     const finalAxis = improveUltimateUsageFromBox({
       team, sim, equipped: recommendation.equipped,
     }, enemy, req.formulaConfig, box, req.enforceUniqueGear)
-    return improveGearFromBox(finalAxis.equipped, finalAxis.sim, enemy, { ...req, box }, 'motives')
+    return improveGearFromBox(finalAxis.equipped, finalAxis.sim, enemy, { ...req, box }, true)
   }
 
   function idleReplacements(entry: RankedSquad, other?: RankedSquad): OptimizerIdleReplacement[] {

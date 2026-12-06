@@ -14,6 +14,7 @@ import type {
   RotationImprovementRequest,
   RotationSettings,
   RotationStep,
+  SuitRankingInventory,
   TeamMemberBuild,
 } from '@sp-lab/engine'
 
@@ -45,6 +46,7 @@ export type WorkerRequest =
         enemyId: string
         formulaConfig: FormulaConfig
         ownedMotives?: OwnedMotiveItem[]
+        suitInventory?: SuitRankingInventory
       }
     }
 

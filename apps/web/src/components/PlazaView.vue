@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, SUIT_MAP,
   computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
@@ -10,7 +10,8 @@ import RotationLoadButtons, { type RotationDestination } from './RotationLoadBut
 import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 import {
-  fetchPlazaRotations, filterAndSortPlazaItems, getLikedPlazaIds, getLocalPlazaRotations, likePlazaRotation,
+  fetchPlazaRotations, fetchSharedRotation, filterAndSortPlazaItems, getLikedPlazaIds, getLocalPlazaRotations,
+  likePlazaRotation, sharePlazaRotation,
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 
@@ -20,7 +21,7 @@ const sources = [
   { value: 'plaza', label: '广场' },
   { value: 'all', label: '全部' },
 ] as const
-type Source = Exclude<typeof sources[number]['value'], 'all'>
+type Source = 'local' | 'plaza' | 'share'
 type RotationCard = PlazaRotationItem & {
   source: Source
   limitedGold: number
@@ -36,6 +37,9 @@ const localPublications = ref<PlazaRotationItem[]>([])
 const loading = ref(false)
 const managing = ref(false)
 const actionStatus = ref('')
+const sharingId = ref<string>()
+const shareStatus = ref('')
+const shareLink = ref('')
 const likedIds = ref<Set<string>>(getLikedPlazaIds())
 const selected = ref<RotationCard | null>(null)
 const detailDialog = ref<HTMLDialogElement | null>(null)
@@ -166,6 +170,76 @@ async function openDetails(item: RotationCard) {
   detailDialog.value?.showModal()
 }
 
+function sharePlanId(item: RotationCard) {
+  return item.plan?.id ?? (item.isOwner ? item.sourcePlanId : undefined)
+}
+
+async function copyShareLink(link: string) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(link)
+      return true
+    } catch {
+      // The clipboard API may require a secure origin or fresh user activation.
+    }
+  }
+  const focused = document.activeElement
+  const input = document.createElement('textarea')
+  input.value = link
+  input.readOnly = true
+  input.style.cssText = 'position:fixed;opacity:0;pointer-events:none;'
+  const container = detailDialog.value?.open ? detailDialog.value : document.body
+  container.appendChild(input)
+  try {
+    input.select()
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    input.remove()
+    if (focused instanceof HTMLElement) focused.focus()
+  }
+}
+
+async function shareRotation(item: RotationCard) {
+  const planId = sharePlanId(item)
+  if (!planId || sharingId.value) return
+  sharingId.value = item.id
+  actionStatus.value = ''
+  shareStatus.value = ''
+  shareLink.value = ''
+  try {
+    const link = await sharePlazaRotation(item, planId)
+    if (await copyShareLink(link)) shareStatus.value = '分享链接已复制'
+    else {
+      shareStatus.value = '请手动复制分享链接'
+      shareLink.value = link
+    }
+  } catch (error) {
+    shareStatus.value = error instanceof Error ? error.message : '分享失败'
+  } finally {
+    sharingId.value = undefined
+  }
+}
+
+let shareRequest = 0
+async function openSharedRotation() {
+  const request = ++shareRequest
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('share')
+  if (!token) return
+  try {
+    const item = await fetchSharedRotation(token)
+    if (request === shareRequest) await openDetails(toCard(item, 'share'))
+  } catch (error) {
+    if (request === shareRequest) actionStatus.value = error instanceof Error ? error.message : '打开分享失败'
+  }
+}
+
+function closeDetails() {
+  if (selected.value?.source === 'share') history.replaceState(history.state, '', window.location.pathname + window.location.search)
+  selected.value = null
+}
+
 function loadRotation(item: RotationCard, destination: RotationDestination) {
   detailDialog.value?.close()
   if (item.plan) store.loadSavedPlan(item.plan, destination)
@@ -216,7 +290,15 @@ async function handleLike(item: RotationCard) {
 }
 
 watch(() => store.plazaRefreshVersion.value, loadPlaza)
-onMounted(loadPlaza)
+onMounted(() => {
+  void loadPlaza()
+  void openSharedRotation()
+  window.addEventListener('hashchange', openSharedRotation)
+})
+onUnmounted(() => {
+  shareRequest += 1
+  window.removeEventListener('hashchange', openSharedRotation)
+})
 </script>
 
 <template>
@@ -313,7 +395,8 @@ onMounted(loadPlaza)
         </label>
       </div>
       <div class="plaza-filter-footer">
-        <span class="muted" aria-live="polite">{{ actionStatus || `${items.length} 条排轴` }}</span>
+        <span class="muted" aria-live="polite">{{ actionStatus || shareStatus || `${items.length} 条排轴` }}</span>
+        <input v-if="shareLink" :value="shareLink" class="field-input share-link" readonly aria-label="分享链接" @focus="($event.target as HTMLInputElement).select()" />
         <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
       </div>
     </section>
@@ -432,6 +515,9 @@ onMounted(loadPlaza)
             <span v-if="item.source === 'plaza'">导入 {{ item.importCount }} 次</span>
           </div>
           <div class="pz-actions">
+            <button v-if="sharePlanId(item)" type="button" class="btn btn-sm"
+              :disabled="Boolean(sharingId) || managing || !item.steps.length"
+              @click="shareRotation(item)">{{ sharingId === item.id ? '生成中' : '分享' }}</button>
             <template v-if="item.source === 'local'">
               <button
                 v-if="item.plan"
@@ -472,7 +558,7 @@ onMounted(loadPlaza)
       </article>
     </section>
     <dialog ref="detailDialog" class="plaza-detail" aria-labelledby="plaza-detail-title"
-      @click.self="detailDialog?.close()" @close="selected = null">
+      @click.self="detailDialog?.close()" @close="closeDetails">
       <div v-if="selected" class="detail-body">
         <header class="detail-heading">
           <div>
@@ -526,6 +612,12 @@ onMounted(loadPlaza)
           :action-count="selected.steps.length"
         />
         <footer class="detail-footer">
+          <span v-if="sharePlanId(selected) && shareStatus" class="muted" aria-live="polite">{{ shareStatus }}</span>
+          <input v-if="sharePlanId(selected) && shareLink" :value="shareLink" class="field-input share-link"
+            readonly aria-label="分享链接" @focus="($event.target as HTMLInputElement).select()" />
+          <button v-if="sharePlanId(selected)" type="button" class="btn btn-sm"
+            :disabled="Boolean(sharingId) || managing || !selected.steps.length"
+            @click="shareRotation(selected)">{{ sharingId === selected.id ? '生成中' : '分享' }}</button>
           <button v-if="selected.source === 'local'" type="button" class="btn btn-sm btn-danger"
             :disabled="managing" @click="removeLocalAxis(selected)">删除</button>
           <button v-else-if="selected.isOwner" type="button" class="btn btn-sm btn-danger"
@@ -538,6 +630,9 @@ onMounted(loadPlaza)
 </template>
 
 <style scoped>
+.share-link {
+  width: min(24rem, 100%);
+}
 .plaza-shell {
   display: flex;
   flex-direction: column;

@@ -46,12 +46,14 @@ function equipRevelation(id: string) {
 function applyBestAll() {
   const m = store.team.value[props.slotIndex]
   const best = result.value?.bestLoadout
-  if (!m || !best) return
+  if (!m || !best?.improved) return
   if (best.motiveId) {
     m.motiveId = best.motiveId
     m.motiveRefinement = best.motiveRefinement
   }
-  if (best.suitId) equipGear(m, getSuitGearMatchingLoadout(best.suitId, getEquippedGear(m)))
+  if (best.suitId && (best.suitId !== m.suitId || m.suitPieceCount !== 4)) {
+    equipGear(m, getSuitGearMatchingLoadout(best.suitId, getEquippedGear(m)))
+  }
   if (best.revelationId) m.revelationId = best.revelationId
   refreshRanking()
 }
@@ -103,11 +105,13 @@ watch(
           v-if="result"
           type="button"
           class="btn btn-sm btn-primary"
-          :disabled="loading"
+          :disabled="loading || !result.bestLoadout.improved"
           @click="applyBestAll"
         >
-          ⚡ 一键自动择优（{{ result.bestLoadout.combinedDps.toLocaleString() }} DPS ·
-          {{ result.bestLoadout.combinedDeltaPct >= 0 ? '+' : '' }}{{ result.bestLoadout.combinedDeltaPct }}%）
+          <template v-if="result.bestLoadout.improved">
+            ⚡ 一键自动择优（{{ result.bestLoadout.combinedDps.toLocaleString() }} DPS · +{{ result.bestLoadout.combinedDeltaPct }}%）
+          </template>
+          <template v-else>暂无可直接替换的提升</template>
         </button>
       </div>
     </div>
@@ -149,7 +153,10 @@ watch(
             <td style="white-space: nowrap">
               <span style="color: #d97706">{{ '★'.repeat(item.rarity) }}</span> · {{ item.atkLv80 }}
             </td>
-            <td><strong>{{ item.dps.toLocaleString() }}</strong></td>
+            <td>
+              <strong>{{ item.dps.toLocaleString() }}</strong>
+              <small v-if="item.rotationCheck" class="rank-issue" :title="item.rotationCheck.detail">{{ item.rotationCheck.label }}</small>
+            </td>
             <td style="min-width: 170px">
               <div class="bar-cell">
                 <div class="progress-track" style="flex: 1">
@@ -162,7 +169,9 @@ watch(
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
-              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipMotive(item.id, item.refinement)">装配</button>
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipMotive(item.id, item.refinement)">
+                {{ item.rotationCheck ? '试配' : '装配' }}
+              </button>
             </td>
           </tr>
         </tbody>
@@ -191,6 +200,7 @@ watch(
                 <div>
                   <strong>{{ item.name }}</strong>
                   <div class="muted rank-desc suit-effect" :title="item.effectText">{{ item.effectText }}</div>
+                  <small v-if="item.stockIssue" class="rank-issue" :title="item.stockIssue">仓库不可装</small>
                 </div>
               </div>
             </td>
@@ -204,7 +214,10 @@ watch(
               </span>
               <span v-else class="muted">无阈值</span>
             </td>
-            <td><strong>{{ item.dps.toLocaleString() }}</strong></td>
+            <td>
+              <strong>{{ item.dps.toLocaleString() }}</strong>
+              <small v-if="item.rotationCheck" class="rank-issue" :title="item.rotationCheck.detail">{{ item.rotationCheck.label }}</small>
+            </td>
             <td style="min-width: 170px">
               <div class="bar-cell">
                 <div class="progress-track" style="flex: 1">
@@ -217,7 +230,9 @@ watch(
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
-              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipSuit(item.id)">装配</button>
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipSuit(item.id)">
+                {{ item.rotationCheck || item.stockIssue ? '试配' : '装配' }}
+              </button>
             </td>
           </tr>
         </tbody>
@@ -253,7 +268,10 @@ watch(
               <div><strong>{{ item.mainStatLabel }}</strong></div>
               <div class="muted">{{ item.substatLabels.join(' / ') }}</div>
             </td>
-            <td><strong>{{ item.dps.toLocaleString() }}</strong></td>
+            <td>
+              <strong>{{ item.dps.toLocaleString() }}</strong>
+              <small v-if="item.rotationCheck" class="rank-issue" :title="item.rotationCheck.detail">{{ item.rotationCheck.label }}</small>
+            </td>
             <td style="min-width: 170px">
               <div class="bar-cell">
                 <div class="progress-track" style="flex: 1">
@@ -266,7 +284,9 @@ watch(
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
-              <button v-else type="button" class="btn btn-sm" @click="equipRevelation(item.id)">装配</button>
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipRevelation(item.id)">
+                {{ item.rotationCheck ? '试配' : '装配' }}
+              </button>
             </td>
           </tr>
         </tbody>
@@ -281,6 +301,11 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.rank-issue {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
 }
 .rank-top-bar {
   display: flex;

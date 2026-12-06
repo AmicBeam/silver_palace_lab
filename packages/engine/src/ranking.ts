@@ -5,18 +5,31 @@ import {
   REVELATIONS,
   SUITS,
 } from './catalog'
-import { equipGear, getEquippedGear, getSuitGearMatchingLoadout } from './gear'
+import { equipGear, getEquippedGear, getSuitGearMatchingLoadout, resolveOwnedGear } from './gear'
 import { computeTeamStats, getMotiveRefinement } from './stats'
-import { replayRotation } from './rotationModes'
+import { replayRotation, teamUsesStunWindow } from './rotationModes'
+import { compareRotationResults } from './rotationSearch'
+import { getFiniteEnemyHp } from './enemyKill'
+import { getFirstStunRecoveryEndTick } from './stun'
 import motiveBanners from './data/motiveBanners.json'
 import type {
   EnemyDef,
   FormulaConfig,
   OwnedMotiveItem,
+  PlayerBoxSnapshot,
   RotationStep,
   RotationSettings,
   TeamMemberBuild,
 } from './types'
+
+interface RotationCheck {
+  label: string
+  detail?: string
+}
+
+export type SuitRankingInventory = Pick<PlayerBoxSnapshot, 'mode' | 'availableSuitIds' | 'exactGears'> & {
+  enforceUniqueGear: boolean
+}
 
 export interface MotiveRankItem {
   id: string
@@ -32,6 +45,7 @@ export interface MotiveRankItem {
   pctOfBest: number
   isCurrent: boolean
   desc: string
+  rotationCheck?: RotationCheck
 }
 
 export interface SuitRankItem {
@@ -46,6 +60,8 @@ export interface SuitRankItem {
   thresholdMet: boolean
   isCurrent: boolean
   effectText: string
+  rotationCheck?: RotationCheck
+  stockIssue?: string
 }
 
 export interface RevelationRankItem {
@@ -60,6 +76,7 @@ export interface RevelationRankItem {
   pctOfBest: number
   isCurrent: boolean
   passiveText: string
+  rotationCheck?: RotationCheck
 }
 
 export interface CharacterLoadoutRankingResult {
@@ -77,6 +94,7 @@ export interface CharacterLoadoutRankingResult {
     revelationId: string | null
     combinedDps: number
     combinedDeltaPct: number
+    improved: boolean
   }
 }
 
@@ -101,17 +119,38 @@ export function rankLoadoutForSlot(params: {
   endTick?: number
   rotationSettings?: RotationSettings
   ownedMotives?: readonly OwnedMotiveItem[]
+  suitInventory?: SuitRankingInventory
 }): CharacterLoadoutRankingResult | null {
-  const { team, slot, steps, enemy, formulaConfig, endTick, rotationSettings, ownedMotives } = params
+  const { team, slot, steps, enemy, formulaConfig, endTick, rotationSettings, ownedMotives, suitInventory } = params
   const member = team.find((m) => m.slot === slot)
   if (!member?.characterId) return null
   const ch = CHARACTER_MAP.get(member.characterId)
   if (!ch) return null
 
   const equipped = getEquippedGear(member)
-  const replay = (builds: TeamMemberBuild[]) => replayRotation(builds, steps, enemy, formulaConfig, endTick, rotationSettings)
-  const baselineSim = replay(team)
-  const baselineDps = Math.max(1, baselineSim.dps)
+  const requireRecovery = rotationSettings?.mode === 'repeatable' && teamUsesStunWindow(team)
+  const requireKill = rotationSettings?.stopAtKill && getFiniteEnemyHp(enemy) !== undefined
+  const score = (builds: TeamMemberBuild[]) => {
+    const result = replayRotation(builds, steps, enemy, formulaConfig, endTick, rotationSettings)
+    const { dps, warnings, enemyKill, rotationBalance } = result
+    const recovery = requireRecovery ? getFirstStunRecoveryEndTick(result.snapshots) : 0
+    return {
+      timeline: { dps, warnings, enemyKill, rotationBalance },
+      stunCycleCompleted: requireRecovery ? recovery > 0 && recovery <= result.totalTicks : undefined,
+    }
+  }
+  const check = ({ timeline, stunCycleCompleted }: ReturnType<typeof score>): RotationCheck | undefined => {
+    if (timeline.warnings.length) return { label: '动作校验未通过', detail: timeline.warnings[0].message }
+    if (timeline.rotationBalance && !timeline.rotationBalance.sustainable) {
+      return { label: '循环自检未通过', detail: timeline.rotationBalance.repeatability?.warnings[0]?.message }
+    }
+    if (stunCycleCompleted === false) return { label: '眩晕循环未完成' }
+    if (requireKill && timeline.enemyKill?.tick == null) return { label: '未击杀' }
+  }
+  const baseline = score(team)
+  const baselineDps = Math.max(1, baseline.timeline.dps)
+  const compare = (a: { score: ReturnType<typeof score> }, b: { score: ReturnType<typeof score> }) =>
+    compareRotationResults(a.score, b.score)
 
   // 1. Profession-matching Motives ranking
   const stockedRefinements = new Map<string, number>()
@@ -125,7 +164,8 @@ export function rankLoadoutForSlot(params: {
     const effect = getMotiveRefinement(m, ownedRefinement ?? member.motiveRefinement)
     const refinement = effect?.level ?? member.motiveRefinement
     const nextTeam = replaceSlot(team, slot, { motiveId: m.id, motiveRefinement: refinement })
-    const sim = replay(nextTeam)
+    const evaluation = score(nextTeam)
+    const { dps } = evaluation.timeline
     return {
       id: m.id,
       name: m.name,
@@ -134,46 +174,74 @@ export function rankLoadoutForSlot(params: {
       profession: m.profession,
       atkLv80: Math.floor(m.statsLv80.atk),
       refinement,
-      dps: sim.dps,
-      deltaDps: sim.dps - baselineDps,
-      pctOfBaseline: Number(((sim.dps / baselineDps) * 100).toFixed(1)),
+      score: evaluation,
+      rotationCheck: check(evaluation),
+      dps,
+      deltaDps: dps - baselineDps,
+      pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
       pctOfBest: 100,
       isCurrent,
       desc: effect?.desc ?? '',
     }
   })
-  motiveRaw.sort((a, b) => b.dps - a.dps)
-  const bestMotiveDps = Math.max(1, motiveRaw[0]?.dps ?? baselineDps)
-  const motives: MotiveRankItem[] = motiveRaw.map((x) => ({
+  motiveRaw.sort(compare)
+  const bestMotiveDps = Math.max(baselineDps, ...motiveRaw.map(({ dps }) => dps))
+  const motives: MotiveRankItem[] = motiveRaw.map(({ score: _score, ...x }) => ({
     ...x,
     pctOfBest: Number(((x.dps / bestMotiveDps) * 100).toFixed(1)),
   }))
 
   // 2. All 13 演绎 Suits ranking (4pc)
+  const availableParts = new Map<string, number>()
+  if (suitInventory?.mode === 'exact') {
+    for (const item of suitInventory.exactGears) {
+      const piece = resolveOwnedGear(item)
+      if (piece) availableParts.set(piece.id, (availableParts.get(piece.id) ?? 0) + 1)
+    }
+    if (suitInventory.enforceUniqueGear) {
+      for (const other of team) {
+        if (other.slot === slot) continue
+        for (const { id } of getEquippedGear(other)) availableParts.set(id, (availableParts.get(id) ?? 0) - 1)
+      }
+    }
+  }
   const suitRaw = SUITS.map((s) => {
     const candidate = { ...member }
-    equipGear(candidate, getSuitGearMatchingLoadout(s.id, equipped))
+    const pieces = getSuitGearMatchingLoadout(s.id, equipped)
+    equipGear(candidate, pieces)
     const nextTeam = replaceSlot(team, slot, candidate)
     const statsRes = computeTeamStats(nextTeam, enemy)
     const computed = statsRes.members.get(slot)
-    const sim = replay(nextTeam)
+    const evaluation = score(nextTeam)
+    const { dps } = evaluation.timeline
+    const isCurrent = member.suitId === s.id && member.suitPieceCount === 4
+    let stockIssue: string | undefined
+    if (!isCurrent && suitInventory?.mode === 'quick' && !suitInventory.availableSuitIds.includes(s.id)) {
+      stockIssue = '仓库未选中此套装'
+    } else if (!isCurrent && suitInventory?.mode === 'exact' &&
+      (pieces.length !== 4 || pieces.some(({ id }) => (availableParts.get(id) ?? 0) < 1))) {
+      stockIssue = '仓库可用件中凑不齐排行所用的装等、品质'
+    }
     return {
       id: s.id,
       name: s.name,
       iconUrl: s.iconUrl,
-      dps: sim.dps,
-      deltaDps: sim.dps - baselineDps,
-      pctOfBaseline: Number(((sim.dps / baselineDps) * 100).toFixed(1)),
+      score: evaluation,
+      rotationCheck: check(evaluation),
+      stockIssue,
+      dps,
+      deltaDps: dps - baselineDps,
+      pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
       pctOfBest: 100,
       thresholdDesc: computed?.suitThresholdDesc ?? s.threshold?.desc ?? null,
       thresholdMet: Boolean(computed?.suitThresholdMet),
-      isCurrent: member.suitId === s.id && member.suitPieceCount === 4,
+      isCurrent,
       effectText: s.effectText,
     }
   })
-  suitRaw.sort((a, b) => b.dps - a.dps)
-  const bestSuitDps = Math.max(1, suitRaw[0]?.dps ?? baselineDps)
-  const suits: SuitRankItem[] = suitRaw.map((x) => ({
+  suitRaw.sort(compare)
+  const bestSuitDps = Math.max(baselineDps, ...suitRaw.map(({ dps }) => dps))
+  const suits: SuitRankItem[] = suitRaw.map(({ score: _score, ...x }) => ({
     ...x,
     pctOfBest: Number(((x.dps / bestSuitDps) * 100).toFixed(1)),
   }))
@@ -181,42 +249,59 @@ export function rankLoadoutForSlot(params: {
   // 3. All 30 启示 Revelations ranking
   const revRaw = REVELATIONS.map((r) => {
     const nextTeam = replaceSlot(team, slot, { revelationId: r.id })
-    const sim = replay(nextTeam)
+    const evaluation = score(nextTeam)
+    const { dps } = evaluation.timeline
     return {
       id: r.id,
       name: r.name,
       iconUrl: r.iconUrl,
       mainStatLabel: r.mainStat.label,
       substatLabels: r.substats.map((sub) => sub.label),
-      dps: sim.dps,
-      deltaDps: sim.dps - baselineDps,
-      pctOfBaseline: Number(((sim.dps / baselineDps) * 100).toFixed(1)),
+      score: evaluation,
+      rotationCheck: check(evaluation),
+      dps,
+      deltaDps: dps - baselineDps,
+      pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
       pctOfBest: 100,
       isCurrent: member.revelationId === r.id,
       passiveText: r.passiveText,
     }
   })
-  revRaw.sort((a, b) => b.dps - a.dps)
-  const bestRevDps = Math.max(1, revRaw[0]?.dps ?? baselineDps)
-  const revelations: RevelationRankItem[] = revRaw.map((x) => ({
+  revRaw.sort(compare)
+  const bestRevDps = Math.max(baselineDps, ...revRaw.map(({ dps }) => dps))
+  const revelations: RevelationRankItem[] = revRaw.map(({ score: _score, ...x }) => ({
     ...x,
     pctOfBest: Number(((x.dps / bestRevDps) * 100).toFixed(1)),
   }))
 
   // 4. Combined best loadout simulation
-  const bestMotiveId = motives[0]?.id ?? member.motiveId
-  const bestMotiveRefinement = motives[0]?.refinement ?? member.motiveRefinement
-  const bestSuitId = suits[0]?.id ?? member.suitId
-  const bestRevId = revelations[0]?.id ?? member.revelationId
-  const combined = {
-    ...member,
-    motiveId: bestMotiveId,
-    motiveRefinement: bestMotiveRefinement,
-    revelationId: bestRevId,
+  const current = {
+    motiveId: member.motiveId, motiveRefinement: member.motiveRefinement,
+    suitId: member.suitId, revelationId: member.revelationId,
   }
-  if (bestSuitId) equipGear(combined, getSuitGearMatchingLoadout(bestSuitId, equipped))
-  const combinedSim = replay(replaceSlot(team, slot, combined))
-  const combinedDeltaPct = Number((((combinedSim.dps - baselineDps) / baselineDps) * 100).toFixed(1))
+  const canRecommend = (candidate: { score: ReturnType<typeof score>; rotationCheck?: RotationCheck }) =>
+    !candidate.rotationCheck && candidate.score.timeline.dps >= baseline.timeline.dps &&
+    compareRotationResults(candidate.score, baseline) < 0
+  const motive = motiveRaw.find(canRecommend)
+  const suit = suitRaw.find((candidate) => !candidate.stockIssue && canRecommend(candidate))
+  const revelation = revRaw.find(canRecommend)
+  const choices = [{ gear: current, score: baseline }]
+  if (motive) choices.push({ gear: { ...current, motiveId: motive.id, motiveRefinement: motive.refinement }, score: motive.score })
+  if (suit) choices.push({ gear: { ...current, suitId: suit.id }, score: suit.score })
+  if (revelation) choices.push({ gear: { ...current, revelationId: revelation.id }, score: revelation.score })
+  if (choices.length > 2) {
+    const gear = {
+      ...current, ...(motive && { motiveId: motive.id, motiveRefinement: motive.refinement }),
+      ...(suit && { suitId: suit.id }), ...(revelation && { revelationId: revelation.id }),
+    }
+    const combined = { ...member, ...gear }
+    if (suit) equipGear(combined, getSuitGearMatchingLoadout(suit.id, equipped))
+    const evaluation = score(replaceSlot(team, slot, combined))
+    if (canRecommend({ score: evaluation, rotationCheck: check(evaluation) })) choices.push({ gear, score: evaluation })
+  }
+  const [best] = choices.sort(compare)
+  const combinedDps = best.score.timeline.dps
+  const combinedDeltaPct = Number((((combinedDps - baseline.timeline.dps) / baselineDps) * 100).toFixed(1))
 
   return {
     slot,
@@ -227,12 +312,10 @@ export function rankLoadoutForSlot(params: {
     suits,
     revelations,
     bestLoadout: {
-      motiveId: bestMotiveId,
-      motiveRefinement: bestMotiveRefinement,
-      suitId: bestSuitId,
-      revelationId: bestRevId,
-      combinedDps: combinedSim.dps,
+      ...best.gear,
+      combinedDps,
       combinedDeltaPct,
+      improved: best.score !== baseline,
     },
   }
 }

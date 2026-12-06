@@ -372,6 +372,40 @@ export function getLocalPlazaRotations(): PlazaRotationItem[] {
   return loadLocalItems().filter((item) => !item.isCuratedSeed).map((item) => ({ ...item, isOwner: true }))
 }
 
+export async function sharePlazaRotation(item: PlazaRotationItem, sourcePlanId: string): Promise<string> {
+  const {
+    title, description, authorName, tags, enemyId, enemyName, team, steps, rotationSettings, charIds, elements,
+    phaseTransition, goldCost, maxConstellation, dps, totalDamage, directDamage, resonanceDamage,
+    stunWindowDamage, totalSeconds, stunCount, resonanceCount, slotShare, publishedAt,
+  } = item
+  const response = await fetch('/api/plaza/shares', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...ownerHeaders(true) },
+    body: JSON.stringify({ sourcePlanId, snapshot: {
+      title, description, authorName, tags, enemyId, enemyName, team, steps, rotationSettings, charIds, elements,
+      phaseTransition, goldCost, maxConstellation, dps, totalDamage, directDamage, resonanceDamage,
+      stunWindowDamage, totalSeconds, stunCount, resonanceCount, slotShare, publishedAt,
+    } }),
+    signal: AbortSignal.timeout(7000),
+  }).catch(() => { throw new Error('分享服务暂时不可用，请稍后重试。') })
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !/^[A-Za-z0-9_-]{24}$/.test(data?.token)) {
+    throw new Error(data?.error || '生成分享链接失败，请稍后重试。')
+  }
+  const url = new URL(window.location.pathname, window.location.origin)
+  url.hash = `share=${data.token}`
+  return url.href
+}
+
+export async function fetchSharedRotation(token: string): Promise<PlazaRotationItem> {
+  if (!/^[A-Za-z0-9_-]{24}$/.test(token)) throw new Error('分享链接无效。')
+  const response = await fetch(`/api/plaza/shares/${token}`, { signal: AbortSignal.timeout(7000) })
+    .catch(() => { throw new Error('分享服务暂时不可用，请稍后重试。') })
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !data?.item) throw new Error(data?.error || '无法打开分享的排轴。')
+  return data.item
+}
+
 function localRotationSignature(payload: PublishPlazaPayload) {
   return JSON.stringify({
     enemyId: payload.enemyId,

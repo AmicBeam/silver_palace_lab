@@ -544,6 +544,7 @@ export function useLabStore() {
   }
 
   async function runLoadoutRankingForSlot(slot: number): Promise<CharacterLoadoutRankingResult | null> {
+    const { mode, availableSuitIds, exactGears, motives } = activeBox.value
     const request = {
       team: team.value,
       slot,
@@ -551,7 +552,8 @@ export function useLabStore() {
       endTick: rotationEndTick.value,
       rotationSettings: rotationSettings.value,
       formulaConfig: formulaConfig.value,
-      ownedMotives: activeBox.value.motives,
+      ownedMotives: motives,
+      suitInventory: { mode, availableSuitIds, exactGears, enforceUniqueGear: optimizerOptions.enforceUniqueGear },
     }
     return callWorker<CharacterLoadoutRankingResult | null>(
       'rank_loadout',
@@ -670,8 +672,10 @@ export function useLabStore() {
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
-    await recordPlazaImport(item.id)
-    plazaRefreshVersion.value += 1
+    if (!item.id.startsWith('share_')) {
+      await recordPlazaImport(item.id)
+      plazaRefreshVersion.value += 1
+    }
   }
 
   function compactSteps(): boolean {
