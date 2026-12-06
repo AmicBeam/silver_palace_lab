@@ -173,6 +173,18 @@ const selectedStepId = ref<string | null>(null)
 const workspaceStorageKey = 'sp-lab-last-workspace-v1'
 let workspaceReady = false
 
+function prepareLoadedSteps(imported: RotationStep[]): RotationStep[] {
+  const config = formulaConfig.value
+  const visual = toVisualRotationSteps(imported, config)
+  if (!visual.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)) return visual
+  let lockedUntil = 0
+  for (const { step, endTick } of buildVisualTimeline(visual, config).spans.values()) {
+    if (step.startTick < lockedUntil) return normalizeRotationSteps(visual, config)
+    if (ACTION_MAP.get(step.actionId)?.locksForeground) lockedUntil = endTick
+  }
+  return visual
+}
+
 function persistWorkspace() {
   if (!workspaceReady) return
   try {
@@ -197,7 +209,9 @@ function restoreWorkspace() {
     enemyId.value = saved.enemyId
     team.value = saved.team
     lastCommittedTeamJson = JSON.stringify(saved.team)
-    steps.value = saved.steps
+    const imported: RotationStep[] = saved.steps
+    steps.value = imported.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)
+      ? prepareLoadedSteps(imported) : imported
     setRotationObjective(saved.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     rotationEndTick.value = Number.isFinite(saved.endTick) ? Math.max(0, saved.endTick) : 0
     cursorTick.value = Number.isFinite(saved.cursor) ? Math.max(0, saved.cursor) : 0
@@ -656,10 +670,10 @@ export function useLabStore() {
     pushUndo()
     setRotationObjective(item.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     const importedSteps: RotationStep[] = JSON.parse(JSON.stringify(item.steps))
-    steps.value = toVisualRotationSteps(importedSteps.map((s) => ({
+    steps.value = prepareLoadedSteps(importedSteps.map((s) => ({
       ...s,
       actionId: remapDetectiveActionId(s.actionId, otherDet, wantDet),
-    })), formulaConfig.value)
+    })))
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, Math.round(item.totalSeconds * 10))
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
@@ -830,7 +844,7 @@ export function useLabStore() {
     team.value = JSON.parse(JSON.stringify(plan.team))
     pushUndo()
     setRotationObjective(plan.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
-    steps.value = toVisualRotationSteps(plan.steps, formulaConfig.value)
+    steps.value = prepareLoadedSteps(plan.steps)
     const visualSteps = plan.steps.filter((step) => step.timeBasis)
     const battleEnd = calculationTickFromVisual(plan.endTick ?? 0, buildVisualTimeline(visualSteps, formulaConfig.value).intervals)
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, battleEnd)

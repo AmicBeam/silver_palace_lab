@@ -226,6 +226,8 @@ export interface ActionDef {
   buildupHitTicks?: number[]
   requiresStunned: boolean
   requiresEnemyAttack?: boolean
+  locksForeground?: boolean
+  chargeStages?: Array<{ level: number; startTick: number }>
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
   enforceCombo?: boolean

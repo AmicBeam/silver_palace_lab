@@ -124,8 +124,8 @@ const guides: Record<string, CharacterComboGuide[]> = {
     {
       name: '普攻中途转快速蓄力',
       condition: '前一段为 A2、A3 或 A4',
-      description: '连击中途可接快速蓄力。强化蓄力每一级消耗 30 点压力。',
-      steps: [['左键', 'A2 / A3 / A4'], ['长按左键', '快速蓄力']],
+      description: 'A2、A3 或 A4 后长按左键，消耗 30 点压力可打二级终结，继续长按并再消耗 30 点可升到三级。',
+      steps: [['左键', 'A1'], ['左键', 'A2'], ['长按左键', '快速蓄力']],
     },
     {
       name: '化解直连第三段',

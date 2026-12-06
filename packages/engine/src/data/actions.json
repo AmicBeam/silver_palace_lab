@@ -11283,8 +11283,8 @@
     "id": "1009_10091021_BasicAttack",
     "skillId": "10091021",
     "characterId": "1009",
-    "name": "闪避派生普攻2",
-    "shortName": "闪避派生",
+    "name": "普攻 A2",
+    "shortName": "A2",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -21664,7 +21664,7 @@
     "id": "1009_10092002_level1_ChargeAttack",
     "skillId": "10092002",
     "characterId": "1009",
-    "name": "蓄力攻击 · 强化1级",
+    "name": "蓄力攻击 · 一级释放",
     "shortName": "蓄力1级",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
@@ -21708,7 +21708,7 @@
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "长按 LMB（1级）",
+    "inputKey": "长按 LMB（至1级）",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
@@ -21740,19 +21740,19 @@
         "delta": -30
       }
     ],
-    "foregroundReleaseTicks": 12,
     "stunHits": [
       172,
       172,
       338
-    ]
+    ],
+    "foregroundReleaseTicks": 12
   },
   {
     "id": "1009_10092002_level2_ChargeAttack",
     "skillId": "10092002",
     "characterId": "1009",
-    "name": "蓄力攻击 · 强化2级",
-    "shortName": "蓄力2级",
+    "name": "蓄力攻击 · 连续至2级",
+    "shortName": "蓄力1→2",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -21795,7 +21795,7 @@
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "长按 LMB（2级）",
+    "inputKey": "长按 LMB（至2级）",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
@@ -21850,7 +21850,6 @@
         "tick": 11
       }
     ],
-    "foregroundReleaseTicks": 28,
     "stunHits": [
       172,
       172,
@@ -21858,14 +21857,26 @@
       172,
       172,
       572
+    ],
+    "chargeTicks": 26,
+    "locksForeground": true,
+    "chargeStages": [
+      {
+        "level": 1,
+        "startTick": 0
+      },
+      {
+        "level": 2,
+        "startTick": 11
+      }
     ]
   },
   {
     "id": "1009_10092002_level3_ChargeAttack",
     "skillId": "10092002",
     "characterId": "1009",
-    "name": "蓄力攻击 · 强化3级",
-    "shortName": "蓄力3级",
+    "name": "蓄力攻击 · 连续至3级",
+    "shortName": "蓄力1→2→3",
     "skillType": "ChargeAttack",
     "pipeline": "normal_direct",
     "element": "辐射",
@@ -21908,7 +21919,7 @@
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],
-    "inputKey": "长按 LMB（3级）",
+    "inputKey": "长按 LMB（至3级）",
     "comboSource": "dt_command",
     "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
     "sourceIds": [
@@ -21992,7 +22003,6 @@
         "tick": 27
       }
     ],
-    "foregroundReleaseTicks": 36,
     "stunHits": [
       172,
       172,
@@ -22004,6 +22014,279 @@
       172,
       172,
       686
+    ],
+    "chargeTicks": 34,
+    "locksForeground": true,
+    "chargeStages": [
+      {
+        "level": 1,
+        "startTick": 0
+      },
+      {
+        "level": 2,
+        "startTick": 11
+      },
+      {
+        "level": 3,
+        "startTick": 27
+      }
+    ]
+  },
+  {
+    "id": "1009_10092003_level2_ChargeAttack",
+    "skillId": "10092003",
+    "characterId": "1009",
+    "name": "蓄力攻击 · 快速至2级",
+    "shortName": "蓄力快2",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 4,
+    "scalesLv1To20": [
+      2.0572,
+      2.2219,
+      2.3996,
+      2.5913,
+      2.7989,
+      3.0227,
+      3.2646,
+      3.5257,
+      3.8077,
+      4.1124,
+      4.4412,
+      4.7964,
+      5.1805,
+      5.5946,
+      6.0424,
+      6.5257,
+      7.0476,
+      7.6116,
+      8.2204,
+      8.878
+    ],
+    "durationTicks": 27,
+    "baseValidHitTimeSec": 3.167,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 12.667,
+    "ultGain": 11.083,
+    "resonanceGain": 879,
+    "stunGain": 1088,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10091021",
+      "10091031",
+      "10091041"
+    ],
+    "inputKey": "长按 LMB（至2级）",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
+    "sourceIds": [
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200103"
+    ],
+    "buildupHits": [
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        7142.9,
+        444,
+        1.039
+      ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 30,
+        "delta": -30
+      }
+    ],
+    "enforceCombo": true,
+    "chargeTicks": 15,
+    "locksForeground": true,
+    "buildupHitTicks": [
+      2,
+      7,
+      12,
+      21
+    ],
+    "stunHits": [
+      172,
+      172,
+      172,
+      572
+    ],
+    "chargeStages": [
+      {
+        "level": 2,
+        "startTick": 0
+      }
+    ]
+  },
+  {
+    "id": "1009_10092003_level3_ChargeAttack",
+    "skillId": "10092003",
+    "characterId": "1009",
+    "name": "蓄力攻击 · 快速至3级",
+    "shortName": "蓄力快2→3",
+    "skillType": "ChargeAttack",
+    "pipeline": "normal_direct",
+    "element": "辐射",
+    "isAssistantAttack": false,
+    "hitCount": 7,
+    "scalesLv1To20": [
+      3.394,
+      3.6658,
+      3.9589,
+      4.2752,
+      4.6178,
+      4.9869,
+      5.386,
+      5.8168,
+      6.282,
+      6.7848,
+      7.3271,
+      7.9132,
+      8.5469,
+      9.2301,
+      9.9689,
+      10.7662,
+      11.6272,
+      12.5579,
+      13.5622,
+      14.6472
+    ],
+    "durationTicks": 55,
+    "baseValidHitTimeSec": 5.0,
+    "hitstopSec": 0,
+    "durationSource": "unpacked_estimate",
+    "reactorCost": 0,
+    "ultCost": 0,
+    "staminaCost": 0,
+    "cooldownTicks": 0,
+    "reactorGain": 20.0,
+    "ultGain": 17.5,
+    "resonanceGain": 1450,
+    "stunGain": 1718,
+    "requiresStunned": false,
+    "isComboStarter": false,
+    "requiredPrevSkillIds": [
+      "10091021",
+      "10091031",
+      "10091041"
+    ],
+    "inputKey": "长按 LMB（至3级）",
+    "comboSource": "dt_command",
+    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
+    "sourceIds": [
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200105",
+      "1009200104"
+    ],
+    "buildupHits": [
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        2142.9,
+        145,
+        0.3394
+      ],
+      [
+        8571.4,
+        580,
+        1.3576
+      ]
+    ],
+    "weaponResources": [
+      {
+        "track": "primary",
+        "min": 60,
+        "delta": -30
+      },
+      {
+        "track": "primary",
+        "delta": -30,
+        "tick": 16
+      }
+    ],
+    "enforceCombo": true,
+    "chargeTicks": 25,
+    "locksForeground": true,
+    "buildupHitTicks": [
+      2,
+      7,
+      12,
+      16,
+      20,
+      23,
+      34
+    ],
+    "stunHits": [
+      172,
+      172,
+      172,
+      172,
+      172,
+      172,
+      686
+    ],
+    "chargeStages": [
+      {
+        "level": 2,
+        "startTick": 0
+      },
+      {
+        "level": 3,
+        "startTick": 16
+      }
     ]
   }
 ]

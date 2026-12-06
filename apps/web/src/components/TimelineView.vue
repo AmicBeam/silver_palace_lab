@@ -37,6 +37,21 @@ function chargeTicks(event: TimelineEventResult) {
   return getChargeDurationTicks(ACTION_MAP.get(event.actionId), event.durationTicks)
 }
 
+function visibleChargeStages(event: TimelineEventResult) {
+  const total = event.durationTicks
+  const stages = ACTION_MAP.get(event.actionId)?.chargeStages?.filter(({ startTick }) => startTick < total) ?? []
+  if (stages.length < 2) return []
+  return stages.map((stage, index) => ({
+    level: stage.level,
+    fraction: ((stages[index + 1]?.startTick ?? total) - stage.startTick) / total,
+  }))
+}
+
+const chargeStagesByStep = computed(() => new Map(store.timelineResult.value.events.flatMap((event) => {
+  const stages = visibleChargeStages(event)
+  return stages.length ? [[event.stepId, stages] as const] : []
+})))
+
 function directDamage(event: TimelineEventResult) {
   return event.damage - (event.triggeredResonance?.damage ?? 0)
 }
@@ -1123,6 +1138,7 @@ function openStrategyModal() {
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
                       'narrow-action': barWidth(ev) < 60,
+                      'staged-charge': chargeStagesByStep.has(ev.stepId),
                     },
                   ]"
                   :style="{
@@ -1131,20 +1147,35 @@ function openStrategyModal() {
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
                   :aria-label="ev.actionName"
-                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · 出招后可切人` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${directDamage(ev).toLocaleString()}`}`"
+                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · ${ACTION_MAP.get(ev.actionId)?.locksForeground ? '收招后可切人' : '出招后可切人'}` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${directDamage(ev).toLocaleString()}`}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
                 >
-                  <img
-                    v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
-                    :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
-                    class="bar-skill-icon"
-                    alt=""
-                  />
-                  <div class="bar-text-col">
-                    <span class="bar-name">{{ ev.shortName }}</span>
-                    <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (directDamage(ev) / 1000).toFixed(1) }}k</span>
+                  <div v-if="chargeStagesByStep.has(ev.stepId)" class="bar-charge-stages">
+                    <span
+                      v-for="(stage, i) in chargeStagesByStep.get(ev.stepId)"
+                      :key="stage.level"
+                      class="bar-charge-stage"
+                      :style="{ flexBasis: `${stage.fraction * 100}%` }"
+                    >
+                      <span class="bar-name">{{ stage.level }}级蓄力</span>
+                      <span v-if="i === chargeStagesByStep.get(ev.stepId)!.length - 1" class="bar-dmg">
+                        合计 {{ (directDamage(ev) / 1000).toFixed(1) }}k
+                      </span>
+                    </span>
                   </div>
+                  <template v-else>
+                    <img
+                      v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
+                      :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
+                      class="bar-skill-icon"
+                      alt=""
+                    />
+                    <div class="bar-text-col">
+                      <span class="bar-name">{{ ev.shortName }}</span>
+                      <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (directDamage(ev) / 1000).toFixed(1) }}k</span>
+                    </div>
+                  </template>
                 </button>
 
                 <button
@@ -2024,6 +2055,28 @@ function openStrategyModal() {
 }
 .narrow-action .bar-skill-icon {
   display: none;
+}
+.action-bar.staged-charge {
+  padding: 0;
+}
+.bar-charge-stages {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+.bar-charge-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 4px;
+  text-align: left;
+}
+.bar-charge-stage + .bar-charge-stage {
+  border-inline-start: 1px solid rgb(255 255 255 / 40%);
 }
 .time-stop-band {
   position: absolute;

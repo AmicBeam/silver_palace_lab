@@ -551,6 +551,7 @@ export function simulateTimeline(
 ): TimelineResult {
   const { members, distinctElements, phaseTransitionActive } = replay?.teamStats ?? computeTeamStats(team, enemy)
   const sortedSteps = [...steps].sort((a, b) => a.startTick - b.startTick)
+  let lockedForegroundUntil = 0
   const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig) : undefined
   const calculationTick = (tick: number) => calculationTickFromVisual(tick, visualTimeline?.intervals)
 
@@ -877,6 +878,9 @@ export function simulateTimeline(
       action = ammoSpent > 0 ? charged : ACTION_MAP.get(ALF_EMPTY_CHARGE_ID)!
     }
     let blockedReason = action.combatUnavailableReason
+    if (!blockedReason && !previewWeaponResources && startTick < lockedForegroundUntil) {
+      blockedReason = '前一动作仍在持续蓄力或收招'
+    }
     if (!blockedReason && !previewWeaponResources && !autoFinisher) {
       blockedReason = stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
         primary: ammoSpent ?? weapon.values.primary[step.slot],
@@ -912,6 +916,7 @@ export function simulateTimeline(
       pendingCheckpoints.add(endTick)
       continue
     }
+    if (action.locksForeground) lockedForegroundUntil = endTick
     if (activeSlot !== step.slot) {
       for (const buff of [...buffs, ...buffSpans]) {
         if (buff.id === 'guna_illumination' && buff.targetSlot === activeSlot && buff.endTick > startTick) buff.endTick = startTick
@@ -1681,7 +1686,7 @@ export function getAllowedForegroundActionsFromTimeline(
 }
 
 function isAtomicForegroundLock(action?: ActionDef | null): boolean {
-  return Boolean(action && (action.skillType === 'Ultimate' || action.skillType === 'Execution'))
+  return Boolean(action && (action.locksForeground || action.skillType === 'Ultimate' || action.skillType === 'Execution'))
 }
 
 function getForegroundLockTicks(action: ActionDef | undefined, durationTicks: number): number {

@@ -23,7 +23,7 @@ export function getChargeDurationTicks(action: ActionDef | undefined, durationTi
 }
 
 export function getForegroundReleaseTicks(action: ActionDef | undefined, duration: number): number {
-  if (action?.skillType === 'Ultimate' || action?.skillType === 'Execution') return duration
+  if (action?.locksForeground || action?.skillType === 'Ultimate' || action?.skillType === 'Execution') return duration
   const charge = getChargeDurationTicks(action, duration)
   if (charge) return Math.min(duration, charge + MIN_FOREGROUND_SWITCH_GAP_TICKS)
   return Math.min(duration, action?.foregroundReleaseTicks ?? duration)
@@ -55,8 +55,9 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
   if (maxMask > 0) {
     let covered = minimum
     for (const span of layout.spans.values()) {
-      const priorMask = legacy ? legacyMaskLimits.has(span.step.actionId) : ACTION_MAP.get(span.step.actionId)?.timeStopMaskTicks
-      if (span.step.slot !== step.slot && span.step.startTick < start && !priorMask) {
+      const prior = ACTION_MAP.get(span.step.actionId)
+      const priorMask = legacy ? legacyMaskLimits.has(span.step.actionId) : prior?.timeStopMaskTicks
+      if (span.step.slot !== step.slot && span.step.startTick < start && !priorMask && !prior?.locksForeground) {
         covered = Math.max(covered, span.endTick - start)
       }
     }

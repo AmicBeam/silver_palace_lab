@@ -1089,6 +1089,7 @@ def apply_character_resource_actions(actions: list[dict[str, Any]], damage_rows:
     # Lisa's E/Q command IDs are paired to the damage prefix used by the corresponding runtime.
     by_id["1009_10093011_SelfSkill"]["skillId"] = "10094001"
     by_id["1009_10094001_Ultimate"].update(skillId="10093001", name="绝技 Q", shortName="Q")
+    by_id["1009_10091021_BasicAttack"].update(name="普攻 A2", shortName="A2")
     spend("1009_10093011_SelfSkill", "secondary", 60, drain=True)
     by_id["1009_10093011_SelfSkill"]["weaponResources"] += [
         dict(track="primary", delta=30, tick=13), dict(track="primary", delta=15, tick=19),
@@ -1109,13 +1110,41 @@ def apply_character_resource_actions(actions: list[dict[str, Any]], damage_rows:
         actions.append({
             **lisa_charge, **action_hit_stats(damage_rows, hitstop, attack_ids),
             "id": f"1009_10092002_level{level}_ChargeAttack", "skillId": "10092002",
-            "name": f"蓄力攻击 · 强化{level}级", "shortName": f"蓄力{level}级",
-            "inputKey": f"长按 LMB（{level}级）", "comboSource": "dt_command",
-            "durationTicks": ticks, "foregroundReleaseTicks": release + 2,
+            "name": "蓄力攻击 · 一级释放" if level == 1 else f"蓄力攻击 · 连续至{level}级",
+            "shortName": "蓄力1级" if level == 1 else "蓄力" + "→".join(map(str, range(1, level + 1))),
+            "inputKey": f"长按 LMB（至{level}级）", "comboSource": "dt_command",
+            "durationTicks": ticks,
+            **({
+                "chargeTicks": release, "locksForeground": True,
+                "chargeStages": [dict(level=i + 1, startTick=tick) for i, tick in enumerate((0, 11, 27)[:level])],
+            } if level > 1 else {"foregroundReleaseTicks": release + 2}),
             "weaponResources": [
                 dict(track="primary", min=30 * level, delta=-30) if i == 0 else
                 dict(track="primary", delta=-30, tick=tick)
                 for i, tick in enumerate((0, 11, 27)[:level])
+            ],
+        })
+    # DT_Command_Lisa 10092003 uses the Quick runtime after A2/A3/A4. One 30-point
+    # spend reaches the level-2 ending. Holding into the second spend reaches level 3.
+    for level, cost_ticks, hit_ticks, duration, release, finish in (
+        (2, (0,), [2, 7, 12, 21], 27, 15, "1009200103"),
+        (3, (0, 16), [2, 7, 12, 16, 20, 23, 34], 55, 25, "1009200104"),
+    ):
+        attack_ids = ["1009200105"] * (len(hit_ticks) - 1) + [finish]
+        actions.append({
+            **lisa_charge, **action_hit_stats(damage_rows, hitstop, attack_ids, hitstop_ids=[]),
+            "id": f"1009_10092003_level{level}_ChargeAttack", "skillId": "10092003",
+            "name": f"蓄力攻击 · 快速至{level}级", "shortName": "蓄力快2" if level == 2 else "蓄力快2→3",
+            "inputKey": f"长按 LMB（至{level}级）", "comboSource": "dt_command",
+            "isComboStarter": False, "enforceCombo": True,
+            "requiredPrevSkillIds": ["10091021", "10091031", "10091041"],
+            "durationTicks": duration, "chargeTicks": release, "locksForeground": True,
+            "chargeStages": [dict(level=i + 2, startTick=tick) for i, tick in enumerate(cost_ticks)],
+            "buildupHitTicks": hit_ticks,
+            "weaponResources": [
+                dict(track="primary", min=30 * len(cost_ticks), delta=-30) if tick == 0 else
+                dict(track="primary", delta=-30, tick=tick)
+                for tick in cost_ticks
             ],
         })
 

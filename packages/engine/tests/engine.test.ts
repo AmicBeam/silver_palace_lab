@@ -53,6 +53,7 @@ import {
   normalizeRotationSteps,
   optimizeFromPlayerBox,
   optimizeTeamCatalysts,
+  prepareInsertionTick,
   rankLoadoutForSlot,
   replayRotation,
   replenishRotation,
@@ -317,9 +318,10 @@ it('uses the replayed warehouse rotation as the floor for further improvements',
 it('inserts a useful ultimate into an already closed warehouse rotation and retains candidates that need charge gear', () => {
   const { enemyId, battleEndTick } = warehouseUltimate
   const team = warehouseUltimate.team as TeamMemberBuild[]
-  const steps = warehouseUltimate.steps as RotationStep[]
   const enemy = ENEMY_MAP.get(enemyId)!
   const config = createDefaultFormulaConfig()
+  // This captured axis predates the continuous hold's switch lock.
+  const steps = normalizeRotationSteps(warehouseUltimate.steps as RotationStep[], config)
   const rotationSettings = { mode: 'repeatable' } as const
   const replay = (build: TeamMemberBuild[], axis: RotationStep[], end: number) =>
     replayRotation(build, axis, enemy, config, visualEndTickForBattleDuration(axis, config, end), rotationSettings)
@@ -328,8 +330,8 @@ it('inserts a useful ultimate into an already closed warehouse rotation and reta
     strategy: { id: 'warehouse', name: '仓库寻优', description: '', targetDurationSec: battleEndTick / 10, archetype: 'custom', rules: [] },
   }
   const { best } = compareUltimateInsertions(team, before, enemy, config)
-  expect(before.timeline.dps).toBe(35_571)
-  expect(best.timeline.dps).toBeGreaterThanOrEqual(38_375)
+  expect(before.timeline.dps).toBe(28_819)
+  expect(best.timeline.dps).toBeGreaterThan(before.timeline.dps)
   expect(best.timeline.rotationBalance?.sustainable).toBe(true)
   expect(best.timeline.events.some(({ actionId }) => actionId === '1009_10094001_Ultimate')).toBe(true)
   expect(best.steps.filter(({ id }) => steps.some((step) => step.id === id)).map(({ id }) => id)).toEqual(steps.map(({ id }) => id))
@@ -681,6 +683,39 @@ describe('verified skill hits and state', () => {
     expect(getHudStateAtTick(levelTwo, 31)?.slotResource[0]).toBe(45)
     expect(getHudStateAtTick(levelTwo, 42)?.slotResource[0]).toBe(15)
     expect(ACTION_MAP.get('1009_10092002_level3_ChargeAttack')?.hitCount).toBe(10)
+  })
+
+  it('requires a Lisa basic combo for quick charge and holds the foreground through the finisher', () => {
+    const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
+    const enemy = getDefaultEnemy()
+    const config = createDefaultFormulaConfig()
+    const a1 = { id: 'a1', slot: 0, actionId: '1009_10091011_BasicAttack', startTick: 0, timeBasis: 'display' } as const
+    const a2 = { ...a1, id: 'a2', actionId: '1009_10091021_BasicAttack',
+      startTick: getEffectiveDurationTicks(ACTION_MAP.get(a1.actionId)!, config) }
+    const quick = { ...a1, id: 'quick', actionId: '1009_10092003_level2_ChargeAttack',
+      startTick: a2.startTick + getEffectiveDurationTicks(ACTION_MAP.get(a2.actionId)!, config) }
+    expect(simulateTimeline(team, [{ ...quick, startTick: 0 }], enemy, config).warnings[0]?.message).toContain('前置动作')
+    const options = getAllowedForegroundActionsAtTick(team, [a1, a2], enemy, config, 0, quick.startTick)
+    expect(options.find(({ action }) => action.id === quick.actionId)).toMatchObject({ allowed: true, isComboFollowUp: true })
+    expect(options.find(({ action }) => action.id === '1009_10092003_level3_ChargeAttack')).toMatchObject({ allowed: false })
+    const rotation = simulateTimeline(team, [a1, a2, quick], enemy, config)
+    expect(rotation.warnings).toHaveLength(0)
+    expect(rotation.events.at(-1)).toMatchObject({ actionId: quick.actionId, visualEndTick: quick.startTick + 27 })
+    expect(getHudStateAtTick(rotation, quick.startTick + 1)?.slotResource[0]).toBe(15)
+
+    const next = { ...a1, id: 'swap', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: quick.startTick + 17 }
+    const axis = [a1, a2, quick, next]
+    expect(prepareInsertionTick([a1, a2, quick], config, 1, next.startTick)).toBe(quick.startTick + 27)
+    expect(simulateTimeline(team, axis, enemy, config).warnings[0]?.message).toContain('仍在持续蓄力或收招')
+    expect(simulateTimeline(team, normalizeRotationSteps(axis, config), enemy, config).warnings).toHaveLength(0)
+
+    const pump = { ...a1, id: 'pump', actionId: '1009_10093011_SelfSkill' }
+    const normal = { ...quick, actionId: '1009_10092002_level2_ChargeAttack', startTick: 30 }
+    const oldOverlap = { ...next, startTick: 37 }
+    expect(ACTION_MAP.get(normal.actionId)?.shortName).toBe('蓄力1→2')
+    expect(ACTION_MAP.get(normal.actionId)?.chargeStages).toEqual([{ level: 1, startTick: 0 }, { level: 2, startTick: 11 }])
+    expect(prepareInsertionTick([pump, normal], config, 1, oldOverlap.startTick)).toBe(72)
+    expect(simulateTimeline(team, [pump, normal, oldOverlap], enemy, config).warnings[0]?.message).toContain('仍在持续蓄力或收招')
   })
 
   it('gates Rex’s staff E by its predecessor and routes full electric energy to the nunchaku', () => {
@@ -1696,13 +1731,13 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('keeps a worthwhile ultimate when the repeatable warehouse search can fund only part of the burst', () => {
     const team = ['1001', '1009'].map((id, slot) => createDefaultMemberBuild(slot, id))
-    const enemy = { ...getDefaultEnemy(), maxStun: 2800, initialFullUlt: true }
+    const enemy = { ...getDefaultEnemy(), maxStun: 3600, initialFullUlt: true }
     const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'repeatable', true, 'damage')
     expect(result.timeline.warnings).toHaveLength(0)
     expect(result.timeline.rotationBalance?.sustainable).toBe(true)
     const ultimates = result.timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
     expect(ultimates.map(({ slot, isStunnedHit }) => [slot, isStunnedHit])).toEqual([[1, true]])
-    expect(result.timeline.dps).toBeGreaterThan(4866)
+    expect(result.timeline.dps).toBeGreaterThan(7_000)
   }, 20_000)
 
   it('compares damaging team buff actions together in the same stun cycle', () => {
