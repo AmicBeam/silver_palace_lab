@@ -20,6 +20,7 @@ const props = withDefaults(
     placeholder?: string
     searchable?: boolean
     columns?: 1 | 2
+    multilineSublabel?: boolean
   }>(),
   {
     placeholder: '请选择',
@@ -112,7 +113,12 @@ onBeforeUnmount(() => {
           <span v-if="selectedOption?.tag" class="pill" :class="selectedOption.tagClass">
             {{ selectedOption.tag }}
           </span>
-          <span v-if="selectedOption?.sublabel" class="muted ap-ellipsis">{{ selectedOption.sublabel }}</span>
+          <span
+            v-if="selectedOption?.sublabel"
+            class="muted"
+            :class="multilineSublabel ? 'ap-sublabel-lines' : 'ap-ellipsis'"
+            :title="multilineSublabel ? selectedOption.sublabel : undefined"
+          >{{ selectedOption.sublabel }}</span>
         </div>
       </div>
       <span class="ap-caret">▾</span>
@@ -158,7 +164,12 @@ onBeforeUnmount(() => {
                 alt=""
               />
               <span v-if="opt.tag" class="pill" :class="opt.tagClass">{{ opt.tag }}</span>
-              <span v-if="opt.sublabel" class="muted ap-ellipsis">{{ opt.sublabel }}</span>
+              <span
+                v-if="opt.sublabel"
+                class="muted"
+                :class="multilineSublabel ? 'ap-sublabel-lines' : 'ap-ellipsis'"
+                :title="multilineSublabel ? opt.sublabel : undefined"
+              >{{ opt.sublabel }}</span>
             </div>
             <div v-if="opt.meta" class="ap-item-meta muted ap-ellipsis">{{ opt.meta }}</div>
           </div>
@@ -278,6 +289,14 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.ap-sublabel-lines {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .ap-popover {
   position: absolute;

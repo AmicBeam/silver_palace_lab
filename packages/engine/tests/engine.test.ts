@@ -28,6 +28,7 @@ import {
   createDefaultTeam,
   createStarterPlayerBox,
   ensureDefaultBoxOwnership,
+  equipGear,
   createZeroElemMap,
   evaluateTeamStrategies,
   getAllowedForegroundActionsAtTick,
@@ -36,6 +37,7 @@ import {
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getHudStateAtTick,
+  getStandardSuitGear,
   moveSelectedStepEarlier,
   normalizeRotationSteps,
   optimizeFromPlayerBox,
@@ -671,6 +673,30 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const inv = computeTeamInvestmentCost(team)
     expect(inv.goldCost).toBeGreaterThan(0)
   }, 15000)
+
+  it('ranks suits and the combined loadout with each equipped slot’s level and rarity', () => {
+    const member = createDefaultMemberBuild(0, '1001')
+    const enemy = getDefaultEnemy()
+    const formulaConfig = createDefaultFormulaConfig()
+    const profile = [[60, 4], [40, 5], [70, 3], [60, 4]]
+    const piecesFor = (suitId: string) => profile.map(([level, rarity], index) =>
+      getStandardSuitGear(suitId, 4, rarity, level)[index])
+    equipGear(member, piecesFor('11'))
+    const steps = [{ id: 'attack', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }]
+    const endTick = 40
+    const rank = rankLoadoutForSlot({ team: [member], slot: 0, steps, enemy, formulaConfig, endTick })!
+    const replay = (build: TeamMemberBuild) => simulateTimeline([build], steps, enemy, formulaConfig, endTick).dps
+
+    expect(rank.suits.find(({ id }) => id === '11')).toMatchObject({ isCurrent: true, dps: replay(member) })
+    const replacement = { ...member }
+    equipGear(replacement, piecesFor('13'))
+    expect(rank.suits.find(({ id }) => id === '13')?.dps).toBe(replay(replacement))
+    const { suitId, motiveId, revelationId, combinedDps } = rank.bestLoadout
+    const combined = { ...member, motiveId, revelationId }
+    equipGear(combined, piecesFor(suitId!))
+    expect(combinedDps).toBe(replay(combined))
+    expect(getEquippedGear(member).map(({ level, rarity }) => [level, rarity])).toEqual(profile)
+  })
 
   it('enforces single execution per stun window and preserves post-execution stun vulnerability', () => {
     const team = createDefaultTeam()

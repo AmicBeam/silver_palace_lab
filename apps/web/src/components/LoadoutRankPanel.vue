@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import type { CharacterLoadoutRankingResult } from '@sp-lab/engine'
+import { equipGear, getEquippedGear, getSuitGearMatchingLoadout, type CharacterLoadoutRankingResult } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const props = defineProps<{
@@ -31,9 +31,7 @@ function equipMotive(id: string) {
 function equipSuit(id: string) {
   const m = store.team.value[props.slotIndex]
   if (!m) return
-  m.suitId = id
-  m.suitPieceCount = 4
-  delete m.gearIds
+  equipGear(m, getSuitGearMatchingLoadout(id, getEquippedGear(m)))
   refreshRanking()
 }
 
@@ -49,11 +47,7 @@ function applyBestAll() {
   const best = result.value?.bestLoadout
   if (!m || !best) return
   if (best.motiveId) m.motiveId = best.motiveId
-  if (best.suitId) {
-    m.suitId = best.suitId
-    m.suitPieceCount = 4
-    delete m.gearIds
-  }
+  if (best.suitId) equipGear(m, getSuitGearMatchingLoadout(best.suitId, getEquippedGear(m)))
   if (best.revelationId) m.revelationId = best.revelationId
   refreshRanking()
 }
@@ -105,6 +99,7 @@ watch(
           v-if="result"
           type="button"
           class="btn btn-sm btn-primary"
+          :disabled="loading"
           @click="applyBestAll"
         >
           ⚡ 一键自动择优（{{ result.bestLoadout.combinedDps.toLocaleString() }} DPS ·
@@ -114,11 +109,11 @@ watch(
     </div>
 
     <p v-if="result" class="muted rank-note">
-      基于当前 4 人小队与当前排轴逐项替换重算（当前基准：{{ result.baselineDps.toLocaleString() }} DPS）。
+      当前排轴基准 {{ result.baselineDps.toLocaleString() }} DPS。演绎沿用各部位的装等和品质。
     </p>
 
     <div v-if="loading && !result" class="muted" style="padding: 20px; text-align: center">
-      正在测算全量装备与副词条排行...
+      正在测算装备排行…
     </div>
 
     <!-- 1. Motives Ranking -->
@@ -190,7 +185,7 @@ watch(
                 <img v-if="item.iconUrl" :src="item.iconUrl" class="rank-ic" alt="" loading="lazy" />
                 <div>
                   <strong>{{ item.name }}</strong>
-                  <div class="muted rank-desc">{{ item.effectText }}</div>
+                  <div class="muted rank-desc suit-effect" :title="item.effectText">{{ item.effectText }}</div>
                 </div>
               </div>
             </td>
@@ -217,7 +212,7 @@ watch(
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
-              <button v-else type="button" class="btn btn-sm" @click="equipSuit(item.id)">装配</button>
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipSuit(item.id)">装配</button>
             </td>
           </tr>
         </tbody>
@@ -325,6 +320,12 @@ watch(
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.suit-effect {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
 }
 .bar-cell {
   display: flex;

@@ -43,6 +43,7 @@ export type WorkerRequest =
         team: TeamMemberBuild[]
         slot: number
         steps: RotationStep[]
+        endTick: number
         enemyId: string
         formulaConfig: FormulaConfig
       }
@@ -77,6 +78,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         team: req.payload.team,
         slot: req.payload.slot,
         steps: req.payload.steps,
+        endTick: req.payload.endTick,
         enemy,
         formulaConfig: req.payload.formulaConfig,
       })

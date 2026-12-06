@@ -71,6 +71,19 @@ export function getEquippedGear(member: TeamMemberBuild): GearPiece[] {
   return GEAR_SLOTS.flatMap((slot) => equipped.get(slot) ?? [])
 }
 
+export function getSuitGearMatchingLoadout(suitId: string, equipped: readonly GearPiece[]): GearPiece[] {
+  const previousBySlot = new Map(equipped.map((piece) => [piece.slot, piece]))
+  const [first] = equipped
+  const fallbackLevel = first && equipped.every((piece) => piece.level === first.level) ? first.level : 80
+  const fallbackRarity = first && equipped.every((piece) => piece.rarity === first.rarity) ? first.rarity : 5
+  return GEAR_SLOTS.flatMap((slot) => {
+    const previous = previousBySlot.get(slot)
+    const candidates = getStandardSuitGear(suitId, 4, previous?.rarity ?? fallbackRarity, previous?.level ?? fallbackLevel)
+    const piece = candidates.find((candidate) => candidate.slot === slot)
+    return piece ? [piece] : []
+  })
+}
+
 export function equipGear(member: TeamMemberBuild, pieces: readonly GearPiece[]): void {
   member.gearIds = pieces.map((piece) => piece.id)
   const suitId = pieces[0]?.suitId ?? null

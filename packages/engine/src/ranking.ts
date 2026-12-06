@@ -5,6 +5,7 @@ import {
   REVELATIONS,
   SUITS,
 } from './catalog'
+import { equipGear, getEquippedGear, getSuitGearMatchingLoadout } from './gear'
 import { computeTeamStats } from './stats'
 import { simulateTimeline } from './timeline'
 import type {
@@ -84,8 +85,7 @@ function replaceSlot(
 
 /**
  * Pure frontend JS/TS Single-Character Loadout Lab & Ranking Engine.
- * Evaluates all profession-matching Motives, all 13 Suits (4pc), all 30 Revelations,
- * and all 13 Substats (+3 rolls) against the current team & rotation timeline.
+ * Evaluates matching motives, four-piece suits and revelations on the current rotation.
  */
 export function rankLoadoutForSlot(params: {
   team: TeamMemberBuild[]
@@ -93,21 +93,24 @@ export function rankLoadoutForSlot(params: {
   steps: RotationStep[]
   enemy: EnemyDef
   formulaConfig: FormulaConfig
+  endTick?: number
 }): CharacterLoadoutRankingResult | null {
-  const { team, slot, steps, enemy, formulaConfig } = params
+  const { team, slot, steps, enemy, formulaConfig, endTick } = params
   const member = team.find((m) => m.slot === slot)
   if (!member?.characterId) return null
   const ch = CHARACTER_MAP.get(member.characterId)
   if (!ch) return null
 
-  const baselineSim = simulateTimeline(team, steps, enemy, formulaConfig)
+  const equipped = getEquippedGear(member)
+  const replay = (builds: TeamMemberBuild[]) => simulateTimeline(builds, steps, enemy, formulaConfig, endTick)
+  const baselineSim = replay(team)
   const baselineDps = Math.max(1, baselineSim.dps)
 
   // 1. Profession-matching Motives ranking
   const matchingMotives = MOTIVES.filter((m) => m.profession === ch.profession)
   const motiveRaw = matchingMotives.map((m) => {
     const nextTeam = replaceSlot(team, slot, { motiveId: m.id })
-    const sim = simulateTimeline(nextTeam, steps, enemy, formulaConfig)
+    const sim = replay(nextTeam)
     const refIdx = Math.max(0, Math.min(m.refinements.length - 1, member.motiveRefinement - 1))
     return {
       id: m.id,
@@ -133,10 +136,12 @@ export function rankLoadoutForSlot(params: {
 
   // 2. All 13 演绎 Suits ranking (4pc)
   const suitRaw = SUITS.map((s) => {
-    const nextTeam = replaceSlot(team, slot, { suitId: s.id, suitPieceCount: 4, gearIds: undefined })
+    const candidate = { ...member }
+    equipGear(candidate, getSuitGearMatchingLoadout(s.id, equipped))
+    const nextTeam = replaceSlot(team, slot, candidate)
     const statsRes = computeTeamStats(nextTeam, enemy)
     const computed = statsRes.members.get(slot)
-    const sim = simulateTimeline(nextTeam, steps, enemy, formulaConfig)
+    const sim = replay(nextTeam)
     return {
       id: s.id,
       name: s.name,
@@ -161,7 +166,7 @@ export function rankLoadoutForSlot(params: {
   // 3. All 30 启示 Revelations ranking
   const revRaw = REVELATIONS.map((r) => {
     const nextTeam = replaceSlot(team, slot, { revelationId: r.id })
-    const sim = simulateTimeline(nextTeam, steps, enemy, formulaConfig)
+    const sim = replay(nextTeam)
     return {
       id: r.id,
       name: r.name,
@@ -183,18 +188,17 @@ export function rankLoadoutForSlot(params: {
     pctOfBest: Number(((x.dps / bestRevDps) * 100).toFixed(1)),
   }))
 
-  // 4. All 13 Substat rolls (+3 effective rolls marginal gain)
-  // 5. Combined Best Loadout simulation
+  // 4. Combined best loadout simulation
   const bestMotiveId = motives[0]?.id ?? member.motiveId
   const bestSuitId = suits[0]?.id ?? member.suitId
   const bestRevId = revelations[0]?.id ?? member.revelationId
-  const combinedTeam = replaceSlot(team, slot, {
+  const combined = {
+    ...member,
     motiveId: bestMotiveId,
-    suitId: bestSuitId,
-    suitPieceCount: 4, gearIds: undefined,
     revelationId: bestRevId,
-  })
-  const combinedSim = simulateTimeline(combinedTeam, steps, enemy, formulaConfig)
+  }
+  if (bestSuitId) equipGear(combined, getSuitGearMatchingLoadout(bestSuitId, equipped))
+  const combinedSim = replay(replaceSlot(team, slot, combined))
   const combinedDeltaPct = Number((((combinedSim.dps - baselineDps) / baselineDps) * 100).toFixed(1))
 
   return {

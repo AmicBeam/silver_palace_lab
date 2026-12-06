@@ -796,6 +796,7 @@ function clearAllTeamCatalysts() {
                   :model-value="currentSuitId"
                   :options="suitPickerOptions"
                   placeholder="选择整套行装"
+                  multiline-sublabel
                   @update:model-value="applyGearSuit"
                 />
               </div>
