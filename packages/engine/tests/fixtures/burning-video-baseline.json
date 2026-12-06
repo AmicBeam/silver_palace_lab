@@ -1,0 +1,406 @@
+{
+  "enemyId": "boss_cinderella_9001",
+  "team": [
+    {
+      "slot": 0,
+      "characterId": "1001",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12051001",
+      "motiveRefinement": 1,
+      "suitId": "13",
+      "suitPieceCount": 4,
+      "revelationId": "72805195",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [],
+      "enableTalents": true,
+      "gearIds": [
+        "71605131",
+        "71605132",
+        "71605133",
+        "71605134"
+      ]
+    },
+    {
+      "slot": 1,
+      "characterId": "1501",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12053001",
+      "motiveRefinement": 1,
+      "suitId": "13",
+      "suitPieceCount": 4,
+      "revelationId": "72805175",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [],
+      "enableTalents": true,
+      "gearIds": [
+        "71605131",
+        "71605132",
+        "71605133",
+        "71605134"
+      ]
+    },
+    {
+      "slot": 2,
+      "characterId": "1004",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12041001",
+      "motiveRefinement": 1,
+      "suitId": "6",
+      "suitPieceCount": 4,
+      "revelationId": "72605105",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [],
+      "enableTalents": true,
+      "gearIds": [
+        "71605061",
+        "71605062",
+        "71605063",
+        "71605064"
+      ]
+    },
+    {
+      "slot": 3,
+      "characterId": "1504",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12055001",
+      "motiveRefinement": 1,
+      "suitId": "4",
+      "suitPieceCount": 4,
+      "revelationId": "72805255",
+      "revelationStudyLevels": [
+        3,
+        3,
+        3
+      ],
+      "catalystIds": [],
+      "enableTalents": true,
+      "gearIds": [
+        "71605041",
+        "71605042",
+        "71605043",
+        "71605044"
+      ],
+      "revelationAffixId": "4"
+    }
+  ],
+  "steps": [
+    {
+      "id": "fire_1",
+      "slot": 3,
+      "actionId": "1504_15042002_ChargeAttack",
+      "startTick": 0,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_2",
+      "slot": 3,
+      "actionId": "1504_15044002_SelfSkill",
+      "startTick": 23,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_3",
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 47,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_4",
+      "slot": 2,
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 55,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_5",
+      "slot": 2,
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 66,
+      "durationTicksOverride": 14,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_5_full_charge",
+      "slot": 2,
+      "actionId": "1004_10042001_full_ChargeAttack",
+      "startTick": 80,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_6",
+      "slot": 3,
+      "actionId": "1504_15041005_Ultimate",
+      "startTick": 91,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_7",
+      "slot": 2,
+      "actionId": "1004_10044002_Ultimate",
+      "startTick": 115,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_8",
+      "slot": 2,
+      "actionId": "1004_10044001_SelfSkill",
+      "startTick": 136,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_9",
+      "slot": 2,
+      "actionId": "1004_10044004_ChargeAttack",
+      "startTick": 144,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_10",
+      "slot": 2,
+      "actionId": "1004_10042001_ChargeAttack",
+      "startTick": 155,
+      "durationTicksOverride": 14,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_10_full_charge",
+      "slot": 2,
+      "actionId": "1004_10042001_full_ChargeAttack",
+      "startTick": 169,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_10_parry",
+      "slot": 2,
+      "actionId": "1004_parry_success",
+      "startTick": 192,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_11_chain",
+      "slot": 1,
+      "actionId": "1501_15014003_ChainSkill",
+      "startTick": 194,
+      "durationTicksOverride": 11,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_11",
+      "slot": 1,
+      "actionId": "1501_15014002_SelfSkill",
+      "startTick": 211,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_12",
+      "slot": 1,
+      "actionId": "1501_15013001_Ultimate",
+      "startTick": 242,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_13",
+      "slot": 1,
+      "actionId": "1501_15014102_ChargeAttack",
+      "startTick": 245,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a1_1",
+      "slot": 1,
+      "actionId": "1501_15011111_BasicAttack",
+      "startTick": 263,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a1_2",
+      "slot": 1,
+      "actionId": "1501_15011121_BasicAttack",
+      "startTick": 271,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a1_3",
+      "slot": 1,
+      "actionId": "1501_15011131_BasicAttack",
+      "startTick": 279,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a1_4",
+      "slot": 1,
+      "actionId": "1501_15011141_BasicAttack",
+      "startTick": 291,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_18",
+      "slot": 1,
+      "actionId": "1501_15014102_ChargeAttack",
+      "startTick": 307,
+      "durationTicksOverride": 16,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a2_1",
+      "slot": 1,
+      "actionId": "1501_15011111_BasicAttack",
+      "startTick": 323,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a2_2",
+      "slot": 1,
+      "actionId": "1501_15011121_BasicAttack",
+      "startTick": 331,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a2_3",
+      "slot": 1,
+      "actionId": "1501_15011131_BasicAttack",
+      "startTick": 339,
+      "durationTicksOverride": 9,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_ashley_a2_4",
+      "slot": 1,
+      "actionId": "1501_15011141_BasicAttack",
+      "startTick": 348,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_21",
+      "slot": 1,
+      "actionId": "1501_15013002_Ultimate",
+      "startTick": 365,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_21_exec",
+      "slot": 1,
+      "actionId": "1501_15015001_Execution",
+      "startTick": 416,
+      "durationTicksOverride": 7,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_22_chain",
+      "slot": 0,
+      "actionId": "1001_10017001_ChainSkill",
+      "startTick": 423,
+      "durationTicksOverride": 15,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_0",
+      "slot": 0,
+      "actionId": "1001_10011051_BasicAttack",
+      "startTick": 438,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_1",
+      "slot": 0,
+      "actionId": "1001_10011061_SelfSkill",
+      "startTick": 446,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_2",
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 454,
+      "durationTicksOverride": 12,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_3",
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 466,
+      "durationTicksOverride": 6,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_4",
+      "slot": 0,
+      "actionId": "1001_10011051_BasicAttack",
+      "startTick": 472,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_5",
+      "slot": 0,
+      "actionId": "1001_10011061_SelfSkill",
+      "startTick": 480,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_6",
+      "slot": 0,
+      "actionId": "1001_10011081_SelfSkill",
+      "startTick": 488,
+      "durationTicksOverride": 12,
+      "timeBasis": "display"
+    },
+    {
+      "id": "fire_det_7",
+      "slot": 0,
+      "actionId": "1001_10011071_SelfSkill",
+      "startTick": 500,
+      "durationTicksOverride": 6,
+      "timeBasis": "display"
+    }
+  ],
+  "charIds": [
+    "1001",
+    "1501",
+    "1004",
+    "1504"
+  ],
+  "dps": 12144,
+  "totalSeconds": 49.4
+}

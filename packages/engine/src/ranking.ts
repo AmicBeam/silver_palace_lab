@@ -6,7 +6,7 @@ import {
   SUITS,
 } from './catalog'
 import { equipGear, getEquippedGear, getSuitGearMatchingLoadout } from './gear'
-import { computeTeamStats } from './stats'
+import { computeTeamStats, getMotiveRefinement } from './stats'
 import { simulateTimeline } from './timeline'
 import type {
   EnemyDef,
@@ -111,7 +111,6 @@ export function rankLoadoutForSlot(params: {
   const motiveRaw = matchingMotives.map((m) => {
     const nextTeam = replaceSlot(team, slot, { motiveId: m.id })
     const sim = replay(nextTeam)
-    const refIdx = Math.max(0, Math.min(m.refinements.length - 1, member.motiveRefinement - 1))
     return {
       id: m.id,
       name: m.name,
@@ -124,7 +123,7 @@ export function rankLoadoutForSlot(params: {
       pctOfBaseline: Number(((sim.dps / baselineDps) * 100).toFixed(1)),
       pctOfBest: 100,
       isCurrent: member.motiveId === m.id,
-      desc: m.refinements[refIdx]?.desc ?? m.refinements[0]?.desc ?? '',
+      desc: getMotiveRefinement(m, member.motiveRefinement)?.desc ?? '',
     }
   })
   motiveRaw.sort((a, b) => b.dps - a.dps)

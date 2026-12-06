@@ -101,8 +101,9 @@ export function resolveOwnedGear(item: OwnedSuitGearItem): GearPiece | undefined
   return getStandardSuitGear(item.suitId, 4, rarity).find((piece) => piece.slot === item.slot)
 }
 
-export function formatGearAttribute({ key, value }: { key: string; value: number }) {
+export function formatGearAttribute({ key, value, compact = false }: { key: string; value: number; compact?: boolean }) {
   const fixed = key.startsWith('flat') || key === 'breakBoost'
   const displayed = fixed ? value : value * 100
-  return { label: statLabels[key as GearStatKey] ?? key, valueText: `+${Number(displayed.toFixed(fixed ? 2 : 4))}${fixed ? '' : '%'}` }
+  const digits = fixed ? (compact ? 0 : 2) : (compact ? 1 : 4)
+  return { label: statLabels[key as GearStatKey] ?? key, valueText: `+${Number(displayed.toFixed(digits))}${fixed ? '' : '%'}` }
 }

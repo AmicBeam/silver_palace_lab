@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import videoReference from '../../../apps/plaza-seeds/burning-video.json'
+import plazaReference from '../../../apps/plaza-seeds/burning-video.json'
+import videoReference from './fixtures/burning-video-baseline.json'
 import {
   ACTION_MAP,
   ACTIONS_BY_CHAR,
@@ -91,6 +92,18 @@ describe('combat action availability', () => {
     expect(candidate.timeline.warnings).toEqual([])
     expect(candidate.timeline.events.every(({ actionId }) => !ACTION_MAP.get(actionId)?.combatUnavailableReason)).toBe(true)
   })
+})
+
+it('replays the curated plaza upload with the published length and damage', () => {
+  const steps = plazaReference.steps as RotationStep[]
+  const config = createDefaultFormulaConfig()
+  const end = visualEndTickForBattleDuration(steps, config, Math.round(plazaReference.totalSeconds * 10))
+  const replay = simulateTimeline(plazaReference.team as TeamMemberBuild[], steps, ENEMY_MAP.get(plazaReference.enemyId)!, config, end)
+  expect(replay.events).toHaveLength(steps.length)
+  expect(replay.warnings).toEqual([])
+  expect(replay.totalSeconds).toBe(plazaReference.totalSeconds)
+  expect(replay.totalDamage).toBe(plazaReference.totalDamage)
+  expect(replay.dps).toBe(plazaReference.dps)
 })
 
 describe('visual timeline timing', () => {
@@ -648,6 +661,35 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       const computed = stats.members.get(m.slot)!
       expect(computed.stats.critRate).toBeLessThanOrEqual(1.0)
     }
+  })
+
+  it('attributes panel stats to the same sources used for the actual build', () => {
+    const team = structuredClone(videoReference.team) as TeamMemberBuild[]
+    team[2] = createDefaultMemberBuild(2, '1503')
+    const enemy = { ...getDefaultEnemy(), envTeamAtkPct: 0.2 }
+    const regular = computeTeamStats(team, enemy)
+    const explained = computeTeamStats(team, enemy, { withStatSources: true })
+    for (const [slot, member] of explained.members) {
+      expect(member.stats).toEqual(regular.members.get(slot)?.stats)
+      const keys = ['baseAtk', 'atkPct', 'flatAtk', 'baseHp', 'hpPct', 'flatHp', 'critRate', 'critDmg',
+        'ampRate', 'ampMult', 'ultChargeEff', 'stunDmgBonus', 'breakBoost', 'allDmg', 'finalDmgPct'] as const
+      for (const key of keys) {
+        const sourced = (member.statSources?.[key] ?? []).reduce((total, row) => total + row.value, 0)
+        expect(key.startsWith('base') ? trunc4(sourced) : sourced, key).toBeCloseTo(member.stats[key], 4)
+      }
+      for (const [element, value] of Object.entries(member.stats.elemDmg)) {
+        const sourced = (member.statSources?.[`elemDmg_${element}`] ?? []).reduce((total, row) => total + row.value, 0)
+        expect(sourced, element).toBeCloseTo(value, 4)
+      }
+      const { baseAtk, atkPct, flatAtk } = member.stats
+      expect(member.displayPanel.atk).toBe(Math.floor(trunc4(baseAtk + trunc4(baseAtk * atkPct + flatAtk))))
+    }
+    const ashley = explained.members.get(1)!
+    expect(ashley.statSources?.baseAtk.some(({ label }) => label.startsWith('动机·'))).toBe(true)
+    expect(ashley.statSources?.atkPct).toContainEqual({ label: `环境·${enemy.name}`, value: 0.2 })
+    expect(ashley.statSources?.atkPct.some(({ label }) => label.includes('暴击溢出转化'))).toBe(true)
+    expect(ashley.statSources?.finalDmgPct[0].label).toContain('相变共鸣')
+    expect(regular.members.get(1)?.statSources).toBeUndefined()
   })
 
   it('ranks single-character motives, suits and revelations accurately', () => {

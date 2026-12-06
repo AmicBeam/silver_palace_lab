@@ -202,7 +202,7 @@ const initialized = ref(false)
 export function useLabStore() {
   const enemy = computed(() => ENEMY_MAP.get(enemyId.value) ?? getDefaultEnemy())
 
-  const teamStats = computed(() => computeTeamStats(team.value, enemy.value))
+  const teamStats = computed(() => computeTeamStats(team.value, enemy.value, { withStatSources: true }))
 
   const timelineResult = computed<TimelineResult>(() =>
     simulateTimeline(team.value, steps.value, enemy.value, formulaConfig.value, rotationEndTick.value),

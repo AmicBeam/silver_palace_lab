@@ -8,6 +8,7 @@ import {
   ENEMIES,
   MAX_CATALYSTS_PER_MEMBER,
   MOTIVES,
+  MOTIVE_MAP,
   REACTOR_CATALYST_COSTS,
   REVELATIONS,
   REVELATION_MAP,
@@ -21,6 +22,7 @@ import {
   formatGearAttribute,
   getEquippedGear,
   getMotiveBaseStats,
+  getMotiveRefinement,
   getStandardSuitGear,
   SUITS,
   computeMemberCatalystPower,
@@ -35,6 +37,7 @@ import LoadoutRankPanel from './LoadoutRankPanel.vue'
 import BuildExportModal from './BuildExportModal.vue'
 import ComparisonValue from './ComparisonValue.vue'
 import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
+import PanelStatDialog, { type PanelMetric } from './PanelStatDialog.vue'
 import reactorIcon from '../assets/icon_submodule_jeweled_team_jeweled.png'
 
 const store = useLabStore()
@@ -48,6 +51,7 @@ const catalystOptimizerStatus = ref('')
 const showLoadoutRank = ref(false)
 const exportModalOpen = ref(false)
 const comparisonOpen = ref(false)
+const selectedMetric = ref<PanelMetric | null>(null)
 
 function selectMemberSlot(slot: number) {
   activeSlot.value = slot
@@ -61,7 +65,7 @@ function openReactorPanel() {
 
 function onBuildKeyDown(ev: KeyboardEvent) {
   if (store.activePage.value !== 'build') return
-  if (store.settingsOpen.value || exportModalOpen.value || comparisonOpen.value) return
+  if (store.settingsOpen.value || exportModalOpen.value || comparisonOpen.value || selectedMetric.value) return
   const target = ev.target as HTMLElement | null
   if (target && (target.tagName === 'TEXTAREA' || target.isContentEditable)) return
   const mod = ev.ctrlKey || ev.metaKey
@@ -85,6 +89,11 @@ const currentComputed = computed(() => store.teamStats.value.members.get(activeS
 const currentRev = computed(() =>
   currentMember.value?.revelationId ? REVELATION_MAP.get(currentMember.value.revelationId) ?? null : null,
 )
+const currentMotiveEffect = computed(() => {
+  const member = currentMember.value
+  const motive = MOTIVE_MAP.get(member?.motiveId ?? '')
+  return motive && member ? getMotiveRefinement(motive, member.motiveRefinement)?.desc : undefined
+})
 
 const matchingMotives = computed(() => {
   if (!currentChar.value) return MOTIVES
@@ -119,7 +128,7 @@ const motivePickerOptions = computed<AssetPickerOption[]>(() => [
       badgeIcons: [m.professionIconUrl].filter(Boolean),
       tag: m.profession,
       sublabel: `Lv.${level} 攻 ${Math.floor(atk)} · 生 ${Math.floor(hp)}`,
-      meta: m.refinements[0]?.desc ?? '',
+      meta: getMotiveRefinement(m, currentMember.value?.motiveRefinement ?? 1)?.desc ?? '',
     }
   }),
 ])
@@ -185,7 +194,11 @@ const currentSuitTotals = computed(() => {
     }
   }
   return Object.entries(totals).filter(([, value]) => value !== 0)
-    .map(([key, value]) => ({ key, ...formatGearAttribute({ key, value }) }))
+    .map(([key, value]) => ({
+      key,
+      ...formatGearAttribute({ key, value, compact: true }),
+      preciseValue: formatGearAttribute({ key, value }).valueText,
+    }))
 })
 const showIndividualGear = computed(() =>
   !currentSuitId.value && (currentMember.value?.gearIds !== undefined || currentGear.value.length > 0),
@@ -797,6 +810,7 @@ function clearAllTeamCatalysts() {
               <span class="field-label">共感等阶（1–5）</span>
               <input v-model.number="currentMember.motiveRefinement" type="number" min="1" max="5" class="field-input" />
             </label>
+            <p v-if="currentMotiveEffect" class="muted motive-effect">{{ currentMotiveEffect }}</p>
           </div>
 
           <div class="revelation-box">
@@ -831,7 +845,7 @@ function clearAllTeamCatalysts() {
             <div v-if="currentSuitTotals.length" class="gear-set-totals" aria-label="四件套总加成"
               title="四件行装属性与当前生效的常驻套装加成">
               <span class="field-label">四件套总加成</span>
-              <span v-for="stat in currentSuitTotals" :key="stat.key" class="pill">
+              <span v-for="stat in currentSuitTotals" :key="stat.key" class="pill" :title="`${stat.label} ${stat.preciseValue}`">
                 {{ stat.label }} <strong>{{ stat.valueText }}</strong>
               </span>
             </div>
@@ -914,15 +928,15 @@ function clearAllTeamCatalysts() {
           </div>
         </h2>
         <div class="stat-grid">
-          <div class="stat-tile" :title="`精确值：${currentComputed.stats.atk.toFixed(4)}`">
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'atk'">
             <span>攻击力</span>
             <strong>{{ currentComputed.displayPanel.atk.toLocaleString() }}</strong>
-          </div>
-          <div class="stat-tile" :title="`精确值：${currentComputed.stats.hp.toFixed(4)}`">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'hp'">
             <span>生命值</span>
             <strong>{{ currentComputed.displayPanel.hp.toLocaleString() }}</strong>
-          </div>
-          <div class="stat-tile">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'crit'">
             <span>暴击 / 暴伤</span>
             <strong>
               {{ (currentComputed.stats.critRate * 100).toFixed(1) }}% /
@@ -931,37 +945,37 @@ function clearAllTeamCatalysts() {
             <span v-if="currentComputed.stats.critRate > 1" class="pill pill-danger" style="margin-top: 2px">
               暴击溢出 +{{ ((currentComputed.stats.critRate - 1) * 100).toFixed(1) }}%
             </span>
-          </div>
-          <div class="stat-tile">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'amplitude'">
             <span>振幅系数 / 倍率</span>
             <strong>
               {{ (currentComputed.stats.ampRate * 100).toFixed(1) }}% /
               {{ (currentComputed.stats.ampMult * 100).toFixed(0) }}%
             </strong>
-          </div>
-          <div class="stat-tile">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'ult'">
             <span>绝技准备效率</span>
             <strong>{{ (currentComputed.stats.ultChargeEff * 100).toFixed(0) }}%</strong>
-          </div>
-          <div class="stat-tile">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'stun'">
             <span>晕眩加深 / 击破增势</span>
             <strong>
               {{ (currentComputed.stats.stunDmgBonus * 100).toFixed(0) }}% /
               {{ Math.round(currentComputed.stats.breakBoost) }}
             </strong>
-          </div>
-          <div class="stat-tile" title="包括行装等装备提供的通用伤害加成">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'allDamage'">
             <span>通用伤害加成</span>
             <strong>+{{ (currentComputed.stats.allDmg * 100).toFixed(1) }}%</strong>
-          </div>
-          <div class="stat-tile">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'elementDamage'">
             <span>{{ currentChar.element }}伤害加成</span>
             <strong>+{{ ((currentComputed.stats.elemDmg[currentChar.element] ?? 0) * 100).toFixed(1) }}%</strong>
-          </div>
-          <div class="stat-tile">
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'finalDamage'">
             <span>最终伤害加成</span>
             <strong>+{{ (currentComputed.stats.finalDmgPct * 100).toFixed(1) }}%</strong>
-          </div>
+          </button>
         </div>
       </section>
 
@@ -1021,6 +1035,14 @@ function clearAllTeamCatalysts() {
 
     <BuildExportModal v-model:open="exportModalOpen" :slot-index="activeSlot" />
     <RotationStatisticsDialog v-if="comparisonOpen" mode="build" @close="comparisonOpen = false" />
+    <PanelStatDialog
+      v-if="selectedMetric && currentComputed && currentChar"
+      :member="currentComputed"
+      :character-name="currentChar.name"
+      :element="currentChar.element"
+      :metric="selectedMetric"
+      @close="selectedMetric = null"
+    />
   </div>
 </template>
 
@@ -1029,6 +1051,29 @@ function clearAllTeamCatalysts() {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.motive-effect {
+  grid-column: 1 / -1;
+  margin: 0;
+  line-height: 1.5;
+}
+.stat-source-button {
+  position: relative;
+  align-content: start;
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.stat-source-button::after {
+  content: '›';
+  position: absolute;
+  inset: 5px 8px auto auto;
+  color: var(--text-muted);
+}
+.stat-source-button:hover, .stat-source-button:focus-visible {
+  border-color: var(--accent);
 }
 .build-grid {
   display: grid;

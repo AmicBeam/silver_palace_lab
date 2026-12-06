@@ -24,6 +24,7 @@ type RotationCard = PlazaRotationItem & {
   source: Source
   limitedGold: number
   standardGold: number
+  maxLevel: number
   plan?: SavedRotationPlan
 }
 
@@ -36,6 +37,10 @@ const actionStatus = ref('')
 const likedIds = ref<Set<string>>(getLikedPlazaIds())
 const selected = ref<RotationCard | null>(null)
 const detailDialog = ref<HTMLDialogElement | null>(null)
+const videoNote = computed(() => {
+  const match = /^(视频教学[：:]\s*)(https:\/\/www\.bilibili\.com\/video\/BV[a-zA-Z0-9]+\/?)$/.exec(selected.value?.description ?? '')
+  return match ? { label: match[1], href: match[2] } : null
+})
 
 const TOTAL_GOLD_LIMIT = 48
 const BANNER_GOLD_LIMIT = 28
@@ -57,7 +62,8 @@ function resolveDisplayChar(charId: string | null) {
 
 function toCard(item: PlazaRotationItem, source: Source, plan?: SavedRotationPlan): RotationCard {
   const { limitedGold, standardGold } = computeTeamInvestmentCost(item.team)
-  return { ...item, limitedGold, standardGold, source, plan }
+  const maxLevel = Math.max(0, ...item.team.filter(({ characterId }) => characterId).map(({ level }) => level || 0))
+  return { ...item, limitedGold, standardGold, maxLevel, source, plan }
 }
 
 const localPlans = computed(() => store.savedPlans.value.map((plan) => {
@@ -332,6 +338,7 @@ onMounted(loadPlaza)
                 <span class="pill" title="常驻角色及本性">{{ item.standardGold }} 常驻</span>
                 <span v-if="item.source === 'local'" class="pill pill-accent">本地</span>
                 <span class="pill">最高本性 {{ item.maxConstellation }} 阶</span>
+                <span v-if="item.maxLevel" class="pill">最高等级 Lv.{{ item.maxLevel }}</span>
                 <span v-if="item.phaseTransition" class="pill pill-accent">三色相变</span>
                 <span v-for="t in item.tags.filter((x) => x !== '三色相变')" :key="t" class="pill">
                   {{ t }}
@@ -471,7 +478,12 @@ onMounted(loadPlaza)
           </div>
           <button type="button" class="btn btn-sm" aria-label="关闭详情" autofocus @click="detailDialog?.close()">关闭</button>
         </header>
-        <p v-if="selected.description" class="detail-description">{{ selected.description }}</p>
+        <p v-if="selected.description" class="detail-description">
+          <template v-if="videoNote">
+            {{ videoNote.label }}<a :href="videoNote.href" target="_blank" rel="noopener noreferrer">{{ videoNote.href }}</a>
+          </template>
+          <template v-else>{{ selected.description }}</template>
+        </p>
         <section v-if="selected.videoTiming" class="video-timing" aria-label="录像与模拟时间">
           <strong>录像战斗计时</strong>
           <div v-for="(cycle, index) in selected.videoTiming.stunCycles" :key="cycle.startSec">

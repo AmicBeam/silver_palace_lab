@@ -137,7 +137,7 @@ watch(
                 <img :src="item.iconUrl" class="rank-ic" alt="" loading="lazy" />
                 <div>
                   <strong>{{ item.name }}</strong>
-                  <div class="muted rank-desc">{{ item.desc }}</div>
+                  <div class="muted rank-desc" :title="item.desc">{{ item.desc }}</div>
                 </div>
               </div>
             </td>
@@ -240,7 +240,7 @@ watch(
                 <img :src="item.iconUrl" class="rank-ic" alt="" loading="lazy" />
                 <div>
                   <strong>{{ item.name }}</strong>
-                  <div class="muted rank-desc">{{ item.passiveText }}</div>
+                  <div class="muted rank-desc" :title="item.passiveText">{{ item.passiveText }}</div>
                 </div>
               </div>
             </td>

@@ -236,8 +236,10 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/api/plaza/rotations') {
       const ownerHash = requestOwnerHash(req)
-      const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
       const reference = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(burningVideo.id)
+      const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
+        .filter((row) => !reference || row.id !== burningVideo.sourcePublicationId || row.owner_hash === ownerHash ||
+          row.enemy_id !== reference.enemy_id || row.team_json !== reference.team_json || row.steps_json !== reference.steps_json)
       if (reference && !rows.some((row) => row.id === reference.id)) rows.push(reference)
       if (ownerHash) {
         const listedIds = new Set(rows.map((row) => row.id))
