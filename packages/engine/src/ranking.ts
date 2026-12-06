@@ -12,6 +12,7 @@ import motiveBanners from './data/motiveBanners.json'
 import type {
   EnemyDef,
   FormulaConfig,
+  OwnedMotiveItem,
   RotationStep,
   RotationSettings,
   TeamMemberBuild,
@@ -24,6 +25,7 @@ export interface MotiveRankItem {
   rarity: number
   profession: string
   atkLv80: number
+  refinement: number
   dps: number
   deltaDps: number
   pctOfBaseline: number
@@ -70,6 +72,7 @@ export interface CharacterLoadoutRankingResult {
   revelations: RevelationRankItem[]
   bestLoadout: {
     motiveId: string | null
+    motiveRefinement: number
     suitId: string | null
     revelationId: string | null
     combinedDps: number
@@ -97,8 +100,9 @@ export function rankLoadoutForSlot(params: {
   formulaConfig: FormulaConfig
   endTick?: number
   rotationSettings?: RotationSettings
+  ownedMotives?: readonly OwnedMotiveItem[]
 }): CharacterLoadoutRankingResult | null {
-  const { team, slot, steps, enemy, formulaConfig, endTick, rotationSettings } = params
+  const { team, slot, steps, enemy, formulaConfig, endTick, rotationSettings, ownedMotives } = params
   const member = team.find((m) => m.slot === slot)
   if (!member?.characterId) return null
   const ch = CHARACTER_MAP.get(member.characterId)
@@ -110,9 +114,17 @@ export function rankLoadoutForSlot(params: {
   const baselineDps = Math.max(1, baselineSim.dps)
 
   // 1. Profession-matching Motives ranking
+  const stockedRefinements = new Map<string, number>()
+  for (const { motiveId, refinement } of ownedMotives ?? []) {
+    stockedRefinements.set(motiveId, Math.max(refinement, stockedRefinements.get(motiveId) ?? 0))
+  }
   const matchingMotives = MOTIVES.filter((m) => m.profession === ch.profession)
   const motiveRaw = matchingMotives.map((m) => {
-    const nextTeam = replaceSlot(team, slot, { motiveId: m.id })
+    const isCurrent = member.motiveId === m.id
+    const ownedRefinement = isCurrent ? undefined : stockedRefinements.get(m.id)
+    const effect = getMotiveRefinement(m, ownedRefinement ?? member.motiveRefinement)
+    const refinement = effect?.level ?? member.motiveRefinement
+    const nextTeam = replaceSlot(team, slot, { motiveId: m.id, motiveRefinement: refinement })
     const sim = replay(nextTeam)
     return {
       id: m.id,
@@ -121,12 +133,13 @@ export function rankLoadoutForSlot(params: {
       rarity: m.rarity,
       profession: m.profession,
       atkLv80: Math.floor(m.statsLv80.atk),
+      refinement,
       dps: sim.dps,
       deltaDps: sim.dps - baselineDps,
       pctOfBaseline: Number(((sim.dps / baselineDps) * 100).toFixed(1)),
       pctOfBest: 100,
-      isCurrent: member.motiveId === m.id,
-      desc: getMotiveRefinement(m, member.motiveRefinement)?.desc ?? '',
+      isCurrent,
+      desc: effect?.desc ?? '',
     }
   })
   motiveRaw.sort((a, b) => b.dps - a.dps)
@@ -192,11 +205,13 @@ export function rankLoadoutForSlot(params: {
 
   // 4. Combined best loadout simulation
   const bestMotiveId = motives[0]?.id ?? member.motiveId
+  const bestMotiveRefinement = motives[0]?.refinement ?? member.motiveRefinement
   const bestSuitId = suits[0]?.id ?? member.suitId
   const bestRevId = revelations[0]?.id ?? member.revelationId
   const combined = {
     ...member,
     motiveId: bestMotiveId,
+    motiveRefinement: bestMotiveRefinement,
     revelationId: bestRevId,
   }
   if (bestSuitId) equipGear(combined, getSuitGearMatchingLoadout(bestSuitId, equipped))
@@ -213,6 +228,7 @@ export function rankLoadoutForSlot(params: {
     revelations,
     bestLoadout: {
       motiveId: bestMotiveId,
+      motiveRefinement: bestMotiveRefinement,
       suitId: bestSuitId,
       revelationId: bestRevId,
       combinedDps: combinedSim.dps,

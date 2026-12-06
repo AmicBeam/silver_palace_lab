@@ -21,10 +21,11 @@ async function refreshRanking() {
   }
 }
 
-function equipMotive(id: string) {
+function equipMotive(id: string, refinement: number) {
   const m = store.team.value[props.slotIndex]
   if (!m) return
   m.motiveId = id
+  m.motiveRefinement = refinement
   refreshRanking()
 }
 
@@ -46,7 +47,10 @@ function applyBestAll() {
   const m = store.team.value[props.slotIndex]
   const best = result.value?.bestLoadout
   if (!m || !best) return
-  if (best.motiveId) m.motiveId = best.motiveId
+  if (best.motiveId) {
+    m.motiveId = best.motiveId
+    m.motiveRefinement = best.motiveRefinement
+  }
   if (best.suitId) equipGear(m, getSuitGearMatchingLoadout(best.suitId, getEquippedGear(m)))
   if (best.revelationId) m.revelationId = best.revelationId
   refreshRanking()
@@ -109,7 +113,7 @@ watch(
     </div>
 
     <p v-if="result" class="muted rank-note">
-      当前排轴基准 {{ result.baselineDps.toLocaleString() }} DPS。演绎沿用各部位的装等和品质。
+      当前排轴基准 {{ result.baselineDps.toLocaleString() }} DPS。动机按标出的共感试算，演绎沿用各部位的装等和品质。
     </p>
 
     <div v-if="loading && !result" class="muted" style="padding: 20px; text-align: center">
@@ -137,6 +141,7 @@ watch(
                 <img :src="item.iconUrl" class="rank-ic" alt="" loading="lazy" />
                 <div>
                   <strong>{{ item.name }}</strong>
+                  <span class="muted motive-refinement">共感 {{ item.refinement }}</span>
                   <div class="muted rank-desc" :title="item.desc">{{ item.desc }}</div>
                 </div>
               </div>
@@ -157,7 +162,7 @@ watch(
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
-              <button v-else type="button" class="btn btn-sm" @click="equipMotive(item.id)">装配</button>
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipMotive(item.id, item.refinement)">装配</button>
             </td>
           </tr>
         </tbody>
@@ -292,6 +297,10 @@ watch(
 .rank-note {
   margin: 0;
   font-size: 12px;
+}
+.motive-refinement {
+  margin-left: 8px;
+  white-space: nowrap;
 }
 .rank-table-wrap {
   max-height: 520px;

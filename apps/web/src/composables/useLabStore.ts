@@ -544,27 +544,19 @@ export function useLabStore() {
   }
 
   async function runLoadoutRankingForSlot(slot: number): Promise<CharacterLoadoutRankingResult | null> {
+    const request = {
+      team: team.value,
+      slot,
+      steps: steps.value,
+      endTick: rotationEndTick.value,
+      rotationSettings: rotationSettings.value,
+      formulaConfig: formulaConfig.value,
+      ownedMotives: activeBox.value.motives,
+    }
     return callWorker<CharacterLoadoutRankingResult | null>(
       'rank_loadout',
-      {
-        team: team.value,
-        slot,
-        steps: steps.value,
-        endTick: rotationEndTick.value,
-        rotationSettings: rotationSettings.value,
-        enemyId: enemyId.value,
-        formulaConfig: formulaConfig.value,
-      },
-      () =>
-        rankLoadoutForSlot({
-          team: team.value,
-          slot,
-          steps: steps.value,
-          endTick: rotationEndTick.value,
-          rotationSettings: rotationSettings.value,
-          enemy: enemy.value,
-          formulaConfig: formulaConfig.value,
-        }),
+      { ...request, enemyId: enemyId.value },
+      () => rankLoadoutForSlot({ ...request, enemy: enemy.value }),
     )
   }
 

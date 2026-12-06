@@ -10,6 +10,7 @@ import type {
   CatalystOptimizationRequest,
   FormulaConfig,
   OptimizerRequest,
+  OwnedMotiveItem,
   RotationImprovementRequest,
   RotationSettings,
   RotationStep,
@@ -43,6 +44,7 @@ export type WorkerRequest =
         rotationSettings?: RotationSettings
         enemyId: string
         formulaConfig: FormulaConfig
+        ownedMotives?: OwnedMotiveItem[]
       }
     }
 
@@ -64,16 +66,9 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       return
     }
     if (req.type === 'rank_loadout') {
-      const enemy = ENEMY_MAP.get(req.payload.enemyId) ?? getDefaultEnemy()
-      const result = rankLoadoutForSlot({
-        team: req.payload.team,
-        slot: req.payload.slot,
-        steps: req.payload.steps,
-        endTick: req.payload.endTick,
-        rotationSettings: req.payload.rotationSettings,
-        enemy,
-        formulaConfig: req.payload.formulaConfig,
-      })
+      const { enemyId, ...request } = req.payload
+      const enemy = ENEMY_MAP.get(enemyId) ?? getDefaultEnemy()
+      const result = rankLoadoutForSlot({ ...request, enemy })
       self.postMessage({ id: req.id, ok: true, result })
       return
     }

@@ -1273,6 +1273,29 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(inv.goldCost).toBeGreaterThan(0)
   }, 15000)
 
+  it('compares an owned motive at its own refinement on the loaded rotation', () => {
+    const team = warehouseUltimate.team as TeamMemberBuild[]
+    const formulaConfig = createDefaultFormulaConfig()
+    const enemy = ENEMY_MAP.get(warehouseUltimate.enemyId)!
+    const steps = normalizeRotationSteps(warehouseUltimate.steps as RotationStep[], formulaConfig)
+    const rotationSettings = { mode: 'repeatable' } as const
+    const request = { team, slot: 0, steps, enemy, formulaConfig, endTick: warehouseUltimate.battleEndTick, rotationSettings }
+    const mirror = '12051001'
+    const getMirror = (result: ReturnType<typeof rankLoadoutForSlot>) =>
+      result?.motives.find(({ id }) => id === mirror)
+    const sameRefinement = getMirror(rankLoadoutForSlot(request))!
+    const owned = rankLoadoutForSlot({ ...request, ownedMotives: [{ uid: 'mirror', motiveId: mirror, refinement: 1 }] })!
+    const actual = replayRotation(team.map((member) => member.slot === 0
+      ? { ...member, motiveId: mirror, motiveRefinement: 1 } : member), steps, enemy, formulaConfig,
+    request.endTick, rotationSettings)
+
+    expect(sameRefinement.refinement).toBe(5)
+    expect(sameRefinement.deltaDps).toBeGreaterThan(0)
+    expect(getMirror(owned)).toMatchObject({ refinement: 1, dps: actual.dps, deltaDps: actual.dps - owned.baselineDps })
+    expect(getMirror(owned)!.deltaDps).toBeLessThan(0)
+    expect(owned.motives.find(({ isCurrent }) => isCurrent)).toMatchObject({ refinement: 5, deltaDps: 0 })
+  })
+
   it('ranks suits and the combined loadout with each equipped slot’s level and rarity', () => {
     const member = createDefaultMemberBuild(0, '1001')
     const enemy = getDefaultEnemy()

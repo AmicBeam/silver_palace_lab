@@ -330,21 +330,32 @@ function replayWithLoadout(
   return useStunCycle ? clipToStunCycle(team, replay, enemy, config) : replay
 }
 
-function visitOwnedGearAlternatives(
+type OfferLoadout = (patch: Partial<TeamMemberBuild>, ownership: Partial<Omit<AssignedLoadout, 'build'>>) => void
+
+function visitOwnedMotiveAlternatives(
   equipped: AssignedLoadout[], index: number, box: PlayerBoxSnapshot, enforceUniqueGear: boolean,
-  offer: (patch: Partial<TeamMemberBuild>, ownership: Partial<Omit<AssignedLoadout, 'build'>>) => void,
+  offer: OfferLoadout,
 ) {
-  const others = equipped.filter((_, otherIndex) => otherIndex !== index)
-  const char = CHARACTER_MAP.get(equipped[index].build.characterId!)!
-  const available = (id: string, used: Array<string | undefined>) => !enforceUniqueGear || !used.includes(id)
+  const { build, motiveUid } = equipped[index]
+  const profession = CHARACTER_MAP.get(build.characterId ?? '')?.profession
+  const reserved = new Set(equipped.filter((_, otherIndex) => otherIndex !== index).map((entry) => entry.motiveUid))
   for (const motive of box.motives) {
-    if (motive.uid === equipped[index].motiveUid || MOTIVE_MAP.get(motive.motiveId)?.profession !== char.profession) continue
-    if (!available(motive.uid, others.map((entry) => entry.motiveUid))) continue
+    if (motive.uid === motiveUid || MOTIVE_MAP.get(motive.motiveId)?.profession !== profession) continue
+    if (enforceUniqueGear && reserved.has(motive.uid)) continue
     offer({ motiveId: motive.motiveId, motiveRefinement: motive.refinement }, { motiveUid: motive.uid })
   }
+}
+
+function visitOwnedGearAlternatives(
+  equipped: AssignedLoadout[], index: number, box: PlayerBoxSnapshot, enforceUniqueGear: boolean,
+  offer: OfferLoadout,
+) {
+  visitOwnedMotiveAlternatives(equipped, index, box, enforceUniqueGear, offer)
+  const others = equipped.filter((_, otherIndex) => otherIndex !== index)
+  const reservedRevelations = new Set(others.map((entry) => entry.revelationUid))
   for (const revelation of box.revelations) {
     if (revelation.uid === equipped[index].revelationUid || !REVELATION_MAP.has(revelation.revelationId)) continue
-    if (!available(revelation.uid, others.map((entry) => entry.revelationUid))) continue
+    if (enforceUniqueGear && reservedRevelations.has(revelation.uid)) continue
     offer({
       revelationId: revelation.revelationId, revelationStudyLevels: revelation.studyLevels,
       revelationAffixId: revelation.affixId ?? null,
@@ -382,29 +393,35 @@ function visitOwnedGearAlternatives(
   }
 }
 
-// Replay owned gear swaps on a legal rotation before replanning for the winning loadout.
 function improveGearFromBox(
   initial: AssignedLoadout[], rotation: StrategySimulationResult, enemy: EnemyDef, req: OptimizerRequest,
-): AssignedLoadout[] {
+  scope: 'all' | 'motives' = 'all',
+): RankedSquad {
   const equipped = [...initial]
   const { box, enforceUniqueGear, formulaConfig } = req
+  const visit = scope === 'motives' ? visitOwnedMotiveAlternatives : visitOwnedGearAlternatives
   let bestReplay = rotation
-  for (let index = 0; index < equipped.length; index++) {
-    visitOwnedGearAlternatives(equipped, index, box, enforceUniqueGear, (patch, ownership) => {
-      const current = equipped[index]
-      const build = { ...current.build, ...patch }
-      const team = equipped.map((entry, slot) => slot === index ? build : entry.build)
-      const replay = replayWithLoadout(team, rotation, enemy, formulaConfig)
-      const improves = rotation.stunCycleCompleted === undefined && !rotation.timeline.rotationBalance && !rotation.timeline.enemyKill
-        ? replay.timeline.totalDamage > bestReplay.timeline.totalDamage
-        : compareRotationResults(replay, bestReplay) < 0
-      if (!replay.timeline.warnings.length && improves) {
-        equipped[index] = { ...current, ...ownership, build }
-        bestReplay = replay
-      }
-    })
-  }
-  return equipped
+  let beforePass: StrategySimulationResult
+  do {
+    beforePass = bestReplay
+    for (let index = 0; index < equipped.length; index++) {
+      visit(equipped, index, box, enforceUniqueGear, (patch, ownership) => {
+        const current = equipped[index]
+        const build = { ...current.build, ...patch }
+        const team = equipped.map((entry, slot) => slot === index ? build : entry.build)
+        const replay = replayWithLoadout(team, rotation, enemy, formulaConfig)
+        const improves = rotation.stunCycleCompleted === undefined && !rotation.timeline.rotationBalance && !rotation.timeline.enemyKill
+          ? replay.timeline.totalDamage > bestReplay.timeline.totalDamage
+          : compareRotationResults(replay, bestReplay) < 0
+        if (!replay.timeline.warnings.length && improves) {
+          equipped[index] = { ...current, ...ownership, build }
+          bestReplay = replay
+        }
+      })
+    }
+    // Another slot's motive can change the value of an earlier swap.
+  } while (scope === 'motives' && bestReplay !== beforePass)
+  return { equipped, team: equipped.map(({ build }) => build), sim: bestReplay }
 }
 
 function chargeProfile(team: TeamMemberBuild[]) {
@@ -622,13 +639,13 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
     const initial = replan(team)
     if (!initial) return
     evaluatedStrategies++
-    const recommended = improveGearFromBox(equipped, initial, enemy, { ...req, box })
+    const recommendation = improveGearFromBox(equipped, initial, enemy, { ...req, box })
     let sim = initial
     const hasClosedRound = (rotation: StrategySimulationResult) =>
       duration === 'repeatable' && rotation.timeline.rotationBalance?.sustainable && rotation.stunCycleCompleted !== false
-    if (recommended.some((entry, index) => entry !== equipped[index])) {
-      team = recommended.map((entry) => entry.build)
-      const replay = replayWithLoadout(team, initial, enemy, req.formulaConfig)
+    if (recommendation.sim !== initial) {
+      team = recommendation.team
+      const replay = recommendation.sim
       const replanned = replan(team, undefined, hasClosedRound(replay))
       if (replanned) evaluatedStrategies++
       sim = replanned && compareRotationResults(replanned, replay) < 0 ? replanned : replay
@@ -677,7 +694,10 @@ export function optimizeFromPlayerBox(req: OptimizerRequest): OptimizerResult {
         }
       }
     }
-    return improveUltimateUsageFromBox({ team, sim, equipped: recommended }, enemy, req.formulaConfig, box, req.enforceUniqueGear)
+    const finalAxis = improveUltimateUsageFromBox({
+      team, sim, equipped: recommendation.equipped,
+    }, enemy, req.formulaConfig, box, req.enforceUniqueGear)
+    return improveGearFromBox(finalAxis.equipped, finalAxis.sim, enemy, { ...req, box }, 'motives')
   }
 
   function idleReplacements(entry: RankedSquad, other?: RankedSquad): OptimizerIdleReplacement[] {
