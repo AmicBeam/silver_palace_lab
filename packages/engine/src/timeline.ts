@@ -1150,7 +1150,7 @@ export function simulateTimeline(
     }
     if (!directTimings) {
       directDamage += hitDamage
-      slotDamage[step.slot] += hitDamage
+      slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + hitDamage
       if (isStunned) stunWindowDamage += hitDamage
     }
 
@@ -1361,7 +1361,7 @@ export function simulateTimeline(
       const batches = new Map<number, Array<{ scale: number; pursuit: number }>>()
       for (const [index, timing] of directTimings.entries()) {
         const visualTick = visualStart + timing.tick
-        const scale = timing.scales[skillLevelIndex] * (index > 0 ? 1 + ammoMultiplier : 1)
+        const scale = (timing.scales[skillLevelIndex] ?? timing.scales[0]) * (index > 0 ? 1 + ammoMultiplier : 1)
         const pursuit = action.buildupHits?.[index]?.[0] ?? 0
         const batch = batches.get(visualTick)
         if (batch) batch.push({ scale, pursuit })
@@ -1396,7 +1396,7 @@ export function simulateTimeline(
           event.damage += batchDamage
           event.isStunnedHit ||= stunned
           directDamage += batchDamage
-          slotDamage[step.slot] += batchDamage
+          slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + batchDamage
           if (stunned) stunWindowDamage += batchDamage
           if (batchDamage > 0 && hitAction.element === '燃烧') resolveRoseBlooms(tick, true)
           if (batchDamage > 0 && firstBatch) motiveBuffs.onHit(step.slot, hitAction, tick)
