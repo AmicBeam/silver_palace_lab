@@ -798,7 +798,8 @@ def apply_burning_team_actions(actions: list[dict[str, Any]], damage_rows: dict,
     label("1504_15042002_ChargeAttack", "战技 E", "E", inputKey="E", cooldownTicks=0,
           **hit_stats(rosy_skill_hits + ["1504200306"], hitstop_ids=rosy_skill_hits),
           weaponResources=[resource("primary", minimum=6, fill=0), resource("secondary", fill=8, tick=20)])
-    label("1504_15042003_SelfSkill", "化解反击重击", "化解重击", inputKey="Shift+LMB",
+    # Keep the saved action ID. Its hit row is from Rosy_FocusReady_Dodge (command 15042004).
+    label("1504_15042003_SelfSkill", "闪避反击重击", "闪避重击", skillId="15042004", inputKey="Shift+LMB",
           comboSource="dt_command", isComboStarter=True, requiredPrevSkillIds=[],
           **hit_stats(["1504200205"]), cooldownTicks=0, durationTicks=12,
           weaponResources=[resource("primary", fill=6)])
@@ -1223,17 +1224,38 @@ def mark_unavailable_combat_actions(actions: list[dict[str, Any]]) -> None:
         "1003_10032101_ChargeAttack", "1003_10032111_SelfSkill",
         "1501_15014111_SelfSkill", "1502_15022111_ChargeAttack", "1503_15032201_SelfSkill",
     }
-    # The Cynthia and Lorin command tables gate these on a dodge state or a
-    # perfect-dodge tag, even where the damage rows suggest a charge or execution.
+    # These commands require a dodge state or a perfect-dodge tag.
     enemy_attack_only = {
+        "1001_10011091_BasicAttack",
         "1006_10066011_Execution",
+        "1504_15042003_SelfSkill",
         "1505_15051051_ChargeAttack",
         "1505_15056001_Execution",
+    }
+    # Focus_FromReadyN release states, dodge commands, and DT_ExecuteRule branches.
+    second_charge = "持续长按普攻至二级蓄力后释放"
+    dodge_counter = "触发完美闪避后短按普攻"
+    special_execution = "地面特殊处决，需要目标匹配专用处决规则"
+    aerial_execution = "空中处决，需要目标处于被击飞或浮空状态"
+    branch_reasons = {
+        "1001_10011091_BasicAttack": dodge_counter,
+        "1001_10012102_ChargeAttack": second_charge,
+        "1002_10022102_ChargeAttack": second_charge,
+        "1016_10162102_ChargeAttack": second_charge,
+        "1504_15042003_SelfSkill": dodge_counter,
+        "1504_15042001_ChargeAttack": "燃烧能量尚未耗尽，长按普攻会触发强化射击",
+        "1501_15012001_ChargeAttack": "热能已满，长按普攻会触发强化重击",
+        "1001_10015101_Execution": special_execution,
+        "1002_10025002_Execution": aerial_execution,
+        "1501_15015101_Execution": special_execution,
+        "1504_15045002_Execution": aerial_execution,
     }
     for action in actions:
         aid = action["id"]
         if aid in enemy_attack_only:
             action["requiresEnemyAttack"] = True
+        if aid in branch_reasons:
+            action["inputBranchReason"] = branch_reasons[aid]
         reason = hit_rows.get(aid) or unmodeled.get(aid)
         if aid in rogue:
             reason = "该动作来自肉鸽专用运行时"

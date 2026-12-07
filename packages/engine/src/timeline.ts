@@ -1670,11 +1670,11 @@ export function getAllowedForegroundActionsFromTimeline(
     const k = item.action.inputKey || item.action.skillType
     const winner = bestByKey.get(k)
     if (winner && winner.action.id !== item.action.id) {
-      const reason = winner.isComboFollowUp && prevAction
+      const reason = item.action.inputBranchReason ?? (winner.isComboFollowUp && prevAction
         ? `「${prevAction.name}」后该按键触发「${winner.action.name}」`
         : hasBurstState && winner.action.name.includes('爆发普攻')
           ? `淬火状态下该按键触发「${winner.action.name}」`
-          : '未知解包动作'
+          : '未知解包动作')
       return {
         ...item,
         allowed: false,

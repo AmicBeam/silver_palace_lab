@@ -493,6 +493,27 @@ it('replays the curated plaza upload with the published length and damage', () =
   expect(replay.dps).toBe(plazaReference.dps)
 })
 
+it('explains the known alternate inputs on both plaza video references', () => {
+  const config = createDefaultFormulaConfig()
+  for (const reference of [plazaReference, coldResonanceReference]) {
+    const team = reference.team as TeamMemberBuild[]
+    const steps = reference.steps as RotationStep[]
+    const enemy = ENEMY_MAP.get(reference.enemyId)!
+    const ticks = new Set(steps.flatMap(({ startTick }) => [0, startTick, startTick + 1]))
+    for (const tick of ticks) {
+      for (const { slot } of team) {
+        const options = getAllowedForegroundActionsAtTick(team, steps, enemy, config, slot, tick)
+        expect(options.filter(({ reason }) => reason === '未知解包动作'), `${reference.id} / ${slot} / ${tick}`).toEqual([])
+      }
+    }
+  }
+  const enemy = ENEMY_MAP.get(plazaReference.enemyId)!
+  const options = getAllowedForegroundActionsAtTick(plazaReference.team as TeamMemberBuild[], [], enemy, config, 3, 0)
+  const counter = options.find(({ action }) => action.id === '1504_15042003_SelfSkill')!
+  expect(counter).toMatchObject({ allowed: false, reason: '触发完美闪避后短按普攻', action: { skillId: '15042004' } })
+  expect(canAutoScheduleAction(counter.action)).toBe(false)
+})
+
 it('replays the cold resonance video reference with seven-hit Zero Degree from Bentham', () => {
   const reference = coldResonanceReference
   const team = reference.team as TeamMemberBuild[]

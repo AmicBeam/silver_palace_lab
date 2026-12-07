@@ -234,6 +234,8 @@ export interface ActionDef {
   combatUnavailableReason?: string
   stateGate?: { id: string; name: string; active: boolean }
   inputKey: string
+  /** Explain why this action is not the current branch of a shared input. */
+  inputBranchReason?: string
   ashleyMode?: 'normal' | 'flare'
   weaponResources?: WeaponResourceChange[]
   ammoDamage?: { bonusPerRound: number; shotScalesLv1To20: number[] }

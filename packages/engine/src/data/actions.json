@@ -769,7 +769,9 @@
         7,
         15
       ]
-    ]
+    ],
+    "requiresEnemyAttack": true,
+    "inputBranchReason": "触发完美闪避后短按普攻"
   },
   {
     "id": "1001_10012101_ChargeAttack",
@@ -932,7 +934,8 @@
         245,
         0.8596
       ]
-    ]
+    ],
+    "inputBranchReason": "持续长按普攻至二级蓄力后释放"
   },
   {
     "id": "1001_10013001_Ultimate",
@@ -1239,7 +1242,8 @@
         0,
         0.0125
       ]
-    ]
+    ],
+    "inputBranchReason": "地面特殊处决，需要目标匹配专用处决规则"
   },
   {
     "id": "1001_10017001_ChainSkill",
@@ -2303,7 +2307,8 @@
         170,
         0.5969
       ]
-    ]
+    ],
+    "inputBranchReason": "持续长按普攻至二级蓄力后释放"
   },
   {
     "id": "1002_10023001_Ultimate",
@@ -2598,7 +2603,8 @@
         0,
         0.025
       ]
-    ]
+    ],
+    "inputBranchReason": "空中处决，需要目标处于被击飞或浮空状态"
   },
   {
     "id": "1002_10027001_ChainSkill",
@@ -13020,7 +13026,8 @@
         286,
         0.305
       ]
-    ]
+    ],
+    "inputBranchReason": "持续长按普攻至二级蓄力后释放"
   },
   {
     "id": "1016_10163001_Ultimate",
@@ -14046,7 +14053,8 @@
         "tick": 6
       }
     ],
-    "ashleyMode": "normal"
+    "ashleyMode": "normal",
+    "inputBranchReason": "热能已满，长按普攻会触发强化重击"
   },
   {
     "id": "1501_15013001_Ultimate",
@@ -14996,7 +15004,8 @@
         0,
         0.05
       ]
-    ]
+    ],
+    "inputBranchReason": "地面特殊处决，需要目标匹配专用处决规则"
   },
   {
     "id": "1501_perfect_dodge",
@@ -18231,7 +18240,8 @@
         64,
         0.11
       ]
-    ]
+    ],
+    "inputBranchReason": "燃烧能量尚未耗尽，长按普攻会触发强化射击"
   },
   {
     "id": "1504_15042002_ChargeAttack",
@@ -18354,10 +18364,10 @@
   },
   {
     "id": "1504_15042003_SelfSkill",
-    "skillId": "15042003",
+    "skillId": "15042004",
     "characterId": "1504",
-    "name": "化解反击重击",
-    "shortName": "化解重击",
+    "name": "闪避反击重击",
+    "shortName": "闪避重击",
     "skillType": "BasicAttack",
     "pipeline": "normal_direct",
     "element": "燃烧",
@@ -18419,7 +18429,9 @@
         0,
         0.384
       ]
-    ]
+    ],
+    "requiresEnemyAttack": true,
+    "inputBranchReason": "触发完美闪避后短按普攻"
   },
   {
     "id": "1504_15042101_ChainSkill",
@@ -18881,7 +18893,8 @@
         0,
         0.0167
       ]
-    ]
+    ],
+    "inputBranchReason": "空中处决，需要目标处于被击飞或浮空状态"
   },
   {
     "id": "1504_perfect_dodge",
