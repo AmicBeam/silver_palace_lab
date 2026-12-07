@@ -130,7 +130,7 @@ function stateGateWarning(action: ActionDef, buffs: readonly (Pick<RuntimeBuff, 
   if (active !== gate.active) return gate.active ? `需处于${gate.name}状态` : `${gate.name}状态下改用对应动作`
 }
 
-function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild, ammoSpent = 0): number {
+function getActionSkillLevelIndex(action: ActionDef, build: TeamMemberBuild): number {
   let category: keyof TeamMemberBuild['skillLevels'] = 'basic'
   if (action.skillType === 'SelfSkill') category = 'skill'
   else if (action.skillType === 'Ultimate') category = 'ultimate'
@@ -138,9 +138,7 @@ function getActionScaleAtSkillLevel(action: ActionDef, build: TeamMemberBuild, a
   const isSkill = ['BasicAttack', 'ChargeAttack', 'SelfSkill', 'Ultimate', 'ChainSkill'].includes(action.skillType)
   const bonus = isSkill ? getRevelationAffix(build)?.skillLevels[category] ?? 0 : 0
   const lv = build.skillLevels[category] + bonus
-  const idx = Math.max(0, Math.min(action.scalesLv1To20.length - 1, lv - 1))
-  const base = action.scalesLv1To20[idx] ?? action.scalesLv1To20[0] ?? 1.0
-  return base + (action.ammoDamage?.shotScalesLv1To20[idx] ?? 0) * (action.ammoDamage?.bonusPerRound ?? 0) * ammoSpent
+  return Math.max(0, Math.min(action.scalesLv1To20.length - 1, lv - 1))
 }
 
 function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], b: RuntimeBuff) {
@@ -739,6 +737,7 @@ export function simulateTimeline(
   let resonanceCount = 0
   let lastEndTick = 0
   let prevTick = 0
+  const pendingDirectHits: Array<{ tick: number; visualTick: number; apply: () => void }> = []
 
   const snapshots: CursorHudState[] = []
 
@@ -829,12 +828,25 @@ export function simulateTimeline(
     advanceTime(tick)
   }
 
-  const recordCheckpointsThrough = (tick: number) => {
+  const settleDirectHitsThrough = (tick: number, visualTick: number) => {
+    while (pendingDirectHits.length) {
+      const next = pendingDirectHits[0]
+      if (next.tick > tick || next.visualTick > visualTick) break
+      pendingDirectHits.shift()
+      next.apply()
+      recordSnapshot(next.tick, next.visualTick)
+    }
+  }
+
+  const recordCheckpointsThrough = (tick: number, visualTick = Infinity) => {
     const checkpointTicks = [...pendingCheckpoints].filter((checkpoint) => checkpoint <= tick).sort((a, b) => a - b)
     for (const checkpoint of checkpointTicks) {
       advanceWithResources(checkpoint)
-      recordSnapshot(checkpoint)
-      pendingCheckpoints.delete(checkpoint)
+      const next = pendingDirectHits[0]
+      const limit = checkpoint === tick ? visualTick : Infinity
+      settleDirectHitsThrough(checkpoint, limit)
+      if (next?.tick !== checkpoint) recordSnapshot(checkpoint)
+      if (pendingDirectHits[0]?.tick !== checkpoint) pendingCheckpoints.delete(checkpoint)
     }
   }
 
@@ -849,7 +861,7 @@ export function simulateTimeline(
 
     const visualSpan = visualTimeline?.spans.get(step.id)
     const startTick = calculationTick(Math.max(0, Math.round(step.startTick)))
-    recordCheckpointsThrough(startTick)
+    recordCheckpointsThrough(startTick, step.startTick)
     advanceWithResources(startTick)
 
     const durationTicks = visualSpan ? calculationTick(visualSpan.endTick) - startTick
@@ -1056,7 +1068,15 @@ export function simulateTimeline(
         }
       }
     }
-    const baseScale = getActionScaleAtSkillLevel(action, build, ammoSpent)
+    const skillLevelIndex = getActionSkillLevelIndex(action, build)
+    const ammoMultiplier = (action.ammoDamage?.bonusPerRound ?? 0) * (ammoSpent ?? 0)
+    const baseScale = (action.scalesLv1To20[skillLevelIndex] ?? action.scalesLv1To20[0] ?? 1) +
+      (action.ammoDamage?.shotScalesLv1To20[skillLevelIndex] ?? 0) * ammoMultiplier
+    const visualStart = visualPosition.visualStartTick ?? startTick
+    const visualDuration = (visualSpan?.endTick ?? endTick) - visualStart
+    const timings = action.directHitTimings
+    const directTimings = !stepWarnings.length && timings?.length && timings.every(({ tick }) => tick <= visualDuration)
+      ? timings : undefined
     const canBuildPursuit = !stepWarnings.length && !successfulParry && (action.pipeline === 'normal_direct' ||
       action.pipeline === 'followup_direct' || action.pipeline === 'true_damage')
     const canBuildResonance = canBuildPursuit && !catalystMods.blockStunAndResonance && action.resonanceGain > 0
@@ -1068,6 +1088,7 @@ export function simulateTimeline(
     if (trackOverloadHits && successfulParry) attackHitTicks.push(startTick)
     let weightedDefenseLoss = 0
     let hitWeight = 0
+    let actionPursuit = enemyPursuit
     if (canBuildPursuit) {
       for (const [index, [pursuit, resonance, weight]] of (action.buildupHits ?? [[0, action.resonanceGain, 1]]).entries()) {
         let visualTick = visualPosition.visualStartTick ?? startTick
@@ -1082,21 +1103,22 @@ export function simulateTimeline(
           attackHitTicks.push(tick)
         }
         if (canBuildResonance && resonance > 0) {
-          resonanceHits.push({ gain: getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? enemyPursuit : 1),
+          resonanceHits.push({ gain: getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? actionPursuit : 1),
             tick, visualTick, hitIndex: attackHitTicks.length - 1 })
         }
-        enemyPursuit = addPursuit(enemyPursuit, liveStats.breakBoost, pursuit)
+        actionPursuit = addPursuit(actionPursuit, liveStats.breakBoost, pursuit)
         if (isStunned) {
           const weightedHit = index > 0 && action.ammoDamage && ammoSpent
             ? weight * (1 + action.ammoDamage.bonusPerRound * ammoSpent) : weight
-          weightedDefenseLoss += enemyPursuit * weightedHit
+          weightedDefenseLoss += actionPursuit * weightedHit
           hitWeight += weightedHit
         }
       }
     }
+    if (!directTimings) enemyPursuit = actionPursuit
 
     // Calculate Direct Action Damage
-    const breakdown = calculateHitDamage({
+    const hitInput = {
       pipeline: action.pipeline,
       attackerLevel: build.level,
       sourceStat: liveStats.atk,
@@ -1108,11 +1130,12 @@ export function simulateTimeline(
       enemy,
       isStunned,
       nonBreakCoefficient: ch.nonBreakCoefficient,
-      targetDefenseLoss: hitWeight > 0 ? weightedDefenseLoss / hitWeight : enemyPursuit,
+      targetDefenseLoss: hitWeight > 0 ? weightedDefenseLoss / hitWeight : actionPursuit,
       targetDamageTakenPct,
-      isCrit: 'expected',
+      isCrit: 'expected' as const,
       useEnhancedAmplitude: formulaConfig.useEnhancedAmplitude,
-    })
+    }
+    const breakdown = calculateHitDamage(hitInput)
 
     const hitDamage = action.hitCount > 0 ? breakdown.expectedDamage : 0
     if (!stepWarnings.length && hitDamage > 0 && action.skillType === 'Ultimate' && action.element === '凝结' && pomegranateKiss.delete(step.slot)) {
@@ -1125,9 +1148,11 @@ export function simulateTimeline(
       breakdown.critDamage = 0
       breakdown.nonCritDamage = 0
     }
-    directDamage += hitDamage
-    slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + hitDamage
-    if (isStunned) stunWindowDamage += hitDamage
+    if (!directTimings) {
+      directDamage += hitDamage
+      slotDamage[step.slot] += hitDamage
+      if (isStunned) stunWindowDamage += hitDamage
+    }
 
     // Gains: Reactor (Temporary Liquid), Ult (Permanent Liquid), Stun, Resonance
     const extraCatalystReactor =
@@ -1280,10 +1305,10 @@ export function simulateTimeline(
     }
 
     if (!stepWarnings.length && !successfulParry) {
-      if (hitDamage > 0 && action.element === '燃烧') resolveRoseBlooms(startTick, true)
+      if (!directTimings && hitDamage > 0 && action.element === '燃烧') resolveRoseBlooms(startTick, true)
       afterCharacterAction(action, build, step.slot, startTick, endTick, hitDamage > 0)
       motiveBuffs.afterCast(step.slot, action, startTick)
-      if (hitDamage > 0) motiveBuffs.onHit(step.slot, action, startTick)
+      if (!directTimings && hitDamage > 0) motiveBuffs.onHit(step.slot, action, startTick)
       if (triggeredResonance) motiveBuffs.onResonance(step.slot, startTick)
     }
 
@@ -1291,7 +1316,7 @@ export function simulateTimeline(
       warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${msg}` })
     }
 
-    events.push({
+    const event: TimelineEventResult = {
       stepId: step.id,
       slot: step.slot,
       characterId: ch.id,
@@ -1307,7 +1332,7 @@ export function simulateTimeline(
       ...visualPosition,
       ammoSpent,
       ashleyQuenchEndTick: pausesQuench ? ashleyQuenchEndTicks[step.slot] : undefined,
-      damage: hitDamage + (triggeredResonance?.damage ?? 0),
+      damage: (directTimings ? 0 : hitDamage) + (triggeredResonance?.damage ?? 0),
       breakdown,
       isStunnedHit: isStunned,
       reactorBefore: Number(reactorBefore.toFixed(1)),
@@ -1325,7 +1350,62 @@ export function simulateTimeline(
       matchedRuleId: step.matchedRuleId,
       matchedRuleLabel: step.matchedRuleLabel,
       activeBuffs: activeInfos,
-    })
+    }
+    events.push(event)
+
+    if (directTimings) {
+      const hitAction = action
+      const hits: NonNullable<TimelineEventResult['directHits']> = []
+      event.directHits = hits
+      event.isStunnedHit = false
+      const batches = new Map<number, Array<{ scale: number; pursuit: number }>>()
+      for (const [index, timing] of directTimings.entries()) {
+        const visualTick = visualStart + timing.tick
+        const scale = timing.scales[skillLevelIndex] * (index > 0 ? 1 + ammoMultiplier : 1)
+        const pursuit = action.buildupHits?.[index]?.[0] ?? 0
+        const batch = batches.get(visualTick)
+        if (batch) batch.push({ scale, pursuit })
+        else batches.set(visualTick, [{ scale, pursuit }])
+      }
+      for (const [visualTick, batch] of batches) {
+        const tick = calculationTick(visualTick)
+        pendingDirectHits.push({ tick, visualTick, apply: () => {
+          const current = buildRuntimeStats(computed.stats, buffs, step.slot, tick)
+          if (computed.activeSuitId === '2' && !computed.suitThresholdMet && current.stats.ampRate > 0.5) current.stats.ampMult += 0.42
+          const stunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
+          let batchDamage = 0
+          const firstBatch = hits.length === 0
+          for (const { scale, pursuit } of batch) {
+            if (canBuildPursuit) enemyPursuit = addPursuit(enemyPursuit, current.stats.breakBoost, pursuit)
+            const damage = calculateHitDamage({ ...hitInput, stats: current.stats, sourceStat: current.stats.atk,
+              baseScale: scale, isStunned: stunned, targetDefenseLoss: enemyPursuit,
+              targetDamageTakenPct: current.targetDamageTakenPct })
+            hits.push({ tick, visualTick, damage: damage.expectedDamage, isStunned: stunned,
+              effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage })
+            if (hits.length === 1) {
+              event.breakdown = damage
+              event.activeBuffs = current.activeInfos
+            } else {
+              event.breakdown.expectedDamage += damage.expectedDamage
+              event.breakdown.nonCritDamage += damage.nonCritDamage
+              event.breakdown.critDamage += damage.critDamage
+              event.breakdown.effectiveScale += damage.effectiveScale
+            }
+            batchDamage += damage.expectedDamage
+          }
+          event.damage += batchDamage
+          event.isStunnedHit ||= stunned
+          directDamage += batchDamage
+          slotDamage[step.slot] += batchDamage
+          if (stunned) stunWindowDamage += batchDamage
+          if (batchDamage > 0 && hitAction.element === '燃烧') resolveRoseBlooms(tick, true)
+          if (batchDamage > 0 && firstBatch) motiveBuffs.onHit(step.slot, hitAction, tick)
+        } })
+        pendingCheckpoints.add(tick)
+      }
+      pendingDirectHits.sort((a, b) => a.visualTick - b.visualTick)
+      settleDirectHitsThrough(startTick, visualStart)
+    }
 
     recordSnapshot(startTick, visualPosition.visualStartTick)
     pendingCheckpoints.add(endTick)

@@ -224,6 +224,8 @@ export interface ActionDef {
   /** DT_DamageInfo per-hit pursuit coefficient, base resonance and damage weight. */
   buildupHits?: Array<[pursuit: number, resonance: number, weight: number]>
   buildupHitTicks?: number[]
+  /** Verified hit offsets and per-level scales, ordered like sourceIds. */
+  directHitTimings?: Array<{ tick: number; scales: number[] }>
   requiresStunned: boolean
   requiresEnemyAttack?: boolean
   locksForeground?: boolean
@@ -412,6 +414,16 @@ export interface ActiveBuffInfo {
   summary: string
 }
 
+export interface TimelineDirectHit {
+  tick: number
+  visualTick: number
+  damage: number
+  effectiveScale: number
+  nonCritDamage: number
+  critDamage: number
+  isStunned: boolean
+}
+
 export interface TimelineEventResult {
   stepId: string
   slot: number
@@ -429,6 +441,7 @@ export interface TimelineEventResult {
   visualEndTick?: number
   damage: number
   breakdown: DamageBreakdown
+  directHits?: TimelineDirectHit[]
   isStunnedHit: boolean
   reactorBefore: number
   reactorAfter: number

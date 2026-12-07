@@ -20,6 +20,7 @@ import re
 import subprocess
 import time
 import urllib.request
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -1713,11 +1714,11 @@ def build_actions_from_assets(chars: list[dict[str, Any]]) -> list[dict[str, Any
     })
     attach_stun_hits(actions, dmg_raw)
     attach_buildup_hits(actions, dmg_raw)
-    apply_coaxial_windows(actions, load_coaxial_skill_paths(), gh_fetch_json)
+    apply_runtime_action_timing(actions, dmg_raw, load_runtime_skill_paths(), gh_fetch_json)
     return actions
 
 
-def load_coaxial_skill_paths() -> dict[str, str]:
+def load_runtime_skill_paths() -> dict[str, str]:
     directory = "LogicRes/Configs/Data/PawnUniqueSkillDTs"
     tables = [entry["path"] for entry in gh_fetch_json(directory)
               if (match := re.fullmatch(r"DT_SkillData_Hero_.*_(\d+)\.json", entry["name"]))
@@ -1772,23 +1773,75 @@ def get_runtime_coaxial_windows(runtime: list[dict], source_ids: set[str]) -> li
     return matches[0] if matches and all(windows == matches[0] for windows in matches) else []
 
 
-def apply_coaxial_windows(actions: list[dict], paths: dict[str, str], load_runtime) -> None:
+def get_direct_hit_ticks(action: dict, runtime: list[dict]) -> list[int]:
+    # These offsets already follow the selected branch through multiple states.
+    if len(ticks := action.get("buildupHitTicks", [])) == len(action["sourceIds"]):
+        return ticks
+    skill = next((entry["Properties"] for entry in runtime if entry["Type"] == "SPSkillUniData"), None)
+    if not skill:
+        return []
+    # Each of these entries represents the shot state rather than the stance it branches from.
+    shot_states = {"1004_10044001_SelfSkill": "State2", "1501_15014101_SelfSkill": "State2"}
+    state_key = shot_states.get(action["id"], skill.get("DefaultEntryState", "State1").split("::")[-1])
+    state = next((entry["Value"] for entry in skill.get("TaskConfigData", [])
+                  if entry["Key"].split("::")[-1] == state_key), None)
+    if state is None:
+        return []
+    by_name = {entry["Name"]: entry for entry in runtime}
+    frames: dict[str, list[int]] = {}
+    for ref in state.get("ConfigList", []):
+        record = by_name.get(ref["ObjectName"].rsplit(":", 1)[-1].rstrip("'"))
+        if record is None:
+            return []
+        if record["Type"] not in {"ANConfigFieldAttack", "ANConfigWeaponAttack"}:
+            continue
+        props = record["Properties"]
+        hit = props.get("AttackEventInfo", props)
+        hit_id = str(hit.get("AttackInfoID", -1))
+        if props.get("TaskEnableID") or hit_id == "-1":
+            continue
+        # Rosy's skill lists one credited group per authored sweep window. For
+        # other scanning hitboxes, a trace cadence alone does not identify hit times.
+        if hit.get("TickTraceMaxCount", 0) > 1 and action["id"] != "1504_15042002_ChargeAttack":
+            return []
+        frames.setdefault(hit_id, []).append(max(0, runtime_frame(props, "Start")))
+    if Counter({key: len(values) for key, values in frames.items()}) != Counter(action["sourceIds"]):
+        return []
+    for group in frames.values():
+        group.sort(reverse=True)
+    return [math.floor((frames[hit_id].pop() + 3) / 6) for hit_id in action["sourceIds"]]
+
+
+def apply_runtime_action_timing(actions: list[dict], damage_rows: dict, paths: dict[str, str], load_runtime) -> None:
     candidates = []
     for action in actions:
         path = paths.get(f"{action['characterId']}:{action['skillId']}")
-        if (not path or not action["sourceIds"] or action.get("combatUnavailableReason") or action.get("locksForeground")
-                or action.get("chargeTicks") or "蓄力" in action["name"] or "foregroundReleaseTicks" in action
-                or action["skillType"] in {"Ultimate", "Execution", "AssistantAttack"}
-                or (action["skillType"] == "ChargeAttack" and action["inputKey"] == "长按 LMB")):
+        if not action["sourceIds"] or action.get("combatUnavailableReason") or not (path or action.get("buildupHitTicks")):
             continue
         candidates.append((action, path))
-    runtime_paths = sorted({path for _, path in candidates})
+    runtime_paths = sorted({path for _, path in candidates if path})
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         runtimes = dict(zip(runtime_paths, pool.map(load_runtime, runtime_paths)))
     for action, path in candidates:
-        windows = get_runtime_coaxial_windows(runtimes[path], set(action["sourceIds"]))
-        if windows:
-            action["coaxialWindows"] = windows
+        runtime = runtimes.get(path, [])
+        if not (action.get("locksForeground") or action.get("chargeTicks") or "蓄力" in action["name"] or
+                "foregroundReleaseTicks" in action or action["skillType"] in {"Ultimate", "Execution", "AssistantAttack"} or
+                (action["skillType"] == "ChargeAttack" and action["inputKey"] == "长按 LMB")):
+            windows = get_runtime_coaxial_windows(runtime, set(action["sourceIds"]))
+            if windows:
+                action["coaxialWindows"] = windows
+        if action.get("cinematicPauseSec") or action["skillType"] == "Execution":
+            continue
+        ticks = get_direct_hit_ticks(action, runtime)
+        if not ticks or max(ticks) > action["durationTicks"]:
+            continue
+        scales = [(damage_rows.get(hit_id) or {}).get("Lev_DamageScales") for hit_id in action["sourceIds"]]
+        total = action["scalesLv1To20"]
+        if any(not values or len(values) != len(total) for values in scales):
+            continue
+        if any(abs(sum(levels) - base) > 0.00001 for levels, base in zip(zip(*scales), total)):
+            continue
+        action["directHitTimings"] = [dict(tick=tick, scales=values) for tick, values in zip(ticks, scales)]
 
 
 def attach_stun_hits(actions: list[dict[str, Any]], damage_rows: dict) -> None:

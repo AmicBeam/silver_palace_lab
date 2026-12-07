@@ -1,4 +1,4 @@
-import type { EnemyDef, TimelineEventResult, TimelineResonanceEvent, TimelineResonanceHit, TimelineResult } from './types'
+import type { EnemyDef, TimelineDirectHit, TimelineEventResult, TimelineResonanceEvent, TimelineResonanceHit, TimelineResult } from './types'
 
 export function getFiniteEnemyHp(enemy: Pick<EnemyDef, 'maxHp'>): number | undefined {
   const { maxHp } = enemy
@@ -10,6 +10,7 @@ interface DamagePacket {
   tick: number
   visualTick: number
   damage: number
+  direct?: TimelineDirectHit
   resonance?: { id: string; hit: TimelineResonanceHit }
   stunned: boolean
 }
@@ -26,9 +27,9 @@ function damagePackets(result: TimelineResult): DamagePacket[] {
     const tick = event.startTick
     const visualTick = event.visualStartTick ?? tick
     const stunned = event.isStunnedHit
-    const packets: DamagePacket[] = [
-      { event, tick, visualTick, damage: event.breakdown.expectedDamage, stunned },
-    ]
+    const packets: DamagePacket[] = event.directHits?.map((hit) => ({
+      event, tick: hit.tick, visualTick: hit.visualTick, damage: hit.damage, direct: hit, stunned: hit.isStunned,
+    })) ?? [{ event, tick, visualTick, damage: event.breakdown.expectedDamage, stunned }]
     for (const resonance of byStep.get(event.stepId) ?? []) {
       for (const hit of resonance.hits) packets.push({
         event, tick: hit.tick, visualTick: hit.visualTick, damage: hit.damage, stunned: hit.isStunned,
@@ -64,7 +65,7 @@ export function clipTimelineToEnemyKill(result: TimelineResult, hp: number): Tim
   const visualEnd = Math.max(lastHit.visualTick, totalTicks)
   const slotDamage: TimelineResult['slotDamage'] = { 0: 0, 1: 0, 2: 0, 3: 0 }
   const slotShare: TimelineResult['slotShare'] = { 0: 0, 1: 0, 2: 0, 3: 0 }
-  type Credits = { direct: number; resonance: number; hits: TimelineResonanceHit[] }
+  type Credits = { direct: number; resonance: number; directHits: TimelineDirectHit[]; hits: TimelineResonanceHit[] }
   const credits = new Map<string, Credits>()
   const resonanceCredits = new Map<string, TimelineResonanceHit[]>()
   let directDamage = 0
@@ -72,11 +73,12 @@ export function clipTimelineToEnemyKill(result: TimelineResult, hp: number): Tim
   let stunWindowDamage = 0
   for (const [index, packet] of kill.packets.slice(0, kill.index + 1).entries()) {
     const amount = packet.damage - (index === kill.index ? kill.overkill : 0)
-    const credit = credits.get(packet.event.stepId) ?? { direct: 0, resonance: 0, hits: [] }
+    const credit = credits.get(packet.event.stepId) ?? { direct: 0, resonance: 0, directHits: [], hits: [] }
     credits.set(packet.event.stepId, credit)
     if (!packet.resonance) {
       credit.direct += amount
       directDamage += amount
+      if (packet.direct) credit.directHits.push({ ...packet.direct, damage: amount })
     } else {
       credit.resonance += amount
       resonanceDamage += amount
@@ -96,11 +98,19 @@ export function clipTimelineToEnemyKill(result: TimelineResult, hp: number): Tim
     const resonance = event.triggeredResonance
     const buildup = event.resonanceBuildup
     const buildupHits = buildup?.hits.filter(({ visualTick }) => visualTick <= lastHit.visualTick)
+    const directHits = event.directHits && (credit?.directHits ?? [])
     return {
       ...event, endTick, durationTicks: endTick - event.startTick,
       ...(event.visualEndTick !== undefined && { visualEndTick: Math.min(visualEnd, event.visualEndTick) }),
       damage: (credit?.direct ?? 0) + (credit?.resonance ?? 0),
-      breakdown: { ...event.breakdown, expectedDamage: credit?.direct ?? 0 },
+      breakdown: { ...event.breakdown, expectedDamage: credit?.direct ?? 0,
+        ...(directHits && {
+          effectiveScale: directHits.reduce((sum, hit) => sum + hit.effectiveScale, 0),
+          nonCritDamage: directHits.reduce((sum, hit) => sum + hit.nonCritDamage, 0),
+          critDamage: directHits.reduce((sum, hit) => sum + hit.critDamage, 0),
+        }),
+      },
+      ...(directHits && { directHits, isStunnedHit: directHits.some((hit) => hit.isStunned) }),
       resonanceBuildup: buildup && buildupHits?.length ? { ...buildup, hits: buildupHits } : undefined,
       triggeredResonance: resonance && {
         ...resonance, damage: credit?.resonance ?? 0, hits: resonance.hits && (credit?.hits ?? []),

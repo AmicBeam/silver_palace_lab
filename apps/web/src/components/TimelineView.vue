@@ -271,6 +271,17 @@ const visibleMenuActions = computed(() => {
 const selectedEvent = computed(() =>
   store.timelineResult.value.events.find((e) => e.stepId === store.selectedStepId.value) ?? null,
 )
+const selectedDirectHits = computed(() => {
+  const groups = new Map<number, { tick: number; visualTick: number; damage: number; count: number }>()
+  for (const hit of selectedEvent.value?.directHits ?? []) {
+    const group = groups.get(hit.visualTick)
+    if (group) {
+      group.damage += hit.damage
+      group.count++
+    } else groups.set(hit.visualTick, { ...hit, count: 1 })
+  }
+  return [...groups.values()]
+})
 const selectedBuildup = computed(() => {
   const event = selectedEvent.value
   const buildup = event?.resonanceBuildup
@@ -1327,7 +1338,7 @@ function openStrategyModal() {
               </strong>
             </div>
             <div class="stat-tile">
-              <span>防御承伤比</span>
+              <span>{{ selectedDirectHits.length ? '首段防御承伤比' : '防御承伤比' }}</span>
               <strong>{{ (selectedEvent.breakdown.defenseRatio * 100).toFixed(2) }}%</strong>
             </div>
             <div class="stat-tile">
@@ -1335,20 +1346,32 @@ function openStrategyModal() {
               <strong>{{ (selectedEvent.breakdown.effectiveScale * 100).toFixed(1) }}%</strong>
             </div>
             <div class="stat-tile">
-              <span>通用池 × 元素池</span>
+              <span>{{ selectedDirectHits.length ? '首段通用池 × 元素池' : '通用池 × 元素池' }}</span>
               <strong>
                 {{ selectedEvent.breakdown.generalDmgMult.toFixed(2) }}× ·
                 {{ selectedEvent.breakdown.elemDmgMult.toFixed(2) }}×
               </strong>
             </div>
             <div class="stat-tile">
-              <span>抗性净区 × 终伤</span>
+              <span>{{ selectedDirectHits.length ? '首段抗性净区 × 终伤' : '抗性净区 × 终伤' }}</span>
               <strong>
                 {{ selectedEvent.breakdown.resNetMult.toFixed(2) }}× ·
                 {{ selectedEvent.breakdown.stage3FinalMult.toFixed(3) }}×
               </strong>
             </div>
           </div>
+
+          <details v-if="selectedDirectHits.length" class="direct-hit-details">
+            <summary>直伤命中时刻（{{ selectedEvent.directHits?.length }} 段）</summary>
+            <ul>
+              <li v-for="hit in selectedDirectHits" :key="hit.visualTick">
+                <button type="button" class="btn btn-sm" @click="store.cursorTick.value = hit.visualTick">
+                  {{ (hit.tick / 10).toFixed(1) }}s
+                </button>
+                <span>{{ hit.damage.toLocaleString() }}<template v-if="hit.count > 1"> · {{ hit.count }} 段</template></span>
+              </li>
+            </ul>
+          </details>
 
           <div class="ins-meta muted">
             <div>反应釜：{{ gaugeChange(selectedEvent.reactorBefore, selectedEvent.reactorAfter, 1) }}</div>
@@ -1366,7 +1389,7 @@ function openStrategyModal() {
 
           <div v-if="selectedEvent.skillType !== 'Parry'" class="ins-buff-box">
             <div class="muted" style="font-weight: 600; margin-bottom: 6px">
-              该动作吃到的生效增益（{{ selectedBuffs.length }} 项）
+              {{ selectedDirectHits.length ? '首段命中时的生效增益' : '该动作吃到的生效增益' }}（{{ selectedBuffs.length }} 项）
             </div>
             <div v-if="selectedBuffs.length" class="ins-buff-list">
               <div
@@ -2443,6 +2466,9 @@ function openStrategyModal() {
   gap: 4px;
   font-size: 12px;
 }
+.direct-hit-details summary { cursor: pointer; }
+.direct-hit-details ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.direct-hit-details li { display: flex; gap: 8px; align-items: center; margin-block: 4px; }
 .ins-buff-box {
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);

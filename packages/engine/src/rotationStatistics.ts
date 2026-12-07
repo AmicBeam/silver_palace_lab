@@ -90,7 +90,8 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
     action.count++
     action.resonanceGain += getActionResonanceGain(event)
     const directDamage = event.breakdown.expectedDamage
-    if (event.isStunnedHit) member.stunWindowDamage += directDamage
+    member.stunWindowDamage += event.directHits?.reduce((sum, hit) => sum + (hit.isStunned ? hit.damage : 0), 0) ??
+      (event.isStunnedHit ? directDamage : 0)
     member.stunPotentialWhileStunned += event.stunPotentialWhileStunned
     for (const contribution of [member, action]) {
       contribution.directDamage += directDamage

@@ -538,7 +538,8 @@ it('replays the cold resonance video reference with seven-hit Zero Degree from B
   expect(getActionResonanceGain(delayedSource)).toBe(1797)
   expect(delayedSource.resonanceBuildup!.before + 1797).toBeGreaterThan(enemy.resonanceThreshold)
   const beforeChargeHits = clipTimelineToEnemyKill(replay, getDamageAtVisualTick(replay, delayedSource.visualStartTick!))
-  expect(getActionResonanceGain(beforeChargeHits.events.find(({ stepId }) => stepId === 'cold_11')!)).toBe(0)
+  expect(beforeChargeHits.enemyKill?.tick).toBeLessThan(delayedSource.startTick)
+  expect(beforeChargeHits.events.some(({ stepId }) => stepId === 'cold_11')).toBe(false)
   const darkStar = replay.resonances.find(({ stepId, effectName }) => stepId === 'cold_16' && effectName === '暗星')!
   const source = replay.events.find(({ stepId }) => stepId === darkStar.stepId)!
   expect(darkStar.hits).toEqual([expect.objectContaining({ visualTick: darkStar.visualTick, damage: darkStar.damage })])
@@ -754,6 +755,44 @@ describe('verified skill hits and state', () => {
       .toEqual([30, 60, 60, 75])
     const shortSwap = { ...swap, startTick: 24, durationTicksOverride: 2 }
     expect(prepareInsertionTick([pump, shortSwap], config, 2, 27)).toBe(27)
+  })
+
+  it('settles direct damage at each hit, including across stun, buffs, and time-stop', () => {
+    const config = createDefaultFormulaConfig()
+    const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
+    const lisa = createDefaultMemberBuild(0, '1009')
+    const pump: RotationStep = { id: 'pump', slot: 0, actionId: '1009_10093011_SelfSkill', startTick: 0, timeBasis: 'display' }
+    const baseline = simulateTimeline([lisa], [pump], enemy, config)
+    const [first, second] = baseline.events[0].directHits!
+    expect([first.tick, second.tick]).toEqual([13, 19])
+    expect(getDamageAtVisualTick(baseline, 12)).toBe(0)
+    expect(getDamageAtVisualTick(baseline, 18)).toBe(first.damage)
+    expect(baseline.directDamage).toBe(first.damage + second.damage)
+    const clipped = clipTimelineToEnemyKill(baseline, first.damage + 1)
+    expect(clipped.enemyKill?.tick).toBe(19)
+    expect(clipped.events[0].directHits?.map(({ damage }) => damage)).toEqual([first.damage, 1])
+
+    const ally = createDefaultMemberBuild(1, '1505')
+    const withBuff = simulateTimeline([lisa, ally], [pump, {
+      id: 'sweetness', slot: 1, actionId: '1505_15054001_full_SelfSkill', startTick: 1,
+      durationTicksOverride: 15, timeBasis: 'display',
+    }], enemy, config)
+    expect(withBuff.events[0].directHits?.[0].damage).toBe(first.damage)
+    expect(withBuff.events[0].directHits?.[1].damage).toBeGreaterThan(second.damage)
+
+    const detective = createDefaultMemberBuild(1, '1001')
+    const stunned = simulateTimeline([lisa, detective], [pump, {
+      id: 'break', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 14,
+      durationTicksOverride: 2, timeBasis: 'display',
+    }], { ...enemy, maxStun: baseline.events[0].stunApplied + 1 }, config)
+    expect(stunned.events[0].directHits?.map(({ isStunned }) => isStunned)).toEqual([false, true])
+    expect(summarizeRotation([lisa, detective], stunned).members[0].stunWindowDamage).toBe(stunned.events[0].directHits?.[1].damage)
+
+    const rosy = createDefaultMemberBuild(1, '1504')
+    const masked = simulateTimeline([lisa, rosy], [pump, {
+      id: 'mask', slot: 1, actionId: '1504_15041005_Ultimate', startTick: 14, timeBasis: 'display',
+    }], enemy, config)
+    expect(masked.events[0].directHits?.map(({ visualTick, tick }) => [visualTick, tick])).toEqual([[13, 13], [19, 14]])
   })
 
   it('requires a Lisa basic combo for quick charge and holds the foreground through the finisher', () => {
