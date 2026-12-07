@@ -1307,7 +1307,7 @@ export function simulateTimeline(
     if (!stepWarnings.length && !successfulParry) {
       if (!directTimings && hitDamage > 0 && action.element === '燃烧') resolveRoseBlooms(startTick, true)
       afterCharacterAction(action, build, step.slot, startTick, endTick, hitDamage > 0)
-      motiveBuffs.afterCast(step.slot, action, startTick)
+      if (!directTimings) motiveBuffs.afterCast(step.slot, action, startTick)
       if (!directTimings && hitDamage > 0) motiveBuffs.onHit(step.slot, action, startTick)
       if (triggeredResonance) motiveBuffs.onResonance(step.slot, startTick)
     }
@@ -1399,6 +1399,7 @@ export function simulateTimeline(
           slotDamage[step.slot] = (slotDamage[step.slot] ?? 0) + batchDamage
           if (stunned) stunWindowDamage += batchDamage
           if (batchDamage > 0 && hitAction.element === '燃烧') resolveRoseBlooms(tick, true)
+          if (hits.length === directTimings.length) motiveBuffs.afterCast(step.slot, hitAction, tick)
           if (batchDamage > 0 && firstBatch) motiveBuffs.onHit(step.slot, hitAction, tick)
         } })
         pendingCheckpoints.add(tick)

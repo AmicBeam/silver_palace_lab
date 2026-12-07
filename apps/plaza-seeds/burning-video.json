@@ -440,9 +440,9 @@
   "phaseTransition": false,
   "goldCost": 5,
   "maxConstellation": 0,
-  "dps": 17270,
-  "totalDamage": 818577,
-  "directDamage": 671644,
+  "dps": 17263,
+  "totalDamage": 818276,
+  "directDamage": 671343,
   "resonanceDamage": 146933,
   "stunWindowDamage": 277155,
   "totalSeconds": 47.4,
@@ -452,7 +452,7 @@
     "0": 33.7,
     "1": 57.3,
     "2": 8.2,
-    "3": 0.8
+    "3": 0.7
   },
   "likeCount": 0,
   "importCount": 0,

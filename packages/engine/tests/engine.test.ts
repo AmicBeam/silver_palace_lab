@@ -793,6 +793,14 @@ describe('verified skill hits and state', () => {
       id: 'mask', slot: 1, actionId: '1504_15041005_Ultimate', startTick: 14, timeBasis: 'display',
     }], enemy, config)
     expect(masked.events[0].directHits?.map(({ visualTick, tick }) => [visualTick, tick])).toEqual([[13, 13], [19, 14]])
+
+    rosy.motiveId = '12055001'
+    const afterCast = simulateTimeline([rosy], [{
+      id: 'rosy-e', slot: 1, actionId: '1504_15042002_ChargeAttack', startTick: 0,
+    }], enemy, config)
+    const lastHit = afterCast.events[0].directHits!.at(-1)!
+    expect(afterCast.events[0].activeBuffs.some(({ sourceName }) => sourceName === '血洗礼之谜')).toBe(false)
+    expect(afterCast.buffSpans.find(({ sourceName }) => sourceName === '血洗礼之谜')?.startTick).toBe(lastHit.tick)
   })
 
   it('requires a Lisa basic combo for quick charge and holds the foreground through the finisher', () => {
