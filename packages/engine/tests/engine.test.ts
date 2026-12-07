@@ -1768,7 +1768,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(switched.activeSlot).toBe(1)
     expect(switched.enemyStunLocked).toBe(false)
     expect(switched.enemyStunRemainSec).toBe((stunEnd - nextHitStart - 1) / 10)
-    expect(switched.enemyVulnerabilityPct / 100).toBeGreaterThanOrEqual(result.events[3].breakdown.stage2Mult - 1e-9)
+    const hitTick = result.events[3].directHits?.[0]?.tick ?? nextHitStart
+    expect(getHudStateAtTick(result, hitTick)!.enemyVulnerabilityPct / 100)
+      .toBeGreaterThanOrEqual(result.events[3].breakdown.stage2Mult - 1e-9)
     expect(switched.enemyVulnerabilityPct).toBeGreaterThanOrEqual(lock.enemyVulnerabilityPct)
     expect(result.events[4].breakdown.stage2Mult).toBeGreaterThanOrEqual(result.events[3].breakdown.stage2Mult)
     expect(getHudStateAtTick(result, stunEnd + 5)).toMatchObject({
@@ -1788,8 +1790,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const building = simulateTimeline(team, [{ id: 'hit', slot: 0, actionId: breaker.id, startTick: 0 }], {
       ...enemy, maxStun: enemy.maxStun * 4,
     }, config)
-    expect(getHudStateAtTick(building, 0)?.enemyVulnerabilityPct).toBeGreaterThan(100)
-    expect(getHudStateAtTick(building, 0)?.enemyStunned).toBe(false)
+    const buildingHitTick = building.events[0].directHits?.[0]?.tick ?? 0
+    expect(getHudStateAtTick(building, buildingHitTick)?.enemyVulnerabilityPct).toBeGreaterThan(100)
+    expect(getHudStateAtTick(building, buildingHitTick)?.enemyStunned).toBe(false)
   })
 
   it.each([
@@ -2326,7 +2329,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const action = ACTIONS_BY_CHAR.get(team[1].characterId!)!.find((item) => item.skillType === 'BasicAttack' && item.ultGain > 0)!
     const config = createDefaultFormulaConfig()
     const enemy = ENEMY_MAP.get('standard_boss_80')!
-    const steps = [399, 420].map((startTick) => ({ id: String(startTick), slot: 1, actionId: action.id, startTick }))
+    const firstHitOffset = Math.min(...(action.directHitTimings?.map(({ tick }) => tick) ?? [0]))
+    const steps = [399 - firstHitOffset, 420].map((startTick) => ({ id: String(startTick), slot: 1, actionId: action.id, startTick }))
     const withCoin = simulateTimeline(team, steps, enemy, config)
     expect(withCoin.buffSpans).toContainEqual(expect.objectContaining({
       sourceName: '硬币之谜', sourceSlot: 0, startTick: 0, endTick: 400, targetSlot: 'team',
