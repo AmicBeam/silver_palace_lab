@@ -32,3 +32,14 @@ test('rejects old tokens, malformed codes and excessive timelines', async () => 
 test('retired fixtures stay out of the static plaza', () => {
   expect(curatedRotations.filter(item => retired.includes(item.id))).toEqual([])
 })
+
+test('the zero-gold detective share replays the original Cinderella rotation', async () => {
+  const seed = curatedRotations.find(item => item.id === 'curated_zero_gold_detective')!
+  expect(seed.steps).toHaveLength(38)
+  const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
+  expect(copy).toMatchObject({
+    title: '0金主角配队', enemyId: 'boss_cinderella_9001', goldCost: 0,
+    totalSeconds: 46.6, totalDamage: 275399, dps: 5910,
+    team: seed.team, steps: seed.steps, rotationSettings: seed.rotationSettings,
+  })
+})

@@ -15,7 +15,8 @@ import {
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 import { curatedRotations } from '../storage/plazaPreview'
-import { decodeShareCode, encodeShareCode } from '../storage/shareCode'
+import CopyShareCode from './CopyShareCode.vue'
+import { decodeShareCode } from '../storage/shareCode'
 
 const store = useLabStore()
 const sources = [
@@ -39,9 +40,6 @@ const localPublications = ref(getLocalPlazaRotations())
 const shareInput = ref('')
 const managing = ref(false)
 const actionStatus = ref('')
-const sharingId = ref<string>()
-const shareStatus = ref('')
-const shareCode = ref('')
 const selected = ref<RotationCard | null>(null)
 const detailDialog = ref<HTMLDialogElement | null>(null)
 const videoNote = computed(() => {
@@ -149,58 +147,13 @@ function resetFilters() {
 }
 
 async function openDetails(item: RotationCard) {
-  shareCode.value = shareStatus.value = ''
   selected.value = item
   await nextTick()
   detailDialog.value?.showModal()
 }
 
-async function copyShareCode(code: string) {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(code)
-      return true
-    } catch {
-      // The clipboard API may require a secure origin or fresh user activation.
-    }
-  }
-  const focused = document.activeElement
-  const input = document.createElement('textarea')
-  input.value = code
-  input.readOnly = true
-  input.style.cssText = 'position:fixed;opacity:0;pointer-events:none;'
-  const container = detailDialog.value?.open ? detailDialog.value : document.body
-  container.appendChild(input)
-  try {
-    input.select()
-    return document.execCommand('copy')
-  } catch {
-    return false
-  } finally {
-    input.remove()
-    if (focused instanceof HTMLElement) focused.focus()
-  }
-}
-
-async function shareRotation(item: RotationCard) {
-  if (sharingId.value) return
-  sharingId.value = item.id
-  actionStatus.value = ''
-  shareStatus.value = ''
-  shareCode.value = ''
-  try {
-    const author = item.plan ? store.authorSignature.value || '匿名侦探' : item.authorName
-    const code = await encodeShareCode(item, author)
-    if (await copyShareCode(code)) shareStatus.value = '分享码已复制'
-    else {
-      shareStatus.value = '请手动复制分享码'
-      shareCode.value = code
-    }
-  } catch (error) {
-    shareStatus.value = error instanceof Error ? error.message : '分享失败'
-  } finally {
-    sharingId.value = undefined
-  }
+function shareAuthor(item: RotationCard) {
+  return item.plan ? store.authorSignature.value || '匿名侦探' : item.authorName
 }
 
 let shareRequest = 0
@@ -212,7 +165,6 @@ function openSharedRotation() {
 async function previewCode(token: string) {
   const request = ++shareRequest
   actionStatus.value = ''
-  shareCode.value = shareStatus.value = ''
   if (!token) return
   try {
     const item = await decodeShareCode(token.trim(), store.formulaConfig.value)
@@ -357,8 +309,7 @@ onUnmounted(() => {
         <button type="submit" class="btn btn-sm" :disabled="!shareInput">预览分享码</button>
       </form>
       <div class="plaza-filter-footer">
-        <span class="muted" aria-live="polite">{{ actionStatus || shareStatus || `${items.length} 条排轴` }}</span>
-        <input v-if="shareCode" :value="shareCode" class="field-input share-link" readonly aria-label="分享码" @focus="($event.target as HTMLInputElement).select()" />
+        <span class="muted" aria-live="polite">{{ actionStatus || `${items.length} 条排轴` }}</span>
         <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
       </div>
     </section>
@@ -477,9 +428,7 @@ onUnmounted(() => {
             <span>谐振 {{ item.resonanceCount }} 次</span>
           </div>
           <div class="pz-actions">
-            <button type="button" class="btn btn-sm"
-              :disabled="Boolean(sharingId) || managing || !item.steps.length"
-              @click="shareRotation(item)">{{ sharingId === item.id ? '生成中' : '复制分享码' }}</button>
+            <CopyShareCode :item="item" :author="shareAuthor(item)" :disabled="managing" />
             <button v-if="item.source === 'local'" type="button" class="btn btn-sm btn-danger"
               :disabled="managing" @click="removeLocalAxis(item)">删除</button>
             <RotationLoadButtons @load="loadRotation(item, $event)" />
@@ -547,12 +496,7 @@ onUnmounted(() => {
           :action-count="selected.steps.length"
         />
         <footer class="detail-footer">
-          <span v-if="shareStatus" class="muted" aria-live="polite">{{ shareStatus }}</span>
-          <input v-if="shareCode" :value="shareCode" class="field-input share-link"
-            readonly aria-label="分享码" @focus="($event.target as HTMLInputElement).select()" />
-          <button type="button" class="btn btn-sm"
-            :disabled="Boolean(sharingId) || managing || !selected.steps.length"
-            @click="shareRotation(selected)">{{ sharingId === selected.id ? '生成中' : '复制分享码' }}</button>
+          <CopyShareCode :item="selected" :author="shareAuthor(selected)" :disabled="managing" />
           <button v-if="selected.source === 'local'" type="button" class="btn btn-sm btn-danger"
             :disabled="managing" @click="removeLocalAxis(selected)">删除</button>
           <RotationLoadButtons @load="loadRotation(selected, $event)" />
@@ -570,9 +514,6 @@ onUnmounted(() => {
 .code-import input {
   flex: 1;
   min-width: 0;
-}
-.share-link {
-  width: min(24rem, 100%);
 }
 .plaza-shell {
   display: flex;
@@ -974,6 +915,7 @@ onUnmounted(() => {
 }
 .detail-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
