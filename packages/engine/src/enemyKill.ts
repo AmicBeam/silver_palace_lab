@@ -12,7 +12,7 @@ interface DamagePacket {
   visualTick: number
   damage: number
   direct?: TimelineDirectHit
-  resonance?: { id: string; hit: TimelineResonanceHit }
+  resonance?: { id: string; slot: number; hit: TimelineResonanceHit }
   stunned: boolean
 }
 
@@ -34,7 +34,7 @@ function damagePackets(result: TimelineResult): DamagePacket[] {
     for (const resonance of byStep.get(event.stepId) ?? []) {
       for (const hit of resonance.hits) packets.push({
         event, tick: hit.tick, visualTick: hit.visualTick, damage: hit.damage, stunned: hit.isStunned,
-        resonance: { id: resonance.id, hit },
+        resonance: { id: resonance.id, slot: resonance.slot, hit },
       })
     }
     return packets.filter(({ damage }) => damage > 0)
@@ -90,7 +90,7 @@ export function clipTimelineToEnemyKill(result: TimelineResult, hp: number): Tim
       resonanceCredits.set(packet.resonance.id, hits)
     }
     if (packet.stunned) stunWindowDamage += amount
-    slotDamage[packet.event.slot] += amount
+    slotDamage[packet.resonance?.slot ?? packet.direct?.sourceSlot ?? packet.event.slot] += amount
   }
   for (const slot of [0, 1, 2, 3]) slotShare[slot] = Number((slotDamage[slot] / hp * 100).toFixed(1))
   const events = result.events.filter((event) => (event.visualStartTick ?? event.startTick) <= lastHit.visualTick).map((event) => {

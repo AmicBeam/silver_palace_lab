@@ -315,6 +315,21 @@ def build_profiles(assets, actions, executions):
     }.items():
         assert str(damage_id) in attack_ids[action_id.split('_', 1)[0]]
         profiles[action_id]['summonHit'] = packets([damage[damage_id]])[0]
+    for action_id, damage_id in {
+        '1005_10053002_SelfSkill': 1231,  # 预热摄制
+        '1011_10111011_BasicAttack': 863,  # 鬼点子生成中
+        '1503_15034031_SelfSkill': 1770,  # 本性 VI 落雷
+        '1505_15051041_BasicAttack': 918,  # 本性 VI 甜度过量
+        '1505_15051051_BasicAttack': 916,  # 甜度过量派生
+    }.items():
+        assert str(damage_id) in attack_ids[action_id.split('_', 1)[0]]
+        profiles.setdefault(action_id, {'hits': []})['conditionalHit'] = packets([damage[damage_id]])[0]
+    shield_rows = release.index('c', 'shieldinfotable')
+    profiles['1502_15022011_SelfSkill']['shields'] = [
+        {'scale': Release.curve(row['SourceAttributeRates']), 'flat': Release.curve(row['ShieldBaseValues'])}
+        for row in (shield_rows[150201], shield_rows[150202]) if row['SourceAttributeType'] == 'MAXHP'
+    ]
+    assert len(profiles['1502_15022011_SelfSkill']['shields']) == 2
     firtho_config = read_json(logic.parent / 'SPCharacterDataDriven/InstanceCharacterData/Firtho/BP_CustomizedProcess_Firtho.json')
     bleed = next(entry['Properties'] for entry in firtho_config if 'BleedDamageSkill' in entry.get('Properties', {}))
     assert bleed['BleedDamageSkill']['ID'] == 10032011

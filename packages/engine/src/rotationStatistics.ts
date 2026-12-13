@@ -74,30 +74,44 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
   }
 
   const actionsBySlot = new Map<number, Map<string, ActionContribution>>()
+  function actionContribution(slot: number, id: string, name: string, member: MemberContribution) {
+    const actions = actionsBySlot.get(slot) ?? new Map<string, ActionContribution>()
+    actionsBySlot.set(slot, actions)
+    let action = actions.get(id)
+    if (!action) {
+      action = { id, name, count: 0, fieldSeconds: 0, directDamage: 0, resonanceGain: 0, stunApplied: 0 }
+      actions.set(id, action)
+      member.actions.push(action)
+    }
+    return action
+  }
   const played = timeline.events.filter((event) =>
     !event.weaponResourceBlocked && !ACTION_MAP.get(event.actionId)?.combatUnavailableReason)
   for (const [index, event] of played.entries()) {
     const member = members.get(event.slot)
     if (!member) continue
-    const actions = actionsBySlot.get(event.slot) ?? new Map<string, ActionContribution>()
-    actionsBySlot.set(event.slot, actions)
-    let action = actions.get(event.actionId)
-    if (!action) {
-      action = {
-        id: event.actionId, name: event.actionName, count: 0, fieldSeconds: 0, directDamage: 0,
-        resonanceGain: 0, stunApplied: 0,
-      }
-      actions.set(action.id, action)
-      member.actions.push(action)
-    }
+    const action = actionContribution(event.slot, event.actionId, event.actionName, member)
     action.count++
     // A new foreground action takes over immediately, even if this action still has hits pending.
     const end = Math.min(event.endTick, timeline.totalTicks, played[index + 1]?.startTick ?? Infinity)
     action.fieldSeconds += Math.max(0, end - event.startTick)
     action.resonanceGain += getActionResonanceGain(event)
-    const directDamage = event.breakdown.expectedDamage
-    member.stunWindowDamage += event.directHits?.reduce((sum, hit) => sum + (hit.isStunned ? hit.damage : 0), 0) ??
+    const personalHits = event.directHits?.filter(({ sourceSlot }) => sourceSlot === undefined || sourceSlot === event.slot)
+    const directDamage = personalHits?.reduce((sum, hit) => sum + hit.damage, 0) ?? event.breakdown.expectedDamage
+    member.stunWindowDamage += personalHits?.reduce((sum, hit) => sum + (hit.isStunned ? hit.damage : 0), 0) ??
       (event.isStunnedHit ? directDamage : 0)
+    for (const hit of event.directHits ?? []) {
+      if (hit.sourceSlot === undefined || hit.sourceSlot === event.slot) continue
+      const assistant = members.get(hit.sourceSlot)
+      if (!assistant) continue
+      const name = hit.sourceName ?? assistant.name
+      const contribution = actionContribution(hit.sourceSlot, name, name, assistant)
+      contribution.count++
+      contribution.directDamage += hit.damage
+      contribution.resonanceGain += hit.resonanceGain ?? 0
+      assistant.directDamage += hit.damage
+      if (hit.isStunned) assistant.stunWindowDamage += hit.damage
+    }
     member.stunPotentialWhileStunned += event.stunPotentialWhileStunned
     for (const contribution of [member, action]) {
       contribution.directDamage += directDamage

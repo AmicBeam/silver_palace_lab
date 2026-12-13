@@ -432,7 +432,7 @@ export function useLabStore() {
         }
       }
     }
-    const startTick = prepareInsertionTick(existing, formulaConfig.value, slot, cursor)
+    const startTick = prepareInsertionTick(existing, formulaConfig.value, slot, cursor, actionId)
     const normalized = normalizeRotationSteps(
       [...existing, { id, slot, actionId, startTick, timeBasis: 'display' }],
       formulaConfig.value,
@@ -446,7 +446,7 @@ export function useLabStore() {
   function insertComboAtCursor(slot: number, actionIds: string[]) {
     if (!actionIds.length) return
     pushUndo()
-    let tick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value)
+    let tick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value, actionIds[0])
     const added: RotationStep[] = []
     for (const actionId of actionIds) {
       const act = ACTION_MAP.get(actionId)
@@ -510,6 +510,7 @@ export function useLabStore() {
       formulaConfig.value,
       first.slot,
       cursorTick.value,
+      first.actionId,
     )
     const prefix = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const pasted = mergeChargeSteps(clipboardSteps.value).map((step, index): RotationStep => ({

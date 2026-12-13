@@ -48,6 +48,12 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     })
   }
   change('1001_10017001_ChainSkill', { durationTicks: 15 })
+  for (const id of ['1001_10012102', '1001_10012002', '1002_10022102', '1002_10022103']) {
+    const action = byId.get(`${id}_ChargeAttack`)!
+    change(action.id, { weaponResources: action.weaponResources?.map((resource) => (
+      resource.track === 'secondary' && resource.delta === 1 ? { ...resource, delta: 2 } : resource
+    )) })
+  }
 
   const firthoAttacks = ['10031011', '10031021', '10031031', '10031041']
   firthoAttacks.forEach((skillId, index) => change(`1003_${skillId}_BasicAttack`, {
@@ -161,7 +167,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     weaponResources: [dose(1), { track: 'primary', max: 5 }],
   })
   add('1007_10074003_SelfSkill', '1007_10074001_SelfSkill', {
-    skillId: '10074003', name: '满沫香槟', shortName: '满沫香槟', durationTicks: 14,
+    skillId: '10074003', name: '满沫香槟', shortName: '满沫香槟', durationTicks: 14, canWeaveIntoBasic: true,
     weaponResources: [dose(6)], stateGate: drunk(true),
   })
   change('1007_perfect_dodge', { skillId: '10072003', requiresEnemyAttack: true })
@@ -179,6 +185,8 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   // Level II consumes 30 pressure. Level III consumes 60 more after that.
   change('1009_10092002_level1_ChargeAttack', { weaponResources: [] })
   change('1009_10092002_level2_ChargeAttack', { weaponResources: [dose(30, 11)] })
+  const lizQuickCharge = '1009_10092003_level2_ChargeAttack'
+  change(lizQuickCharge, { ...follow(...byId.get(lizQuickCharge)!.requiredPrevSkillIds, byId.get('1009_10093011_SelfSkill')!.skillId) })
   change('1009_10092002_level3_ChargeAttack', {
     weaponResources: [{ track: 'primary', min: 90 }, gain(-30, 11), gain(-60, 27)],
   })
@@ -194,6 +202,11 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
       gunaPracticeWindow: { ...byId.get(id)!.gunaPracticeWindow!, enthusiasm: undefined },
     })
   }
+  const gunaDash = '1016_10161001_BasicAttack'
+  change(gunaDash, {
+    weaponResources: [gain(10, 0), gain(20, 0, 'auxiliary')],
+    gunaPracticeWindow: { startTick: 0, endTick: byId.get(gunaDash)!.durationTicks + 2 },
+  })
   change('1016_10162102_ChargeAttack', {
     gunaPracticeWindow: { ...byId.get('1016_10162102_ChargeAttack')!.gunaPracticeWindow!, enthusiasm: undefined },
   })
@@ -224,6 +237,9 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     const shortName = `A${index + 1}`
     change(`1503_${skillId}_BasicAttack`, { name: `普攻 ${shortName}`, shortName })
   }
+  change('1502_15022011_SelfSkill', {
+    teamShield: { name: '流动之盾', summary: '全队护盾 · 50秒', durationTicks: 500 },
+  })
   change('1502_15023001_Ultimate', { hitTimingClock: 'battle', hitsContinueAfterAction: true })
   change('1503_15032101_ChainSkill', { weaponResources: [gain(20, 16)] })
 

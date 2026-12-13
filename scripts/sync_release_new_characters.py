@@ -296,10 +296,22 @@ def morgane(b):
     pain = b.action(15071071,'ChargeAttack','蓄力引爆苦痛',[*repeated(1525,3),*repeated(1508,10)],suffix='_pain',
                     charge=7,seconds=1.8,resource=(change(track='secondary',min=10,set=0),))
     verify_details([(b.details[1507007]['Values'],repeated(1508,10))],b.damage)
-    e = b.action(15074001,'SelfSkill','触碰真实', [*repeated(1513,3),*repeated(1514,2)],suffix='_short',
-                 seconds=1.3,offsets=[3,5,7,9,11],resource=(change(-50,min=50,maxExclusive=150),change(5,'secondary')))
+    for thought in range(50, 150, 10):
+        hits = thought // 10
+        offsets = list(range(3, 3 + 2 * hits, 2))
+        cast = b.action(15074001, 'SelfSkill', f'触碰真实·{thought}思绪',
+                        [*repeated(1513, 3), *repeated(1514, hits - 3)],
+                        suffix='_short' if thought == 50 else f'_thought{thought}', seconds=(offsets[-1] + 2) / 10,
+                        offsets=offsets, suppress=True,
+                        resource=(change(min=thought, maxExclusive=thought + 10),
+                                  *(effect for tick in offsets for effect in
+                                    (change(-10, tick=tick), change(1, 'secondary', tick=tick)))))
+        b.route(f'{thought}思绪引导', [cast], opening={'primary':thought},
+                condition=f'起手有 {thought}–{thought + 9} 点思绪，每档结算一段并叠加苦痛')
     full = b.action(15074001,'SelfSkill','触碰真实·满思绪', [*repeated(1513,3),*repeated(1514,13)],1507013,
-                    seconds=3.6,offsets=list(range(3,34,2)),resource=(change(min=150,set=0),change(10,'secondary')))
+                    seconds=3.6,offsets=list(range(3,34,2)),suppress=True,
+                    resource=(change(min=150), *(change(-10,tick=tick) for tick in range(3,32,2)),
+                              *(change(1,'secondary',tick=tick) for tick in range(3,34,2))))
     b.action(15071001,'BasicAttack','冲刺攻击',[1546],1507010,input_key='Shift 后 LMB')
     b.action(15071061,'BasicAttack','极限闪反',[1528],1507009,input_key='极限闪避后 LMB',manual=True,resource=(change(3,'secondary'),))
     b.action(15071081,'BasicAttack','化解反击',[1533,1534,1534],1507008,manual=True)
@@ -310,7 +322,6 @@ def morgane(b):
     b.action(15075001,'Execution','处决',[1520,1521,1522,1523],1507011,name='处决技')
     b.route('普攻五连',a,condition='A4 和 A5 每次命中叠 1 层苦痛，上限 10 层')
     b.route('普攻蓄力',[z],condition='目标苦痛低于 10 层时，长按普攻打出普通蓄力')
-    b.route('短时引导',[e],opening={'primary':50},condition='至少 50 点思绪可短按 E，预览按 50 点起手，命中叠加苦痛')
     b.route('满思绪引导接苦痛引爆',[full,pain],condition='满 150 点思绪开 E，目标叠满 10 层苦痛后长按普攻引爆并清空层数')
 
 
@@ -325,9 +336,9 @@ def tinsley(b):
     cut = b.action(15094011,'SelfSkill','派生斩击',[5110],1509019,
                    resource=(axe,change(track='auxiliary',set=1)))
     bullet = b.action(15094001,'SelfSkill','发射三发钢弹',[2041,2043,2043],1509017,suffix='_shot',input_key='LMB',
-                      resource=(change(track='auxiliary',min=1,set=0),change(-1,min=1,maxExclusive=3),change(3,'secondary')))
+                      resource=(change(track='auxiliary',min=1,set=0),change(-1,min=1),change(track='reserve',max=0),change(3,'secondary')))
     heavy = b.action(15094001,'SelfSkill','发射多合金重弹',[2042],1509018,suffix='_heavy',input_key='LMB',
-                     resource=(change(track='auxiliary',min=1,set=0),change(min=3,set=0),change(3,'secondary')))
+                     resource=(change(track='auxiliary',min=1,set=0),change(-1,'reserve',min=1),change(3,'secondary')))
     b.action(15091101,'BasicAttack','冲刺攻击',[5025],1509006,input_key='Shift 后 LMB',resource=(axe,))
     b.action(15091201,'BasicAttack','化解反击',[5022,5023],1509004,manual=True,resource=(axe,))
     b.action(15096301,'BasicAttack','极限闪反',[2052],1509005,input_key='极限闪避后 LMB',manual=True,resource=(axe,change(1)))
@@ -370,12 +381,12 @@ def update_doc(results):
             rows.append(f'| {result["character"]["name"]} | {a["name"]} | `{a["id"]}` | '
                         f'{recorded:g} | {a["hitCount"]} | {pending} |')
     rows += ['', '### 尚待核对的角色分支', '',
-             '- 蓝舌。普攻、追击、奇袭按文案补短镖。影中刃爪·匿形成功闪避回镖、绝技减抗和本性 VI 叠层需要触发帧。普通长按 E 按表的四轻两重六段。',
+             '- 蓝舌。普攻、追击、奇袭按文案补短镖。影中刃爪·匿形成功闪避回镖属于敌方交互分支。绝技减抗和本性 VI 短镖叠层已接入。普通长按 E 按表的四轻两重六段。',
              '- 考狄莱。骑乘每 0.1 秒消耗 4 点战术耐力并恢复 1 点转速，命中以后翻倍，收尾固定获得 10 点转速。首次接触暂按骑乘后 0.3 秒，收尾暂按 1 秒。实际接触次数、翻倍有效区间及锯片驻留仍待核。',
              '- 梭闪。特约专送暂用与普通素白信笺相同的三段。A4 后免耗窗口、技能牵引目标数量、联动命中帧待核。',
-             '- 菲斯。持续射击按当前慵懒感和动作时长结算，每 0.05 秒消耗 6 点慵懒感并回复 6 点小憩时间。松弛心态按释放压力的估算命中时点触发护盾及相关增益。摸鱼状态、形态切人、护盾吸收、本性 I 治疗和松手时最后一发的有效判定待核。',
-             '- 摩戈。E 收录 50 点和 150 点思绪两档，逐 0.2 秒结算。绝技接续切到下一位队友，回场或到期引爆，结算独立爆炸伤害及增益。周期伤害暂按原设半秒间隔，和回场同刻时先结算该跳。实际节奏和余下思绪区间待核。',
-             '- 汀思黎。单目标暂将 3 颗钢弹折算为可用重弹，先切枪炮再开火。两类弹各附 3 层弱点击破。绝技按 0、3、6、9、12 层消耗并结算。受击触发蓄力派生、特殊处决与枪炮形态切换细节待核。',
+             '- 菲斯。持续射击按当前慵懒感和动作时长结算，每 0.05 秒消耗 6 点慵懒感并回复 6 点小憩时间。松弛心态按释放压力的估算命中时点触发护盾及相关增益。本性 I 按 10 次治疗结算，A2 至 A4 后的空档按每秒 15 点恢复慵懒感。摸鱼起始帧、形态切人、护盾吸收和松手时最后一发的有效判定待核。',
+             '- 摩戈。E 收录 50 至 150 点思绪，以 10 点一档逐 0.2 秒结算。中档命中与收招时点为估算。绝技接续切到下一位队友，回场或到期引爆，结算独立爆炸伤害及增益。周期伤害暂按原设半秒间隔，和回场同刻时先结算该跳。实际走表节奏待核。',
+             '- 汀思黎。满 3 颗钢弹时补充重弹。当前分别记录两种弹药，先切枪炮再开火。两类弹各附 3 层弱点击破。绝技按 0、3、6、9、12 层消耗并结算。受击触发蓄力派生、特殊处决、枪炮形态切换、满钢弹时游戏是否同步扣弹待核。',
              '- 六位角色的位移、聚怪、多目标计数、未解析的天赋及条件本性仍需运行时状态。', '', end]
     content = DOC.read_text()
     if intro in content:
@@ -404,7 +415,7 @@ def main():
         (1013, susan, depot('单点送递',6,6,1,secondaryName='多线送递',secondaryMax=2,auxiliaryName='联合送递',auxiliaryMax=1)),
         (1014, faessy, depot('慵懒感',120,120,secondaryName='小憩时间',secondaryMax=120,auxiliaryName='射击状态',auxiliaryMax=1)),
         (1507, morgane, depot('思绪',150,150,3,secondaryName='苦痛',secondaryMax=10)),
-        (1509, tinsley, depot('三发钢弹',3,0,secondaryName='弱点击破',secondaryMax=12,auxiliaryName='枪炮形态',auxiliaryMax=1)),
+        (1509, tinsley, depot('三发钢弹',3,0,secondaryName='弱点击破',secondaryMax=12,auxiliaryName='枪炮形态',auxiliaryMax=1,reserveName='多合金重弹',reserveMax=1)),
     ]
     results = []
     for cid, build, weapon in setups:

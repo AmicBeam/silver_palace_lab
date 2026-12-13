@@ -87,6 +87,8 @@ export interface WeaponResourceDef {
   secondaryMax?: number
   secondaryInitial?: number
   secondaryRegenPerSec?: number
+  reserveName?: string
+  reserveMax?: number
   auxiliaryName?: string
   auxiliaryMax?: number
   auxiliaryInitial?: number
@@ -94,7 +96,7 @@ export interface WeaponResourceDef {
   auxiliaryBackstageRegenPerSec?: number
 }
 
-export type WeaponResourceTrack = 'primary' | 'secondary' | 'auxiliary'
+export type WeaponResourceTrack = 'primary' | 'secondary' | 'auxiliary' | 'reserve'
 
 export interface WeaponResourceChange {
   track: WeaponResourceTrack
@@ -308,9 +310,11 @@ export interface ActionDef {
   requiresStunned: boolean
   requiresEnemyAttack?: boolean
   locksForeground?: boolean
+  canWeaveIntoBasic?: boolean
   chargeStages?: Array<{ level: number; startTick: number }>
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
+  requiredConstellation?: number
   enforceCombo?: boolean
   combatUnavailableReason?: string
   stateGate?: { id: string; name: string; active: boolean }
@@ -514,6 +518,10 @@ export interface ActiveBuffInfo {
 }
 
 export interface TimelineDirectHit {
+  sourceSlot?: number
+  sourceName?: string
+  sourceElement?: ElementType
+  resonanceGain?: number
   tick: number
   visualTick: number
   damage: number
@@ -676,6 +684,8 @@ export interface CursorHudState {
   slotResourceMax: number[]
   slotSecondaryResource: number[]
   slotSecondaryResourceMax: number[]
+  slotReserveResource: number[]
+  slotReserveResourceMax: number[]
   slotAuxiliaryResource: number[]
   slotAuxiliaryResourceMax: number[]
   slotResourceRates: Record<WeaponResourceTrack, number[]>

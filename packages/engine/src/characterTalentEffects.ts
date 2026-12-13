@@ -73,6 +73,15 @@ export function createCharacterTalentEffects(
             `全队伤害加深+${p[0]}%`, { target: 'team' })
         }
         break
+      case '1010':
+        if (action.skillId === '10102014') add(slot, tick, 'talent_bluetongue_deepening', p[1], { damageDeepening: p[0] / 100 },
+          `全队伤害加深+${p[0]}%`, { target: 'team' })
+        break
+      case '1509':
+        if (action.id === '1509_15094001_SelfSkill' || action.skillId === '15094011') {
+          add(slot, tick, 'talent_tinsley_gun', p[4], { stunDmgBonus: p[3] / 100 }, `破势伤害+${p[3]}%`)
+        }
+        break
       case '1006':
         if (skill) add(slot, tick, 'talent_lorin_skill', p[4], { stunDmgBonus: p[3] / 100 }, `破势伤害+${p[3]}%`)
         break
@@ -100,7 +109,7 @@ export function createCharacterTalentEffects(
     }
   }
 
-  function onHit(slot: number, action: ActionDef, tick: number) {
+  function onHit(slot: number, action: ActionDef, tick: number, hitIndex = 0) {
     const member = members.get(slot)
     const passive = member?.talentPassive
     if (!passive) return
@@ -112,6 +121,10 @@ export function createCharacterTalentEffects(
     if (member.characterId === '1503' && action.skillId === '15034011' && action.element === '电激') {
       const [amount, seconds, cap] = passive.params.map(Number)
       attackStack(slot, tick, 'talent_rex_baton', amount / 100, seconds, cap)
+    }
+    if (hitIndex === 0 && member.characterId === '1013' && ['10132001', '10134001', '10132101'].includes(action.skillId)) {
+      const [amount, seconds] = passive.params.map(Number)
+      add(slot, tick, 'talent_susan_route', seconds, { allDmg: amount / 100 }, `自身伤害+${amount}%`)
     }
   }
 

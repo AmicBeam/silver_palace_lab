@@ -85,8 +85,8 @@ it('routes Lorin’s ordinary sway to each corresponding attack and applies the 
     action('1006_10061031_BasicAttack', 13), action('1006_10066004_BasicAttack', 24), action('1006_10061051_BasicAttack', 27)],
   enemy, config)
   expect(result.warnings).toEqual([])
-  expect(result.events[2].activeBuffs?.some(({ id }) => id === 'lorin_sway_basic')).toBe(true)
-  expect(result.events[4].activeBuffs?.some(({ id }) => id === 'lorin_sway_basic')).toBe(true)
+  expect(result.events[2].activeBuffs?.some(({ id }) => id === 'constellation_1006_3_100607_0')).toBe(true)
+  expect(result.events[4].activeBuffs?.some(({ id }) => id === 'constellation_1006_3_100607_0')).toBe(true)
 })
 
 it('extends Cynthia’s constellation ultimate and sweet debuff through the eighth second', () => {
@@ -142,4 +142,56 @@ it('charges riding stamina by tick and doubles Cordelia’s spin recovery from t
   expect(getHudStateAtTick(result, 6)?.slotResource[0]).toBe(9)
   expect(getHudStateAtTick(result, 16)?.slotResource[0]).toBe(19)
   expect(getHudStateAtTick(result, 6)?.teamStamina).toBe(getHudStateAtTick(result, 0)!.teamStamina - 24)
+})
+
+it('credits Grimm’s automatic camera hit to him when another teammate enters with Chain', () => {
+  const team = [createDefaultMemberBuild(0, '1001'), { ...createDefaultMemberBuild(1, '1005'), constellation: 2 },
+    createDefaultMemberBuild(2, '1006')]
+  const setup = { ...config, initialRotationResources: { '1001': { reactor: 100 }, '1005': { secondary: 1 } } }
+  const result = simulateTimeline(team, [action('1006_10069011_ChainSkill', 0, 2)], enemy, setup, 30)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].directHits?.filter(({ sourceSlot }) => sourceSlot === 1)).toHaveLength(1)
+  expect(result.slotDamage[1]).toBeGreaterThan(0)
+  expect(result.snapshots.at(-1)?.slotSecondaryResource[1]).toBe(0)
+  expect(result.buffSpans).toContainEqual(expect.objectContaining({ targetSlot: 2, summary: '电激伤害+15% · 20秒' }))
+})
+
+it('settles Faessy’s first constellation heal ten times without an incoming attack', () => {
+  const team = [{ ...createDefaultMemberBuild(0, '1014'), constellation: 1 }]
+  const setup = { ...config, captureActionDetails: true, initialRotationResources: { '1014': { secondary: 120 } } }
+  const result = simulateTimeline(team, [action('1014_1014400201_release_SelfSkill', 0),
+    action('1014_1014101101_BasicAttack', 120)], enemy, setup, 130)
+  expect(result.warnings).toEqual([])
+  const heals = result.events[0].healthChanges!
+  expect(heals).toHaveLength(10)
+  expect(heals.at(-1)!.tick - heals[0].tick).toBe(90)
+  expect(heals[0].overheal).toBeGreaterThan(35)
+  expect(result.snapshots.findIndex(({ tick }) => tick === heals.at(-1)!.tick))
+    .toBeLessThan(result.snapshots.findIndex(({ tick }) => tick === result.events[1].startTick))
+})
+
+it('spends Tinsley’s reserved heavy round independently of the steel rounds', () => {
+  const team = [{ ...createDefaultMemberBuild(0, '1509'), constellation: 5 }]
+  const setup = { ...config, initialRotationResources: { '1509': { primary: 3 } } }
+  const result = simulateTimeline(team, [action('1509_15094001_SelfSkill', 0),
+    action('1509_15094001_heavy_SelfSkill', 20), action('1509_15094001_SelfSkill', 40),
+    action('1509_15094001_shot_SelfSkill', 60)], enemy, setup)
+  expect(result.warnings).toEqual([])
+  expect(result.snapshots.at(-1)?.slotReserveResource[0]).toBe(0)
+  expect(result.snapshots.at(-1)?.slotResource[0]).toBe(2)
+})
+
+it('replays an intermediate Morgane cast and a partial Ashley sweep as distinct hit packets', () => {
+  const morgane = simulateTimeline([createDefaultMemberBuild(0, '1507')],
+    [action('1507_15074001_thought120_SelfSkill', 0)], enemy,
+    { ...config, initialRotationResources: { '1507': { primary: 125 } } })
+  expect(morgane.warnings).toEqual([])
+  expect(morgane.events[0].directHits).toHaveLength(12)
+  expect(morgane.snapshots.at(-1)?.slotResource[0]).toBe(5)
+  const ashley = simulateTimeline([createDefaultMemberBuild(0, '1501')],
+    [action('1501_15014101_12shots_SelfSkill', 0)], enemy,
+    { ...config, initialRotationResources: { '1501': { auxiliary: 50 } } })
+  expect(ashley.warnings).toEqual([])
+  expect(ashley.events[0].directHits).toHaveLength(13)
+  expect(ashley.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(36)
 })

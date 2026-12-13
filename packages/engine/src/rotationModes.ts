@@ -18,13 +18,14 @@ export function teamUsesStunWindow(team: TeamMemberBuild[]): boolean {
   return team.some(({ characterId }) => isBreakRole(CHARACTER_MAP.get(characterId ?? '')?.roleTag))
 }
 
-type ResourceField = 'slotUlt' | 'slotResource' | 'slotSecondaryResource' | 'slotAuxiliaryResource'
+type ResourceField = 'slotUlt' | 'slotResource' | 'slotSecondaryResource' | 'slotAuxiliaryResource' | 'slotReserveResource'
 const RESOURCE_FIELDS: ReadonlyArray<readonly [RotationResource, ResourceField | 'slotReactor', `${ResourceField}Max` | 'reactorMax']> = [
   ['ultimate', 'slotUlt', 'slotUltMax'],
   ['reactor', 'slotReactor', 'reactorMax'],
   ['primary', 'slotResource', 'slotResourceMax'],
   ['secondary', 'slotSecondaryResource', 'slotSecondaryResourceMax'],
   ['auxiliary', 'slotAuxiliaryResource', 'slotAuxiliaryResourceMax'],
+  ['reserve', 'slotReserveResource', 'slotReserveResourceMax'],
 ]
 
 export const resourceShortfall = ({ start, end }: RotationResourceBalance) => Math.max(0, start - end - 0.05)

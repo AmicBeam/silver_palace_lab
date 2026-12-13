@@ -20,7 +20,8 @@ export function previewCharacterCombo(
   const description = execution ? '从可处决窗口起手' : finisher ? '从淬火状态起手'
     : first.skillType === 'ChainSkill' ? '前台角色满 100 点反应釜能量时，切入该角色发动'
     : conditional ? '需要对应的闪避、化解或敌方动作' : undefined
-  const team = [{ ...member, slot: 0 }]
+  const requiredConstellation = Math.max(0, ...guide.actions.map((action) => action.requiredConstellation ?? 0))
+  const team = [{ ...member, slot: 0, constellation: Math.max(member.constellation, requiredConstellation) }]
   const config = { ...formula, initialRotationResources: { [character.id]: {
     ultimate: finisher || guide.actions.some((action) => action.ultCost > 0) ? character.ultMax : 0,
     reactor: guide.actions.some((action) => action.reactorCost > 0) ? REACTOR_MAX : 0,
@@ -44,10 +45,11 @@ export function previewCharacterCombo(
     { name: character.weaponResource.name, value: hud.slotResource[0] },
     { name: character.weaponResource.secondaryName, value: hud.slotSecondaryResource[0] },
     { name: character.weaponResource.auxiliaryName, value: hud.slotAuxiliaryResource[0] },
+    { name: character.weaponResource.reserveName, value: hud.slotReserveResource[0] },
     { name: '战术耐力', value: hud.teamStamina },
   ]
   const initial = read(opening.snapshots[0])
-  const starting = initial.filter(({ name }, index) => name && index !== 5)
+  const starting = initial.filter(({ name }) => name && name !== '战术耐力')
   const openingBuffs = new Set(opening.buffSpans.map(({ id }) => id))
   const steps: RotationStep[] = []
   let tick = 0

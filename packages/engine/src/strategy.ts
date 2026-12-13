@@ -457,7 +457,7 @@ export function simulateStrategy(
     Boolean(weaponResourceWarning(action, {
       primary: weapon.values.primary[slot],
       secondary: weapon.values.secondary[slot],
-      auxiliary: weapon.values.auxiliary[slot],
+      auxiliary: weapon.values.auxiliary[slot], reserve: weapon.values.reserve[slot],
     }))
 
   // Lightweight mirror state for fast deterministic scheduling decisions

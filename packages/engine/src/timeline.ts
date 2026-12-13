@@ -28,7 +28,8 @@ import { consumeResonanceSnapshot, type ResonanceContribution } from './resonanc
 import { RATE_BASE, clamp, trunc4 } from './fixed'
 import { createMotiveBuffTracker } from './motiveBuffs'
 import { createReleaseAffixEffects } from './releaseAffixEffects'
-import { ashleyQuenchHit, firthoVitality, gunaFireflyHit, rosyFlowerHit } from './releaseActionResources'
+import { ashleyQuenchHit, cordeliaTalentHit, cynthiaFinisherSweetnessHit, cynthiaRollSweetnessHit,
+  firthoVitality, grimmWarmupHit, gratiaShields, gunaFireflyHit, rexLightningHit, rosyFlowerHit } from './releaseActionResources'
 import { createConstellationEffects } from './constellationEffects'
 import { applyStatBonus, computeTeamStats, createZeroElemMap } from './stats'
 import type { ComputedMemberStats } from './stats'
@@ -58,6 +59,7 @@ import type {
   TeamMemberBuild,
   TimelineBuffSpan,
   TimelineEventResult,
+  TimelineDirectHit,
   TimelineResonanceEvent,
   TimelineResult,
   WeaponResourceChange,
@@ -96,6 +98,7 @@ export interface RuntimeBuff {
   stackCount?: number
   hidden?: boolean
   nextPulseTick?: number
+  periodicHeal?: { amount: number; stepId?: string }
   stackSources?: readonly string[]
   stackOwnerSlots?: readonly number[]
   effects: {
@@ -113,6 +116,7 @@ export interface RuntimeBuff {
     allDmg?: number
     targetDamageTakenPct?: number
     targetDamageTakenElement?: ElementType
+    targetResReduction?: Partial<Record<ElementType, number>>
     ultDmg?: number
     ultChargeEff?: number
     defIgnore?: number
@@ -262,8 +266,11 @@ function triggerBuiltinBuffs(
       add('ashley_quench_fire', '厄什栗·本性 V', 500, 'team', { elemDmg: { 燃烧: 0.15 } }, '全队燃烧伤害+15% · 50秒')
     }
   }
-  if (build.constellation >= 3 && (action.skillId === '10066003' || action.skillId === '10066004')) {
-    add('lorin_sway_basic', '劳伦·摇闪', 50, slot, { basicDmg: 0.4 }, '普通攻击伤害+40% · 5秒')
+  if (character.id === '1006' && ultimate && build.constellation >= 5) {
+    add('lorin_ultimate_thunder', '劳伦·本性 V', 500, 'team', { elemDmg: { 电激: 0.10 } }, '全队电激伤害+10% · 50秒')
+  }
+  if (character.id === '1509' && action.id === '1509_15094001_heavy_SelfSkill' && build.constellation >= 5) {
+    add('tinsley_heavy_silver', '汀思黎·本性 V', 500, 'team', { elemDmg: { 纯化: 0.15 } }, '全队纯化伤害+15% · 50秒')
   }
   if (action.id === '1501_15014201_SelfSkill') {
     const ticks = Math.ceil(1020 / (12 * (build.constellation >= 1 ? 1.92 : 1)))
@@ -420,6 +427,7 @@ export function simulateTimeline(
   const weapon = createWeaponResources(team, formulaConfig.initialRotationResources, replay?.initialResources,
     (slot, track, tick, before, after) => {
       if (track === 'primary' && after < before) talentEffects.onPressureSpent(slot, tick)
+      if (track === 'primary' && after > before) constellationEffects.onPrimaryGain(slot, tick, after - before)
       if (track === 'secondary' && before < after && after === weapon.maxima.secondary[slot]) {
         talentEffects.onSecondaryResourceFull(slot, tick)
         const gain = affixEffects.depotFullReactorGain(slot, FAESSY_SHIELD_DEPOT_ID)
@@ -445,7 +453,7 @@ export function simulateTimeline(
   }
   const readResources = () => slotUlt.map((ultimate, slot) => ({
     ultimate, reactor: slotReactor[slot],
-    primary: weapon.values.primary[slot], secondary: weapon.values.secondary[slot], auxiliary: weapon.values.auxiliary[slot],
+    primary: weapon.values.primary[slot], secondary: weapon.values.secondary[slot], auxiliary: weapon.values.auxiliary[slot], reserve: weapon.values.reserve[slot],
   }))
   const openingResources = replay?.captureResources && readResources()
   const changeUltimateEnergy = (slot: number, delta: number) => {
@@ -472,6 +480,7 @@ export function simulateTimeline(
   const incomingHits = new Set((formulaConfig.incomingHitTicks ?? []).filter((tick) => Number.isInteger(tick) && tick >= 0))
   const pendingCheckpoints = new Set(incomingHits)
   const gunaSlot = team.find(({ characterId }) => characterId === '1016')?.slot
+  const grimmSlot = team.find(({ characterId }) => characterId === '1005')?.slot
   const resonances: TimelineResonanceEvent[] = []
   type PendingResonanceHit = {
     tick: number; visualTick?: number; normalDamage: number; stunnedDamage: number; effectiveScale: number; resonance: TimelineResonanceEvent
@@ -490,11 +499,17 @@ export function simulateTimeline(
   }
   let pendingBuffs: RuntimeBuff[] = []
   const targetDebuffs: RuntimeBuff[] = []
+  const resistanceDebuffs: RuntimeBuff[] = []
+  const planHealingPulses = (first: number, last: number) => {
+    for (let pulse = first; pulse <= last; pulse += 10) pendingCheckpoints.add(pulse)
+  }
   const registerBuff = (buff: RuntimeBuff, tick: number) => {
-    if (buff.effects.targetDamageTakenPct) {
+    if (buff.effects.targetDamageTakenPct || buff.effects.targetResReduction) {
       const previous = [...targetDebuffs].reverse().find((entry) => entry.id === buff.id && entry.sourceSlot === buff.sourceSlot)
       if (previous && previous.endTick > buff.startTick) previous.endTick = buff.startTick
-      targetDebuffs.push({ ...buff })
+      const effect = { ...buff }
+      targetDebuffs.push(effect)
+      if (effect.effects.targetResReduction) resistanceDebuffs.push(effect)
     }
     if (buff.startTick > tick) {
       pendingBuffs.push(buff)
@@ -503,6 +518,9 @@ export function simulateTimeline(
       return
     }
     upsertRuntimeBuff(buffs, buffSpans, buff)
+    if (buff.periodicHeal && buff.nextPulseTick !== undefined) {
+      planHealingPulses(buff.nextPulseTick, buff.endTick)
+    }
     if (buff.effects.stunDmgBonus || buff.effects.statBonuses?.stunDmgBonus) pendingCheckpoints.add(buff.endTick)
   }
   const talentEffects = createCharacterTalentEffects(members, buffs, registerBuff)
@@ -518,22 +536,38 @@ export function simulateTimeline(
       releaseEquipment.onHeal(build, computed, target, tick, stats, restored)
     }
   }
-  function applyTeamShield(build: TeamMemberBuild, computed: ComputedMemberStats, tick: number, action?: ActionDef) {
+  function applyTeamShield(build: TeamMemberBuild, computed: ComputedMemberStats, tick: number, action?: ActionDef, event?: TimelineEventResult) {
     if (action?.teamShield) {
-      const { name, summary, durationTicks } = action.teamShield
+      const { name, durationTicks } = action.teamShield
+      let { summary } = action.teamShield
+      if (action.id === '1502_15022011_SelfSkill') {
+        const level = getActionSkillLevelIndex(action, build)
+        const { scale, flat } = gratiaShields[Number(build.constellation >= 1)]
+        const stats = buildRuntimeStats(computed.stats, buffs, build.slot, tick).stats
+        const amount = stats.hp * scale[level] / 100 + flat[level]
+        summary = `全队护盾 ${Math.round(amount)} · 50秒`
+      }
       registerBuff({ id: action.id, name, summary, effects: {}, sourceSlot: build.slot,
         sourceName: CHARACTER_MAP.get(action.characterId)!.name, targetSlot: 'team',
         startTick: tick, endTick: tick + durationTicks }, tick)
     }
+    if (action?.id === '1014_1014400201_release_SelfSkill' && build.constellation >= 1) {
+      const stats = buildRuntimeStats(computed.stats, buffs, build.slot, tick).stats
+      const amount = (35 + 0.0415 * stats.def) * (1 + (stats.healBonus ?? 0))
+      registerBuff({ id: 'faessy_relaxed_healing', name: '松弛心态 · 持续治疗', sourceSlot: build.slot,
+        sourceName: '菲斯', targetSlot: 'team', startTick: tick, endTick: tick + 100, nextPulseTick: tick + 10,
+        periodicHeal: { amount, stepId: event?.stepId }, effects: {}, summary: '全队每秒治疗一次 · 10秒' }, tick)
+    }
     affixEffects.trigger(build.slot, tick, 'shield')
     releaseEquipment.onShield(build, computed, activeSlot, tick, [...members.keys()])
   }
-  const catalysts = createCatalystEffects(team, buffs, registerBuff, (buff, tick) => {
+  const expireBuff = (buff: RuntimeBuff, tick: number) => {
     buff.endTick = tick
     const span = [...buffSpans].reverse().find((entry) => entry.id === buff.id &&
       entry.sourceSlot === buff.sourceSlot && entry.endTick > tick)
     if (span) span.endTick = tick
-  }, (tick) => pendingCheckpoints.add(tick), onHealingApplied)
+  }
+  const catalysts = createCatalystEffects(team, buffs, registerBuff, expireBuff, (tick) => pendingCheckpoints.add(tick), onHealingApplied)
   let roses: Array<{ stepId: string; ready: number; expires: number; detonate: (tick: number) => void }> = []
   const resolveRoseBlooms = (tick: number, fireStepId?: string) => {
     const detonated = roses.filter(({ stepId, ready, expires }) => tick >= expires ||
@@ -544,6 +578,17 @@ export function simulateTimeline(
   }
   function applyCharacterHitEffects(action: ActionDef, build: TeamMemberBuild, slot: number, tick: number) {
     const sourceName = CHARACTER_MAP.get(action.characterId)!.name
+    const resistanceDebuff = action.id === '1010_10103001_Ultimate' && build.constellation >= 5
+      ? { element: '辐射' as const, percent: 15 }
+      : action.id === '1013_10132001_ChargeAttack' && build.constellation >= 1
+        ? { element: '重力' as const, percent: 10 } : undefined
+    if (resistanceDebuff) {
+      const { element, percent } = resistanceDebuff
+      registerBuff({ id: `target_res_${action.characterId}`, name: `${sourceName}·本性`,
+        sourceSlot: slot, sourceName, targetSlot: 'team', startTick: tick, endTick: tick + 500,
+        effects: { targetResReduction: { [element]: percent / 100 } },
+        summary: `目标${element}抗性-${percent}% · 50秒` }, tick)
+    }
     if (action.id === CYNTHIA_FULL_CHARGE_ID || (action.characterId === '1505' && build.constellation >= 2 &&
       action.skillType === 'Ultimate' && action.ultCost > 0)) {
       const percent = build.constellation >= 1 ? 30 : 15
@@ -633,6 +678,14 @@ export function simulateTimeline(
   let lastEndTick = 0
   let prevTick = 0
   const pendingDirectHits: Array<{ tick: number; visualTick: number; apply: () => void }> = []
+  function enemyWithResistanceDebuffs(element: ElementType, tick: number) {
+    let reduction = 0
+    for (const effect of resistanceDebuffs) {
+      if (effect.startTick <= tick && tick < effect.endTick) reduction += effect.effects.targetResReduction?.[element] ?? 0
+    }
+    return reduction ? { ...enemy, resistances: { ...enemy.resistances,
+      [element]: (enemy.resistances[element] ?? 0.1) - reduction } } : enemy
+  }
   function queueActionEvent(tick: number, visualTick: number, apply: () => void) {
     pendingDirectHits.push({ tick, visualTick, apply })
     pendingCheckpoints.add(tick)
@@ -730,6 +783,8 @@ export function simulateTimeline(
       slotResourceMax: weapon.maxima.primary,
       slotSecondaryResource: [...weapon.values.secondary],
       slotSecondaryResourceMax: weapon.maxima.secondary,
+      slotReserveResource: [...weapon.values.reserve],
+      slotReserveResourceMax: weapon.maxima.reserve,
       slotAuxiliaryResource: [...weapon.values.auxiliary],
       slotAuxiliaryResourceMax: weapon.maxima.auxiliary,
       slotResourceRates: weapon.ratesAt(tick),
@@ -885,11 +940,6 @@ export function simulateTimeline(
           scheduleResonanceHit(event, pending)
         }
       }
-      if (element === '凝结' && event.characterId === '1008' && build.constellation >= 5) {
-        registerBuff({ id: 'bentham_zero_degree_team', name: '看不见的手', sourceSlot: slot, sourceName: event.characterName,
-          targetSlot: 'team', startTick: triggerTick, endTick: triggerTick + 400, effects: { elemDmg: { 凝结: 0.15 } },
-          summary: '全队凝结伤害+15% · 40秒' }, triggerTick)
-      }
       resonanceDamage += rDmg
       resonance.damage += rDmg
       resonanceCount += 1
@@ -910,6 +960,59 @@ export function simulateTimeline(
       recordSnapshot(changeTick)
     })
     advanceTime(tick)
+  }
+
+  function triggerGrimmWarmup(entry: TimelineEventResult) {
+    if (grimmSlot === undefined || entry.slot === grimmSlot || weapon.values.secondary[grimmSlot] < 1) return
+    const member = memberBySlot.get(grimmSlot)!
+    const grimm = members.get(grimmSlot)!
+    const action = ACTION_MAP.get('1005_10053002_SelfSkill')!
+    const percent = member.constellation >= 2 ? 15 : 5
+    const cast = entry.startTick
+    weapon.apply({ ...action, weaponResources: [{ track: 'secondary', delta: -1 }] }, grimmSlot, cast, 0)
+    registerBuff({ id: `grimm_collaboration_${entry.slot}`, name: '协作报道', sourceSlot: grimmSlot, sourceName: '格林',
+      targetSlot: entry.slot, startTick: cast, endTick: cast + 200,
+      effects: { elemDmg: { 电激: percent / 100 } }, summary: `电激伤害+${percent}% · 20秒` }, cast)
+    const tick = cast + 1
+    const visualTick = visualTickFromCalculation(tick, visualTimeline?.intervals, 'before')
+    queueActionEvent(tick, visualTick, () => {
+      const [, , , , resonanceLevels, scales] = grimmWarmupHit
+      const level = getActionSkillLevelIndex(action, member)
+      const current = buildRuntimeStats(grimm.stats, buffs, grimmSlot, tick, '电激')
+      const stunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
+      const input: HitDamageInput = { stats: current.stats, enemy: enemyWithResistanceDebuffs('电激', tick),
+        attackerLevel: member.level, baseScale: scales[level] ?? scales[0], element: '电激', pipeline: 'normal_direct',
+        skillType: 'SelfSkill', sourceStat: current.stats.atk, isStunned: stunned, targetDefenseLoss: enemyPursuit,
+        targetDamageTakenPct: current.targetDamageTakenPct, isCrit: 'expected' }
+      const damage = calculateHitDamage(input)
+      const hit: TimelineDirectHit = { sourceSlot: grimmSlot, sourceName: '格林·预热摄制', sourceElement: '电激', tick, visualTick, damage: damage.expectedDamage,
+        effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage, isStunned: stunned,
+        ...(formulaConfig.captureActionDetails && { calculation: actionDamageCalculation(input, damage, current.activeInfos) }) }
+      if (!entry.directHits) {
+        const base = entry.breakdown
+        entry.directHits = [{ tick: cast, visualTick: entry.visualStartTick ?? cast, damage: base.expectedDamage,
+          effectiveScale: base.effectiveScale, nonCritDamage: base.nonCritDamage, critDamage: base.critDamage, isStunned: entry.isStunnedHit }]
+      }
+      entry.directHits.push(hit)
+      entry.damage += hit.damage
+      directDamage += hit.damage
+      slotDamage[grimmSlot] += hit.damage
+      if (stunned) stunWindowDamage += hit.damage
+      if (hit.damage > 0) {
+        overloadEvents.push({ tick, visualTick, order: overloadOrder++ })
+        reportKill(grimmSlot, tick)
+      }
+      if (!current.catalystMods.blockStunAndResonance) {
+        const gain = getHitResonanceGain(resonanceLevels[level] ?? resonanceLevels[0],
+          getResonanceEfficiencyMultiplier((current.stats.resonanceEfficiency ?? 0) + current.catalystMods.resonanceRateBonus),
+          stunned ? enemyPursuit : 1)
+        hit.resonanceGain = gain
+        const warmup = { ...entry, slot: grimmSlot, characterId: '1005', characterName: '格林',
+          element: '电激' as const, damage: 0, resonanceBuildup: undefined, triggeredResonance: undefined }
+        resolveResonanceBuildup(warmup, member, current, gain, tick, visualTick, stunned)
+      }
+    })
+    pendingDirectHits.sort((left, right) => left.visualTick - right.visualTick)
   }
 
   const settleDirectHitsThrough = (tick: number, visualTick: number) => {
@@ -997,6 +1100,25 @@ export function simulateTimeline(
       const limit = checkpoint === tick ? visualTick : Infinity
       settleDirectHitsThrough(checkpoint, limit)
       resolveRoseBlooms(checkpoint)
+      for (const buff of buffs) {
+        if (!buff.periodicHeal || buff.nextPulseTick !== checkpoint || checkpoint > buff.endTick) continue
+        const { amount, stepId } = buff.periodicHeal
+        buff.nextPulseTick = checkpoint + 10 <= buff.endTick ? checkpoint + 10 : undefined
+        const event = formulaConfig.captureActionDetails && stepId ? events.find((entry) => entry.stepId === stepId) : undefined
+        for (const [targetSlot, target] of members) {
+          const stats = buildRuntimeStats(target.stats, buffs, targetSlot, checkpoint).stats
+          const offered = Math.max(0, amount * (1 + (stats.receivedHealBonus ?? 0)))
+          const { before, after } = catalysts.changeHealth(targetSlot, checkpoint, offered / stats.hp)
+          if (event) {
+            const healthChanges = event.healthChanges ??= []
+            healthChanges.push({ kind: 'heal', tick: checkpoint,
+              visualTick: visualTickFromCalculation(checkpoint, visualTimeline?.intervals, 'before'),
+              targetSlot, targetName: CHARACTER_MAP.get(target.characterId)!.name, maxHp: stats.hp,
+              before: before * stats.hp, after: after * stats.hp, overheal: Math.max(0, offered - (after - before) * stats.hp) })
+          }
+          onHealingApplied(buff.sourceSlot, targetSlot, checkpoint, after > before)
+        }
+      }
       const forcedSwitch = pendingForcedSwitches.get(checkpoint)
       if (forcedSwitch) {
         pendingForcedSwitches.delete(checkpoint)
@@ -1074,6 +1196,9 @@ export function simulateTimeline(
       events.at(-1), step.slot, startTick, visualTimeline?.intervals,
     ) : undefined
     let blockedReason = chargeErrors.get(step.id) ?? action.combatUnavailableReason
+    if (!blockedReason && !previewWeaponResources && (action.requiredConstellation ?? 0) > build.constellation) {
+      blockedReason = `需本性 ${action.requiredConstellation}`
+    }
     if (!blockedReason && action.gunaPractice && (!practiceWindow || activeSlot !== step.slot ||
       (weapon.values.auxiliary[step.slot] <= 0 && !practiceWindow.enthusiasm))) {
       blockedReason = '需在古科动作的实践窗口内使用，并有学术预演或额外热忱可结算'
@@ -1093,10 +1218,11 @@ export function simulateTimeline(
       blockedReason = stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
         primary: weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
-        auxiliary: weapon.values.auxiliary[step.slot],
+        auxiliary: weapon.values.auxiliary[step.slot], reserve: weapon.values.reserve[step.slot],
       })
       if (!blockedReason && action.enforceCombo) {
-        const last = events.at(-1)
+        const last = action.characterId === '1007' && action.skillType === 'BasicAttack' && events.at(-1)?.slot === step.slot
+          ? [...events].reverse().find((candidate) => !ACTION_MAP.get(candidate.actionId)?.canWeaveIntoBasic) : events.at(-1)
         const prior = last && ACTION_MAP.get(last.actionId)
         if (!last || last.slot !== step.slot || last.warnings.length || startTick - last.endTick > 15 ||
           !prior || !action.requiredPrevSkillIds.includes(prior.skillId)) {
@@ -1179,13 +1305,18 @@ export function simulateTimeline(
     const resourceChanges = action.weaponResources ?? []
     const additionalResources: WeaponResourceChange[] = []
     if (build.constellation >= 2 && action.id === '1501_15014002_SelfSkill') {
-      additionalResources.push({ track: 'primary', delta: 40, tick: durationTicks })
+      additionalResources.push({ track: 'auxiliary', delta: 40, tick: durationTicks })
     }
     if (build.constellation >= 2 && action.id === '1501_15014201_SelfSkill') {
       additionalResources.push({ track: 'secondary', delta: 60 })
     }
     if (build.constellation >= 1 && action.id === '1503_15032101_ChainSkill') {
       additionalResources.push({ track: 'primary', delta: 120 })
+    }
+    if (build.constellation >= 2 && (action.skillId === '15034011' || action.skillId === '15034021') &&
+        (slotCooldowns[step.slot].rexRageRefund ?? 0) <= startTick) {
+      additionalResources.push({ track: 'primary', delta: 60 })
+      slotCooldowns[step.slot].rexRageRefund = startTick + 100
     }
     const timeAdjustsResources = visualSpan && !action.timeStopMaskTicks && resourceChanges.length && !hasVariableResourceTiming(action)
     const doublesPetals = build.constellation >= 4 && action.characterId === '1504' && action.skillType === 'BasicAttack'
@@ -1263,8 +1394,12 @@ export function simulateTimeline(
         stats: buildRuntimeStats(computed.stats, buffs, step.slot, startTick).stats })
     }
 
+    let consumedUltimateDmg = 0
     // Trigger action start buffs
     if (!stepWarnings.length && !successfulParry && !action.gunaPractice) {
+      if (action.characterId === '1509' && action.ultCost > 0) {
+        consumedUltimateDmg = affixEffects.consumeTinsleyUltimateBonus(step.slot, startTick, expireBuff)
+      }
       triggerBuiltinBuffs(buffs, (buff) => registerBuff(buff, startTick), startTick, step.slot, build, action, computed)
       if (action.teamBuff && !action.teamBuff.afterLastHit) {
         const { name, summary, effects, durationTicks } = action.teamBuff
@@ -1367,7 +1502,8 @@ export function simulateTimeline(
     // Calculate Direct Action Damage
     const motiveHitStats = motiveBuffs.hitStats(step.slot, startTick, liveStats, activeSlot,
       catalysts.getHealthRatio(step.slot, startTick))
-    const specialHitStats = constellationEffects.hitStats(step.slot, action, startTick, motiveHitStats)
+    const specialHitStats = constellationEffects.hitStats(step.slot, action, startTick, consumedUltimateDmg
+      ? { ...motiveHitStats, ultDmg: motiveHitStats.ultDmg + consumedUltimateDmg } : motiveHitStats)
     const hitInput = {
       pipeline: action.pipeline,
       attackerLevel: build.level,
@@ -1377,7 +1513,7 @@ export function simulateTimeline(
       skillType: action.skillType,
       isAssistantAttack: action.isAssistantAttack,
       stats: directTimings ? specialHitStats : affixEffects.hitStats(step.slot, action, specialHitStats, enemyHpRatio()),
-      enemy,
+      enemy: enemyWithResistanceDebuffs(action.element, startTick),
       isStunned,
       nonBreakCoefficient: ch.nonBreakCoefficient,
       targetDefenseLoss: hitWeight > 0 ? weightedDefenseLoss / hitWeight : actionPursuit,
@@ -1464,6 +1600,7 @@ export function simulateTimeline(
       activeBuffs: activeInfos,
     }
     events.push(event)
+    if (!stepWarnings.length && action.skillType === 'ChainSkill') triggerGrimmWarmup(event)
 
     if (!directTimings) {
       const qualifiesForOverload = canDischargeOverload && hitDamage > 0
@@ -1483,7 +1620,7 @@ export function simulateTimeline(
     }
     if (!stepWarnings.length && !successfulParry && !action.gunaPractice) {
       if (!directTimings && hitDamage > 0) applyCharacterHitEffects(action, build, step.slot, startTick)
-      if (!directTimings && action.teamShield) applyTeamShield(build, computed, startTick, action)
+      if (!directTimings && action.teamShield) applyTeamShield(build, computed, startTick, action, event)
       if (!directTimings && hitDamage > 0 && action.element === '燃烧') resolveRoseBlooms(startTick, step.id)
       afterCharacterAction(action, build, step.slot, startTick, endTick, hitDamage > 0)
       if (action.id === '1502_15022011_SelfSkill') {
@@ -1510,6 +1647,10 @@ export function simulateTimeline(
       const morganeUltimate = hitAction.id === '1507_15073001_Ultimate'
       let morganeDetonationPending = hitAction.id === '1507_15071071_pain_ChargeAttack'
       const roseFinisher = hitAction.id === '1504_15044002_SelfSkill'
+      const isCordeliaBasic = /^(10111011|10111021|10111031|10111041)$/.test(hitAction.skillId)
+      const conditionalHits = hitAction.id === '1505_15051051_BasicAttack'
+        ? cynthiaFinisherSweetnessHit
+        : hitAction.id === '1505_15051041_BasicAttack' && build.constellation >= 6 ? cynthiaRollSweetnessHit : undefined
       let reactorAfter = slotReactor[step.slot]
       let ultAfter = slotUlt[step.slot]
       let mainHitCount = 0
@@ -1528,8 +1669,13 @@ export function simulateTimeline(
         if (batch) batch.push(hit)
         else batches.set(visualTick, [hit])
       }
+      if (hitAction.id === '1014_1014400201_release_SelfSkill' && build.constellation >= 1) {
+        // Reserve the ticks before advancing across a long gap that contains both the shield and its heals.
+        const shieldTick = calculationTick(batches.keys().next().value!)
+        planHealingPulses(shieldTick + 10, shieldTick + 100)
+      }
       const settleHits = (tick: number, visualTick: number, batch: readonly Hit[], effectAction = hitAction,
-        quenchPulse = false, extraFinalDamage = 0) => {
+        quenchPulse = false) => {
         const attachedHit = effectAction !== hitAction
         const reactorBeforeHit = slotReactor[step.slot]
         const ultBeforeHit = slotUlt[step.slot]
@@ -1554,13 +1700,17 @@ export function simulateTimeline(
             catalysts.getHealthRatio(step.slot, tick))
           const baseStats = catalysts.hitStats(step.slot, effectAction, tick, motiveStats)
           const hitIndex = attachedHit ? 0 : mainHitCount++
-          const specialStats = constellationEffects.hitStats(step.slot, effectAction, tick, baseStats)
+          const specialStats = constellationEffects.hitStats(step.slot, effectAction, tick, consumedUltimateDmg
+            ? { ...baseStats, ultDmg: baseStats.ultDmg + consumedUltimateDmg } : baseStats)
           const affixStats = affixEffects.hitStats(step.slot, effectAction, specialStats, enemyHpRatio(batchDamage), hitIndex)
           const trackedBasic = build.constellation >= 6 && hitAction.characterId === '1005' &&
             hitAction.skillType === 'BasicAttack' && current.activeInfos.some((buff) => buff.id === 'grimm_tracking')
           const hitStats = trackedBasic ? { ...affixStats, basicDmg: affixStats.basicDmg + 0.5 } : affixStats
+          const morganePainBonus = build.constellation >= 3 && hitAction.id === '1507_15071071_pain_ChargeAttack' &&
+            timing.damageId === 1508 ? 0.42 : 0
           const directHitInput = { ...hitInput, ...equipmentHitModifiers(tick, hitStats, effectAction),
-            stats: extraFinalDamage ? { ...hitStats, finalDmgPct: (hitStats.finalDmgPct ?? 0) + extraFinalDamage } : hitStats,
+            enemy: enemyWithResistanceDebuffs(effectAction.element, tick),
+            stats: morganePainBonus ? { ...hitStats, finalDmgPct: (hitStats.finalDmgPct ?? 0) + morganePainBonus } : hitStats,
             skillType: effectAction.skillType, isAssistantAttack: effectAction.isAssistantAttack,
             pipeline: timing.pipeline ?? hitInput.pipeline, sourceStat: resolveHitSource(timing.source, hitStats, enemy),
             baseScale: scale, flatSkillDamage: resolveHitFlat(timing, skillLevelIndex, build.level),
@@ -1613,11 +1763,14 @@ export function simulateTimeline(
               getHitResonanceGain(resonance, efficiency, targetRate), tick, visualTick, stunned)
           }
           if (damage.expectedDamage > 0) {
+            if (build.constellation >= 6 && hitAction.characterId === '1009' && timing.damageId === 1389) {
+              weapon.apply({ ...hitAction, weaponResources: [{ track: 'primary', delta: 30 }] }, step.slot, tick, 0)
+            }
             reportKill(step.slot, tick, batchDamage)
             affixEffects.trigger(step.slot, tick, 'hit', effectAction, 1, hitIndex)
             constellationEffects.onHit(step.slot, effectAction, tick, hitIndex)
             catalysts.onHit(step.slot, effectAction, tick)
-            talentEffects.onHit(step.slot, effectAction, tick)
+            talentEffects.onHit(step.slot, effectAction, tick, hitIndex)
             releaseEquipment.onHit({ build, action: effectAction, computed, tick, frontSlot: activeSlot, stats: hitStats }, 1)
           }
         }
@@ -1646,7 +1799,18 @@ export function simulateTimeline(
               summary: '全队谐振暴击倍率+36% · 50秒' }, tick)
           }
         }
-        if (firstBatch && hitAction.teamShield) applyTeamShield(build, computed, tick, hitAction)
+        if (!attachedHit && landedHits > 0) {
+          const sweet = conditionalHits && current.activeInfos.some(({ id }) => id === 'cynthia_sweetness')
+          const cordelia = isCordeliaBasic && computed.talentPassive &&
+            weapon.values.primary[step.slot] >= Number(computed.talentPassive.params[0])
+          const rex = build.constellation >= 6 && hitAction.id === '1503_15034031_SelfSkill' && mainHitCount === directTimings.length
+          const packet = sweet ? conditionalHits : cordelia ? cordeliaTalentHit : rex ? rexLightningHit : undefined
+          if (packet) {
+            const { hit, effectAction: followup } = summon(packet, hitAction.skillType)
+            settleHits(tick, visualTick, Array<Hit>(cordelia || packet === cynthiaRollSweetnessHit ? landedHits : 1).fill(hit), followup)
+          }
+        }
+        if (firstBatch && hitAction.teamShield) applyTeamShield(build, computed, tick, hitAction, event)
         if (!attachedHit && !morganeUltimate && landedHits > 0 && mainHitCount === directTimings.length && hitAction.teamBuff?.afterLastHit) {
           const { name, summary, effects, durationTicks } = hitAction.teamBuff
           registerBuff({ id: hitAction.skillId, name, summary, effects, sourceSlot: step.slot, sourceName: ch.name,
@@ -1668,7 +1832,7 @@ export function simulateTimeline(
         const batch = Array<Hit>(count).fill(hit)
         const expires = ready + 50
         roses.push({ stepId: step.id, ready, expires, detonate: (tick) => {
-          settleHits(tick, visualAt(tick), batch, effectAction, false, build.constellation >= 3 ? 1 : 0)
+        settleHits(tick, visualAt(tick), batch, effectAction)
           talentEffects.onRoseHits(step.slot, tick, count, build.constellation)
         } })
         pendingCheckpoints.add(expires)
@@ -1688,7 +1852,8 @@ export function simulateTimeline(
         if (!burst) return
         settleHits(tick, visualTick, [burst])
         const buff = hitAction.teamBuff!
-        registerBuff({ id: hitAction.skillId, name: buff.name, summary: buff.summary, effects: buff.effects,
+        registerBuff({ id: build!.constellation >= 3 ? 'constellation_1507_3_150705_team' : hitAction.skillId,
+          name: buff.name, summary: build!.constellation >= 3 ? 'damageDeepening+12%' : buff.summary, effects: build!.constellation >= 3 ? { statBonuses: { damageDeepening: 0.12 } } : buff.effects,
           sourceSlot: step.slot, sourceName: ch!.name, targetSlot: 'team', startTick: tick, endTick: tick + buff.durationTicks }, tick)
       }
       if (morganeUltimate) {
@@ -1777,8 +1942,11 @@ export function simulateTimeline(
       (hit.tick >= buff.startTick && hit.tick < buff.endTick && (buff.targetSlot === 'team' || buff.targetSlot === hit.resonance.slot) &&
         (!buff.effects.targetDamageTakenElement || buff.effects.targetDamageTakenElement === hit.resonance.element)
         ? buff.effects.targetDamageTakenPct ?? 0 : 0), 0)
-    if (targetDamageTakenPct === hit.input.targetDamageTakenPct) return isStunned ? hit.stunnedDamage : hit.normalDamage
-    return calculateResonanceHit({ ...hit.input, isStunned, targetDamageTakenPct }, hit.scale).expectedDamage
+    const liveTarget = enemyWithResistanceDebuffs(hit.resonance.element, hit.tick)
+    if (targetDamageTakenPct === hit.input.targetDamageTakenPct && liveTarget === hit.input.enemy) {
+      return isStunned ? hit.stunnedDamage : hit.normalDamage
+    }
+    return calculateResonanceHit({ ...hit.input, enemy: liveTarget, isStunned, targetDamageTakenPct }, hit.scale).expectedDamage
   }
 
   if (overloadEvents.some(({ activation }) => activation !== undefined)) {
@@ -1903,6 +2071,7 @@ export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tic
       Math.max(0, cursorTick - Math.max(best.tick, best.staminaResumeTick)) / 10 * TEAM_STAMINA_REGEN_PER_SEC),
     slotResource: advanceWeaponResource(best.slotResource, best.slotResourceRates.primary, best.slotResourceMax, elapsed),
     slotSecondaryResource: advanceWeaponResource(best.slotSecondaryResource, best.slotResourceRates.secondary, best.slotSecondaryResourceMax, elapsed),
+    slotReserveResource: best.slotReserveResource,
     slotAuxiliaryResource: advanceWeaponResource(best.slotAuxiliaryResource, best.slotResourceRates.auxiliary, best.slotAuxiliaryResourceMax, elapsed),
     activeBuffs: best.activeBuffs.filter((buff) => buff.endTick > cursorTick),
   }
@@ -1964,7 +2133,8 @@ export function getAllowedForegroundActionsFromTimeline(
   let lastEvent: TimelineEventResult | undefined
   for (let i = sim.events.length - 1; i >= 0; i--) {
     const event = sim.events[i]
-    if (!event.weaponResourceBlocked && event.startTick <= cursorTick) {
+    if (!event.weaponResourceBlocked && event.startTick <= cursorTick &&
+        !(event.characterId === '1007' && event.slot === slot && ACTION_MAP.get(event.actionId)?.canWeaveIntoBasic)) {
       lastEvent = event
       break
     }
@@ -2005,6 +2175,9 @@ export function getAllowedForegroundActionsFromTimeline(
     let isComboFollowUp = false
     let reason: string | undefined
 
+    if ((action.requiredConstellation ?? 0) > member.constellation) {
+      return { action, durationTicks, allowed: false, isComboFollowUp, reason: `需本性 ${action.requiredConstellation}` }
+    }
     if (cursorTick < chargeEnd) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '前一动作仍在蓄力' }
     }
@@ -2027,7 +2200,7 @@ export function getAllowedForegroundActionsFromTimeline(
       reason = stateGateWarning(action, hud.activeBuffs, slot, cursorTick) ?? weaponResourceWarning(action, {
         primary: hud.slotResource[slot],
         secondary: hud.slotSecondaryResource[slot],
-        auxiliary: hud.slotAuxiliaryResource[slot],
+        auxiliary: hud.slotAuxiliaryResource[slot], reserve: hud.slotReserveResource[slot],
       })
       allowed = reason === undefined
     }
@@ -2101,6 +2274,7 @@ export function getAllowedForegroundActionsFromTimeline(
     let score = 0
     const a = item.action
     if (item.isComboFollowUp) score += 1000
+    if (a.requiredConstellation) score += 100
     if (hasBurstState && (a.ashleyMode === 'flare' || a.name.includes('爆发普攻'))) score += 600
     if (a.comboSource === 'dt_command') score += 400
     if (a.weaponResources?.some((change) => change.min && change.set === undefined && (change.delta ?? 0) < 0 &&
@@ -2176,11 +2350,13 @@ export function prepareInsertionTick(
   formulaConfig: FormulaConfig,
   slot: number,
   targetTick: number,
+  actionId?: string,
 ): number {
+  const nextAction = actionId ? ACTION_MAP.get(actionId) : undefined
   let tick = Math.max(0, Math.round(targetTick))
   if (usesVisualTimeline(steps)) {
     const prior = steps.filter((step) => step.startTick < tick)
-    return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot, tick)
+    return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot, tick, true, nextAction)
   }
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
   for (let pass = 0; pass < sorted.length + 1; pass++) {
@@ -2191,7 +2367,9 @@ export function prepareInsertionTick(
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
       const start = Math.max(0, Math.round(s.startTick))
       if (start < tick) previous = s
-      const end = start + (s.slot === slot ? dur : getForegroundLockTicks(act, dur))
+      const canWeave = s.slot === slot && ((nextAction?.canWeaveIntoBasic && act?.skillType === 'BasicAttack') ||
+        (act?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'))
+      const end = start + (s.slot === slot && !canWeave ? dur : getForegroundLockTicks(act, dur))
       if (start < tick && tick < end) {
         tick = end
         pushed = true
@@ -2243,12 +2421,14 @@ export function normalizeRotationSteps(
     if (visual) {
       const layout = buildVisualTimeline([], formulaConfig)
       for (const step of ordered) {
-        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, prioritySet.size > 0)
+        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, prioritySet.size > 0, ACTION_MAP.get(step.actionId))
         appendVisualStep(layout, step, formulaConfig)
       }
       return
     }
     const slotBlockingEnd = new Map<number, number>()
+    const slotBasicBlockingEnd = new Map<number, number>()
+    const slotWeaveBlockingEnd = new Map<number, number>()
     const foregroundLocks: number[] = []
     let previous: RotationStep | undefined
     let prevDuration = 0
@@ -2259,7 +2439,9 @@ export function normalizeRotationSteps(
       let start = Math.max(0, step.startTick)
 
       // 1. Same-slot overlap push-out
-      const slotEnd = slotBlockingEnd.get(step.slot) ?? 0
+      const slotEnd = Math.max(slotBlockingEnd.get(step.slot) ?? 0,
+        act?.canWeaveIntoBasic ? 0 : slotBasicBlockingEnd.get(step.slot) ?? 0,
+        act?.skillType === 'BasicAttack' ? 0 : slotWeaveBlockingEnd.get(step.slot) ?? 0)
       if (start < slotEnd) start = slotEnd
 
       // 2. Atomic Ultimate / Execution foreground lock push-out
@@ -2283,7 +2465,9 @@ export function normalizeRotationSteps(
 
       step.startTick = start
       const end = start + dur
-      slotBlockingEnd.set(step.slot, end)
+      const block = act?.canWeaveIntoBasic ? slotWeaveBlockingEnd
+        : act?.skillType === 'BasicAttack' ? slotBasicBlockingEnd : slotBlockingEnd
+      block.set(step.slot, end)
       previous = step
       prevDuration = dur
       const lockTicks = getForegroundLockTicks(act, dur)

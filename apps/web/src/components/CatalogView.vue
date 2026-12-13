@@ -180,6 +180,7 @@ const selectedCharActions = computed(() => [...(ACTIONS_BY_CHAR.get(selectedChar
 function resourceName(track: WeaponResourceTrack): string {
   const resource = selectedComboChar.value?.weaponResource
   if (track === 'secondary') return resource?.secondaryName ?? ''
+  if (track === 'reserve') return resource?.reserveName ?? ''
   if (track === 'auxiliary') return resource?.auxiliaryName ?? ''
   return resource?.name ?? ''
 }

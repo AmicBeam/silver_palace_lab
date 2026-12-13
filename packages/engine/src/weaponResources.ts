@@ -2,7 +2,7 @@ import { CHARACTER_MAP } from './catalog'
 import { clamp } from './fixed'
 import type { ActionDef, RotationResourceState, RotationStartResources, TeamMemberBuild, WeaponResourceChange, WeaponResourceTrack } from './types'
 
-const tracks = ['primary', 'secondary', 'auxiliary'] as const
+const tracks = ['primary', 'secondary', 'auxiliary', 'reserve'] as const
 
 export function weaponResourceWarning(
   action: ActionDef,
@@ -13,8 +13,9 @@ export function weaponResourceWarning(
   if (action.ashleyMode === 'normal' && isQuenched) return '淬火状态下须使用对应动作'
 
   const definition = CHARACTER_MAP.get(action.characterId)?.weaponResource
-  const names = { primary: definition?.name, secondary: definition?.secondaryName, auxiliary: definition?.auxiliaryName }
+  const names = { primary: definition?.name, secondary: definition?.secondaryName, auxiliary: definition?.auxiliaryName, reserve: definition?.reserveName }
   for (const { track, min, max, maxExclusive } of action.weaponResources ?? []) {
+    if (action.id === '1509_15094001_SelfSkill' && track === 'primary' && values.reserve > 0) continue
     const value = values[track]
     if (action.characterId === '1004' && track === 'auxiliary') {
       if (min !== undefined && value < min) return '需处于零号霰弹状态'
@@ -33,10 +34,10 @@ export function weaponResourceWarning(
 export function createWeaponResources(team: TeamMemberBuild[], initial?: RotationStartResources, carried?: RotationResourceState,
   onChange?: (slot: number, track: WeaponResourceTrack, tick: number, before: number, after: number) => void,
 ) {
-  const values = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
-  const maxima = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
-  const rates = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
-  const regenSuppressedUntil = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
+  const values = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0], reserve: [0, 0, 0, 0] }
+  const maxima = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0], reserve: [0, 0, 0, 0] }
+  const rates = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0], reserve: [0, 0, 0, 0] }
+  const regenSuppressedUntil = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0], reserve: [0, 0, 0, 0] }
   const auxiliaryForeground = [0, 0, 0, 0]
   const auxiliaryBackstage = [0, 0, 0, 0]
   for (const member of team) {
@@ -49,11 +50,13 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
     maxima.primary[slot] = resource.max
     maxima.secondary[slot] = resource.secondaryMax ?? 0
     maxima.auxiliary[slot] = resource.auxiliaryMax ?? 0
+    maxima.reserve[slot] = resource.reserveMax ?? 0
     rates.primary[slot] = resource.regenPerSec
     rates.secondary[slot] = resource.secondaryRegenPerSec ?? 0
     auxiliaryForeground[slot] = resource.auxiliaryRegenPerSec ?? 0
     auxiliaryBackstage[slot] = resource.auxiliaryBackstageRegenPerSec ?? auxiliaryForeground[slot]
     if (member.characterId === '1501' && member.constellation >= 3) values.secondary[slot] = maxima.secondary[slot]
+    if (member.characterId === '1011' && member.constellation >= 1) rates.primary[slot] = 0
     const custom = initial?.[member.characterId ?? '']
     for (const track of tracks) {
       const value = carried?.[slot]?.[track] ?? custom?.[track]
@@ -62,6 +65,12 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
   }
 
   let tick = 0
+  const tinsleySlot = team.find((member) => member.characterId === '1509')?.slot
+  if (tinsleySlot !== undefined && values.primary[tinsleySlot] === 3 &&
+      carried?.[tinsleySlot]?.reserve === undefined && initial?.['1509']?.reserve === undefined) {
+    values.reserve[tinsleySlot] = 1
+  }
+  const faessySlot = team.find((member) => member.characterId === '1014')?.slot
   const alfSlot = team.find((member) => member.characterId === '1004')?.slot
   let currentSlot: number | undefined
   const pending: { tick: number; slot: number; change: WeaponResourceChange }[] = []
@@ -84,6 +93,7 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
       const before = values[track][next.slot]
       const after = clamp(set ?? before + delta, 0, maxima[track][next.slot])
       values[track][next.slot] = after
+      if (next.slot === tinsleySlot && track === 'primary' && before < 3 && after === 3) values.reserve[next.slot] = 1
       if (next.slot === alfSlot && track === 'primary' && after === 0) clearTrack(next.slot, 'auxiliary')
       if (before !== after) onChange?.(next.slot, track, next.tick, before, after)
       snapshot?.(next.tick)
@@ -92,8 +102,14 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
   }
 
   function apply(action: ActionDef, slot: number, start: number, duration: number) {
-    if (action.suppressRegenTrack) {
-      const suppressed = regenSuppressedUntil[action.suppressRegenTrack]
+    if (slot === faessySlot) {
+      const idle = /^101410110[234]$/.test(action.skillId)
+      rates.primary[slot] = idle ? 15 : 0
+      regenSuppressedUntil.primary[slot] = idle ? start + duration : 0
+    }
+    const suppressedTrack = action.suppressRegenTrack ?? (action.characterId === '1011' && action.hitCount > 0 ? 'primary' : undefined)
+    if (suppressedTrack) {
+      const suppressed = regenSuppressedUntil[suppressedTrack]
       suppressed[slot] = Math.max(suppressed[slot], start + duration)
     }
     for (const change of action.weaponResources ?? []) {
@@ -140,11 +156,13 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
       primary: rates.primary.map((rate, slot) => at < regenSuppressedUntil.primary[slot] ? 0 : rate),
       secondary: rates.secondary.map((rate, slot) => at < regenSuppressedUntil.secondary[slot] ? 0 : rate),
       auxiliary: rates.auxiliary.map((rate, slot) => at < regenSuppressedUntil.auxiliary[slot] ? 0 : rate),
+      reserve: rates.reserve,
     }
   }
 
   function setActiveSlot(activeSlot: number) {
     if (alfSlot !== undefined && currentSlot === alfSlot && activeSlot !== alfSlot) clearTrack(alfSlot, 'auxiliary')
+    if (faessySlot !== undefined && currentSlot === faessySlot && activeSlot !== faessySlot) rates.primary[faessySlot] = 0
     currentSlot = activeSlot
     rates.auxiliary = auxiliaryBackstage.map((rate, slot) => slot === activeSlot ? auxiliaryForeground[slot] : rate)
   }

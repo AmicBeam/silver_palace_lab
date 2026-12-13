@@ -77,6 +77,7 @@ function weaponGauges(charId: string, slot: number) {
     { name: resource.name, value: resource.mode === 'ammo' ? Math.floor(hud.slotResource[slot] + 1e-8) : hud.slotResource[slot], max: hud.slotResourceMax[slot] },
     { name: resource.secondaryName, value: hud.slotSecondaryResource[slot], max: hud.slotSecondaryResourceMax[slot] },
     { name: resource.auxiliaryName, value: hud.slotAuxiliaryResource[slot], max: hud.slotAuxiliaryResourceMax[slot] },
+    { name: resource.reserveName, value: hud.slotReserveResource[slot], max: hud.slotReserveResourceMax[slot] },
   ]
   return (charId === '1501' ? gauges.slice(1) : gauges).filter((gauge) => gauge.name && gauge.max > 0)
 }

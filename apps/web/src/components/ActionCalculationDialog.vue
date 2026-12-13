@@ -37,7 +37,7 @@ const settlements = computed(() => {
   const { directHits, calculation, isStunnedHit } = props.event
   if (directHits) return directHits.map((hit) => ({ ...hit, timed: true }))
   if (!calculation) return []
-  return [{ timed: false, tick: props.event.startTick, visualTick: props.event.visualStartTick ?? props.event.startTick,
+  return [{ timed: false, sourceName: undefined, sourceElement: undefined, tick: props.event.startTick, visualTick: props.event.visualStartTick ?? props.event.startTick,
     damage: directDamage.value, isStunned: isStunnedHit, calculation }]
 })
 
@@ -118,7 +118,7 @@ function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, bre
         <p v-if="!settlements.length" class="muted">本动作没有结算伤害。</p>
         <details v-for="(hit, index) in settlements" :key="index" :open="index === 0" class="action-hit-calculation">
           <summary>
-            <span v-if="hit.timed">第 {{ index + 1 }} 段 · {{ actionTime(hit.tick) }}</span>
+            <span v-if="hit.timed">{{ hit.sourceName || `第 ${index + 1} 段` }} · {{ actionTime(hit.tick) }}</span>
             <span v-else>{{ hit.damage ? '合并结算' : '起手面板' }}</span>
             <span v-if="hit.isStunned" class="pill">晕眩</span>
             <strong>{{ actionNumber.format(hit.damage) }}</strong>
@@ -132,7 +132,7 @@ function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, bre
             </dl>
             <h4>角色面板</h4>
             <dl class="calculation-grid">
-              <div v-for="entry in actionPanelRows(hit.calculation.stats, event.element)" :key="entry.label"><dt>{{ entry.label }}</dt><dd>{{ entry.value }}</dd></div>
+              <div v-for="entry in actionPanelRows(hit.calculation.stats, hit.sourceElement ?? event.element)" :key="entry.label"><dt>{{ entry.label }}</dt><dd>{{ entry.value }}</dd></div>
             </dl>
             <table v-if="hit.calculation.buffs.length" class="data-table action-buff-table">
               <caption>生效增益</caption>

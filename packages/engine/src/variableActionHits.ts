@@ -41,6 +41,13 @@ export function actionForBattle(action: ActionDef, duration: number, primary: nu
     return { ...selectHits(action, original, hits), weaponResources: Array.from({ length: ticks }, (_, index) =>
       ({ track: 'primary', delta: 2.5, tick: index + 1 })) }
   }
+  if (constellation >= 4 && ['1001_10013001_Ultimate', '1002_10023001_Ultimate'].includes(action.id)) {
+    const original = action.directHitTimings!
+    const pulse = original.length - 1
+    // The C4 trap lasts 5 seconds, with its first pulse at 0 and subsequent pulses every 1.1 seconds.
+    return selectHits(action, original, [...original.map(({ tick }, index) => [index, tick] as const),
+      [pulse, 33], [pulse, 44]])
+  }
   if (action.id === CYNTHIA_ULTIMATE && constellation >= 2) {
     const original = action.directHitTimings!
     const periodic = original.length - 1

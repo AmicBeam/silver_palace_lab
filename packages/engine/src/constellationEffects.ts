@@ -84,6 +84,23 @@ export function createConstellationEffects(
     if (member?.characterId === '1502' && member.constellation >= 4) add(slot, 'gratia_parry', 4, tick, 1, tick + 100)
   }
 
+  function onPrimaryGain(slot: number, tick: number, gain: number) {
+    const member = members.get(slot)
+    const id = member?.characterId
+    if (!member || !((id === '1010' && member.constellation >= 6) || (id === '1503' && member.constellation >= 3))) return
+    const blueTongue = id === '1010'
+    const level = blueTongue ? 6 : 3
+    const character = CHARACTER_MAP.get(id)!
+    const buffId = blueTongue ? 'bluetongue_darts' : 'rex_rage'
+    const previous = buffs.find((buff) => buff.id === buffId && buff.sourceSlot === slot && buff.startTick <= tick && tick < buff.endTick)
+    const stackCount = Math.min(blueTongue ? 12 : 4, (previous?.stackCount ?? 0) + (blueTongue ? gain : 1))
+    const value = blueTongue ? stackCount : 2.5 * stackCount
+    register({ id: buffId, name: character.constellations[level - 1].name, sourceName: character.name,
+      sourceSlot: slot, targetSlot: slot, startTick: tick, endTick: tick + (blueTongue ? 160 : 80), stackCount,
+      effects: blueTongue ? { allDmg: value / 100 } : { atkPct: value / 100 },
+      summary: `${stackCount}层 · ${blueTongue ? '伤害' : '攻击力'}+${value}%` }, tick)
+  }
+
   function hitStats(slot: number, action: ActionDef, tick: number, stats: StatMap): StatMap {
     const level = members.get(slot)?.constellation ?? 0
     if (level <= 0) return stats
@@ -91,6 +108,8 @@ export function createConstellationEffects(
     let ultDmg = 0
     let finalDmgPct = 0
     let scaleBonus = 0
+    const gunaPenetration = level >= 6 && action.characterId === '1016' &&
+      (action.id === '1016_10164101_SelfSkill' || action.id === '1016_10163001_Ultimate')
     if (detectiveCharge(action)) {
       if (current(slot, 'detective_charge', tick)) allDmg += 0.58
       if (current(slot, 'detective_mark', tick)?.stackCount) scaleBonus += 0.18
@@ -105,12 +124,13 @@ export function createConstellationEffects(
       ultDmg += 0.25 * (current(slot, 'firtho_ultimate', tick)?.stackCount ?? 0)
     }
     if (action.characterId === '1502' && current(slot, 'gratia_parry', tick)) finalDmgPct += 0.24
-    if (!allDmg && !ultDmg && !finalDmgPct && !scaleBonus) return stats
+    if (!allDmg && !ultDmg && !finalDmgPct && !scaleBonus && !gunaPenetration) return stats
     return {
       ...stats, allDmg: stats.allDmg + allDmg, ultDmg: stats.ultDmg + ultDmg,
       finalDmgPct: stats.finalDmgPct + finalDmgPct, multiplierBonus: stats.multiplierBonus + scaleBonus,
+      ...(gunaPenetration && { resPen: { ...stats.resPen, 纯化: (stats.resPen.纯化 ?? 0) + 0.18 } }),
     }
   }
 
-  return { onCast, onHit, onParry, hitStats }
+  return { onCast, onHit, onParry, onPrimaryGain, hitStats }
 }

@@ -9,6 +9,8 @@ const profiles = raw as unknown as Record<string, {
   castReactor?: number
   quenchHit?: HitResources
   summonHit?: HitResources
+  conditionalHit?: HitResources
+  shields?: { scale: number[]; flat: number[] }[]
   vitality?: { costValue: number; costIntervalTicks: number; costPulseCount: number; heals: [HealPacket, HealPacket] }
   ticks?: number[]
   timingEstimated?: boolean
@@ -17,14 +19,20 @@ const profiles = raw as unknown as Record<string, {
   sourceIds?: ActionDef['sourceIds']
 }>
 
+export const gratiaShields = profiles['1502_15022011_SelfSkill'].shields!
 export const ashleyQuenchHit = profiles['1501_15013001_Ultimate'].quenchHit!
 export const rosyFlowerHit = profiles['1504_15041005_Ultimate'].summonHit!
 export const gunaFireflyHit = profiles['1016_10164101_SelfSkill'].summonHit!
 export const firthoVitality = profiles['1003_10032011_SelfSkill'].vitality!
+export const grimmWarmupHit = profiles['1005_10053002_SelfSkill'].conditionalHit!
+export const cordeliaTalentHit = profiles['1011_10111011_BasicAttack'].conditionalHit!
+export const rexLightningHit = profiles['1503_15034031_SelfSkill'].conditionalHit!
+export const cynthiaRollSweetnessHit = profiles['1505_15051041_BasicAttack'].conditionalHit!
+export const cynthiaFinisherSweetnessHit = profiles['1505_15051051_BasicAttack'].conditionalHit!
 
 export function applyReleaseActionResources(action: ActionDef): ActionDef {
   const profile = profiles[action.id]
-  if (!profile) return action
+  if (!profile?.hits.length) return action
   const { hits, castReactor = 0, ticks, coaxialWindows, sourceIds, timingEstimated, clock } = profile
   const damageByLevel = (packets: HitResources[]) => action.scalesLv1To20.map((_, level) =>
     packets.reduce((sum, hit) => sum + (hit[5][level] ?? hit[5][0]), 0))
@@ -51,4 +59,48 @@ export function applyReleaseActionResources(action: ActionDef): ActionDef {
     directHitTimings,
     estimatedDirectHits: directHitTimings?.length ? undefined : hitPackets,
   }
+}
+
+
+// The public profile records 20 bullets and a finisher at full resource. Partial sweeps use
+// the same per-bullet packets and retain the finisher, with its offset estimated from the last shot.
+export function addAshleySweepVariants(actions: ActionDef[]): ActionDef[] {
+  const partialId = '1501_15014101_SelfSkill'
+  const template = actions.find(({ id }) => id === partialId)!
+  const full = actions.find(({ id }) => id === '1501_15014002_SelfSkill')!
+  const fullHits = full.directHitTimings!
+  const finisher = fullHits.at(-1)!
+  return actions.flatMap((action) => {
+    if (action.id === '1501_15011141_BasicAttack') {
+      return [action, { ...action, id: '1501_15011141_quick_BasicAttack', name: '爆发普攻4 · 速接',
+        shortName: '爆发A4·快', requiredConstellation: 1, requiredPrevSkillIds: ['15014201'],
+        isComboStarter: false, enforceCombo: true }]
+    }
+    if (action.id !== partialId) return [action]
+    return Array.from({ length: 14 }, (_, index): ActionDef => {
+      const bullets = index + 6
+      const shots = fullHits.slice(0, bullets)
+      const finishTick = shots.at(-1)!.tick + finisher.tick - fullHits.at(-2)!.tick
+      const hits = [...shots, { ...finisher, tick: finishTick }]
+      const indices = [...shots.map((_, index) => index), fullHits.length - 1]
+      return {
+        ...template,
+        id: index === 0 ? partialId : `1501_15014101_${bullets}shots_SelfSkill`,
+        name: `机枪扫射 · ${bullets}发`, shortName: `扫射${bullets}发`,
+        durationTicks: finishTick + full.durationTicks - finisher.tick,
+        hitCount: hits.length, directHitTimings: hits, estimatedDirectHits: undefined, hitTimingEstimated: true,
+        scalesLv1To20: full.scalesLv1To20.map((_, level) => hits.reduce((sum, hit) => sum + (hit.scales[level] ?? hit.scales[0]), 0)),
+        reactorGain: hits.reduce((sum, hit) => sum + (hit.reactorGain ?? 0), 0),
+        ultGain: hits.reduce((sum, hit) => sum + (hit.ultGain ?? 0), 0),
+        stunGain: hits.reduce((sum, hit) => sum + (hit.stunGain ?? 0), 0),
+        stunHits: hits.map((hit) => hit.stunGain ?? 0),
+        resonanceGain: indices.reduce((sum, hit) => sum + full.buildupHits![hit][1], 0),
+        resonanceByHitLevel: indices.map((hit) => full.resonanceByHitLevel![hit]),
+        buildupHits: indices.map((hit) => full.buildupHits![hit]),
+        sourceIds: indices.map((hit) => full.sourceIds[hit]),
+        weaponResources: [{ track: 'auxiliary', min: Math.max(25, bullets * 4), maxExclusive: (bullets + 1) * 4 },
+          ...shots.flatMap(({ tick }) => [{ track: 'auxiliary', delta: -4, tick }, { track: 'secondary', delta: 3, tick }] as const)],
+      }
+    })
+  })
 }

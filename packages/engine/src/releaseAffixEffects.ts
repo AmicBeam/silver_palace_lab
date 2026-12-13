@@ -108,5 +108,13 @@ export function createReleaseAffixEffects(
       total + (rule.event === 'depotFull' && rule.depotId === depotId ? rule.amount : 0), 0)
   }
 
-  return { trigger, hitStats, actionReactorGain, depotFullReactorGain }
+  function consumeTinsleyUltimateBonus(slot: number, tick: number, expire: (buff: RuntimeBuff, tick: number) => void): number {
+    const id = `constellation_1509_2_51509201_${slot}`
+    const buff = buffs.find((entry) => entry.id === id && entry.sourceSlot === slot && entry.startTick <= tick && tick < entry.endTick)
+    if (!buff) return 0
+    expire(buff, tick)
+    return buff.effects.statBonuses?.ultDmg ?? 0
+  }
+
+  return { trigger, hitStats, actionReactorGain, depotFullReactorGain, consumeTinsleyUltimateBonus }
 }

@@ -73,8 +73,8 @@ function sharesPrefix(steps: readonly RotationStep[], prefix: readonly RotationS
 
 function spendsWeaponResource(action: ActionDef, hud: CursorHudState, slot: number): boolean {
   if (!action.weaponResources?.length) return false
-  const values = { primary: hud.slotResource, secondary: hud.slotSecondaryResource, auxiliary: hud.slotAuxiliaryResource }
-  const maxima = { primary: hud.slotResourceMax, secondary: hud.slotSecondaryResourceMax, auxiliary: hud.slotAuxiliaryResourceMax }
+  const values = { primary: hud.slotResource, secondary: hud.slotSecondaryResource, auxiliary: hud.slotAuxiliaryResource, reserve: hud.slotReserveResource }
+  const maxima = { primary: hud.slotResourceMax, secondary: hud.slotSecondaryResourceMax, auxiliary: hud.slotAuxiliaryResourceMax, reserve: hud.slotReserveResourceMax }
   return action.weaponResources.some(({ track, delta, set }) => {
     const maximum = maxima[track][slot]
     const spent = set === undefined ? -(delta ?? 0) : values[track][slot] - set
@@ -1443,7 +1443,7 @@ export function searchTeamRotations(
         const previous = initialRotationResources[characterId!]
         initialRotationResources[characterId!] = hasOtherShortfall ? {
           ...previous,
-          primary: end.slotResource[slot], secondary: end.slotSecondaryResource[slot], auxiliary: end.slotAuxiliaryResource[slot],
+          primary: end.slotResource[slot], secondary: end.slotSecondaryResource[slot], auxiliary: end.slotAuxiliaryResource[slot], reserve: end.slotReserveResource[slot],
         } : {
           ...previous, ultimate: Math.min(previous.ultimate ?? openingHud.slotUlt[slot], end.slotUlt[slot]),
         }
@@ -1470,6 +1470,8 @@ export function searchTeamRotations(
               : nextOpening.slotSecondaryResource[slot],
             auxiliary: withoutStunWindow ? Math.min(openingHud.slotAuxiliaryResource[slot], nextOpening.slotAuxiliaryResource[slot])
               : nextOpening.slotAuxiliaryResource[slot],
+            reserve: withoutStunWindow ? Math.min(openingHud.slotReserveResource[slot], nextOpening.slotReserveResource[slot])
+              : nextOpening.slotReserveResource[slot],
           }]))
           const openingSlot = withoutStunWindow ? openingHud.activeSlot : nextOpening.activeSlot
           const key = JSON.stringify([openingSlot, resources])

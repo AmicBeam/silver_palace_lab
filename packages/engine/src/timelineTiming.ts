@@ -213,12 +213,19 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
   return { cards, toCanvas, fromCanvas }
 }
 
-export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0, useCoaxialWindows = true): number {
+export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0, useCoaxialWindows = true, nextAction?: ActionDef): number {
   let earliest = requested
   let previous: VisualSpan | undefined
   for (const span of layout.spans.values()) {
-    const locksUntilEnd = span.step.slot === slot || (!useCoaxialWindows && ACTION_MAP.get(span.step.actionId)?.coaxialWindows)
-    earliest = Math.max(earliest, locksUntilEnd ? span.endTick : span.releaseTick)
+    const priorAction = ACTION_MAP.get(span.step.actionId)
+    const sameSlot = span.step.slot === slot
+    const canWeave = sameSlot && nextAction?.canWeaveIntoBasic && priorAction?.skillType === 'BasicAttack' &&
+      requested > span.step.startTick && requested < span.endTick
+    const offhand = sameSlot && priorAction?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'
+    if (!canWeave && !offhand) {
+      const locksUntilEnd = sameSlot || (!useCoaxialWindows && priorAction?.coaxialWindows)
+      earliest = Math.max(earliest, locksUntilEnd ? span.endTick : span.releaseTick)
+    }
     previous = span
   }
   if (useCoaxialWindows && previous && previous.step.slot !== slot && earliest < previous.endTick) {
@@ -241,7 +248,7 @@ export function moveSelectedStepEarlier(
   const selected = ordered[index]
   const prefix = ordered.slice(0, index)
   const layout = buildVisualTimeline(prefix, config)
-  const startTick = getEarliestVisualStart(layout, selected.slot)
+  const startTick = getEarliestVisualStart(layout, selected.slot, 0, true, ACTION_MAP.get(selected.actionId))
   const shift = selected.startTick - startTick
   if (shift <= 0) return null
   const previousMasks = new Map(buildVisualTimeline(ordered, config).intervals
@@ -249,7 +256,7 @@ export function moveSelectedStepEarlier(
   let endShift = -shift
   const moved = ordered.slice(index).map((step) => {
     const proposedStart = step.startTick + endShift
-    const legalStart = getEarliestVisualStart(layout, step.slot, proposedStart)
+    const legalStart = getEarliestVisualStart(layout, step.slot, proposedStart, true, ACTION_MAP.get(step.actionId))
     // A later action may share a lane with a lingering action in the fixed prefix.
     endShift += legalStart - proposedStart
     const movedStep = { ...step, startTick: legalStart }

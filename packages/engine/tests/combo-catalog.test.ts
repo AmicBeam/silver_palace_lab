@@ -14,7 +14,7 @@ it('carries release combo conditions and distinguishes self effects from effects
   const cordelia = getCharacterComboGuides('1011').find(({ name }) => name === '绝技接四段和二级蓄力')!
   expect(cordelia.condition).toContain('消耗 80 点')
   expect(cordelia.buffs).toContain('本性 II 自身蓄力攻击最终伤害 +30%')
-  expect(cordelia.buffs).toContain('转速至少 40 时，普攻命中可触发天赋追加攻击（待模拟）')
+  expect(cordelia.buffs).toContain('转速至少 40 时，普攻命中可触发天赋追加攻击')
 
   const tinsley = getCharacterSingleActionGuides('1509').find(({ id }) => id === '1509_15093001_12_Ultimate')!
   expect(tinsley.condition).toContain('12 层弱点击破')
@@ -166,10 +166,11 @@ it('reports each rate over both the full action and its earlier switch point', (
 
 it('checks all character guides and independently previews each playable prefix', () => {
   for (const character of CHARACTERS) {
-    const team = [createDefaultMemberBuild(0, character.id)]
     const guides = getCharacterComboGuides(character.id)
     expect(guides.length).toBeGreaterThan(0)
     for (const guide of guides) {
+      const team = [{ ...createDefaultMemberBuild(0, character.id),
+        constellation: Math.max(0, ...guide.actions.map((action) => action.requiredConstellation ?? 0)) }]
       const { prefixes } = previewCharacterCombo(guide, team[0], enemy, formula)
       expect(prefixes.every(({ warning }) => !warning), guide.name).toBe(true)
       const config = { ...formula, initialRotationResources: {

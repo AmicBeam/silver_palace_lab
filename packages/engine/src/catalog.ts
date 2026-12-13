@@ -9,7 +9,7 @@ import guideRoster from './data/guide-v3-roster.json'
 import guideExperiments from './data/guide-v3-experiments.json'
 import { clamp } from './fixed'
 import { applyExecutionProfile } from './executionDamage'
-import { applyReleaseActionResources } from './releaseActionResources'
+import { addAshleySweepVariants, applyReleaseActionResources } from './releaseActionResources'
 import { alfPublicActions } from './alfActions'
 import { applyPublicSkillActions } from './publicSkillActions'
 import { getCharacterGrowth, getCharacterTalentPassive, getReleaseTalentAttributes, NORMAL_HIT_BASE_REACTOR } from './talents'
@@ -172,7 +172,7 @@ const parryActions = CHARACTERS.map((character): ActionDef => ({
   iconUrl: '',
   sourceIds: [],
 }))
-export const ACTIONS = [...applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources),
+export const ACTIONS = [...addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources)),
   ...newReleases.flatMap(({ actions }) => actions), ...parryActions]
 
 export function canAutoScheduleAction(action: ActionDef): boolean {

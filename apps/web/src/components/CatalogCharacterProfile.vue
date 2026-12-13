@@ -23,6 +23,7 @@ const weapons = computed(() => {
     { name: resource.name, max: resource.max },
     { name: resource.secondaryName, max: resource.secondaryMax },
     { name: resource.auxiliaryName, max: resource.auxiliaryMax },
+    { name: resource.reserveName, max: resource.reserveMax },
   ].filter(({ name }) => name) : []
 })
 const growth = getCharacterGrowth({ level: 80 })
