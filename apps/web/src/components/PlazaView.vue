@@ -5,7 +5,6 @@ import {
   computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
-import { plazaStartupQuery, takePlazaStartupSelection } from '../composables/workspaceNavigation'
 import RotationPresentation from './RotationPresentation.vue'
 import RotationLoadButtons, { type RotationDestination } from './RotationLoadButtons.vue'
 import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
@@ -58,9 +57,7 @@ const filterElement = ref('')
 const filterMaxGold = ref(TOTAL_GOLD_LIMIT)
 const filterLimitedGold = ref(BANNER_GOLD_LIMIT)
 const filterStandardGold = ref(BANNER_GOLD_LIMIT)
-const filterQuery = ref(plazaStartupQuery.value)
-plazaStartupQuery.value = ''
-let startupSelection = takePlazaStartupSelection()
+const filterQuery = ref('')
 const sortBy = ref<'dps' | 'likes' | 'imports' | 'newest'>('dps')
 
 function resolveDisplayChar(charId: string | null) {
@@ -143,11 +140,6 @@ async function loadPlaza() {
     localPublications.value = local
     publicRotations.value = result.items
     store.rememberPlazaPublications([...result.items, ...local], result.backendMode === 'sqlite')
-    if (startupSelection && !new URLSearchParams(location.hash.slice(1)).has('share')) {
-      const card = publicCards.value.find(({ id }) => id === startupSelection)
-      startupSelection = undefined
-      if (card) await openDetails(card)
-    }
   } finally {
     if (request === plazaRequest) loading.value = false
   }

@@ -66,7 +66,7 @@ import {
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 
-import { activePage, publishTarget, setTheme, settingsOpen, theme, workspaceStorageKey, type NavPage } from './workspaceNavigation'
+import { activePage, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './workspaceNavigation'
 
 const publishModalOpen = computed(() => publishTarget.value !== null)
 
@@ -225,6 +225,7 @@ const undoStack = ref<RotationUndoSnapshot[]>([])
 const redoStack = ref<RotationUndoSnapshot[]>([])
 const cursorTick = ref<number>(0)
 const selectedStepId = ref<string | null>(null)
+const workspaceStorageKey = 'sp-lab-last-workspace-v1'
 let workspaceRankingInventory: OptimizerCandidate['rankingInventory']
 let workspaceReady = false
 
@@ -251,10 +252,6 @@ function persistWorkspace() {
     localStorage.setItem(workspaceStorageKey, JSON.stringify({
       planId: activePlanId.value, title: planTitle.value, note: planNote.value, enemyId: enemyId.value,
       team: team.value, steps: steps.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value, cursor: cursorTick.value, selected: selectedStepId.value,
-      previewNames: team.value.flatMap(({ characterId }) => {
-        const character = CHARACTER_MAP.get(characterId ?? '')
-        return character ? [character.name] : []
-      }),
       rankingInventory: workspaceRankingInventory,
     }))
   } catch {

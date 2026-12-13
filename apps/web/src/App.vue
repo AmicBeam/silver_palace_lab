@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, type Component } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, type Component } from 'vue'
 import meta from '../../../packages/engine/src/data/meta.json'
 import { createPagePrefetcher } from './composables/pagePrefetch'
 import { activePage, openSharedPage, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
@@ -47,7 +47,6 @@ function getPageModule(page: NavPage): Promise<PageModule> {
 function loadPage(page: NavPage) {
   return defineAsyncComponent({
     loader: async () => {
-      await nextTick()
       const [view, { useLabStore }] = await Promise.all([getPageModule(page), loadWorkspace()])
       void useLabStore().initFromIndexedDb()
       pagePrefetch.schedule()
@@ -55,7 +54,6 @@ function loadPage(page: NavPage) {
     },
     loadingComponent: PageLoadStatus,
     errorComponent: PageLoadStatus,
-    delay: 0,
   })
 }
 

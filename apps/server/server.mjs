@@ -345,15 +345,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/api/plaza/rotations') {
-      if (url.searchParams.get('summary') === '1') {
-        const rows = db.prepare(`SELECT id, title, description, author_name AS authorName,
-          enemy_name AS enemyName, tags_json, dps, total_seconds AS totalSeconds
-          FROM plaza_rotations ORDER BY dps DESC, like_count DESC, published_at DESC LIMIT 40`).all()
-        const items = rows.map(({ tags_json, ...row }) => ({ ...row, tags: activePlazaTags(JSON.parse(tags_json || '[]')) }))
-        const { total } = db.prepare('SELECT COUNT(*) AS total FROM plaza_rotations').get()
-        return sendJson(res, 200, { items, total, mode: 'sqlite' })
-      }
-
       const ownerHash = requestOwnerHash(req)
       const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
       if (ownerHash) {
