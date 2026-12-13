@@ -752,6 +752,19 @@ export function useLabStore() {
     }
   }
 
+  async function savePublicationPlan(plan: SavedRotationPlan, fromWorkspace: boolean) {
+    const version = workspaceVersion
+    const old = savedPlans.value.find(p => p.id === plan.id)
+    await storage.savePlan(plan)
+    savedPlans.value = await storage.loadPlans()
+    if (version !== workspaceVersion) return
+    if (fromWorkspace) activePlanId.value = plan.id
+    if (activePlanId.value === plan.id) {
+      if (fromWorkspace || planTitle.value === old?.title) planTitle.value = plan.title
+      if (fromWorkspace || planNote.value === old?.note) planNote.value = plan.note
+    }
+  }
+
   function loadSavedPlan(plan: SavedRotationPlan, destination: 'build' | 'timeline' = 'timeline') {
     workspaceVersion += 1
     workspaceRankingInventory = undefined
@@ -866,6 +879,8 @@ export function useLabStore() {
     persistActiveBox,
     savedPlans,
     saveCurrentPlan,
+    snapshotWorkspace,
+    savePublicationPlan,
     loadSavedPlan,
     deleteSavedPlan,
     optimizerOptions,

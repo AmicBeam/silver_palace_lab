@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { loadPublicPage, uploadData } from '../src/storage/onlinePlaza'
+import { loadPublicPage, upload, uploadData } from '../src/storage/onlinePlaza'
 import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
 import { encodeShareCode, decodeShareCode } from '../src/storage/shareCode'
 import { curatedRotations } from '../src/storage/plazaPreview'
@@ -41,15 +41,38 @@ test('only sends public fields, omitting notes, local IDs and scores', () => {
   expect(data.steps[0]).toEqual({ slot: 0, actionId, startTick: 0 })
 })
 
+test('sends the confirmed public fields and links updates without sharing local notes or scores', async () => {
+  const fields = { title: '公开标题', authorName: '作者', description: '公开说明', tags: ['低金推荐'] }
+  const fetcher = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({ ...fields, id: 'sp_test', publishedAt: '2026-12-14T00:00:00Z' }))
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubGlobal('localStorage', { getItem: () => 'a'.repeat(64) })
+  try {
+    const result = await upload({ ...plan, authorName: 'private' }, fields, 'plan_local')
+    expect(result).toMatchObject({ ...fields, sourcePlanId: 'plan_local', id: 'sp_test' })
+    const [url, options] = fetcher.mock.calls[0]
+    expect(url).toBe('https://amicbeam.fun/silver-palace/submissions')
+    expect(options.method).toBe('POST')
+    const body = JSON.parse(String(options.body))
+    expect(body).toMatchObject({ ...fields, sourcePlanId: 'plan_local' })
+    expect(body).not.toHaveProperty('dps')
+    expect(body.steps[0]).not.toHaveProperty('id')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 test('reads anonymous pages without credentials and replays compatible entries', async () => {
-  const row = { ...curatedRotations[0], dps: -1, authorName: 'private' }
+  const row = { ...curatedRotations[0], dps: -1, authorName: '作者', description: '简介', tags: ['破韧爆发'] }
   const fetcher = vi.fn(async () => Response.json({ items: [{ ...row, steps: [] }, row], before: 25 }))
   vi.stubGlobal('fetch', fetcher)
   try {
     const page = await loadPublicPage(config, 50)
     expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
       expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
-    expect(page).toMatchObject({ before: 25, skipped: 1, items: [{ dps: curatedRotations[0].dps, authorName: '匿名侦探' }] })
+    expect(page).toMatchObject({ before: 25, skipped: 1, items: [{
+      dps: curatedRotations[0].dps, authorName: '作者', description: '简介', tags: ['破韧爆发'],
+    }] })
   } finally {
     vi.unstubAllGlobals()
   }

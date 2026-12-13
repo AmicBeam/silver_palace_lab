@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
 import { useLabStore } from '../composables/useLabStore'
+import { canPublish, linkedPublication, publishDialog } from '../composables/plazaPublishing'
 
 defineProps<{ compact?: boolean }>()
 const store = useLabStore()
@@ -27,13 +28,17 @@ async function savePlan() {
 </script>
 
 <template>
-  <section class="workspace-plan-bar" :class="compact ? 'compact' : 'card'" aria-label="本地排轴保存">
+  <section class="workspace-plan-bar" :class="compact ? 'compact' : 'card'" aria-label="排轴保存与上传">
     <template v-if="!compact">
       <input v-model="store.planTitle.value" type="text" class="field-input" maxlength="60" aria-label="方案标题" placeholder="方案标题" />
       <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
     </template>
     <div class="save-actions">
       <button type="button" class="btn btn-sm btn-primary" :disabled="saving" @click="savePlan()">保存到本地</button>
+      <button v-if="canPublish" type="button" class="btn btn-sm" :disabled="saving || !store.steps.value.length"
+        @click="publishDialog = { mode: 'publish', workspace: true, plan: store.snapshotWorkspace(store.planTitle.value, store.planNote.value) }">
+        {{ linkedPublication(store.activePlanId.value) ? '更新到广场' : '上传到广场' }}
+      </button>
     </div>
     <span class="save-status" :class="{ visible: status }" role="status">{{ status }}</span>
   </section>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REACTOR_MAX, SUIT_MAP,
   computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
@@ -17,13 +17,11 @@ import {
 import { curatedRotations } from '../storage/plazaPreview'
 import CopyShareCode from './CopyShareCode.vue'
 import { decodeShareCode } from '../storage/shareCode'
+import { canPublish, linkedPublication, publicationChange, publishDialog, refreshPublications } from '../composables/plazaPublishing'
+import PublicationActions from './PublicationActions.vue'
 
 const onlinePlazaMode = import.meta.env.VITE_ONLINE_PLAZA
-const submissionsEnabled = onlinePlazaMode === '1'
-const onlinePlazaEnabled = submissionsEnabled || onlinePlazaMode === 'read-only'
-const PlazaSubmissions = submissionsEnabled
-  ? defineAsyncComponent(() => import('./PlazaSubmissions.vue'))
-  : null
+const onlinePlazaEnabled = canPublish || onlinePlazaMode === 'read-only'
 
 const store = useLabStore()
 const sources = [
@@ -100,33 +98,39 @@ const localCards = computed(() => {
     .filter((item) => !item.sourcePlanId || !planIds.has(item.sourcePlanId))
     .map((item) => toCard(item, 'local'))]
 })
-const submissions = ref<{ open(item?: PlazaRotationItem): void }>()
 const online = ref<PlazaRotationItem[]>([])
 const loading = ref(false)
 const cursor = ref<number | null>(null)
 const networkStatus = ref('')
 const publicCards = computed(() => [...curatedRotations, ...online.value].map((item) => toCard(item, 'plaza')))
 
+let loadVersion = 0
 async function refreshPlaza(before?: number) {
-  if (!onlinePlazaEnabled || loading.value) return
+  if (!onlinePlazaEnabled) return
+  const version = ++loadVersion
   loading.value = true
   networkStatus.value = ''
   try {
     const { loadPublicPage } = await import('../storage/onlinePlaza')
     const page = await loadPublicPage(store.formulaConfig.value, before)
+    if (version !== loadVersion) return
     online.value = before ? [...online.value, ...page.items] : page.items
     cursor.value = page.before
     if (page.skipped) networkStatus.value = `跳过 ${page.skipped} 条不兼容排轴`
   } catch {
-    networkStatus.value = '在线广场连接失败，仍可使用已加载的排轴'
+    if (version === loadVersion) networkStatus.value = '在线广场连接失败，仍可使用已加载的排轴'
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
-function onWithdrawn(id: string) {
-  online.value = online.value.filter(item => item.id !== id)
-}
+watch(publicationChange, change => {
+  if (!change) return
+  detailDialog.value?.close()
+  actionStatus.value = change.message
+  if (change.removed) online.value = online.value.filter(item => item.id !== change.id)
+  void refreshPlaza()
+})
 const sourceCards = computed(() => {
   if (activeSource.value === 'local') return localCards.value
   if (activeSource.value === 'plaza') return publicCards.value
@@ -219,7 +223,7 @@ function loadRotation(item: RotationCard, destination: RotationDestination) {
 }
 
 async function removeLocalAxis(item: RotationCard) {
-  const message = `删除本地排轴「${item.title}」？`
+  const message = `删除本地排轴「${item.title}」？${linkedPublication(item.id) ? '公开快照仍会保留，可在「我的发布」下架。' : ''}`
   if (managing.value || !window.confirm(message)) return
   managing.value = true
   actionStatus.value = ''
@@ -347,9 +351,9 @@ onUnmounted(() => {
         <span v-if="onlinePlazaEnabled" class="muted" role="status">{{ loading ? '正在读取广场…' : networkStatus }}</span>
         <div class="pz-actions">
           <template v-if="onlinePlazaEnabled">
-            <button type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza()">刷新广场</button>
+            <button type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza(); refreshPublications()">刷新广场</button>
             <button v-if="cursor" type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza(cursor)">加载更多</button>
-            <button v-if="submissionsEnabled" type="button" class="btn btn-sm" :disabled="loading || !submissions" @click="submissions?.open()">我的投稿</button>
+            <button v-if="canPublish" type="button" class="btn btn-sm" @click="publishDialog = { mode: 'manage' }">我的发布</button>
           </template>
           <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
         </div>
@@ -471,8 +475,7 @@ onUnmounted(() => {
           </div>
           <div class="pz-actions">
             <CopyShareCode :item="item" :author="shareAuthor(item)" :disabled="managing" />
-            <button v-if="submissionsEnabled && item.source === 'local'" type="button" class="btn btn-sm"
-              :disabled="managing || !submissions || !item.steps.length" @click="submissions?.open(item)">上传到广场</button>
+            <PublicationActions v-if="canPublish" :item="item" :disabled="managing" />
             <button v-if="item.source === 'local'" type="button" class="btn btn-sm btn-danger"
               :disabled="managing" @click="removeLocalAxis(item)">删除</button>
             <RotationLoadButtons @load="loadRotation(item, $event)" />
@@ -541,15 +544,13 @@ onUnmounted(() => {
         />
         <footer class="detail-footer">
           <CopyShareCode :item="selected" :author="shareAuthor(selected)" :disabled="managing" />
-          <button v-if="submissionsEnabled && selected.source === 'local'" type="button" class="btn btn-sm"
-            :disabled="managing || !submissions || !selected.steps.length" @click="submissions?.open(selected)">上传到广场</button>
+          <PublicationActions v-if="canPublish" :item="selected" :disabled="managing" />
           <button v-if="selected.source === 'local'" type="button" class="btn btn-sm btn-danger"
             :disabled="managing" @click="removeLocalAxis(selected)">删除</button>
           <RotationLoadButtons @load="loadRotation(selected, $event)" />
         </footer>
       </div>
     </dialog>
-    <PlazaSubmissions v-if="PlazaSubmissions" ref="submissions" @withdrawn="onWithdrawn" />
   </div>
 </template>
 

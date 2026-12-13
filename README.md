@@ -13,37 +13,25 @@
 - **默认浅色主题 + 夜间模式**：首次进入默认浅色背景，支持在设置/顶栏一键切换深色夜间模式（零闪烁持久化）。
 - **静态轴广场**：精选列表由 `apps/plaza-seeds/curated.json` 随站点发布。自己的排轴保存在当前浏览器。保存后到轴广场复制分享码，接收者粘贴分享码，预览后载入配装或时间轴，再手动保存。分享码含标题、备注、署名、配装和动作，分享前请检查内容。旧的在线短链接不再可用。
 
-## 可选的在线投稿
+## 轴广场发布
 
-更新已有作品时使用 [Bilibili Toy 部署 skill](.agents/skills/bilibili-toy-deploy/SKILL.md)。可用 `$bilibili-toy-deploy` 调用，也可以只执行本地打包检查。
+默认构建保留本地排轴和分享码。已获 AmicBeam 跨域授权的独立站可在仓库根目录构建可上传的版本，发布目录是 `apps/web/dist`。
 
-默认构建保留离线广场。Toy 开通「外部服务访问」和「用户内容输入」并确认接口可用后，联网版使用以下 PowerShell 命令构建。
-
-```powershell
-$env:VITE_ONLINE_PLAZA='1'
-npm run build:toy
-Copy-Item dist/silver-palace-lab-toy.zip dist/silver-palace-lab-toy-online.zip
-Remove-Item Env:VITE_ONLINE_PLAZA
+```bash
+VITE_ONLINE_PLAZA=1 VITE_ONLINE_PLAZA_FEED= npm run build
 ```
 
-联网版通过 `https://amicbeam.fun/silver-palace/plaza.json` 分页读取已审核的排轴。DPS 在本地重新计算，断网时仍可使用内置轴和本地轴。上传前可编辑公开标题，投稿不包括备注和署名。「我的投稿」使用当前浏览器保存的随机凭据管理撤回与下架，清除站点数据后需联系站点管理者处理。
+在配装工作台、排轴时间轴点击「上传到广场」，或在「轴广场 → 本地」点「上传」。弹窗预填本地标题、署名和简介，可选最多五个标签。确认后保存本地方案，并立即公开弹窗中展示的内容及配装、目标和动作轴。上传前请检查由备注带入的简介。再次上传同一条本地轴会更新原快照。删除本地轴不会下架，删除公开快照也不影响本地轴。
 
-服务随 NTE 的 Flask 应用运行，数据保存在其项目根目录的 `silver_palace.db`。备份时使用 SQLite 的备份功能。审核人员可在服务器的 NTE 根目录执行以下命令。检查标题及数据后再批准，公开列表只包含已批准的条目。
+「我的发布」使用当前浏览器保存的随机凭据管理已上传排轴。清除站点数据后，需联系站点管理员处理下架。服务随 NTE 的 Flask 应用运行，数据库为其项目根目录的 `silver_palace.db`。新上传直接公开，过去未公开的记录保持私有。管理员仍可在服务器的 NTE 根目录执行 `python app/modules/silver_palace.py remove 排轴ID`。
 
-```powershell
-python app/modules/silver_palace.py pending
-python app/modules/silver_palace.py show 投稿ID
-python app/modules/silver_palace.py approve 投稿ID
-python app/modules/silver_palace.py remove 投稿ID
-```
-
-### 自建站点的公开列表
-
-跨站投稿由 AmicBeam 按来源授权。自建站点可以启用只读在线广场，并通过同源的公开列表路由转发 AmicBeam 的匿名读取请求。转发范围为 `GET /silver-palace/plaza.json`，保留分页查询参数。
+广场从 `https://amicbeam.fun/silver-palace/plaza.json` 分页读取公开排轴，DPS 由浏览器重新计算。自建站若只提供公开列表，可使用以下配置并通过同源路由转发匿名 GET 请求，保留分页参数。
 
 ```bash
 VITE_ONLINE_PLAZA=read-only VITE_ONLINE_PLAZA_FEED=/silver-palace/plaza.json npm run build
 ```
+
+更新 B 站作品时使用 [Bilibili Toy 部署 skill](.agents/skills/bilibili-toy-deploy/SKILL.md)。原权限申请描述为匿名投稿、人工审核后展示。发布联网版 Toy 前需核对实际授权是否覆盖立即公开、署名和简介。
 
 ## 本地开发与验证
 

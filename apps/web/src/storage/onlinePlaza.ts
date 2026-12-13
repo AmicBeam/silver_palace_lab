@@ -4,8 +4,9 @@ import type { PlazaRotationItem } from './plazaAdapter'
 
 const root = 'https://amicbeam.fun/silver-palace'
 const key = 'sp-lab-plaza-owner-v1'
-export type Submission = { id: string; title: string; approved: boolean }
-type Entry = Omit<Snapshot, 'description' | 'authorName'> & { id: string; publishedAt: string }
+export type PublicationFields = Pick<PlazaRotationItem, 'title' | 'authorName' | 'description' | 'tags'>
+export type Submission = PublicationFields & { id: string; sourcePlanId?: string; publishedAt: string | null }
+type Entry = Snapshot & { id: string; publishedAt: string; tags?: string[] }
 
 function token(create: boolean) {
   let value = localStorage.getItem(key)
@@ -48,11 +49,15 @@ export function uploadData(item: Snapshot, title: string) {
   }
 }
 
-export async function upload(item: Snapshot, title: string): Promise<Submission> {
+export async function upload(item: Snapshot, fields: PublicationFields, sourcePlanId: string): Promise<Submission> {
   const owner = token(true)
-  if (!owner) throw new Error('需要允许本地存储才能管理投稿')
-  const result = await request(root + '/submissions', owner, uploadData(item, title))
-  return { ...result, title }
+  if (!owner) throw new Error('需要允许本地存储才能管理已发布的排轴')
+  const { title, authorName, description, tags } = fields
+  const result = await request(root + '/submissions', owner, {
+    ...uploadData(item, title), authorName, description, tags, sourcePlanId,
+  })
+  if (!result.publishedAt || !result.id) throw new Error('未收到公开确认，请刷新广场查看')
+  return { ...result, sourcePlanId }
 }
 
 export async function mySubmissions(): Promise<Submission[]> {
@@ -62,7 +67,7 @@ export async function mySubmissions(): Promise<Submission[]> {
 
 export async function withdraw(id: string) {
   const owner = token(false)
-  if (!owner) throw new Error('请在投稿的浏览器操作')
+  if (!owner) throw new Error('请在上传时使用的浏览器操作')
   await request(root + '/submissions/' + encodeURIComponent(id) + '/withdraw', owner)
 }
 
@@ -74,8 +79,9 @@ export async function loadPublicPage(config: FormulaConfig, before?: number) {
   let skipped = 0
   for (const entry of result.items) {
     try {
-      const card = replaySnapshot({ ...entry, description: '', authorName: '匿名侦探' }, config)
-      items.push({ ...card, id: entry.id, publishedAt: entry.publishedAt })
+      const card = replaySnapshot({ ...entry, description: entry.description ?? '', authorName: entry.authorName || '匿名侦探' }, config)
+      const tags = Array.isArray(entry.tags) ? entry.tags.filter(t => typeof t === 'string') : []
+      items.push({ ...card, tags, id: entry.id, publishedAt: entry.publishedAt })
     } catch {
       skipped++
     }

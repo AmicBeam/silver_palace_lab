@@ -5,6 +5,7 @@ import { createPagePrefetcher } from './composables/pagePrefetch'
 import { activePage, openSharedPage, pageLoadingProgress, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
 import PageLoadStatus from './components/PageLoadStatus.vue'
 import { loadWithProgress, shellProgress } from './loadingProgress'
+import { publishDialog, refreshPublications } from './composables/plazaPublishing'
 
 const loadWorkspace = () => import('./composables/useLabStore')
 const updateDate = __SITE_BUILD_DATE__
@@ -79,6 +80,10 @@ const pages = {
 } satisfies Record<NavPage, Component>
 const currentPage = computed(() => pages[activePage.value])
 
+const PublishPlazaModal = import.meta.env.VITE_ONLINE_PLAZA === '1'
+  ? defineAsyncComponent(() => import('./components/PublishPlazaModal.vue'))
+  : null
+onMounted(() => { void refreshPublications() })
 const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'))
 const MechanicsNotesDialog = defineAsyncComponent(() => import('./components/MechanicsNotesDialog.vue'))
 
@@ -139,6 +144,7 @@ onUnmounted(() => {
     </main>
 
     <SettingsModal v-if="settingsOpen" />
+    <PublishPlazaModal v-if="PublishPlazaModal && publishDialog" />
     <MechanicsNotesDialog v-if="notesOpen" @close="notesOpen = false" />
   </div>
 </template>
