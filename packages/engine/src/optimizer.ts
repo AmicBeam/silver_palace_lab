@@ -1397,7 +1397,8 @@ export function optimizeFromPlayerBox(
   }
   function considerDraft(entry: RankedSquad) {
     const { timeline, steps } = entry.sim
-    if (!requireRepeatable || ranked.length || !steps.length || !timeline.events.length || timeline.warnings.length) return
+    if (!requireRepeatable || ranked.length || !steps.length || !timeline.events.length ||
+        timeline.warnings.length || timeline.rotationBalance?.sustainable !== true) return
     if (!bestDraft || compareSquads(entry, bestDraft) < 0) bestDraft = entry
     // Send the first replayable draft immediately and batch improvements at phase boundaries.
     if (!publishedDraft) publishDraft()

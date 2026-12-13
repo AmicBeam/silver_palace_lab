@@ -258,7 +258,10 @@ it('counts only template teams before screening, with locks, bans, and distinct 
 })
 
 
-it('streams a replayable opening and retains it when no warehouse axis qualifies', () => {
+it.each([
+  { state: 'closed', sustainable: true },
+  { state: 'open', sustainable: false },
+])('only publishes a warehouse draft with a closed resource loop ($state)', ({ sustainable }) => {
   const enemy = getDefaultEnemy()
   const ids = ['1001', '1009', '1505', '1003']
   const box = {
@@ -271,13 +274,16 @@ it('streams a replayable opening and retains it when no warehouse axis qualifies
   }
   const rotationSettings = { mode: 'repeatable' as const }
   const steps = [{ id: 'opening', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }]
-  const search = vi.spyOn(rotationSearch, 'searchRotationCandidates').mockImplementation((team, enemy, config) => [{
-    steps,
-    timeline: replayRotation(team, steps, enemy, config, 10, rotationSettings),
-    rotationSettings,
-    strategy: { id: 'opening', name: '试算', description: '', archetype: 'custom', targetDurationSec: 1, rules: [] },
-    ruleHits: {},
-  }])
+  const search = vi.spyOn(rotationSearch, 'searchRotationCandidates').mockImplementation((team, enemy, config) => {
+    const timeline = replayRotation(team, steps, enemy, config, 10, rotationSettings)
+    return [{
+      steps,
+      timeline: { ...timeline, rotationBalance: { resources: [], ...timeline.rotationBalance, sustainable } },
+      rotationSettings,
+      strategy: { id: 'opening', name: '试算', description: '', archetype: 'custom', targetDurationSec: 1, rules: [] },
+      ruleHits: {},
+    }]
+  })
   const ultimates = vi.spyOn(rotationSearch, 'compareUltimateInsertions').mockImplementation((_, opening) =>
     ({ best: opening, energyLimited: new Set<number>() }))
   const retry = vi.spyOn(rotationSearch, 'retryRepeatableRotations').mockReturnValue([])
@@ -285,9 +291,14 @@ it('streams a replayable opening and retains it when no warehouse axis qualifies
     const standings: OptimizerStandings[] = []
     const result = optimizeFromPlayerBox(req, undefined, (entry) => standings.push(entry))
     expect(result.candidates).toEqual([])
-    expect(result.draft?.steps).toEqual(steps)
-    expect(result.draft?.timeline.warnings).toEqual([])
-    expect(standings).toEqual([{ candidates: [], draft: result.draft }])
+    if (sustainable) {
+      expect(result.draft?.steps).toEqual(steps)
+      expect(result.draft?.timeline.rotationBalance?.sustainable).toBe(true)
+      expect(standings).toEqual([{ candidates: [], draft: result.draft }])
+    } else {
+      expect(result).not.toHaveProperty('draft')
+      expect(standings).toEqual([])
+    }
     expect(ultimates).toHaveBeenCalled()
     expect(retry.mock.calls.map((call) => call[4])).toEqual([expect.objectContaining({ withoutStunWindow: true }), undefined])
   } finally {

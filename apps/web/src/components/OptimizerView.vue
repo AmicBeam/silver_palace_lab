@@ -201,9 +201,6 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
             </div>
 
             <div v-if="openCandidateKey === `${entry.key}:${idx}`" class="lb-detail">
-              <p v-if="entry.draft && cand.timeline.rotationBalance?.repeatability?.warnings[0]" class="muted draft-warning">
-                循环自检未通过 · {{ cand.timeline.rotationBalance.repeatability.warnings[0].message }}
-              </p>
               <table class="data-table">
                 <thead>
                   <tr>
@@ -382,7 +379,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
   padding: 12px;
   border-top: 1px solid var(--border-subtle);
 }
-.pending-draft, .draft-warning { margin: 8px 0; }
+.pending-draft { margin: 8px 0; }
 .idle-tag { margin-left: 6px; }
 .idle-replacements {
   margin-top: 12px;
