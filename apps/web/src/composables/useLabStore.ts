@@ -1,4 +1,4 @@
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import {
   ACTIONS_BY_CHAR,
   ACTION_MAP,
@@ -6,7 +6,6 @@ import {
   CHARGE_SEGMENTS_BY_ACTION,
   CHARACTERS,
   CHARACTER_MAP,
-  DEFAULT_OPTIMIZER_TOP_K,
   ENEMY_MAP,
   alignCoaxialSwitches,
   buildVisualTimeline,
@@ -14,21 +13,15 @@ import {
   clearUnsupportedRevelation,
   computeTeamInvestmentCost,
   computeTeamStats,
-  createDefaultFormulaConfig,
   createDefaultTeam,
-  createStarterPlayerBox,
-  ensureDefaultBoxOwnership,
   getDefaultEnemy,
   getEffectiveDurationTicks,
   getFiniteEnemyHp,
   getHudStateAtTick,
   moveSelectedStepEarlier,
   normalizeRotationSteps,
-  optimizeFromPlayerBox,
-  optimizeTeamCatalysts,
   prepareInsertionTick,
   rankLoadoutForSlot,
-  optimizeTimeline,
   replayRotation,
   rotationSettingsForObjective,
   summarizeRotation,
@@ -40,14 +33,12 @@ import type {
   CatalystOptimizationRequest,
   CatalystRecommendation,
   CharacterLoadoutRankingResult,
-  FormulaConfig,
   OptimizerRequest,
   OptimizerCandidate,
   OptimizerIdleReplacement,
   OptimizerProgress,
   OptimizerResult,
   OptimizerStandings,
-  PlayerBoxSnapshot,
   RotationStep,
   RotationImprovementCandidate,
   RotationStatistics,
@@ -66,7 +57,8 @@ import {
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 
-import { activePage, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './workspaceNavigation'
+import { usePlayerBoxStore } from './usePlayerBoxStore'
+import { activePage, publishTarget, setTheme, settingsOpen, theme, workspaceStorageKey, type NavPage } from './workspaceNavigation'
 
 const publishModalOpen = computed(() => publishTarget.value !== null)
 
@@ -120,7 +112,7 @@ function getWorker(): Worker | null {
 }
 
 async function callWorker<T>(
-  type: string, payload: unknown, fallback: () => T, updates?: WorkerUpdates,
+  type: string, payload: unknown, fallback: () => T | Promise<T>, updates?: WorkerUpdates,
 ): Promise<T> {
   const w = getWorker()
   if (!w) return fallback()
@@ -137,11 +129,10 @@ async function callWorker<T>(
   })
 }
 
-const detectiveGender = ref<'female' | 'male'>(
-  typeof localStorage !== 'undefined' && localStorage.getItem('sp-lab-detective-gender') === 'male'
-    ? 'male'
-    : 'female',
-)
+const {
+  activeBox, activeBoxId, boxes, detectiveGender, hiddenDetectiveId, formulaConfig, optimizerOptions, optimizerRunning,
+  initializePlayerBoxes, migrateBoxesDetective, persistActiveBox,
+} = usePlayerBoxStore()
 const authorSignatureKey = 'sp-lab-author-signature'
 
 function loadAuthorSignature(): string {
@@ -199,7 +190,6 @@ watch(
 )
 
 const enemyId = ref<string>('thought_exp_max')
-const formulaConfig = ref<FormulaConfig>(createDefaultFormulaConfig())
 
 const steps = ref<RotationStep[]>([])
 const rotationEndTick = ref(0)
@@ -225,7 +215,6 @@ const undoStack = ref<RotationUndoSnapshot[]>([])
 const redoStack = ref<RotationUndoSnapshot[]>([])
 const cursorTick = ref<number>(0)
 const selectedStepId = ref<string | null>(null)
-const workspaceStorageKey = 'sp-lab-last-workspace-v1'
 let workspaceRankingInventory: OptimizerCandidate['rankingInventory']
 let workspaceReady = false
 
@@ -252,6 +241,10 @@ function persistWorkspace() {
     localStorage.setItem(workspaceStorageKey, JSON.stringify({
       planId: activePlanId.value, title: planTitle.value, note: planNote.value, enemyId: enemyId.value,
       team: team.value, steps: steps.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value, cursor: cursorTick.value, selected: selectedStepId.value,
+      previewNames: team.value.flatMap(({ characterId }) => {
+        const character = CHARACTER_MAP.get(characterId ?? '')
+        return character ? [character.name] : []
+      }),
       rankingInventory: workspaceRankingInventory,
     }))
   } catch {
@@ -309,7 +302,7 @@ try {
 const ignoreStunWindowForEfficiency = ref(true)
 
 // Strategy state
-const strategyResults = ref<ReturnType<typeof optimizeTimeline> | null>(null)
+const strategyResults = ref<ReturnType<typeof import('../../../../packages/engine/src/optimizer').optimizeTimeline> | null>(null)
 const strategyRunning = ref<boolean>(false)
 let strategyVersion = 0
 watch([team, steps, rotationEndTick, formulaConfig, enemyId, rotationObjective], () => {
@@ -318,27 +311,11 @@ watch([team, steps, rotationEndTick, formulaConfig, enemyId, rotationObjective],
 }, { deep: true, flush: 'sync' })
 
 // Local Player Box & Optimizer state
-const boxes = ref<PlayerBoxSnapshot[]>([createStarterPlayerBox(detectiveGender.value === 'male' ? '1002' : '1001')])
-const activeBoxId = ref<string>('box_default')
-const activeBox = computed<PlayerBoxSnapshot>(
-  () => boxes.value.find((b) => b.id === activeBoxId.value) ?? boxes.value[0],
-)
 const savedPlans = ref<SavedRotationPlan[]>([])
-const optimizerRunning = ref<boolean>(false)
 const optimizerProgress = ref<OptimizerProgress | null>(null)
 const optimizerError = ref('')
 const optimizerResult = ref<OptimizerResult | null>(null)
 const optimizerStandings = shallowRef<OptimizerStandings | null>(null)
-const optimizerOptions = reactive({
-  lockedCharacterIds: [] as string[],
-  bannedCharacterIds: [] as string[],
-  disallowDuplicateMotives: true,
-  twoTeams: false,
-  requireSurvivalSlot: true,
-  rotationPolicy: 'damage' as RotationSearchPolicy,
-  topK: DEFAULT_OPTIMIZER_TOP_K,
-})
-
 let simulationVersion = 0
 watch([enemyId, rotationObjective, formulaConfig, activeBox, optimizerOptions], () => {
   optimizerResult.value = null
@@ -383,7 +360,6 @@ export function useLabStore() {
     calculationTickFromVisual(cursorTick.value, timelineResult.value.timeStopIntervals), cursorTick.value))
 
   const activeDetectiveId = computed(() => (detectiveGender.value === 'male' ? '1002' : '1001'))
-  const hiddenDetectiveId = computed(() => (detectiveGender.value === 'male' ? '1001' : '1002'))
   const visibleCharacters = computed(() => CHARACTERS.filter((c) => c.id !== hiddenDetectiveId.value))
 
   function remapDetectiveActionId(actionId: string, oldCharId: string, newCharId: string): string {
@@ -421,24 +397,8 @@ export function useLabStore() {
         actionId: remapDetectiveActionId(s.actionId, oldId, newId),
       }))
     }
-    // Migrate player boxes (deduplicating if both 1001 & 1002 existed)
-    for (const box of boxes.value) {
-      const hasNew = box.characters.some((c) => c.characterId === newId)
-      let boxChanged = false
-      if (hasNew) {
-        const before = box.characters.length
-        box.characters = box.characters.filter((c) => c.characterId !== oldId)
-        if (box.characters.length !== before) boxChanged = true
-      } else {
-        for (const c of box.characters) {
-          if (c.characterId === oldId) {
-            c.characterId = newId
-            boxChanged = true
-          }
-        }
-      }
-      if (boxChanged) await storage.saveBox(box)
-    }
+    await initializePlayerBoxes()
+    await migrateBoxesDetective(oldId, newId)
     // Migrate optimizer locked/banned lists
     optimizerOptions.lockedCharacterIds = optimizerOptions.lockedCharacterIds.map((id) =>
       id === oldId ? newId : id,
@@ -793,7 +753,10 @@ export function useLabStore() {
       formulaConfig: formulaConfig.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value,
     }))
     const version = workspaceVersion
-    const result = await callWorker<CatalystRecommendation>('optimize_catalysts', request, () => optimizeTeamCatalysts(request))
+    const result = await callWorker<CatalystRecommendation>('optimize_catalysts', request, async () => {
+      const { optimizeTeamCatalysts } = await import('../../../../packages/engine/src/catalystOptimizer')
+      return optimizeTeamCatalysts(request)
+    })
     if (workspaceVersion !== version || JSON.stringify(request) !== JSON.stringify({
       team: team.value, steps: steps.value, enemy: enemy.value,
       formulaConfig: formulaConfig.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value,
@@ -822,10 +785,13 @@ export function useLabStore() {
         : undefined,
     }
     try {
-      const res = await callWorker<ReturnType<typeof optimizeTimeline>>(
+      const res = await callWorker<ReturnType<typeof import('../../../../packages/engine/src/optimizer').optimizeTimeline>>(
         'evaluate_strategies',
         request,
-        () => optimizeTimeline(request),
+        async () => {
+          const { optimizeTimeline } = await import('../../../../packages/engine/src/optimizer')
+          return optimizeTimeline(request)
+        },
       )
       if (version === strategyVersion) strategyResults.value = res
     } finally {
@@ -880,7 +846,10 @@ export function useLabStore() {
         formulaConfig: formulaConfig.value,
       }
       const result = await callWorker<OptimizerResult>('optimize_box', req,
-        () => optimizeFromPlayerBox(req, updateProgress, updateStandings),
+        async () => {
+          const { optimizeFromPlayerBox } = await import('../../../../packages/engine/src/optimizer')
+          return optimizeFromPlayerBox(req, updateProgress, updateStandings)
+        },
         { onProgress: updateProgress, onStandings: updateStandings })
       if (version === simulationVersion) {
         optimizerResult.value = result
@@ -914,13 +883,6 @@ export function useLabStore() {
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
-  }
-
-  async function persistActiveBox() {
-    const box = activeBox.value
-    if (!box) return
-    box.updatedAt = new Date().toISOString()
-    await storage.saveBox(box)
   }
 
   function snapshotWorkspace(title: string, note: string): SavedRotationPlan {
@@ -992,34 +954,8 @@ export function useLabStore() {
     if (initialized.value) return
     initialized.value = true
     const version = workspaceVersion
-    const [loadedBoxes, loadedPlans, loadedCfg] = await Promise.all([
-      storage.loadBoxes(),
-      storage.loadPlans(),
-      storage.loadFormulaConfig(),
-    ])
-    if (loadedBoxes.length > 0) {
-      const upgraded = loadedBoxes.map((b) => ensureDefaultBoxOwnership(b))
-      boxes.value = upgraded
-      activeBoxId.value = upgraded[0].id
-      for (let i = 0; i < upgraded.length; i++) {
-        if ((loadedBoxes[i].schemaVersion ?? 1) < (upgraded[i].schemaVersion ?? 1)) {
-          await storage.saveBox(upgraded[i])
-        }
-      }
-    } else {
-      await storage.saveBox(boxes.value[0]).catch(() => undefined)
-    }
+    const [loadedPlans] = await Promise.all([storage.loadPlans(), initializePlayerBoxes()])
     savedPlans.value = loadedPlans
-    if (loadedCfg) {
-      const defaults = createDefaultFormulaConfig()
-      formulaConfig.value = {
-        ...defaults,
-        ...loadedCfg,
-        offFieldUltShareRatio: defaults.offFieldUltShareRatio,
-        includeHitstopInDuration: true,
-        initialReactorEnergy: 0,
-      }
-    }
     if (workspaceVersion === version && !steps.value.length) restoreWorkspace()
     workspaceReady = true
     // Sync Detective gender preference on startup (e.g. if user chose Male Detective)

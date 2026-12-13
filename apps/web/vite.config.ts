@@ -3,7 +3,11 @@ import vue from '@vitejs/plugin-vue'
 import { resolve } from 'node:path'
 
 const engineData = normalizePath(resolve(__dirname, '../../packages/engine/src/data')) + '/'
-const actionData = new Set(['actions.json', 'execution-damage.json', 'release-action-resources.json', 'release-action-scales.json'])
+const actionData = new Set(['actions.json', 'execution-damage.json', 'release-action-resources.json', 'release-action-scales.json', 'release-new-characters.json'])
+const warehouseData = new Set([
+  'characterBanners.json', 'characters.json', 'limitedCharacterReleaseOrder.json', 'release-new-character-stats.json',
+  'release-roster.json', 'release-catalysts.json', 'release-equipment.json', 'release-motives.json', 'release-suits.json',
+])
 
 export default defineConfig({
   plugins: [vue()],
@@ -33,6 +37,7 @@ export default defineConfig({
           if (!id.startsWith(engineData) || !id.endsWith('.json')) return
           const file = id.slice(engineData.length)
           if (file === 'meta.json') return
+          if (warehouseData.has(file)) return 'warehouse-data'
           return actionData.has(file) ? 'action-data' : 'game-data'
         },
       },

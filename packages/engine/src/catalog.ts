@@ -1,16 +1,9 @@
-import charactersRaw from './data/characters.json'
 import characterBanners from './data/characterBanners.json'
-import limitedCharacterReleaseOrder from './data/limitedCharacterReleaseOrder.json'
-import releaseMotives from './data/release-motives.json'
-import suitsRaw from './data/release-suits.json'
-import releaseEquipment from './data/release-equipment.json'
-import releaseRoster from './data/release-roster.json'
 import releaseCharacterMotives from './data/release-character-motives.json'
 import newReleaseCharacters from './data/release-new-characters.json'
 import actionsRaw from './data/actions.json'
 import releaseActionScales from './data/release-action-scales.json'
 import enemiesRaw from './data/enemies.json'
-import catalystsRaw from './data/release-catalysts.json'
 import metaRaw from './data/meta.json'
 import guideRoster from './data/guide-v3-roster.json'
 import guideExperiments from './data/guide-v3-experiments.json'
@@ -19,12 +12,10 @@ import { applyExecutionProfile } from './executionDamage'
 import { applyReleaseActionResources } from './releaseActionResources'
 import { alfPublicActions } from './alfActions'
 import { applyPublicSkillActions } from './publicSkillActions'
-import { formatGearAttribute } from './gear'
 import { getCharacterGrowth, getCharacterTalentPassive, getReleaseTalentAttributes, NORMAL_HIT_BASE_REACTOR } from './talents'
 import type {
   ActionDef,
   ActionHitTiming,
-  CatalystDef,
   CharacterDef,
   ElementType,
   EnemyDef,
@@ -33,9 +24,13 @@ import type {
   RevelationDef,
   RotationResource,
   RotationResourceState,
-  SuitDef,
   TeamMemberBuild,
 } from './types'
+import { characterRecords, RELEASE_ROSTER } from './roster'
+import { MOTIVES, REVELATIONS, SUITS } from './equipmentCatalog'
+
+export { RELEASE_ROSTER, ORDERED_RELEASE_ROSTER, type ReleaseCharacterInfo } from './roster'
+export * from './equipmentCatalog'
 
 export const ELEMENTS: ElementType[] = ['燃烧', '凝结', '电激', '重力', '辐射', '纯化', '腐化']
 
@@ -58,54 +53,20 @@ export const PROFESSION_ICON_MAP: Record<string, string> = {
   证人: '/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp',
 }
 
-export interface ReleaseCharacterInfo {
-  id: string
-  name: string
-  title: string
-  skills?: { category: string; name: string; description: string }[]
-  rarity: number
-  element: ElementType
-  profession: CharacterDef['profession']
-  rawBase: CharacterDef['rawBase']
-  baseCombatStats: Omit<CharacterDef['statsLv80'], 'hp' | 'atk' | 'def' | 'stunDmgBonus'>
-  roleTags: Exclude<CharacterDef['roleTag'], ''>[]
-  ultMax: number
-  constellations: CharacterDef['constellations']
-}
-
-export const RELEASE_ROSTER = releaseRoster as unknown as ReleaseCharacterInfo[]
-const bannersByCharacter = characterBanners as Record<string, CharacterDef['banner']>
-const limitedReleaseRank = new Map((limitedCharacterReleaseOrder as string[]).map((id, index) => [id, index]))
-
-function rosterGroup(id: string): number {
-  if (id === '1001') return 0
-  if (id === '1002') return 1
-  const banner = bannersByCharacter[id]
-  return banner === 'limited' || (!banner && limitedReleaseRank.has(id)) ? 2 : 3
-}
-
-export const ORDERED_RELEASE_ROSTER = [...RELEASE_ROSTER].sort((a, b) => {
-  const group = rosterGroup(a.id)
-  return group - rosterGroup(b.id) || (group === 2
-    ? (limitedReleaseRank.get(a.id) ?? -1) - (limitedReleaseRank.get(b.id) ?? -1)
-    : b.rarity - a.rarity)
-})
-
 export const RELEASE_CHARACTER_MOTIVES = releaseCharacterMotives as Record<string, {
   motiveId: string
   source: 'affinity' | 'trial'
 }>
+const bannersByCharacter = characterBanners as Record<string, CharacterDef['banner']>
 const releaseCharacterById = new Map(RELEASE_ROSTER.map((character) => [character.id, character]))
 const newReleases = newReleaseCharacters as unknown as Array<{
-  character: CharacterDef
+  characterId: string
   actions: ActionDef[]
   combos: { name: string; actions: string[]; condition?: string; opening?: Partial<Record<RotationResource, number>> }[]
 }>
-export const RELEASE_CHARACTER_COMBOS = newReleases.map(({ character, combos }) => ({ characterId: character.id, combos }))
-const newCharacters = newReleases.map(({ character }) => ({ ...character,
-  elementIconUrl: ELEMENT_ICON_MAP[character.element], professionIconUrl: PROFESSION_ICON_MAP[character.profession],
-}))
-export const CHARACTERS = [...charactersRaw as unknown as CharacterDef[], ...newCharacters].map((character): CharacterDef => {
+export const RELEASE_CHARACTER_COMBOS = newReleases.map(({ characterId, combos }) => ({ characterId, combos }))
+export const CHARACTERS = characterRecords.map((raw): CharacterDef => {
+  const character = { ...raw, elementIconUrl: raw.elementIconUrl ?? ELEMENT_ICON_MAP[raw.element], professionIconUrl: raw.professionIconUrl ?? PROFESSION_ICON_MAP[raw.profession] }
   const release = releaseCharacterById.get(character.id)
   if (!release) return character
   const { name, title, roleTags, rarity, profession, element, rawBase, baseCombatStats, ultMax, constellations } = release
@@ -152,36 +113,6 @@ export function getTalentLevel(member: TeamMemberBuild, key: string, maxLevel: n
     : member.enableTalents ? maxLevel : 0
 }
 
-export const MOTIVES = (releaseMotives as unknown as { items: MotiveDef[] }).items.map((motive) => ({
-  ...motive, substatLabel: formatGearAttribute({ key: motive.substatKey, value: 0 }).label,
-}))
-export const SUITS = suitsRaw as unknown as SuitDef[]
-type DecodedRevelation = [
-  id: string, familyId: string, name: string, iconUrl: string, rarity: number,
-  affixId: number, main: [string, number], sub: [string, number[]][],
-  passiveText: string, enchantmentPools: number[], level: number, equipmentAffix: [string, number] | null,
-]
-
-const activeRevelations = (releaseEquipment as unknown as { revelations: DecodedRevelation[] }).revelations
-  .filter((entry) => entry[10] === 1 && entry[7].length === 1).map(([
-  id, familyId, name, iconUrl, rarity, affixId, [mainKey, mainValue], sub, passiveText, enchantmentPools, level, equipmentAffix,
-]): RevelationDef => ({
-  id, familyId, name, iconUrl, rarity, affixId, level, equipmentAffix,
-  mainStat: { key: mainKey, label: formatGearAttribute({ key: mainKey, value: 0 }).label, value: mainValue },
-  substats: sub.map(([key, levels]) => ({ key, label: formatGearAttribute({ key, value: 0 }).label, levels })),
-  passiveText, passiveBonuses: affixId === 9021 || affixId === 9061 ? { breakBoost: 200 }
-    : affixId === 9211 ? { atkPct: 0.12 } : {},
-  enchantmentPools,
-}))
-
-const revelationFamiliesById = new Map<string, RevelationDef[]>()
-for (const revelation of activeRevelations) {
-  const variants = revelationFamiliesById.get(revelation.familyId) ?? []
-  variants[revelation.rarity - 1] = revelation
-  revelationFamiliesById.set(revelation.familyId, variants)
-}
-export const REVELATIONS = activeRevelations.filter(({ rarity }) => rarity === 5)
-  .sort((a, b) => a.level - b.level)
 const ultimateCosts = new Map(CHARACTERS.map(({ id, ultMax }) => [id, ultMax]))
 type CombatOverlay = Partial<Pick<ActionDef, 'scalesLv1To20' | 'buildupHits' |
   'reactorGain' | 'ultGain' | 'stunGain' | 'resonanceGain'>> & { hits?: Partial<ActionHitTiming>[] }
@@ -250,18 +181,6 @@ export function canAutoScheduleAction(action: ActionDef): boolean {
 }
 
 export const ENEMIES = enemiesRaw as unknown as EnemyDef[]
-export const CATALYSTS = catalystsRaw as unknown as CatalystDef[]
-export const REACTOR_CATALYST_COSTS = [1, 2, 4] as const
-export const MAX_CATALYSTS_PER_MEMBER = 3
-export const DEFAULT_TEAM_CATALYST_POWER = 14
-export const MIN_TEAM_CATALYST_POWER = 3
-export const MAX_TEAM_CATALYST_POWER = 14
-
-export function getTeamCatalystPowerLimit(value?: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(MAX_TEAM_CATALYST_POWER, Math.max(MIN_TEAM_CATALYST_POWER, Math.round(value)))
-    : DEFAULT_TEAM_CATALYST_POWER
-}
 export interface DataMeta {
   gameVersion: string
   guideRevision: string
@@ -275,29 +194,6 @@ export const GUIDE_ROSTER = guideRoster
 export const GUIDE_EXPERIMENT_ROOMS = guideExperiments
 
 export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))
-export const MOTIVE_MAP = new Map<string, MotiveDef>(MOTIVES.map((m) => [m.id, m]))
-export const SUIT_MAP = new Map<string, SuitDef>(SUITS.map((s) => [s.id, s]))
-export const REVELATION_MAP = new Map(activeRevelations.map((revelation) => [revelation.id, revelation]))
-export function clearUnsupportedRevelation(member: TeamMemberBuild): TeamMemberBuild {
-  if (!member.revelationId || REVELATION_MAP.has(member.revelationId)) return member
-  return { ...member, revelationId: null, revelationStudyLevels: [0, 0, 0], revelationResearch: undefined }
-}
-
-export function getStandardRevelation(id: string | null | undefined, rarity = 5): RevelationDef | undefined {
-  if (!id) return
-  const familyId = REVELATION_MAP.get(id)?.familyId
-  return familyId ? revelationFamiliesById.get(familyId)?.[rarity - 1] : undefined
-}
-
-export function getRevelationDisplayName(revelation: RevelationDef): string {
-  return revelation.name
-}
-
-export function getMaxRevelationStudyLevels(revelation?: RevelationDef): [number, number, number] {
-  const maxLevel = (index: number) => Math.max(0, (revelation?.substats[index]?.levels.length ?? 1) - 1)
-  return [maxLevel(0), maxLevel(1), maxLevel(2)]
-}
-
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
 interface ChargeSegment {
   action: ActionDef
@@ -339,20 +235,6 @@ for (const source of ACTIONS) {
 }
 
 export const ENEMY_MAP = new Map<string, EnemyDef>(ENEMIES.map((e) => [e.id, e]))
-export const CATALYST_MAP = new Map<string, CatalystDef>(CATALYSTS.map((c) => [c.id, c]))
-
-/** Power cost for equipping N catalysts on a single character: 1st=1, 2nd=2, 3rd=4 (gemglobalconfig.json) */
-export function computeMemberCatalystPower(catalystIds?: string[]): number {
-  const count = Math.min(MAX_CATALYSTS_PER_MEMBER, catalystIds?.length ?? 0)
-  let sum = 0
-  for (let i = 0; i < count; i++) sum += REACTOR_CATALYST_COSTS[i] ?? 4
-  return sum
-}
-
-export function computeTeamCatalystPower(team: TeamMemberBuild[]): number {
-  return team.reduce((acc, m) => acc + computeMemberCatalystPower(m.catalystIds), 0)
-}
-
 export const ACTIONS_BY_CHAR = new Map<string, ActionDef[]>()
 for (const act of ACTIONS) {
   if (act.combatUnavailableReason || act.skillId === `${act.characterId}_dodge`) continue
@@ -435,17 +317,6 @@ export function getReactorPips(energy: number): number {
 }
 export const TEAM_STAMINA_MAX = 100
 export const TEAM_STAMINA_REGEN_PER_SEC = 10
-
-export function createDefaultFormulaConfig(): FormulaConfig {
-  return {
-    // 《白银之城数据机制导论》(2026/12/06) §4.2.3: 同/异元素后台统一分摊 50%，且不吃前台与后台双方「绝技准备效率」
-    offFieldUltShareRatio: 0.5,
-    useEnhancedAmplitude: false,
-    includeHitstopInDuration: true, // Always include DT_AttackEffect self hitstop duration by default
-    initialReactorEnergy: 0,
-    maxTeamCatalystPower: DEFAULT_TEAM_CATALYST_POWER,
-  }
-}
 
 export function pickBestMotiveForProfession(profession: string): MotiveDef | null {
   return MOTIVES.find((m) => m.profession === profession) ?? MOTIVES[0] ?? null

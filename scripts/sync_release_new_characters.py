@@ -419,10 +419,12 @@ def main():
     def format_result(entry):
         actions = ',\n'.join('      ' + compact(action) for action in entry['actions'])
         combos = ',\n'.join('      ' + compact(combo) for combo in entry['combos'])
-        return ('  {\n    "character": ' + compact(entry['character']) + ',\n    "actions": [\n' + actions
+        return ('  {\n    "characterId": ' + compact(entry['character']['id']) + ',\n    "actions": [\n' + actions
                 + '\n    ],\n    "combos": [\n' + combos + '\n    ]\n  }')
     entries = ',\n'.join(map(format_result, results))
     (OUTPUT / 'release-new-characters.json').write_text(f'[\n{entries}\n]\n')
+    stats = ',\n'.join('  ' + compact(entry['character']) for entry in results)
+    (OUTPUT / 'release-new-character-stats.json').write_text(f'[\n{stats}\n]\n')
     update_doc(results)
     print(f'Generated {len(results)} characters and {sum(len(entry["actions"]) for entry in results)} actions.')
 

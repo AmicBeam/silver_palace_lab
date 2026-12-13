@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, type Component } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, type Component } from 'vue'
 import meta from '../../../packages/engine/src/data/meta.json'
 import { createPagePrefetcher } from './composables/pagePrefetch'
 import { activePage, openSharedPage, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
@@ -11,7 +11,7 @@ type PageModule = { default: Component }
 
 const pageLoaders = {
   plaza: () => import('./components/PlazaView.vue'),
-  optimizer: () => import('./components/OptimizerView.vue'),
+  optimizer: () => import('./components/OptimizerPage.vue'),
   build: () => import('./components/BuildWorkspaceView.vue'),
   timeline: () => import('./components/TimelineView.vue'),
   catalog: () => import('./components/CatalogView.vue'),
@@ -21,7 +21,7 @@ const pageModules = new Map<NavPage, Promise<PageModule>>()
 const loadedPages = new Set<NavPage>()
 const prefetchAttempts = new Set<NavPage>()
 const pagePrefetch = createPagePrefetcher(() => {
-  if (!loadedPages.has(activePage.value)) return
+  if (activePage.value === 'optimizer' || !loadedPages.has(activePage.value)) return
   const next = navItems.find(({ id }) => !pageModules.has(id) && !prefetchAttempts.has(id))
   if (!next) return
 
@@ -47,6 +47,8 @@ function getPageModule(page: NavPage): Promise<PageModule> {
 function loadPage(page: NavPage) {
   return defineAsyncComponent({
     loader: async () => {
+      await nextTick()
+      if (page === 'optimizer') return (await getPageModule(page)).default
       const [view, { useLabStore }] = await Promise.all([getPageModule(page), loadWorkspace()])
       void useLabStore().initFromIndexedDb()
       pagePrefetch.schedule()
@@ -54,6 +56,7 @@ function loadPage(page: NavPage) {
     },
     loadingComponent: PageLoadStatus,
     errorComponent: PageLoadStatus,
+    delay: 0,
   })
 }
 
