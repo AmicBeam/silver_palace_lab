@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import {
-  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTER_MAP, ENEMY_MAP, GUIDE_EXPERIMENT_ROOMS, GUIDE_ROSTER,
+  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, CHARACTER_MAP, ENEMY_MAP, GUIDE_EXPERIMENT_ROOMS, GUIDE_ROSTER,
   RESONANCE_SPECS, calculateHitDamage, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
-  createZeroElemMap, getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
+  createZeroElemMap, getEffectiveDurationTicks, getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
 } from '../src/index'
 import type { TeamMemberBuild } from '../src/types'
 
@@ -12,6 +12,34 @@ function bare(slot: number, id: string): TeamMemberBuild {
   return { ...createDefaultMemberBuild(slot, id), motiveId: null, suitId: null, suitPieceCount: 0,
     revelationId: null, enableTalents: false }
 }
+
+it('reads public base break damage for all 21 characters without adding a flat 30%', () => {
+  expect(CHARACTERS).toHaveLength(21)
+  for (const character of CHARACTERS) {
+    const build = { ...bare(0, character.id), gearIds: [], catalystIds: [], constellation: 0 }
+    expect(character.statsLv80.stunDmgBonus, character.name).toBe(0)
+    expect(computeTeamStats([build], dummy).members.get(0)!.stats.stunDmgBonus, character.name).toBe(0)
+  }
+})
+
+it('uses the public boss rows and keeps the carriage center’s ice weakness', () => {
+  for (const id of ['boss_rex_71001', 'boss_lord_soulless_76001', 'boss_cinderella_9001']) {
+    expect(ENEMY_MAP.get(id)).toMatchObject({ parryReactorGain: 10, unstunnedDamageReduction: 0,
+      stunDurationSec: 5, executionStunReductionSec: 12, executionKillReductionSec: 12 })
+  }
+  expect(Object.values(ENEMY_MAP.get('boss_rex_71001')!.resistances)).toEqual(Array(7).fill(0.1))
+  expect(Object.values(ENEMY_MAP.get('boss_lord_soulless_76001')!.resistances)).toEqual(Array(7).fill(0.1))
+  expect(ENEMY_MAP.get('boss_cinderella_9001')!.resistances).toEqual({ ...createZeroElemMap(), 凝结: -0.20 })
+})
+
+it('keeps timing estimates separate from the public action packets', () => {
+  const ultimate = ACTION_MAP.get('1504_15041005_Ultimate')!
+  expect(ultimate).toMatchObject({ hitTimingEstimated: true, durationSource: 'unpacked_clock', timeStopMaskTicks: 40 })
+  expect(getEffectiveDurationTicks(ultimate, createDefaultFormulaConfig())).toBe(0)
+  const counter = ACTION_MAP.get('1001_10011091_BasicAttack')!
+  expect(counter.hitTimingEstimated).toBe(false)
+  for (const id of ['1001', '1002', '1504']) expect(ACTION_MAP.has(`${id}_perfect_dodge`)).toBe(false)
+})
 
 it('clips Dark Star and Decay at one second from filling the gauge', () => {
   expect(RESONANCE_SPECS.重力).toMatchObject({ durationSec: 1, hits: [[2, 1.87263], [6, 1.4044725]] })

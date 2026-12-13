@@ -18,6 +18,7 @@ import {
   ZERO_DEGREE_HIT_SCALE,
   createOpeningReactorEnergy,
   getReactorPips,
+  isPerfectDodgeAction,
   requiresChainSkillOnSwitch,
 } from './catalog'
 import { calculateHitDamage, calculateResonanceHit, getResonanceResistanceMultiplier, getRollProbability } from './damage'
@@ -1390,7 +1391,7 @@ export function simulateTimeline(
         affixEffects.trigger(step.slot, startTick, 'parry', action)
         constellationEffects.onParry(step.slot, startTick)
       }
-      if (action.id.endsWith('_perfect_dodge')) affixEffects.trigger(step.slot, startTick, 'dodge', action)
+      if (isPerfectDodgeAction(action)) affixEffects.trigger(step.slot, startTick, 'dodge', action)
       if (successfulParry) releaseEquipment.onCast({ build, action, computed, tick: startTick, frontSlot: activeSlot,
         stats: buildRuntimeStats(computed.stats, buffs, step.slot, startTick).stats })
     }
@@ -1864,7 +1865,7 @@ export function simulateTimeline(
         if (nextSlot !== step.slot) pendingForcedSwitches.set(endTick, { from: step.slot, to: nextSlot })
       }
       if (hitAction.id === '1504_15041005_Ultimate') addRoses(endTick, 8)
-      else if (hitAction.id === '1504_perfect_dodge' && build.constellation >= 3) addRoses(endTick, 1)
+      else if (hitAction.id === '1504_15042003_SelfSkill' && build.constellation >= 3) addRoses(endTick, 1)
       // Reserve the expiry before stepping through the cast, even if the next action is much later.
       if (roseFinisher) pendingCheckpoints.add(endTick + 50)
       if (hitAction.id === '1016_10164101_SelfSkill' || hitAction.id === '1016_10163001_Ultimate') {

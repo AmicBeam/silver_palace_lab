@@ -14,26 +14,11 @@ PUBLIC = ROOT / 'apps/web/public/game-icons'
 ATLAS = Path('UI/Common/Atlas')
 ICON_URL = re.compile(r'/game-icons/([\w/-]+\.webp)')
 LEGACY_ICON_URL = re.compile(r'https://sp-cbt2\.csxylic\.com/icons/([\w/-]+\.webp)')
-RETIRED_MOTIVE_ICONS = {'T_Icon_CharacterWeapon_12041004.webp', 'T_Icon_CharacterWeapon_12041006.webp'}
 
 
 def unpacked_icon_url(asset):
     path = asset.removeprefix('/Game/').rpartition('.')[0]
     return '/game-icons/' + Path(path).relative_to(ATLAS).with_suffix('.webp').as_posix()
-
-
-def localize_legacy_icon_urls(text):
-    def localize(match):
-        icon = match[1]
-        if Path(icon).name in RETIRED_MOTIVE_ICONS:
-            return ''
-        # Alf's unpacked textures use a lowercase "skill" in these names.
-        if Path(icon).name in {'icon_Skill_Alf_Attack01.webp', 'icon_Skill_Alf_Passive01.webp',
-                              'icon_Skill_Alf_Strafe01.webp', 'icon_Skill_Alf_Ultimate01.webp'}:
-            icon = icon.replace('/icon_Skill_Alf_', '/icon_skill_Alf_')
-        return '/game-icons/Icon/' + icon
-
-    return LEGACY_ICON_URL.sub(localize, text)
 
 
 def icon_references():

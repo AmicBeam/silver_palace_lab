@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import {
   formatGearAttribute, getCharacterGrowth, getCharacterTalentTree, getSkillLevelCap, getSkillUpgradeCost, MOTIVE_MAP,
-  RELEASE_CHARACTER_MOTIVES,
+  RELEASE_CHARACTER_MOTIVES, ACTIONS_BY_CHAR,
   type CharacterDef, type GUIDE_ROSTER, type ReleaseCharacterInfo,
 } from '@sp-lab/engine'
 
@@ -34,6 +34,9 @@ const stats = computed(() => [
   { name: '防御', value: props.guideStats?.defense ?? props.character.rawBase.def * growth[2] },
 ])
 const format = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
+const ultimateReactorGains = computed(() => [...new Set((ACTIONS_BY_CHAR.get(props.character.id) ?? [])
+  .filter(({ skillType }) => skillType === 'Ultimate').map(({ reactorGain }) => reactorGain))])
+
 const skillCategories = ['普攻', '技能', '绝技', '奇袭技']
 </script>
 
@@ -119,7 +122,7 @@ const skillCategories = ['普攻', '技能', '绝技', '奇袭技']
         <h4>战斗资源</h4>
         <dl>
           <div><dt>绝技能量上限</dt><dd>{{ character.ultMax }}</dd></div>
-          <div v-if="simulation"><dt>绝技回釜</dt><dd>+{{ simulation.ultReactorRefund }}</dd></div>
+          <div v-if="ultimateReactorGains.length"><dt>绝技回釜</dt><dd>{{ ultimateReactorGains.map((value) => format.format(value)).join(' / ') }}</dd></div>
           <div v-for="weapon in weapons" :key="weapon.name"><dt>{{ weapon.name }}上限</dt><dd>{{ weapon.max }}</dd></div>
         </dl>
         <span class="pill" :class="{ 'pill-success': simulation }">{{ simulation ? '支持排轴' : '动作待校' }}</span>

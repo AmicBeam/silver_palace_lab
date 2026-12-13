@@ -2,7 +2,6 @@
 """Generate the laboratory's equipment and talent data from a SilverPalaceAssets checkout."""
 import argparse
 import json
-import math
 import re
 from collections import defaultdict
 from functools import cached_property
@@ -401,12 +400,7 @@ class Release:
         moves = self.index('c', 'constellationtable')
         public_moves = self.index('p', 'constellationtable')
         skills = self.index('c', 'skillgrowthuitable')
-        old = {int(row['id']): row for row in read_json(OUTPUT / 'characters.json')}
-        elements_by_id = {
-            row['Element_Type']: old[row['ID']]['element']
-            for row in self.table('p', 'charactertable') if row['ID'] in old
-        }
-        elements_by_id[7] = '腐化'
+        elements_by_id = dict(enumerate(('燃烧', '凝结', '电激', '重力', '辐射', '纯化', '腐化'), 1))
         professions = ('英雄', '护卫', '凶手', '亡者', '救星', '证人')
         characters = []
         for row in self.table('p', 'charactertable'):
@@ -417,8 +411,8 @@ class Release:
             attr = growth[row['Develop_Attribute_Id']]
             role_tags = [self.locale[positions[index]['Name']] for index in client['BattlePosition']]
             name = self.locale[client['Name']]
-            if name.startswith('<TextMask'):
-                name = old[cid]['name']
+            if cid == 1501 and name.startswith('<TextMask'):
+                name = '厄什栗'  # Public name after the story unlock.
             constellations = []
             for level in range(1, 7):
                 effect = moves[cid * 100 + level]
@@ -434,6 +428,7 @@ class Release:
                     'critRate': attr['ATK_CriticalChance'] / 10_000, 'critDmg': attr['ATK_CriticalDamage'] / 10_000,
                     'ampRate': attr['ATK_Abn_CriticalChance'] / 10_000, 'ampMult': attr['ATK_Abn_CriticalDamage'] / 10_000,
                     'ultChargeEff': attr['Liquid_AbsorbRate'] / 10_000, 'breakBoost': attr['ATK_Pursue_BreakDEF'],
+                    'stunDmgBonus': attr['ATK_NonBreakDamage'] / 10_000,
                 },
                 'ultMax': fixed[row['Fixed_Attribute_Id']]['PERMANENT_LIQUID_MAX'],
                 'constellations': constellations,
@@ -456,112 +451,14 @@ class Release:
         }
         return [{
             'id': str(row['ID']), 'name': self.locale[row['GemName']], 'element': elements[row['GemType'] - 1],
-            'iconUrl': unpacked_icon_url(self.items[row['ID']]['Icon']),
             'desc': self.description(row, 'GemDesc', 'GemDescParams'),
             'tags': [self.locale[name] for tag in row.get('GemTag', []) if tag in tags
                      for name in [tags[tag].get('Name')] if name in self.locale],
             'affixIds': row.get('GemAffixID', []),
             **({'simulationNote': notes[row['ID']]} if row['ID'] in notes else {}),
             'durationSec': 0, 'effects': {},
+            'iconUrl': unpacked_icon_url(self.items[row['ID']]['Icon']),
         } for row in catalyst_rows]
-
-    def combat_review(self, previous):
-        before = {row['ID']: row for row in previous.table('c', 'damageinfo')}
-        current = defaultdict(list)
-        for row in self.table('c', 'damageinfo'):
-            if row.get('LegacyDamageID'):
-                current[str(row['LegacyDamageID'])].append(row)
-        measured_fields = (
-            'Lev_DamageScales', 'Lev_DamageAdds', 'BloodDamageElement', 'Stun_Hit',
-            'Stun_Ailments', 'HitPermanentLiquid', 'LightBleed_EnergyAmount', 'SourceAttribute',
-            'DamageCalType', 'ValidHitTime',
-        )
-        damage_keys = ('DamageCalType', 'SourceAttribute', 'AttackSkillType', 'DamageSubType', 'Lev_DamageAdds')
-        review = {}
-        overlays = {}
-        for action in read_json(OUTPUT / 'actions.json'):
-            sources = action.get('sourceIds', [])
-            rows = [current.get(source, []) for source in sources]
-            unambiguous = [row[0] for row in rows if len(row) == 1 and row[0]['ID'] in before]
-            changed = sorted({
-                field for row in unambiguous for field in measured_fields
-                if not self.same_value(row.get(field), before[row['ID']].get(field))
-            })
-            if changed:
-                review[action['id']] = {'sourceIds': sources, 'currentIds': [row['ID'] for row in unambiguous],
-                                        'fields': changed}
-            if (not changed or len(unambiguous) != len(sources) or len(sources) != action['hitCount']
-                or action.get('chargeStages') or action.get('combatUnavailableReason') or action['skillType'] == 'Execution'):
-                continue
-            old_rows = [before[row['ID']] for row in unambiguous]
-            if any(old.get(key) != new.get(key) for old, new in zip(old_rows, unambiguous) for key in damage_keys):
-                continue
-            old_curves = [self.curve(row.get('Lev_DamageScales')) for row in old_rows]
-            new_curves = [self.curve(row.get('Lev_DamageScales')) for row in unambiguous]
-            if any(any(old) and not any(new) for old, new in zip(old_curves, new_curves)):
-                continue
-            overlay = self.combat_data_overlay(action, old_curves, new_curves, old_rows, unambiguous)
-            if overlay:
-                overlays[action['id']] = overlay
-                review[action['id']]['applied'] = [key for key in overlay if key != 'hits']
-        monsters = self.index('c', 'monsterinfotable')
-        old_monsters = previous.index('c', 'monsterinfotable')
-        newcomers = [{'id': mid, 'name': self.locale[monsters[mid]['Name']]}
-                     for mid in sorted(monsters.keys() - old_monsters.keys())]
-        return review, overlays, newcomers
-
-    @staticmethod
-    def combat_data_overlay(action, old_curves, new_curves, old_rows, new_rows):
-        overlay = {}
-        timings = action.get('directHitTimings') or []
-        entries = [{} for _ in timings]
-        existing = action['scalesLv1To20']
-        if (old_curves != new_curves
-            and all(len(curve) == len(existing) and any(curve) for curve in [*old_curves, *new_curves])
-            and all(math.isclose(value, sum(parts), abs_tol=0.00002)
-                    for value, parts in zip(existing, zip(*old_curves)))
-            and (not timings or (len(timings) == len(old_curves)
-                                 and all(t['scales'] == curve for t, curve in zip(timings, old_curves))))):
-            overlay['scalesLv1To20'] = [round(sum(parts), 5) for parts in zip(*new_curves)]
-            for entry, curve in zip(entries, new_curves):
-                entry['scales'] = curve
-
-        resources = {
-            'reactorGain': ('LightBleed_EnergyAmount',), 'ultGain': ('HitPermanentLiquid',),
-            'stunGain': ('Stun_Hit', 'Stun_Ailments'), 'resonanceGain': ('BloodDamageElement',),
-        }
-        for key, columns in resources.items():
-            before = [sum(Release.first_number(row.get(column)) for column in columns) for row in old_rows]
-            after = [sum(Release.first_number(row.get(column)) for column in columns) for row in new_rows]
-            if (not math.isclose(sum(before), action.get(key, 0), abs_tol=0.005)
-                or all(math.isclose(a, b, abs_tol=0.0005) for a, b in zip(before, after))):
-                continue
-            if any(key in entry for entry in timings):
-                if len(timings) != len(before) or any(not math.isclose(t.get(key, 0), value, abs_tol=0.005)
-                                                       for t, value in zip(timings, before)):
-                    continue
-                for entry, value in zip(entries, after):
-                    entry[key] = round(value, 7)
-            if key == 'resonanceGain' and action.get('buildupHits'):
-                hits = action['buildupHits']
-                if len(hits) != len(before) or any(not math.isclose(t[1], value, abs_tol=0.05)
-                                                   for t, value in zip(hits, before)):
-                    continue
-                overlay['buildupHits'] = [[hit[0], round(val, 7), *hit[2:]] for hit, val in zip(hits, after)]
-            overlay[key] = round(sum(after), 7)
-        if any(entries):
-            overlay['hits'] = entries
-        return overlay
-
-    @staticmethod
-    def first_number(raw):
-        return (Release.curve(raw) or [0])[0]
-
-    @staticmethod
-    def same_value(left, right):
-        if isinstance(left, (int, float)) and isinstance(right, (int, float)):
-            return math.isclose(left, right, abs_tol=1e-7)
-        return left == right
 
     @staticmethod
     def curve(value):
@@ -694,8 +591,7 @@ class Release:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('assets', type=Path)
-    parser.add_argument('--previous-assets', type=Path, help='Optional baseline for combat table comparison.')
-    parser.add_argument('--combat-review', type=Path, help='Write per-action change fields to this file.')
+    parser.add_argument('--skip-icons', action='store_true', help='Refresh data without re-encoding icons.')
     args = parser.parse_args()
     release = Release(args.assets)
     release_motives = release.motives()
@@ -712,16 +608,10 @@ def main():
         'characterBanners': character_banners, 'motiveBanners': motive_banners,
         'limitedCharacterReleaseOrder': release.limited_character_release_order(character_banners, previous_limited_order),
     }
-    if args.previous_assets:
-        review, overlays, monsters = release.combat_review(Release(args.previous_assets, tables_only=True))
-        datasets['release-action-scales'] = overlays
-        if args.combat_review:
-            args.combat_review.write_text(json.dumps({'actions': review, 'newMonsters': monsters}, ensure_ascii=False, indent=2) + '\n')
-    elif args.combat_review:
-        parser.error('--combat-review requires --previous-assets')
     for name, contents in datasets.items():
         (OUTPUT / f'{name}.json').write_text(json.dumps(contents, ensure_ascii=False, separators=(',', ':')) + '\n')
-    sync_icons(args.assets)
+    if not args.skip_icons:
+        sync_icons(args.assets)
 
 
 if __name__ == '__main__':
