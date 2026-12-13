@@ -4,7 +4,10 @@ import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefa
 import { encodeShareCode, decodeShareCode } from '../src/storage/shareCode'
 import { curatedRotations } from '../src/storage/plazaPreview'
 import retired from '../../plaza-seeds/retired.json'
+import zeroGold from './fixtures/zero-gold-detective.json'
+import type { PlazaRotationItem } from '../src/storage/plazaAdapter'
 
+const zeroGoldRotation = zeroGold as unknown as PlazaRotationItem
 const config = createDefaultFormulaConfig()
 const team = createDefaultTeam()
 const actionId = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find(action => action.skillType === 'BasicAttack')!.id
@@ -31,6 +34,7 @@ test('rejects old tokens, malformed codes and excessive timelines', async () => 
 })
 
 test('retired fixtures stay out of the static plaza', () => {
+  expect(retired).toContain(zeroGoldRotation.id)
   expect(curatedRotations.filter(item => retired.includes(item.id))).toEqual([])
 })
 
@@ -63,7 +67,7 @@ test('sends the confirmed public fields and links updates without sharing local 
 })
 
 test('reads anonymous pages without credentials and replays compatible entries', async () => {
-  const row = { ...curatedRotations[0], dps: -1, authorName: '作者', description: '简介', tags: ['破韧爆发'] }
+  const row = { ...zeroGoldRotation, dps: -1, authorName: '作者', description: '简介', tags: ['破韧爆发'] }
   const fetcher = vi.fn(async () => Response.json({ items: [{ ...row, steps: [] }, row], before: 25 }))
   vi.stubGlobal('fetch', fetcher)
   try {
@@ -71,7 +75,7 @@ test('reads anonymous pages without credentials and replays compatible entries',
     expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
       expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
     expect(page).toMatchObject({ before: 25, skipped: 1, items: [{
-      dps: curatedRotations[0].dps, authorName: '作者', description: '简介', tags: ['破韧爆发'],
+      dps: zeroGoldRotation.dps, authorName: '作者', description: '简介', tags: ['破韧爆发'],
     }] })
   } finally {
     vi.unstubAllGlobals()
@@ -93,7 +97,7 @@ test('reads a self-hosted public feed anonymously with the pagination cursor', a
 })
 
 test('the zero-gold detective share replays the original Cinderella rotation', async () => {
-  const seed = curatedRotations.find(item => item.id === 'curated_zero_gold_detective')!
+  const seed = zeroGoldRotation
   expect(seed.steps).toHaveLength(38)
   const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
   expect(copy).toMatchObject({
