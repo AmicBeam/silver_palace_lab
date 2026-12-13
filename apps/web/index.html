@@ -20,9 +20,60 @@
         }
       })()
     </script>
+    <style>
+      body { margin: 0; }
+      #startup-screen {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        box-sizing: border-box;
+        background: #f4f6fa;
+        color: #17202e;
+        font: 14px/1.5 system-ui, sans-serif;
+      }
+      [data-theme='dark'] #startup-screen {
+        background: #0d1117;
+        color: #e6edf3;
+      }
+      #startup-screen section { width: min(100%, 320px); }
+      #startup-screen h1 { margin: 0 0 16px; font-size: 20px; }
+      #startup-screen p {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 6px;
+      }
+      #startup-screen output { font-variant-numeric: tabular-nums; }
+      #startup-screen progress { width: 100%; height: 10px; accent-color: #2a5bd7; }
+      [data-theme='dark'] #startup-screen progress { accent-color: #5b8ff9; }
+      #startup-screen button { margin-top: 12px; padding: 5px 12px; font: inherit; }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="app">
+      <main id="startup-screen">
+        <section aria-labelledby="startup-title">
+          <h1 id="startup-title">白银之城排轴实验室</h1>
+          <p>
+            <span id="startup-status" role="status">正在启动页面…</span>
+            <output aria-hidden="true">0%</output>
+          </p>
+          <progress max="100" value="0" aria-label="页面启动进度"></progress>
+          <button type="button" hidden onclick="location.reload()">重新加载</button>
+          <noscript>请启用 JavaScript 后重新加载页面。</noscript>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/bootstrap.ts"></script>
+    <script>
+      window.addEventListener('error', function (event) {
+        if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return
+        var screen = document.getElementById('startup-screen')
+        if (!screen) return
+        screen.querySelector('#startup-status').textContent = '页面启动失败'
+        screen.querySelector('button').hidden = false
+      }, true)
+    </script>
   </body>
 </html>
