@@ -578,7 +578,7 @@ function clearAllTeamCatalysts() {
             :class="{ active: centerPanelMode === 'reactor' }"
             @click="openReactorPanel"
           >
-            <img class="reactor-entry-icon" src="/game-icons/Sprites/CommonSubModule/Gem/icon_submodule_jeweled_team_jeweled.webp" alt="" />
+            <img class="reactor-entry-icon" :src="'./game-icons/Sprites/CommonSubModule/Gem/icon_submodule_jeweled_team_jeweled.webp'" alt="" />
             <div class="slot-info">
               <div class="slot-head">
                 <strong>反应釜催化剂配置</strong>

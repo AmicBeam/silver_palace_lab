@@ -11,7 +11,6 @@ import {
   buildVisualTimeline,
   calculationTickFromVisual,
   clearUnsupportedRevelation,
-  computeTeamInvestmentCost,
   computeTeamStats,
   createDefaultTeam,
   getDefaultEnemy,
@@ -51,17 +50,9 @@ import type {
 } from '@sp-lab/engine'
 import { storage, type SavedRotationPlan } from '../storage/storageAdapter'
 import { callWorker } from '../workers/engineClient'
-import {
-  publishToPlaza,
-  recordPlazaImport,
-  unpublishPlazaRotation,
-  type PlazaRotationItem,
-} from '../storage/plazaAdapter'
-
+import type { PlazaRotationItem } from '../storage/plazaAdapter'
 import { usePlayerBoxStore } from './usePlayerBoxStore'
-import { activePage, publishTarget, setTheme, settingsOpen, theme, workspaceStorageKey, type NavPage } from './workspaceNavigation'
-
-const publishModalOpen = computed(() => publishTarget.value !== null)
+import { activePage, setTheme, settingsOpen, theme, workspaceStorageKey, type NavPage } from './workspaceNavigation'
 
 const {
   activeBox, activeBoxId, boxes, detectiveGender, hiddenDetectiveId, formulaConfig, optimizerOptions, optimizerRunning,
@@ -90,10 +81,8 @@ watch(authorSignature, (signature) => {
 const strategyModalOpen = ref(false)
 const activePlanId = ref<string | null>(null)
 let workspaceVersion = 0
-const ownedPublications = ref<PlazaRotationItem[]>([])
 const planTitle = ref('')
 const planNote = ref('')
-const plazaRefreshVersion = ref(0)
 const clipboardSteps = ref<RotationStep[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
@@ -546,92 +535,7 @@ export function useLabStore() {
     )
   }
 
-  function getPlanPublication(planId: string | null) {
-    return planId ? ownedPublications.value.find((item) => item.sourcePlanId === planId) : undefined
-  }
-
-  function rememberPlazaPublications(items: PlazaRotationItem[], sharedLoaded: boolean) {
-    const owned = items.filter((item) => item.isOwner)
-    if (!sharedLoaded) {
-      const known = new Set(owned.map((item) => item.id))
-      owned.push(...ownedPublications.value.filter((item) => !item.id.startsWith('plaza_local_') && !known.has(item.id)))
-    }
-    ownedPublications.value = owned
-  }
-
-  function openSavedPlanPublish(plan: SavedRotationPlan) {
-    if (plan.steps.length) publishTarget.value = { plan, fromWorkspace: false }
-  }
-
-  function openWorkspacePublish() {
-    if (steps.value.length) publishTarget.value = { plan: snapshotWorkspace(planTitle.value, planNote.value), fromWorkspace: true }
-  }
-
-  function closePublishDialog() {
-    publishTarget.value = null
-  }
-
-  async function publishCurrentToPlaza(meta: {
-    title: string
-    description: string
-    authorName: string
-    tags: string[]
-  }): Promise<{ item: PlazaRotationItem; backendMode: 'sqlite' | 'local' }> {
-    const target = publishTarget.value
-    if (!target) throw new Error('请选择要上传的本地排轴。')
-    const plan = { ...target.plan, team: target.plan.team.map(clearUnsupportedRevelation), title: meta.title, note: meta.description }
-    const enemy = ENEMY_MAP.get(plan.enemyId) ?? getDefaultEnemy()
-    const res = replayRotation(plan.team, plan.steps, enemy, formulaConfig.value, plan.endTick, plan.rotationSettings)
-    plan.dps = res.dps
-    plan.totalDamage = res.totalDamage
-    plan.updatedAt = new Date().toISOString()
-    await storage.savePlan(plan)
-    savedPlans.value = await storage.loadPlans()
-    if (target.fromWorkspace && publishTarget.value === target) {
-      activePlanId.value = plan.id
-      planTitle.value = plan.title
-      planNote.value = plan.note
-    } else if (activePlanId.value === plan.id) {
-      if (planTitle.value === target.plan.title) planTitle.value = plan.title
-      if (planNote.value === target.plan.note) planNote.value = plan.note
-    }
-    target.plan = plan
-
-    const inv = computeTeamInvestmentCost(plan.team)
-    const charIds = plan.team.flatMap((member) => member.characterId ?? [])
-    const out = await publishToPlaza({
-      ...meta,
-      enemyId: enemy.id,
-      enemyName: enemy.name,
-      team: plan.team,
-      steps: plan.steps,
-      rotationSettings: plan.rotationSettings,
-      charIds,
-      elements: res.distinctElements,
-      goldCost: inv.goldCost,
-      maxConstellation: inv.maxConstellation,
-      dps: res.dps,
-      totalDamage: res.totalDamage,
-      directDamage: res.directDamage,
-      resonanceDamage: res.resonanceDamage,
-      stunWindowDamage: res.stunWindowDamage,
-      totalSeconds: res.totalSeconds,
-      stunCount: res.stunCount,
-      resonanceCount: res.resonanceCount,
-      slotShare: { ...res.slotShare },
-    }, plan.id)
-    ownedPublications.value = [out.item, ...ownedPublications.value.filter((item) => item.id !== out.item.id)]
-    plazaRefreshVersion.value += 1
-    return out
-  }
-
-  async function unpublishRotation(id: string) {
-    await unpublishPlazaRotation(id)
-    ownedPublications.value = ownedPublications.value.filter((item) => item.id !== id)
-    plazaRefreshVersion.value += 1
-  }
-
-  async function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline') {
+  function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline') {
     const wantDet = activeDetectiveId.value
     const otherDet = hiddenDetectiveId.value
     workspaceVersion += 1
@@ -657,10 +561,6 @@ export function useLabStore() {
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
-    if (!item.id.startsWith('share_')) {
-      await recordPlazaImport(item.id)
-      plazaRefreshVersion.value += 1
-    }
   }
 
   function compactSteps(): boolean {
@@ -912,21 +812,11 @@ export function useLabStore() {
     settingsOpen,
     authorSignature,
     strategyModalOpen,
-    publishModalOpen,
-    publishTarget,
     activePlanId,
-    getPlanPublication,
-    rememberPlazaPublications,
-    openSavedPlanPublish,
-    openWorkspacePublish,
-    closePublishDialog,
-    unpublishRotation,
     planTitle,
     planNote,
-    plazaRefreshVersion,
     clipboardSteps,
     runLoadoutRankingForSlot,
-    publishCurrentToPlaza,
     importPlazaRotation,
     team,
     teamUndoStack,

@@ -1,22 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { activePage, pageLoadingProgress, plazaStartupQuery, selectPlazaStartupItem, workspaceStorageKey } from '../composables/workspaceNavigation'
-import { fetchPlazaPreview, previewSharedRotation, type PlazaPreviewItem } from '../storage/plazaPreview'
+import { curatedRotations, type PlazaPreviewItem } from '../storage/plazaPreview'
 
 defineProps<{ error?: Error }>()
 
-const items = ref<PlazaPreviewItem[]>([])
-const shared = ref<PlazaPreviewItem>()
+const items: PlazaPreviewItem[] = curatedRotations
 const shareToken = ref('')
 const selected = ref('')
-const loading = ref(activePage.value === 'plaza')
-const failed = ref(false)
-let request: AbortController | undefined
 const progress = computed(() => pageLoadingProgress[activePage.value] ?? 0)
 
 const filtered = computed(() => {
   const query = plazaStartupQuery.value.trim().toLowerCase()
-  return items.value.filter(({ title, authorName, description, tags }) =>
+  return items.filter(({ title, authorName, description, tags }) =>
     [title, authorName, description, ...tags].some((text) => text.toLowerCase().includes(query)))
 })
 
@@ -38,29 +34,8 @@ function readWorkspacePreview() {
 }
 const workspace = activePage.value === 'timeline' || activePage.value === 'build' ? readWorkspacePreview() : undefined
 
-async function loadPreview() {
-  request?.abort()
-  const controller = new AbortController()
-  request = controller
+function loadPreview() {
   shareToken.value = new URLSearchParams(location.hash.slice(1)).get('share') ?? ''
-  shared.value = undefined
-  loading.value = true
-  failed.value = false
-  const timeout = window.setTimeout(() => controller.abort(), 7000)
-  try {
-    if (shareToken.value) {
-      const item = await previewSharedRotation(shareToken.value)
-      if (request === controller) shared.value = item
-    } else {
-      const result = await fetchPlazaPreview(controller.signal)
-      if (request === controller) items.value = result
-    }
-  } catch {
-    if (request === controller) failed.value = true
-  } finally {
-    window.clearTimeout(timeout)
-    if (request === controller) loading.value = false
-  }
 }
 
 function selectItem(id: string) {
@@ -71,11 +46,9 @@ function selectItem(id: string) {
 onMounted(() => {
   if (activePage.value !== 'plaza') return
   window.addEventListener('hashchange', loadPreview)
-  void loadPreview()
+  loadPreview()
 })
 onUnmounted(() => {
-  request?.abort()
-  request = undefined
   window.removeEventListener('hashchange', loadPreview)
 })
 
@@ -87,13 +60,7 @@ function reload() {
 <template>
   <section v-if="activePage === 'plaza'" class="card startup-preview">
     <h2>{{ shareToken ? '分享排轴' : '轴广场' }}</h2>
-    <template v-if="shareToken">
-      <article v-if="shared" class="startup-card">
-        <strong>{{ shared.title }}</strong>
-        <p class="muted">{{ shared.authorName }} · {{ shared.enemyName }} · {{ shared.totalSeconds }} 秒 · DPS {{ shared.dps.toLocaleString() }}</p>
-        <p v-if="shared.description">{{ shared.description }}</p>
-      </article>
-    </template>
+    <p v-if="shareToken" class="muted">正在准备排轴预览…</p>
     <template v-else>
       <label class="startup-search">
         <span>搜索排轴</span>
@@ -107,9 +74,8 @@ function reload() {
           <p v-if="selected === item.id" class="muted">完整页面加载后打开详情。</p>
         </li>
       </ul>
-      <p v-else-if="!loading && !failed" class="muted">{{ plazaStartupQuery ? '当前预览无匹配排轴' : '暂无公开排轴' }}</p>
+      <p v-else class="muted">{{ plazaStartupQuery ? '当前预览无匹配排轴' : '暂无精选排轴' }}</p>
     </template>
-    <p v-if="failed" class="muted" role="status">排轴概要暂时无法获取。</p>
   </section>
   <section v-else-if="workspace" class="card startup-preview" aria-label="已保存的排轴概要">
     <h2>{{ workspace.title }}</h2>

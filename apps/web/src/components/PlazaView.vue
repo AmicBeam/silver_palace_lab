@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REACTOR_MAX, SUIT_MAP,
   computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
@@ -11,10 +11,11 @@ import RotationLoadButtons, { type RotationDestination } from './RotationLoadBut
 import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 import {
-  fetchPlazaRotations, fetchSharedRotation, filterAndSortPlazaItems, getLikedPlazaIds, getLocalPlazaRotations,
-  likePlazaRotation, sharePlazaRotation,
+  deleteLocalSnapshot, filterAndSortPlazaItems, getLocalPlazaRotations,
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
+import { curatedRotations } from '../storage/plazaPreview'
+import { decodeShareCode, encodeShareCode } from '../storage/shareCode'
 
 const store = useLabStore()
 const sources = [
@@ -34,19 +35,17 @@ type RotationCard = PlazaRotationItem & {
 }
 
 const activeSource = ref<typeof sources[number]['value']>('all')
-const publicRotations = ref<PlazaRotationItem[]>([])
-const localPublications = ref<PlazaRotationItem[]>([])
-const loading = ref(false)
+const localPublications = ref(getLocalPlazaRotations())
+const shareInput = ref('')
 const managing = ref(false)
 const actionStatus = ref('')
 const sharingId = ref<string>()
 const shareStatus = ref('')
-const shareLink = ref('')
-const likedIds = ref<Set<string>>(getLikedPlazaIds())
+const shareCode = ref('')
 const selected = ref<RotationCard | null>(null)
 const detailDialog = ref<HTMLDialogElement | null>(null)
 const videoNote = computed(() => {
-  const match = /^(视频教学[：:]\s*)(https:\/\/(?:www\.bilibili\.com\/video\/BV[a-zA-Z0-9]+|www\.taptap\.cn\/moment\/\d+)\/?)$/.exec(selected.value?.description ?? '')
+  const match = /^(视频教学[：:]\s*)(https:\/\/www\.bilibili\.com\/video\/BV[a-zA-Z0-9]+\/?)$/.exec(selected.value?.description ?? '')
   return match ? { label: match[1], href: match[2] } : null
 })
 
@@ -60,8 +59,8 @@ const filterLimitedGold = ref(BANNER_GOLD_LIMIT)
 const filterStandardGold = ref(BANNER_GOLD_LIMIT)
 const filterQuery = ref(plazaStartupQuery.value)
 plazaStartupQuery.value = ''
-let startupSelection = takePlazaStartupSelection()
-const sortBy = ref<'dps' | 'likes' | 'imports' | 'newest'>('dps')
+const startupSelection = takePlazaStartupSelection()
+const sortBy = ref<'dps' | 'newest'>('dps')
 
 function resolveDisplayChar(charId: string | null) {
   if (!charId) return null
@@ -86,7 +85,7 @@ const localPlans = computed(() => store.savedPlans.value.map((plan) => {
     elements: sim.distinctElements, goldCost, maxConstellation,
     dps: sim.dps, totalDamage: sim.totalDamage, directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage,
     stunWindowDamage: sim.stunWindowDamage, totalSeconds: sim.totalSeconds, stunCount: sim.stunCount,
-    resonanceCount: sim.resonanceCount, slotShare: sim.slotShare, likeCount: 0, importCount: 0, publishedAt: plan.updatedAt,
+    resonanceCount: sim.resonanceCount, slotShare: sim.slotShare, publishedAt: plan.updatedAt,
   }, 'local', plan)
 }))
 
@@ -96,12 +95,11 @@ const localCards = computed(() => {
     .filter((item) => !item.sourcePlanId || !planIds.has(item.sourcePlanId))
     .map((item) => toCard(item, 'local'))]
 })
-const publicCards = computed(() => publicRotations.value.map((item) => toCard(item, 'plaza')))
+const publicCards = computed(() => curatedRotations.map((item) => toCard(item, 'plaza')))
 const sourceCards = computed(() => {
   if (activeSource.value === 'local') return localCards.value
   if (activeSource.value === 'plaza') return publicCards.value
-  const ownPublicIds = new Set(localPlans.value.map((item) => store.getPlanPublication(item.id)?.id))
-  return [...publicCards.value.filter((item) => !ownPublicIds.has(item.id)), ...localCards.value]
+  return [...publicCards.value, ...localCards.value]
 })
 const items = computed(() => filterAndSortPlazaItems(sourceCards.value, {
   charIds: selectedCharIds.value,
@@ -131,28 +129,6 @@ const detailPresentation = computed(() => {
     firstReactorName: firstReactorMember ? resolveDisplayChar(firstReactorMember.characterId)?.name : undefined, firstChain }
 })
 
-let plazaRequest = 0
-
-async function loadPlaza() {
-  const request = ++plazaRequest
-  loading.value = true
-  try {
-    const result = await fetchPlazaRotations()
-    if (request !== plazaRequest) return
-    const local = getLocalPlazaRotations()
-    localPublications.value = local
-    publicRotations.value = result.items
-    store.rememberPlazaPublications([...result.items, ...local], result.backendMode === 'sqlite')
-    if (startupSelection && !new URLSearchParams(location.hash.slice(1)).has('share')) {
-      const card = publicCards.value.find(({ id }) => id === startupSelection)
-      startupSelection = undefined
-      if (card) await openDetails(card)
-    }
-  } finally {
-    if (request === plazaRequest) loading.value = false
-  }
-}
-
 function toggleCharFilter(cid: string) {
   if (selectedCharIds.value.includes(cid)) {
     selectedCharIds.value = selectedCharIds.value.filter((id) => id !== cid)
@@ -173,19 +149,16 @@ function resetFilters() {
 }
 
 async function openDetails(item: RotationCard) {
+  shareCode.value = shareStatus.value = ''
   selected.value = item
   await nextTick()
   detailDialog.value?.showModal()
 }
 
-function sharePlanId(item: RotationCard) {
-  return item.plan?.id ?? (item.isOwner ? item.sourcePlanId : undefined)
-}
-
-async function copyShareLink(link: string) {
+async function copyShareCode(code: string) {
   if (navigator.clipboard?.writeText) {
     try {
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(code)
       return true
     } catch {
       // The clipboard API may require a secure origin or fresh user activation.
@@ -193,7 +166,7 @@ async function copyShareLink(link: string) {
   }
   const focused = document.activeElement
   const input = document.createElement('textarea')
-  input.value = link
+  input.value = code
   input.readOnly = true
   input.style.cssText = 'position:fixed;opacity:0;pointer-events:none;'
   const container = detailDialog.value?.open ? detailDialog.value : document.body
@@ -210,18 +183,18 @@ async function copyShareLink(link: string) {
 }
 
 async function shareRotation(item: RotationCard) {
-  const planId = sharePlanId(item)
-  if (!planId || sharingId.value) return
+  if (sharingId.value) return
   sharingId.value = item.id
   actionStatus.value = ''
   shareStatus.value = ''
-  shareLink.value = ''
+  shareCode.value = ''
   try {
-    const link = await sharePlazaRotation(item, planId)
-    if (await copyShareLink(link)) shareStatus.value = '分享链接已复制'
+    const author = item.plan ? store.authorSignature.value || '匿名侦探' : item.authorName
+    const code = await encodeShareCode(item, author)
+    if (await copyShareCode(code)) shareStatus.value = '分享码已复制'
     else {
-      shareStatus.value = '请手动复制分享链接'
-      shareLink.value = link
+      shareStatus.value = '请手动复制分享码'
+      shareCode.value = code
     }
   } catch (error) {
     shareStatus.value = error instanceof Error ? error.message : '分享失败'
@@ -231,12 +204,18 @@ async function shareRotation(item: RotationCard) {
 }
 
 let shareRequest = 0
-async function openSharedRotation() {
-  const request = ++shareRequest
+function openSharedRotation() {
   const token = new URLSearchParams(window.location.hash.slice(1)).get('share')
+  if (token) void previewCode(token)
+}
+
+async function previewCode(token: string) {
+  const request = ++shareRequest
+  actionStatus.value = ''
+  shareCode.value = shareStatus.value = ''
   if (!token) return
   try {
-    const item = await fetchSharedRotation(token)
+    const item = await decodeShareCode(token.trim(), store.formulaConfig.value)
     if (request === shareRequest) await openDetails(toCard(item, 'share'))
   } catch (error) {
     if (request === shareRequest) actionStatus.value = error instanceof Error ? error.message : '打开分享失败'
@@ -244,25 +223,27 @@ async function openSharedRotation() {
 }
 
 function closeDetails() {
-  if (selected.value?.source === 'share') history.replaceState(history.state, '', window.location.pathname + window.location.search)
+  if (selected.value?.source === 'share' && new URLSearchParams(location.hash.slice(1)).has('share')) history.replaceState(history.state, '', window.location.pathname + window.location.search)
   selected.value = null
 }
 
 function loadRotation(item: RotationCard, destination: RotationDestination) {
   detailDialog.value?.close()
   if (item.plan) store.loadSavedPlan(item.plan, destination)
-  else void store.importPlazaRotation(item, destination)
+  else store.importPlazaRotation(item, destination)
 }
 
 async function removeLocalAxis(item: RotationCard) {
-  const linked = store.getPlanPublication(item.id)
-  const message = `删除本地排轴「${item.title}」？${linked ? '公开快照仍可在广场下架。' : ''}`
+  const message = `删除本地排轴「${item.title}」？`
   if (managing.value || !window.confirm(message)) return
   managing.value = true
   actionStatus.value = ''
   try {
     if (item.plan) await store.deleteSavedPlan(item.plan.id)
-    else await store.unpublishRotation(item.id)
+    else {
+      deleteLocalSnapshot(item.id)
+      localPublications.value = getLocalPlazaRotations()
+    }
     detailDialog.value?.close()
     actionStatus.value = '已删除本地排轴'
   } catch (error) {
@@ -272,35 +253,10 @@ async function removeLocalAxis(item: RotationCard) {
   }
 }
 
-async function unpublish(item: PlazaRotationItem) {
-  if (managing.value || !window.confirm(`下架「${item.title}」？本地原轴会保留。`)) return
-  managing.value = true
-  actionStatus.value = ''
-  try {
-    await store.unpublishRotation(item.id)
-    localPublications.value = localPublications.value.filter((entry) => entry.id !== item.id)
-    publicRotations.value = publicRotations.value.filter((entry) => entry.id !== item.id)
-    if (selected.value?.id === item.id) detailDialog.value?.close()
-    actionStatus.value = '已下架'
-  } catch (error) {
-    actionStatus.value = error instanceof Error ? error.message : '下架失败'
-  } finally {
-    managing.value = false
-  }
-}
-
-async function handleLike(item: RotationCard) {
-  if (likedIds.value.has(item.id)) return
-  const count = await likePlazaRotation(item.id)
-  likedIds.value = getLikedPlazaIds()
-  const published = publicRotations.value.find((entry) => entry.id === item.id)
-  if (published && count !== null) published.likeCount = count
-}
-
-watch(() => store.plazaRefreshVersion.value, loadPlaza)
 onMounted(() => {
-  void loadPlaza()
-  void openSharedRotation()
+  const card = publicCards.value.find(({ id }) => id === startupSelection)
+  if (card && !new URLSearchParams(location.hash.slice(1)).has('share')) void openDetails(card)
+  else openSharedRotation()
   window.addEventListener('hashchange', openSharedRotation)
 })
 onUnmounted(() => {
@@ -378,9 +334,7 @@ onUnmounted(() => {
 
         <select v-model="sortBy" aria-label="排序" class="field-select" style="width: 130px">
           <option value="dps">按 DPS 排行</option>
-          <option value="likes">按点赞排序</option>
-          <option value="imports">按导入热度</option>
-          <option value="newest">按最新发布</option>
+          <option value="newest">按最近更新</option>
         </select>
 
       </div>
@@ -398,19 +352,24 @@ onUnmounted(() => {
           <input v-model.number="filterStandardGold" type="range" min="0" :max="BANNER_GOLD_LIMIT" aria-label="常驻金上限" />
         </label>
       </div>
+      <form class="code-import" @submit.prevent="previewCode(shareInput)">
+        <input v-model.trim="shareInput" class="field-input" aria-label="排轴分享码" placeholder="粘贴 SP1- 开头的排轴分享码" maxlength="524288" />
+        <button type="submit" class="btn btn-sm" :disabled="!shareInput">预览分享码</button>
+      </form>
       <div class="plaza-filter-footer">
         <span class="muted" aria-live="polite">{{ actionStatus || shareStatus || `${items.length} 条排轴` }}</span>
-        <input v-if="shareLink" :value="shareLink" class="field-input share-link" readonly aria-label="分享链接" @focus="($event.target as HTMLInputElement).select()" />
+        <input v-if="shareCode" :value="shareCode" class="field-input share-link" readonly aria-label="分享码" @focus="($event.target as HTMLInputElement).select()" />
         <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
       </div>
     </section>
 
-    <section v-if="loading && activeSource !== 'local' && !items.length" class="card plaza-empty" role="status">
-      正在载入排轴…
-    </section>
-
-    <section v-else-if="!items.length" class="card plaza-empty">
-      {{ activeSource === 'local' && !localCards.length ? '还没有本地排轴' : '没有符合筛选条件的排轴' }}
+    <section v-if="!items.length" class="card plaza-empty">
+      <template v-if="!sourceCards.length">
+        <p>{{ activeSource === 'local' ? '还没有本地排轴' : '广场暂未收录排轴' }}</p>
+        <p class="muted">可在上方粘贴分享码，或创建排轴并保存到本机。</p>
+        <button type="button" class="btn btn-sm btn-primary" @click="store.activePage.value = 'timeline'">前往排轴时间轴</button>
+      </template>
+      <template v-else>没有符合筛选条件的排轴</template>
     </section>
 
     <section v-else class="plaza-list">
@@ -445,7 +404,7 @@ onUnmounted(() => {
 
           <div class="pz-dps-box">
             <div class="pz-dps-num">{{ item.dps.toLocaleString() }}</div>
-            <div class="muted" style="font-size: 11px" title="载入后按当前导论重新计算">{{ item.source === 'local' ? '保存时 DPS' : '发布时 DPS' }}</div>
+            <div class="muted" style="font-size: 11px" title="载入后按当前导论重新计算">{{ item.source === 'local' ? '模拟 DPS' : '收录时 DPS' }}</div>
           </div>
         </div>
 
@@ -516,46 +475,13 @@ onUnmounted(() => {
             <span>谐振 {{ item.resonanceDamage.toLocaleString() }}</span>
             <span>破韧 {{ item.stunCount }} 次</span>
             <span>谐振 {{ item.resonanceCount }} 次</span>
-            <span v-if="item.source === 'plaza'">导入 {{ item.importCount }} 次</span>
           </div>
           <div class="pz-actions">
-            <button v-if="sharePlanId(item)" type="button" class="btn btn-sm"
+            <button type="button" class="btn btn-sm"
               :disabled="Boolean(sharingId) || managing || !item.steps.length"
-              @click="shareRotation(item)">{{ sharingId === item.id ? '生成中' : '分享' }}</button>
-            <template v-if="item.source === 'local'">
-              <button
-                v-if="item.plan"
-                type="button"
-                class="btn btn-sm"
-                :disabled="managing || !item.steps.length"
-                @click="store.openSavedPlanPublish(item.plan)"
-              >{{ store.getPlanPublication(item.id) ? '更新' : '上传' }}</button>
-              <button
-                v-if="store.getPlanPublication(item.id)"
-                type="button"
-                class="btn btn-sm btn-danger"
-                :disabled="managing"
-                @click="unpublish(store.getPlanPublication(item.id)!)"
-              >下架</button>
-              <button type="button" class="btn btn-sm btn-danger" :disabled="managing" @click="removeLocalAxis(item)">删除</button>
-            </template>
-            <button
-              v-else-if="item.isOwner"
-              type="button"
-              class="btn btn-sm btn-danger"
-              :disabled="managing"
-              @click="unpublish(item)"
-            >下架</button>
-            <button
-              v-if="item.source === 'plaza'"
-              type="button"
-              class="btn btn-sm"
-              :aria-pressed="likedIds.has(item.id)"
-              :class="{ 'btn-primary': likedIds.has(item.id) }"
-              @click="handleLike(item)"
-            >
-              👍 {{ item.likeCount }}
-            </button>
+              @click="shareRotation(item)">{{ sharingId === item.id ? '生成中' : '复制分享码' }}</button>
+            <button v-if="item.source === 'local'" type="button" class="btn btn-sm btn-danger"
+              :disabled="managing" @click="removeLocalAxis(item)">删除</button>
             <RotationLoadButtons @load="loadRotation(item, $event)" />
           </div>
         </div>
@@ -605,7 +531,7 @@ onUnmounted(() => {
           </template>
         </section>
         <dl class="detail-stats">
-          <div><dt title="载入后按当前导论重新计算">{{ selected.source === 'local' ? '保存时 DPS' : '发布时 DPS' }}</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
+          <div><dt title="载入后按当前导论重新计算">{{ selected.source === 'plaza' ? '收录时 DPS' : '模拟 DPS' }}</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
           <div><dt>总伤害</dt><dd>{{ selected.totalDamage.toLocaleString() }}</dd></div>
           <div><dt>晕眩期伤害</dt><dd>{{ selected.stunWindowDamage.toLocaleString() }}</dd></div>
           <div><dt>限定金 / 常驻金</dt><dd>{{ selected.limitedGold }} / {{ selected.standardGold }}</dd></div>
@@ -621,16 +547,14 @@ onUnmounted(() => {
           :action-count="selected.steps.length"
         />
         <footer class="detail-footer">
-          <span v-if="sharePlanId(selected) && shareStatus" class="muted" aria-live="polite">{{ shareStatus }}</span>
-          <input v-if="sharePlanId(selected) && shareLink" :value="shareLink" class="field-input share-link"
-            readonly aria-label="分享链接" @focus="($event.target as HTMLInputElement).select()" />
-          <button v-if="sharePlanId(selected)" type="button" class="btn btn-sm"
+          <span v-if="shareStatus" class="muted" aria-live="polite">{{ shareStatus }}</span>
+          <input v-if="shareCode" :value="shareCode" class="field-input share-link"
+            readonly aria-label="分享码" @focus="($event.target as HTMLInputElement).select()" />
+          <button type="button" class="btn btn-sm"
             :disabled="Boolean(sharingId) || managing || !selected.steps.length"
-            @click="shareRotation(selected)">{{ sharingId === selected.id ? '生成中' : '分享' }}</button>
+            @click="shareRotation(selected)">{{ sharingId === selected.id ? '生成中' : '复制分享码' }}</button>
           <button v-if="selected.source === 'local'" type="button" class="btn btn-sm btn-danger"
             :disabled="managing" @click="removeLocalAxis(selected)">删除</button>
-          <button v-else-if="selected.isOwner" type="button" class="btn btn-sm btn-danger"
-            :disabled="managing" @click="unpublish(selected)">下架</button>
           <RotationLoadButtons @load="loadRotation(selected, $event)" />
         </footer>
       </div>
@@ -639,6 +563,14 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.code-import {
+  display: flex;
+  gap: 8px;
+}
+.code-import input {
+  flex: 1;
+  min-width: 0;
+}
 .share-link {
   width: min(24rem, 100%);
 }
@@ -718,6 +650,7 @@ onUnmounted(() => {
   cursor: pointer;
 }
 .plaza-filter-footer {
+  flex-wrap: wrap;
   font-size: 12px;
 }
 .plaza-empty {

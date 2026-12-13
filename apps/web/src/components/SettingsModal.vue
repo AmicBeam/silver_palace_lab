@@ -38,7 +38,7 @@ function setCatalystPower(event: Event) {
             aria-describedby="author-signature-help"
           />
         </label>
-        <p id="author-signature-help" class="muted">上传排轴时自动填入作者署名。</p>
+        <p id="author-signature-help" class="muted">分享本地排轴时使用此署名，留空则匿名。</p>
       </div>
 
       <div class="setting-block">

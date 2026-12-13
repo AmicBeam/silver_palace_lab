@@ -43,7 +43,17 @@ function manualChunks(id: string) {
 }
 
 export default defineConfig({
-  plugins: [vue(), engineWorkerEntry()],
+  base: './',
+  plugins: [vue(), engineWorkerEntry(), {
+    name: 'relative-engine-icons',
+    enforce: 'pre',
+    transform(code, id) {
+      // The engine and its generated catalogs use site-root paths outside Vite.
+      if (normalizePath(id).startsWith(normalizePath(resolve(__dirname, '../../packages/engine/src')) + '/')) {
+        return code.replace(/(["'])\/game-icons\//g, '$1./game-icons/')
+      }
+    },
+  }],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
@@ -52,14 +62,6 @@ export default defineConfig({
   },
   worker: {
     format: 'es',
-  },
-  server: {
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8787',
-        changeOrigin: true,
-      },
-    },
   },
   build: {
     target: 'es2022',

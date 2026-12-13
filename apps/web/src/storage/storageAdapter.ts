@@ -14,11 +14,6 @@ export interface SavedRotationPlan {
   updatedAt: string
 }
 
-/**
- * Pluggable persistence interface.
- * Default implementation uses browser IndexedDB (zero backend required);
- * future Flask/FastAPI backend can implement this same interface for cloud saves & plaza.
- */
 export interface StorageAdapter {
   loadBoxes(): Promise<PlayerBoxSnapshot[]>
   saveBox(box: PlayerBoxSnapshot): Promise<void>

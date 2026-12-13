@@ -812,7 +812,7 @@ function selectAdjacentStep(dir: 'w' | 'a' | 's' | 'd') {
 
 function onKeyDown(ev: KeyboardEvent) {
   if (store.activePage.value !== 'timeline') return
-  if (store.settingsOpen.value || store.strategyModalOpen.value || store.publishModalOpen.value || exportModalOpen.value || statisticsOpen.value || actionCalculationEvent.value) {
+  if (store.settingsOpen.value || store.strategyModalOpen.value || exportModalOpen.value || statisticsOpen.value || actionCalculationEvent.value) {
     return
   }
   if (ev.key === 'Escape') {

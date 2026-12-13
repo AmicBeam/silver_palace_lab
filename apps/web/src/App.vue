@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, type Component } from 'vue'
 import meta from '../../../packages/engine/src/data/meta.json'
 import { createPagePrefetcher } from './composables/pagePrefetch'
-import { activePage, openSharedPage, pageLoadingProgress, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
+import { activePage, openSharedPage, pageLoadingProgress, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
 import PageLoadStatus from './components/PageLoadStatus.vue'
 import { loadWithProgress, shellProgress } from './loadingProgress'
 
@@ -79,7 +79,6 @@ const pages = {
 const currentPage = computed(() => pages[activePage.value])
 
 const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'))
-const PublishPlazaModal = defineAsyncComponent(() => import('./components/PublishPlazaModal.vue'))
 const MechanicsNotesDialog = defineAsyncComponent(() => import('./components/MechanicsNotesDialog.vue'))
 
 const navItems: Array<{ id: NavPage; label: string }> = [
@@ -137,7 +136,6 @@ onUnmounted(() => {
     </main>
 
     <SettingsModal v-if="settingsOpen" />
-    <PublishPlazaModal v-if="publishTarget" />
     <MechanicsNotesDialog v-if="notesOpen" @close="notesOpen = false" />
   </div>
 </template>

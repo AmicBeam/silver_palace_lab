@@ -1,5 +1,4 @@
 import { reactive, ref, watch } from 'vue'
-import type { SavedRotationPlan } from '../storage/storageAdapter'
 
 const navPages = ['build', 'timeline', 'plaza', 'optimizer', 'catalog'] as const
 export type NavPage = typeof navPages[number]
@@ -66,10 +65,3 @@ export function setTheme(next: 'light' | 'dark') {
     // ignore
   }
 }
-
-interface PublishTarget {
-  plan: SavedRotationPlan
-  fromWorkspace: boolean
-}
-
-export const publishTarget = ref<PublishTarget | null>(null)

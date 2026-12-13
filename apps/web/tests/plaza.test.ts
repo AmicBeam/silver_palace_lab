@@ -1,0 +1,34 @@
+import { expect, test } from 'vitest'
+import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
+import { encodeShareCode, decodeShareCode } from '../src/storage/shareCode'
+import { curatedRotations } from '../src/storage/plazaPreview'
+import retired from '../../plaza-seeds/retired.json'
+
+const config = createDefaultFormulaConfig()
+const team = createDefaultTeam()
+const actionId = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find(action => action.skillType === 'BasicAttack')!.id
+const plan = {
+  title: '侦探练习', description: '开场', team, enemyId: getDefaultEnemy().id, totalSeconds: 10,
+  steps: [{ id: 'step-1', actionId, startTick: 0, slot: 0 }],
+  sourcePlanId: 'private', dps: -10,
+}
+
+test('round trips the build and actions without sharing local identifiers or trusting scores', async () => {
+  const code = await encodeShareCode(plan, '匿名侦探')
+  expect(code).toMatch(/^SP1-[\w-]+$/)
+  const item = await decodeShareCode(code, config)
+  expect(item).toMatchObject({ title: plan.title, authorName: '匿名侦探', steps: plan.steps })
+  expect(item.team).toEqual(JSON.parse(JSON.stringify(team)))
+  expect(item.sourcePlanId).toBeUndefined()
+  expect(item.dps).toBeGreaterThanOrEqual(0)
+})
+
+test('rejects old tokens, malformed codes and excessive timelines', async () => {
+  await expect(decodeShareCode('a'.repeat(24), config)).rejects.toThrow('已停用')
+  await expect(decodeShareCode('SP1-bad', config)).rejects.toThrow('分享码无效')
+  await expect(encodeShareCode({ ...plan, totalSeconds: 1e10 }, '')).rejects.toThrow('排轴数据无效')
+})
+
+test('retired fixtures stay out of the static plaza', () => {
+  expect(curatedRotations.filter(item => retired.includes(item.id))).toEqual([])
+})

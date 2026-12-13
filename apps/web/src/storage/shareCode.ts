@@ -1,0 +1,84 @@
+import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, computeTeamInvestmentCost, replayRotation, visualEndTickForBattleDuration } from '@sp-lab/engine'
+import type { FormulaConfig } from '@sp-lab/engine'
+import type { PlazaRotationItem } from './plazaAdapter'
+
+const limit = 256 * 1024
+const prefix = 'SP1-'
+type Snapshot = Pick<PlazaRotationItem,
+  'title' | 'description' | 'authorName' | 'enemyId' | 'team' | 'steps' | 'rotationSettings' | 'totalSeconds'>
+
+function validate(snapshot: Snapshot) {
+  const { team, steps, totalSeconds, title, description, authorName, rotationSettings } = snapshot
+  const validTick = (value: number) => Number.isInteger(value) && value >= 0 && value <= 36000
+  if (typeof title !== 'string' || typeof description !== 'string' || typeof authorName !== 'string' ||
+      !Number.isFinite(totalSeconds) || totalSeconds < 0 || totalSeconds > 3600 ||
+      !Array.isArray(team) || team.length !== 4 || team.some((m, index) =>
+        m.slot !== index || (m.characterId !== null && !CHARACTER_MAP.has(m.characterId)) ||
+        !Number.isFinite(m.level) || !Number.isFinite(m.constellation) || !m.skillLevels ||
+        !Array.isArray(m.revelationStudyLevels) ||
+        [m.gearIds, m.catalystIds, m.talentNodeIds, m.revelationResearch].some(v => v != null && !Array.isArray(v))) ||
+      !Array.isArray(steps) || !steps.length || steps.length > 1000 ||
+      steps.some(s => !Number.isInteger(s.slot) || !team[s.slot]?.characterId || typeof s.id !== 'string' ||
+        !ACTION_MAP.has(s.actionId) || !validTick(s.startTick) ||
+        (s.durationTicksOverride != null && !validTick(s.durationTicksOverride))) ||
+      (rotationSettings && !['cycle', 'single', 'repeatable'].includes(rotationSettings.mode))) {
+    throw new Error('排轴数据无效或与当前版本不兼容。')
+  }
+}
+
+export async function encodeShareCode(item: Omit<Snapshot, 'authorName'>, authorName: string): Promise<string> {
+  const { title, description, enemyId, team, steps, rotationSettings, totalSeconds } = item
+  const snapshot = { title, description, authorName, enemyId, team, steps, rotationSettings, totalSeconds }
+  validate(snapshot)
+  const blob = new Blob([JSON.stringify(snapshot)])
+  if (blob.size > limit) throw new Error('排轴过长，请精简后再分享。')
+  if (typeof CompressionStream === 'undefined') throw new Error('当前浏览器不支持生成分享码，请更新浏览器。')
+  const bytes = new Uint8Array(await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return prefix + btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+
+async function decodeSnapshot(code: string): Promise<Snapshot> {
+  if (/^[a-zA-Z0-9_-]{24}$/.test(code)) throw new Error('旧版在线分享链接已停用，请向作者索取新版分享码。')
+  if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持读取分享码，请更新浏览器。')
+  try {
+    if (code.length > limit * 2 || !/^SP1-[\w-]+$/.test(code)) throw new Error()
+    const binary = atob(code.slice(prefix.length).replaceAll('-', '+').replaceAll('_', '/'))
+    const blob = new Blob([Uint8Array.from(binary, c => c.charCodeAt(0))])
+    const reader = blob.stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+    const bytes = new Uint8Array(limit)
+    let size = 0
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (size + value.length > limit) {
+        await reader.cancel()
+        throw new Error()
+      }
+      bytes.set(value, size)
+      size += value.length
+    }
+    const snapshot: Snapshot = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)))
+    validate(snapshot)
+    return snapshot
+  } catch {
+    throw new Error('分享码无效或与当前版本不兼容，请检查是否复制完整。')
+  }
+}
+
+export async function decodeShareCode(code: string, config: FormulaConfig): Promise<PlazaRotationItem> {
+  const { title, description, authorName, enemyId, team, steps, rotationSettings, totalSeconds } = await decodeSnapshot(code)
+  const enemy = ENEMY_MAP.get(enemyId)
+  if (!enemy) throw new Error('当前版本没有该敌对目标。')
+  const endTick = visualEndTickForBattleDuration(steps, config, Math.round(totalSeconds * 10))
+  const sim = replayRotation(team, steps, enemy, config, endTick, rotationSettings)
+  const { goldCost, maxConstellation } = computeTeamInvestmentCost(team)
+  return {
+    id: 'share_preview', title, description, authorName, enemyId, enemyName: enemy.name, team, steps, rotationSettings,
+    tags: [], publishedAt: '', charIds: team.flatMap(m => m.characterId ? [m.characterId] : []),
+    elements: sim.distinctElements, goldCost, maxConstellation, dps: sim.dps, totalDamage: sim.totalDamage,
+    directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage, stunWindowDamage: sim.stunWindowDamage,
+    totalSeconds: sim.totalSeconds, stunCount: sim.stunCount, resonanceCount: sim.resonanceCount, slotShare: sim.slotShare,
+  }
+}

@@ -27,17 +27,14 @@ async function savePlan() {
 </script>
 
 <template>
-  <section class="workspace-plan-bar" :class="compact ? 'compact' : 'card'" aria-label="排轴保存与上传">
+  <section class="workspace-plan-bar" :class="compact ? 'compact' : 'card'" aria-label="本地排轴保存">
     <template v-if="!compact">
       <input v-model="store.planTitle.value" type="text" class="field-input" maxlength="60" aria-label="方案标题" placeholder="方案标题" />
       <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
     </template>
     <div class="save-actions">
-      <button type="button" class="btn btn-sm" :disabled="saving" @click="savePlan()">保存到本地</button>
+      <button type="button" class="btn btn-sm btn-primary" :disabled="saving" @click="savePlan()">保存到本地</button>
     </div>
-    <button type="button" class="btn btn-sm btn-primary" :disabled="saving || !store.steps.value.length" @click="store.openWorkspacePublish">
-      {{ store.getPlanPublication(store.activePlanId.value) ? '更新到广场' : '上传到广场' }}
-    </button>
     <span class="save-status" :class="{ visible: status }" role="status">{{ status }}</span>
   </section>
 </template>
@@ -46,7 +43,7 @@ async function savePlan() {
 .workspace-plan-bar {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(150px, 2fr) auto auto;
+  grid-template-columns: minmax(130px, 1fr) minmax(150px, 2fr) auto;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
