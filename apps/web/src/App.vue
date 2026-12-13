@@ -7,6 +7,7 @@ import PageLoadStatus from './components/PageLoadStatus.vue'
 import { loadWithProgress, shellProgress } from './loadingProgress'
 
 const loadWorkspace = () => import('./composables/useLabStore')
+const updateDate = __SITE_BUILD_DATE__
 const notesOpen = ref(false)
 type PageModule = { default: Component }
 
@@ -101,7 +102,9 @@ onUnmounted(() => {
     <header class="topbar">
       <div class="brand">
         <span>白银之城排轴实验室</span>
-        <span class="brand-badge">{{ meta.gameVersion }} · 假想实验</span>
+        <span class="brand-badge">
+          {{ meta.gameVersion }} · <time :datetime="updateDate" title="网站更新日期（北京时间）">{{ updateDate }}</time>
+        </span>
       </div>
 
       <nav class="nav-tabs" aria-label="主导航">
@@ -157,5 +160,6 @@ onUnmounted(() => {
 
 @media (max-width: 540px) {
   .topbar .brand { flex-wrap: wrap; gap: 3px; white-space: normal; font-size: 13px; }
+  .brand-badge time { white-space: nowrap; }
 }
 </style>

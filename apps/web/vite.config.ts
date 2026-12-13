@@ -44,6 +44,9 @@ function manualChunks(id: string) {
 
 export default defineConfig({
   base: './',
+  define: {
+    __SITE_BUILD_DATE__: JSON.stringify(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())),
+  },
   plugins: [vue(), engineWorkerEntry(), {
     name: 'relative-engine-icons',
     enforce: 'pre',
