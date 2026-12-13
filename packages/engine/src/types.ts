@@ -170,8 +170,6 @@ export interface CharacterDef {
   talentAttributes: Record<string, number[]>
   nonBreakCoefficient: number
   ultMax: number
-  ultReactorRefund: number
-  normalReactorRefund: number
   weaponResource: WeaponResourceDef
   constellations: CharacterConstellation[]
 }
@@ -333,6 +331,7 @@ export interface ActionDef {
   foregroundReleaseTicks?: number
   /** Runtime intervals for switching out while the current action continues. End ticks are exclusive. */
   coaxialWindows?: Array<[startTick: number, endTick: number]>
+  switchTimingEstimated?: boolean
   comboSource: 'dt_command' | 'heuristic'
   iconUrl: string
   sourceIds: string[]
@@ -370,7 +369,6 @@ export interface EnemyDef {
   maxHp?: number
   baseDef: number
   def: number
-  tenacity: number
   maxStun: number
   /** ParrySuccessBleedValue, reactor liquid from a successful parry. */
   parryReactorGain?: number

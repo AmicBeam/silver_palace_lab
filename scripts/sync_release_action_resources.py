@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sync_release_loadouts import OUTPUT, Release, read_json
 from sync_release_new_characters import verify_details
-from sync_sp_assets import apply_ultimate_clock_timing, runtime_frame, runtime_state_records
+from action_timing import apply_ultimate_clock_timing, runtime_frame, runtime_state_records
 
 
 PUBLIC_RUNTIME_STATES = {

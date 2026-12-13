@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bilibili Toy 更新部署"
+  short_description: "为白银之城排轴实验室验证静态包、更新已有 Toy 并核对审核状态"
+  default_prompt: "使用 $bilibili-toy-deploy 更新白银之城排轴实验室的 B 站 Toy，并核对线上版本。"

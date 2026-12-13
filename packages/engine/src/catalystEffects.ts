@@ -1,4 +1,4 @@
-import { CATALYST_MAP, CHARACTER_MAP } from './catalog'
+import { CATALYST_MAP, CHARACTER_MAP, isPerfectDodgeAction } from './catalog'
 import type { RuntimeBuff } from './timeline'
 import type { ActionDef, StatMap, TeamMemberBuild } from './types'
 
@@ -15,7 +15,6 @@ const effectLabels: Record<string, string> = {
 }
 
 const skillTypes = ['SelfSkill', 'BasicAttack', 'ChargeAttack'] as const
-const isDodge = (action: ActionDef) => action.id.endsWith('_perfect_dodge')
 const isSkillCast = (action: ActionDef) => action.skillType === 'SelfSkill' &&
   (action.isComboStarter || action.inputKey === 'E' || action.inputKey === '长按 E')
 
@@ -168,7 +167,7 @@ export function createCatalystEffects(
     }
 
     const parry = action.skillType === 'Parry'
-    const dodge = isDodge(action)
+    const dodge = isPerfectDodgeAction(action)
     if (!parry && !dodge) return
     const identify = current(slot, parry ? '21501022' : '21501024', tick)
     const fire = current(slot, '21501034', tick)

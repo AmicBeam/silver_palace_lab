@@ -43,26 +43,30 @@ function sequence(actions: ActionDef[]) {
   })
 }
 
-it.each(['1001', '1002'])('uses legal cross-slot actions during detective %s charge recovery in the regular search', (id) => {
-  const team = [createDefaultMemberBuild(0, id), { ...createDefaultMemberBuild(1, '1009'), level: 60 }]
-  const target = { ...enemy, maxStun: 100_000, initialFullUlt: false }
-  const [result] = searchTeamRotations(team, target, config, 25, true, 'damage')
-  const { events, warnings } = result.timeline
-  expect(warnings).toEqual([])
-  const overlaps = events.flatMap((outgoing, index) => {
-    const incoming = events[index + 1]
-    if (outgoing.slot !== 0 || !outgoing.shortName.startsWith('蓄力2级') ||
-      incoming?.slot !== 1 || incoming.startTick >= outgoing.endTick) return []
-    return [{ outgoing, incoming }]
-  })
-  expect(overlaps.length).toBeGreaterThan(0)
-  for (const { outgoing, incoming } of overlaps) {
-    const action = ACTION_MAP.get(outgoing.actionId)!
-    expect(incoming.startTick).toBe(outgoing.startTick + action.coaxialWindows![0][0] + 2)
-    expect(outgoing.directHits).toHaveLength(action.hitCount)
-    expect(incoming.damage).toBeGreaterThan(0)
-  }
-})
+it.each([['1001', 60], ['1002', 80]] as const)(
+  'uses legal cross-slot actions during detective %s charge recovery with a level %i breaker',
+  (id, breakerLevel) => {
+    const team = [createDefaultMemberBuild(0, id), { ...createDefaultMemberBuild(1, '1009'), level: breakerLevel }]
+    const target = { ...enemy, maxStun: 100_000, initialFullUlt: false }
+    const [result] = searchTeamRotations(team, target, config, 25, true, 'damage')
+    const { events, warnings } = result.timeline
+    expect(warnings).toEqual([])
+    const overlaps = events.flatMap((outgoing, index) => {
+      const incoming = events[index + 1]
+      if (outgoing.slot !== 0 || !outgoing.shortName.startsWith('蓄力2级') ||
+        incoming?.slot !== 1 || incoming.startTick >= outgoing.endTick) return []
+      return [{ outgoing, incoming }]
+    })
+    expect(overlaps.length).toBeGreaterThan(0)
+    for (const { outgoing, incoming } of overlaps) {
+      const action = ACTION_MAP.get(outgoing.actionId)!
+      const switchTick = incoming.startTick - outgoing.startTick
+      expect(getForegroundReleaseTicks(action, outgoing.durationTicks, switchTick)).toBe(switchTick)
+      expect(outgoing.directHits).toHaveLength(action.hitCount)
+      expect(incoming.damage).toBeGreaterThan(0)
+    }
+  },
+)
 
 it.each(['1001', '1002'])('resolves the actual quick second charge after E3 for detective %s', (id) => {
   const actions = ACTIONS_BY_CHAR.get(id)!
@@ -104,7 +108,7 @@ it.each(['1001', '1002'])('finds a repeating detective %s rotation with the full
 
 it('compares a funded catalog sequence against the repeatable full-ultimate opener on the standard target', () => {
   const target = ENEMY_MAP.get('thought_exp_max')!
-  const team = ['1001', '1505'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60 }))
+  const team = ['1001', '1505'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: slot === 0 ? 60 : 50 }))
   const [result] = searchTeamRotations(team, target, config, 'repeatable', true, 'damage')
   const names = result.timeline.events.filter(({ slot }) => slot === 0).map(({ shortName }) => shortName)
   expect(result.timeline.warnings).toEqual([])

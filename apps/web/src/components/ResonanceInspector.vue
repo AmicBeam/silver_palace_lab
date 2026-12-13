@@ -22,7 +22,7 @@ const stats = computed(() => {
     { label: '振幅系数 / 净触发率', value: `${percent(panel.ampRate)} / ${percent(panel.effectiveAmpRate)}` },
     { label: '振幅倍率 / 期望乘数', value: `${percent(panel.ampMult)} / ${multiplier(panel.expectedAmpMult)}` },
     { label: '增伤 × 加深', value: `${multiplier(panel.generalDmgMult)} · ${multiplier(panel.elemDmgMult)}` },
-    { label: '元素净抗 × 谐振净抗', value: `${multiplier(panel.resNetMult)} · ${multiplier(panel.abnormalResMult)}` },
+    { label: '触发时元素净抗 × 谐振净抗', value: `${multiplier(panel.resNetMult)} · ${multiplier(panel.abnormalResMult)}` },
     { label: '终伤乘数', value: multiplier(panel.finalDmgMult) },
   ]
   if (panel.finalDmgFlat) entries.push({ label: '固定终伤', value: numberFormat.format(panel.finalDmgFlat) })

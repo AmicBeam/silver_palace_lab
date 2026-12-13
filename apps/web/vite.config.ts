@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import { resolve } from 'node:path'
 
 const engineData = normalizePath(resolve(__dirname, '../../packages/engine/src/data')) + '/'
-const actionData = new Set(['actions.json', 'execution-damage.json', 'release-action-resources.json', 'release-action-scales.json', 'release-new-characters.json'])
+const actionData = new Set(['actions.json', 'execution-damage.json', 'release-action-resources.json', 'release-new-characters.json'])
 const warehouseData = new Set([
   'characterBanners.json', 'characters.json', 'limitedCharacterReleaseOrder.json', 'release-new-character-stats.json',
   'release-roster.json', 'release-catalysts.json', 'release-equipment.json', 'release-motives.json', 'release-suits.json',

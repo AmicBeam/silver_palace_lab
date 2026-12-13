@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from sync_sp_assets import execution_clock_integral
+from action_timing import execution_clock_integral
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +49,42 @@ def level_values(serialized):
     return [float(value) for value in serialized.strip("()").split(",")]
 
 
+def damage_packet(row, tick):
+    pipeline = {"Pursue_Damage": "followup_direct", "Normal": "normal_direct"}[column(row, "DamageCalType")]
+    source = {"Causer_ATK": "attack", "Causer_DEF": "defense", "Causer_MAXHP": "maxHp",
+              "Target_MAXHP": "targetMaxHp"}[column(row, "SourceAttribute")]
+    flat = level_values(row.get("Lev_DamageAdds", "(0)"))
+    ult_gain = round(row.get("HitPermanentLiquid", 0), 4)
+    return {
+        "id": row["ID"], "tick": tick, "scales": level_values(row["Lev_DamageScales"]),
+        "pipeline": pipeline, "source": source, "reactorGain": round(row.get("LightBleed_EnergyAmount", 0), 4),
+        **({"ultGain": ult_gain} if ult_gain else {}),
+        **({"flat": flat} if any(flat) else {}),
+    }
+
+
+def level_coefficients(tables):
+    rows = sorted(read(tables / "levelcoefficientinfo.json"), key=lambda row: column(row, "ID"))
+    return [column(row, "PursueDamageValueCoefficient") / 10_000 for row in rows]
+
+
+def write_profiles(data):
+    header = json.dumps(data["flatByLevel"], separators=(",", ":"))
+    actions = ",\n".join(f"    {json.dumps(action)}: {json.dumps(profile, separators=(',', ':'))}"
+                          for action, profile in data["actions"].items())
+    OUT.write_text(f'{{\n  "flatByLevel": {header},\n  "actions": {{\n{actions}\n  }}\n}}\n')
+
+
+def refresh_public_packets(assets):
+    tables = assets / "TableData/Binary/Client/c"
+    rows = {row["ID"]: row for row in read(tables / "damageinfo.json")}
+    data = read(OUT)
+    data["flatByLevel"] = level_coefficients(tables)
+    for profile in data["actions"].values():
+        profile["hits"] = [damage_packet(rows[hit["id"]], hit["tick"]) for hit in profile["hits"]]
+    write_profiles(data)
+
+
 def build_profile(root, name, rows, release_rows, keys):
     path = f"SPSkill/{name}_Runtime.json"
     records = read(root / path)
@@ -72,27 +108,13 @@ def build_profile(root, name, rows, release_rows, keys):
         # The archive supplies the runtime layout. The public release supplies damage values.
         # Join by the stable damage ID because NetIndex is local to each export.
         release_row = release_rows[row[LEGACY_ID]]
-        pipeline = {"Pursue_Damage": "followup_direct", "Normal": "normal_direct"}[column(release_row, "DamageCalType")]
-        source = {"Causer_ATK": "attack", "Causer_DEF": "defense", "Causer_MAXHP": "maxHp",
-                  "Target_MAXHP": "targetMaxHp"}[column(release_row, "SourceAttribute")]
         frame = props.get("StartFrame", 0)
         if pause:
             assert pause["DilationCurve"]["ObjectPath"].endswith("/TimeDilationCurve_Execution.0")
             start, end = pause.get("StartFrame", 0), pause["EndFrame"]
             overlap = max(0, min(frame, end) - start)
             frame += (end - start) * execution_clock_integral(overlap / (end - start), keys) - overlap
-        flat = level_values(release_row.get("Lev_DamageAdds", "(0)"))
-        ult_gain = round(release_row.get("HitPermanentLiquid", 0), 4)
-        hits.append({
-            "id": release_row["ID"],
-            "tick": math.floor((frame + 3) / 6),
-            "scales": level_values(release_row["Lev_DamageScales"]),
-            "pipeline": pipeline,
-            "source": source,
-            "reactorGain": round(release_row.get("LightBleed_EnergyAmount", 0), 4),
-            **({"ultGain": ult_gain} if ult_gain else {}),
-            **({"flat": flat} if any(flat) else {}),
-        })
+        hits.append(damage_packet(release_row, math.floor((frame + 3) / 6)))
     assert hits, path
     return {"runtime": path, "hits": hits}
 
@@ -108,19 +130,15 @@ def main():
     rows = {row["ID"]: row for row in read(tables / "damageinfo.json")}
     release_table = args.release_root / "TableData/Binary/Client/c/damageinfo.json"
     release_rows = {row[LEGACY_ID]: row for row in read(release_table) if LEGACY_ID in row}
-    coefficients = sorted(read(release_table.parent / "levelcoefficientinfo.json"), key=lambda r: column(r, "ID"))
     curve_path = root / "LogicRes/Configs/Curve/TimeDilation/TimeDilationCurve_Execution.json"
     curve_keys = read(curve_path)[0]["Properties"]["FloatCurve"]["Keys"]
     keys = tuple((key["Time"], key["Value"], key["ArriveTangent"], key["LeaveTangent"]) for key in curve_keys)
     data = {
         # The public export stores this coefficient in ten-thousandths.
-        "flatByLevel": [column(row, "PursueDamageValueCoefficient") / 10_000 for row in coefficients],
+        "flatByLevel": level_coefficients(release_table.parent),
         "actions": {action: build_profile(root, runtime, rows, release_rows, keys) for action, runtime in RUNTIMES.items()},
     }
-    header = json.dumps(data["flatByLevel"], separators=(",", ":"))
-    actions = ",\n".join(f"    {json.dumps(action)}: {json.dumps(profile, separators=(',', ':'))}"
-                          for action, profile in data["actions"].items())
-    OUT.write_text(f'{{\n  "flatByLevel": {header},\n  "actions": {{\n{actions}\n  }}\n}}\n')
+    write_profiles(data)
 
 
 if __name__ == "__main__":

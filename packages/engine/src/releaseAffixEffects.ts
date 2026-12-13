@@ -1,4 +1,4 @@
-import { CHARACTER_MAP, MOTIVE_MAP } from './catalog'
+import { CHARACTER_MAP, MOTIVE_MAP, isPerfectDodgeAction } from './catalog'
 import { formatGearAttribute } from './gear'
 import { isMotiveSkillCast } from './motiveBuffs'
 import { applyStatBonus, getMotiveRefinement } from './stats'
@@ -44,7 +44,7 @@ export function createReleaseAffixEffects(
     if (rule.normal && action?.pipeline !== 'normal_direct') return false
     if (!rule.types) return true
     return Boolean(action && rule.types.some((type) => {
-      if (type === 'Dodge') return action.id.endsWith('_perfect_dodge') || action.id.includes('_dodge_')
+      if (type === 'Dodge') return isPerfectDodgeAction(action) || action.id.includes('_dodge_')
       if (type === 'SelfSkill' && rule.event === 'cast') return isMotiveSkillCast(action)
       if (type === 'Ultimate' && rule.event === 'cast') return action.skillType === 'Ultimate' && action.ultCost > 0
       return type === action.skillType

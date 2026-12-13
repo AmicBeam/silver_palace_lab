@@ -2,20 +2,18 @@ import characterBanners from './data/characterBanners.json'
 import releaseCharacterMotives from './data/release-character-motives.json'
 import newReleaseCharacters from './data/release-new-characters.json'
 import actionsRaw from './data/actions.json'
-import releaseActionScales from './data/release-action-scales.json'
 import enemiesRaw from './data/enemies.json'
 import metaRaw from './data/meta.json'
 import guideRoster from './data/guide-v3-roster.json'
 import guideExperiments from './data/guide-v3-experiments.json'
 import { clamp } from './fixed'
 import { applyExecutionProfile } from './executionDamage'
-import { addAshleySweepVariants, applyReleaseActionResources } from './releaseActionResources'
+import { addAshleySweepVariants, annotateActionTiming, applyReleaseActionResources } from './releaseActionResources'
 import { alfPublicActions } from './alfActions'
 import { applyPublicSkillActions } from './publicSkillActions'
-import { getCharacterGrowth, getCharacterTalentPassive, getReleaseTalentAttributes, NORMAL_HIT_BASE_REACTOR } from './talents'
+import { getCharacterGrowth, getReleaseTalentAttributes, NORMAL_HIT_BASE_REACTOR } from './talents'
 import type {
   ActionDef,
-  ActionHitTiming,
   CharacterDef,
   ElementType,
   EnemyDef,
@@ -65,20 +63,32 @@ const newReleases = newReleaseCharacters as unknown as Array<{
   combos: { name: string; actions: string[]; condition?: string; opening?: Partial<Record<RotationResource, number>> }[]
 }>
 export const RELEASE_CHARACTER_COMBOS = newReleases.map(({ characterId, combos }) => ({ characterId, combos }))
-export const CHARACTERS = characterRecords.map((raw): CharacterDef => {
-  const character = { ...raw, elementIconUrl: raw.elementIconUrl ?? ELEMENT_ICON_MAP[raw.element], professionIconUrl: raw.professionIconUrl ?? PROFESSION_ICON_MAP[raw.profession] }
-  const release = releaseCharacterById.get(character.id)
-  if (!release) return character
-  const { name, title, roleTags, rarity, profession, element, rawBase, baseCombatStats, ultMax, constellations } = release
+export const GUIDE_ROSTER = guideRoster as Array<{
+  name: string
+  hp: number
+  atk: number
+  defense: number
+  breakBase: number
+  breakMax: number
+  coefficient: number
+}>
+const guideCharacterByName = new Map(GUIDE_ROSTER.map((entry) => [entry.name, entry]))
+export const CHARACTERS = characterRecords.map((character): CharacterDef => {
+  const { id } = character
+  const { name, title, roleTags, rarity, profession, element, rawBase, baseCombatStats, ultMax, constellations } =
+    releaseCharacterById.get(id)!
+  const guideName = id === '1001' ? '女侦探' : id === '1002' ? '男侦探' : name
   const [hp, atk, def] = getCharacterGrowth({ level: 80 })
-  const banner = bannersByCharacter[character.id]
   return {
-    ...character, name, title, roleTag: roleTags[0] ?? '', roleTags, rarity, banner, profession, element, rawBase, ultMax, constellations,
-    ...(character.id === '1004' && { weaponResource: { mode: 'ammo', name: '备用弹药', max: 6, initial: 6, regenPerSec: 0,
+    ...character, name, title, roleTag: roleTags[0] ?? '', roleTags, rarity, banner: bannersByCharacter[id],
+    profession, element, rawBase, ultMax, constellations,
+    elementIconUrl: character.elementIconUrl ?? ELEMENT_ICON_MAP[element],
+    professionIconUrl: character.professionIconUrl ?? PROFESSION_ICON_MAP[profession],
+    ...(id === '1004' && { weaponResource: { mode: 'ammo', name: '备用弹药', max: 6, initial: 6, regenPerSec: 0,
       secondaryName: '专属弹药', secondaryMax: 6, secondaryInitial: 0, auxiliaryMax: 1 } }),
-    statsLv80: { ...character.statsLv80, ...baseCombatStats, hp: rawBase.hp * hp, atk: rawBase.atk * atk, def: rawBase.def * def },
-    talentAttributes: getReleaseTalentAttributes(character.id) ?? character.talentAttributes,
-    normalReactorRefund: getCharacterTalentPassive(character.id)?.basicReactor?.[0] ?? character.normalReactorRefund,
+    statsLv80: { ...baseCombatStats, hp: rawBase.hp * hp, atk: rawBase.atk * atk, def: rawBase.def * def },
+    talentAttributes: getReleaseTalentAttributes(id) ?? {},
+    nonBreakCoefficient: Math.round(100 * guideCharacterByName.get(guideName)!.coefficient) / 10_000,
   }
 })
 
@@ -114,21 +124,22 @@ export function getTalentLevel(member: TeamMemberBuild, key: string, maxLevel: n
 }
 
 const ultimateCosts = new Map(CHARACTERS.map(({ id, ultMax }) => [id, ultMax]))
-type CombatOverlay = Partial<Pick<ActionDef, 'scalesLv1To20' | 'buildupHits' |
-  'reactorGain' | 'ultGain' | 'stunGain' | 'resonanceGain'>> & { hits?: Partial<ActionHitTiming>[] }
-const decodedCombat = releaseActionScales as unknown as Record<string, CombatOverlay>
-const unpackedActions = (actionsRaw as unknown as ActionDef[]).map((raw) => {
+type ActionReference = Omit<ActionDef, 'scalesLv1To20' | 'reactorGain' | 'ultGain' | 'stunGain' | 'resonanceGain' | 'directHitTimings'>
+  & { directHitTimings?: Array<Omit<NonNullable<ActionDef['directHitTimings']>[number], 'scales'>> }
+const unpackedActions = (actionsRaw as unknown as ActionReference[]).map((reference) => {
+  // The reference supplies action shapes and timing. Damage and gains are populated from public packets below.
+  const raw: ActionDef = {
+    ...reference, scalesLv1To20: Array<number>(20).fill(0), reactorGain: 0, ultGain: 0, stunGain: 0, resonanceGain: 0,
+    directHitTimings: reference.directHitTimings?.map((timing) => ({ ...timing, scales: [] })),
+  }
   if (raw.skillType === 'Execution') return applyExecutionProfile(raw)
-  const { hits, ...data } = decodedCombat[raw.id] ?? {}
   const rawHitReactor = NORMAL_HIT_BASE_REACTOR[raw.id]
   const action = {
     ...raw,
-    ...data,
     ...(rawHitReactor !== undefined && { reactorGain: rawHitReactor }),
-    ...((hits || rawHitReactor !== undefined) && { directHitTimings: raw.directHitTimings?.map((timing, index) => ({
-      ...timing, ...hits?.[index],
-      ...(rawHitReactor !== undefined && { reactorGain: rawHitReactor }),
-    })) }),
+    ...(rawHitReactor !== undefined && {
+      directHitTimings: raw.directHitTimings?.map((timing) => ({ ...timing, reactorGain: rawHitReactor })),
+    }),
     ...(raw.skillType === 'ChainSkill' && raw.reactorCost > 0 && { reactorCost: REACTOR_PIP_COST }),
     ...(raw.ultCost > 0 && { ultCost: ultimateCosts.get(raw.characterId) ?? raw.ultCost }),
   }
@@ -173,7 +184,11 @@ const parryActions = CHARACTERS.map((character): ActionDef => ({
   sourceIds: [],
 }))
 export const ACTIONS = [...addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources)),
-  ...newReleases.flatMap(({ actions }) => actions), ...parryActions]
+  ...newReleases.flatMap(({ actions }) => actions), ...parryActions].map(annotateActionTiming)
+
+export function isPerfectDodgeAction(action: ActionDef): boolean {
+  return action.inputKey.startsWith('极限闪避后') || action.id.endsWith('_perfect_dodge')
+}
 
 export function canAutoScheduleAction(action: ActionDef): boolean {
   return !action.combatUnavailableReason && !action.requiresEnemyAttack &&
@@ -185,12 +200,10 @@ export interface DataMeta {
   gameVersion: string
   guideRevision: string
   syncedAt: string
-  counts: Record<string, number>
   sources: string[]
 }
 
 export const DATA_META = metaRaw as DataMeta
-export const GUIDE_ROSTER = guideRoster
 export const GUIDE_EXPERIMENT_ROOMS = guideExperiments
 
 export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))

@@ -49,7 +49,7 @@ test('reads anonymous pages without credentials and replays compatible entries',
     const page = await loadPublicPage(config, 50)
     expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
       expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
-    expect(page).toMatchObject({ before: 25, skipped: 1, items: [{ dps: 5910, authorName: '匿名侦探' }] })
+    expect(page).toMatchObject({ before: 25, skipped: 1, items: [{ dps: curatedRotations[0].dps, authorName: '匿名侦探' }] })
   } finally {
     vi.unstubAllGlobals()
   }
@@ -61,7 +61,10 @@ test('the zero-gold detective share replays the original Cinderella rotation', a
   const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
   expect(copy).toMatchObject({
     title: '0金主角配队', enemyId: 'boss_cinderella_9001', goldCost: 0,
-    totalSeconds: 46.6, totalDamage: 275399, dps: 5910,
+    totalSeconds: 46.6, totalDamage: 290607, dps: 6236,
     team: seed.team, steps: seed.steps, rotationSettings: seed.rotationSettings,
   })
+  for (const field of ['dps', 'totalDamage', 'directDamage', 'resonanceDamage', 'stunWindowDamage', 'slotShare'] as const) {
+    expect(seed[field]).toEqual(copy[field])
+  }
 })

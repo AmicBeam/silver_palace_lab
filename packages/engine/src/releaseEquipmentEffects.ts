@@ -1,4 +1,4 @@
-import { CHARACTER_MAP, REVELATION_MAP } from './catalog'
+import { CHARACTER_MAP, REVELATION_MAP, isPerfectDodgeAction } from './catalog'
 import type { ComputedMemberStats } from './stats'
 import type { RuntimeBuff } from './timeline'
 import type { ActionDef, StatMap, TeamMemberBuild } from './types'
@@ -81,7 +81,7 @@ export function createReleaseEquipmentEffects(
         }
         break
       case '10':
-        if (action.id.endsWith('_perfect_dodge')) add(event, 'jack_raise', '极限加注', 5, { stunDmgBonus: 0.24 }, build.slot, 3)
+        if (isPerfectDodgeAction(action)) add(event, 'jack_raise', '极限加注', 5, { stunDmgBonus: 0.24 }, build.slot, 3)
         break
       case '12':
         if (chain && stats.ultChargeEff >= 1.25) add(event, 'seance_chain', '降灵的私语', 50, { ampMult: 0.202 }, 'team')
@@ -126,7 +126,7 @@ export function createReleaseEquipmentEffects(
         break
       }
       case 9221:
-        if (action.skillType === 'Parry' || action.id.endsWith('_perfect_dodge')) {
+        if (action.skillType === 'Parry' || isPerfectDodgeAction(action)) {
           consume(event, 'knight_dream')
           add(event, 'thunder_strike', '无畏之剑', 8, { elemDmg: { 电激: 0.24 } })
         }

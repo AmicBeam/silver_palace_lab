@@ -30,6 +30,20 @@ export const rexLightningHit = profiles['1503_15034031_SelfSkill'].conditionalHi
 export const cynthiaRollSweetnessHit = profiles['1505_15051041_BasicAttack'].conditionalHit!
 export const cynthiaFinisherSweetnessHit = profiles['1505_15051051_BasicAttack'].conditionalHit!
 
+export function annotateActionTiming(action: ActionDef): ActionDef {
+  const profile = profiles[action.id]
+  // Public runtime frame mappings carry an explicit window array, which can be empty.
+  const hasPublicFrames = profile?.coaxialWindows !== undefined
+  const hasSwitchEstimate = !hasPublicFrames && Boolean(action.coaxialWindows?.length ||
+    action.foregroundReleaseTicks !== undefined || action.chargeStages?.length)
+  return {
+    ...action,
+    ...(action.hitCount > 0 && { hitTimingEstimated: profile?.timingEstimated ??
+      (action.hitTimingEstimated || !hasPublicFrames) }),
+    ...(hasSwitchEstimate && { switchTimingEstimated: true }),
+  }
+}
+
 export function applyReleaseActionResources(action: ActionDef): ActionDef {
   const profile = profiles[action.id]
   if (!profile?.hits.length) return action

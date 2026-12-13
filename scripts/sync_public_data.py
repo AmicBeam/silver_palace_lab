@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Refresh public combat and equipment data without replacing action timing references."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from sync_execution_damage import refresh_public_packets
+from sync_game_icons import sync_icons
+from sync_release_loadouts import OUTPUT, Release, read_json
+
+ROOT = Path(__file__).resolve().parents[1]
+PUBLIC_BOSSES = {
+    'boss_rex_71001': (71001, None),
+    'boss_lord_soulless_76001': (76001, None),
+    'boss_cinderella_9001': (9001, 9003),  # Carriage center hit region.
+}
+ELEMENT_FIELDS = dict(zip('燃烧 凝结 电激 重力 辐射 纯化 腐化'.split(),
+                          'Fire Ice Thunder Gravity Radiation Silver BlackIron'.split()))
+
+
+def sync_enemies(assets):
+    release = Release(assets, tables_only=True)
+    monsters = release.index('c', 'monsterinherentattributetable')
+    armor = release.index('c', 'armorattributetable')
+    path = OUTPUT / 'enemies.json'
+    enemies = read_json(path)
+    for enemy in enemies:
+        if enemy['id'] not in PUBLIC_BOSSES:
+            continue
+        monster_id, armor_override = PUBLIC_BOSSES[enemy['id']]
+        monster = monsters[monster_id]
+        resistances = armor[armor_override or monster['ArmorID']]
+        enemy.update(
+            parryReactorGain=monster['ParrySuccessBleedValue'],
+            stunDurationSec=monster['StunTime'] / 1000,
+            stunRecoverDelaySec=monster['StunRecoverTime'] / 1000,
+            unstunnedDamageReduction=monster['DEF_UnStun_Dam_Sub_Rate'] / 10_000,
+            executionStunReductionSec=monster['EnterStunRegainPursuitValue'] / 10_000,
+            executionKillReductionSec=monster['DeadlyRegainPursuitValue'] / 10_000,
+        )
+        # Armor scalar values are in basis points. The carriage region stores fractional values.
+        divisor = 1 if armor_override else 10_000
+        enemy['resistances'] = {
+            element: round(resistances[f'DEF_{field}_Res'] / divisor, 4)
+            for element, field in ELEMENT_FIELDS.items()
+        }
+    path.write_text(json.dumps(enemies, ensure_ascii=False, indent=2) + '\n')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('assets', nargs='?', type=Path, default=ROOT.parent / 'SilverPalaceAssets')
+    parser.add_argument('--with-icons', action='store_true', help='Also regenerate WebP icons using FFmpeg.')
+    args = parser.parse_args()
+    assets = args.assets.resolve()
+    scripts = ROOT / 'scripts'
+    refresh_public_packets(assets)
+    for script, options in [
+        ('sync_release_loadouts.py', ['--skip-icons']),
+        ('sync_release_new_characters.py', []),
+        ('sync_release_action_resources.py', []),
+    ]:
+        subprocess.run([sys.executable, str(scripts / script), str(assets), *options], check=True)
+    sync_enemies(assets)
+    if args.with_icons:
+        sync_icons(assets)
+
+
+if __name__ == '__main__':
+    main()

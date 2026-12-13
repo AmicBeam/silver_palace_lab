@@ -14,7 +14,7 @@ export interface ReleaseCharacterInfo {
   element: ElementType
   profession: CharacterDef['profession']
   rawBase: CharacterDef['rawBase']
-  baseCombatStats: Omit<CharacterDef['statsLv80'], 'hp' | 'atk' | 'def' | 'stunDmgBonus'>
+  baseCombatStats: Omit<CharacterDef['statsLv80'], 'hp' | 'atk' | 'def'>
   roleTags: Exclude<CharacterDef['roleTag'], ''>[]
   ultMax: number
   constellations: CharacterDef['constellations']
@@ -38,9 +38,11 @@ export const ORDERED_RELEASE_ROSTER = [...RELEASE_ROSTER].sort((a, b) => {
     : b.rarity - a.rarity)
 })
 
+type CharacterRecord = Pick<CharacterDef, 'id' | 'numericId' | 'code' | 'avatarUrl' | 'skillIcons' | 'weaponResource'>
+  & Partial<Pick<CharacterDef, 'elementIconUrl' | 'professionIconUrl'>>
 export const characterRecords = [
-  ...charactersRaw as unknown as CharacterDef[],
-  ...newCharactersRaw as unknown as CharacterDef[],
+  ...charactersRaw as unknown as CharacterRecord[],
+  ...newCharactersRaw as unknown as CharacterRecord[],
 ]
 
 const characterRecordsById = new Map(characterRecords.map((character) => [character.id, character]))

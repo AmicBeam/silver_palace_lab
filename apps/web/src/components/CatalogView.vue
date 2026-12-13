@@ -354,10 +354,11 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
             <td class="muted action-multiplier">{{ [a.reactorGain, a.ultGain, a.stunGain, resonance].map((value) => comboNumberFormat.format(value)).join(' / ') }}</td>
             <td class="action-multiplier">
               {{ (duration / 10).toFixed(1) }} 秒
-              <small v-if="a.durationSource === 'placeholder'" class="muted">估算</small>
+              <small v-if="a.durationSource !== 'measured'" class="muted">估算</small>
             </td>
             <td class="action-multiplier" :title="release < duration ? '动作开始后最早可切人的时刻' : '动作结束后可切人'">
               {{ release < duration ? `${(release / 10).toFixed(1)} 秒` : '—' }}
+              <small v-if="release < duration && a.switchTimingEstimated" class="muted">估算</small>
             </td>
           </tr>
         </tbody>

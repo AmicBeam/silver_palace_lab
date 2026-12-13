@@ -169,15 +169,10 @@ class Builder:
     def route(self, name, actions, **details):
         self.guides.append({'name': name, 'actions': actions, **details})
 
-    def result(self, guide, raw_stun, in_standard_pool):
+    def result(self):
         return {
-            'character': {'id': str(self.cid), 'name': self.character['name'], 'element': self.character['element'],
-                          'profession': self.character['profession'], 'numericId': self.cid, 'code': PUBLIC_CODES[self.cid],
-                          'avatarUrl': self.avatar, 'skillIcons': self.icons, 'roleTag': self.character['roleTags'][0],
-                          'statsLv80': {**self.character['rawBase'], **self.character['baseCombatStats'], 'stunDmgBonus': raw_stun},
-                          'talentAttributes': {}, 'weaponResource': self.weapon,
-                          'nonBreakCoefficient': guide['coefficient'] / 100, 'ultReactorRefund': 0,
-                          'normalReactorRefund': 0, **({'banner': 'standard'} if in_standard_pool else {})},
+            'character': {'id': str(self.cid), 'numericId': self.cid, 'code': PUBLIC_CODES[self.cid],
+                          'avatarUrl': self.avatar, 'skillIcons': self.icons, 'weaponResource': self.weapon},
             'actions': self.actions, 'combos': self.guides,
         }
 
@@ -358,7 +353,7 @@ def tinsley(b):
     b.route('满弹派生斩击接重弹',[a[0],cut,heavy],opening={'primary':3},condition='备满 3 颗钢弹时在普攻中按 E 派生斩击，切枪炮后点按普攻发射重弹并附加 3 层弱点击破')
 
 
-def update_doc(results):
+def update_doc(results, roster):
     intro = '<!-- public-newcomer-actions:start -->'
     end = '<!-- public-newcomer-actions:end -->'
     rows = [
@@ -378,7 +373,7 @@ def update_doc(results):
             if not a['hitCount']:
                 pending = '走表时间、形态切换时点'
             recorded = (a['durationTicks'] + math.floor(a['hitstopSec'] * 10 + 0.5)) / 10
-            rows.append(f'| {result["character"]["name"]} | {a["name"]} | `{a["id"]}` | '
+            rows.append(f'| {roster[int(result["character"]["id"])]["name"]} | {a["name"]} | `{a["id"]}` | '
                         f'{recorded:g} | {a["hitCount"]} | {pending} |')
     rows += ['', '### 尚待核对的角色分支', '',
              '- 蓝舌。普攻、追击、奇袭按文案补短镖。影中刃爪·匿形成功闪避回镖属于敌方交互分支。绝技减抗和本性 VI 短镖叠层已接入。普通长按 E 按表的四轻两重六段。',
@@ -404,10 +399,6 @@ def main():
     args = parser.parse_args()
     release = Release(args.assets, tables_only=True)
     roster = {int(character['id']): character for character in read_json(OUTPUT / 'release-roster.json')}
-    guide_roster = {character['name']: character for character in read_json(OUTPUT / 'guide-v3-roster.json')}
-    attributes = release.index('p','developattributetable')
-    char_data = release.index('p','charactertable')
-    standard_pool = set(release.index('c', 'gachatable')[1001]['SSRCharacters'])
 
     setups = [
         (1010, skink, depot('短镖',6,6)),
@@ -423,8 +414,7 @@ def main():
         builder = Builder(release,cid,character,weapon)
         build(builder)
         assert len({a['id'] for a in builder.actions}) == len(builder.actions)
-        raw_stun = attributes[char_data[cid]['Develop_Attribute_Id']]['ATK_NonBreakDamage'] / 10_000
-        results.append(builder.result(guide_roster[character['name']],raw_stun,cid in standard_pool))
+        results.append(builder.result())
     def compact(value):
         return json.dumps(value,ensure_ascii=False,separators=(',',':'))
     def format_result(entry):
@@ -436,7 +426,7 @@ def main():
     (OUTPUT / 'release-new-characters.json').write_text(f'[\n{entries}\n]\n')
     stats = ',\n'.join('  ' + compact(entry['character']) for entry in results)
     (OUTPUT / 'release-new-character-stats.json').write_text(f'[\n{stats}\n]\n')
-    update_doc(results)
+    update_doc(results, roster)
     print(f'Generated {len(results)} characters and {sum(len(entry["actions"]) for entry in results)} actions.')
 
 

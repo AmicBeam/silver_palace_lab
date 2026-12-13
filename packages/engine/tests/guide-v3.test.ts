@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import {
-  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTER_MAP, ENEMY_MAP, GUIDE_EXPERIMENT_ROOMS, GUIDE_ROSTER,
+  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, CHARACTER_MAP, ENEMY_MAP, GUIDE_EXPERIMENT_ROOMS, GUIDE_ROSTER,
   RESONANCE_SPECS, calculateHitDamage, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
+  createZeroElemMap, getEffectiveDurationTicks, getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
 } from '../src/index'
 import type { TeamMemberBuild } from '../src/types'
 
@@ -12,6 +12,34 @@ function bare(slot: number, id: string): TeamMemberBuild {
   return { ...createDefaultMemberBuild(slot, id), motiveId: null, suitId: null, suitPieceCount: 0,
     revelationId: null, enableTalents: false }
 }
+
+it('reads public base break damage for all 21 characters without adding a flat 30%', () => {
+  expect(CHARACTERS).toHaveLength(21)
+  for (const character of CHARACTERS) {
+    const build = { ...bare(0, character.id), gearIds: [], catalystIds: [], constellation: 0 }
+    expect(character.statsLv80.stunDmgBonus, character.name).toBe(0)
+    expect(computeTeamStats([build], dummy).members.get(0)!.stats.stunDmgBonus, character.name).toBe(0)
+  }
+})
+
+it('uses the public boss rows and keeps the carriage center’s ice weakness', () => {
+  for (const id of ['boss_rex_71001', 'boss_lord_soulless_76001', 'boss_cinderella_9001']) {
+    expect(ENEMY_MAP.get(id)).toMatchObject({ parryReactorGain: 10, unstunnedDamageReduction: 0,
+      stunDurationSec: 5, executionStunReductionSec: 12, executionKillReductionSec: 12 })
+  }
+  expect(Object.values(ENEMY_MAP.get('boss_rex_71001')!.resistances)).toEqual(Array(7).fill(0.1))
+  expect(Object.values(ENEMY_MAP.get('boss_lord_soulless_76001')!.resistances)).toEqual(Array(7).fill(0.1))
+  expect(ENEMY_MAP.get('boss_cinderella_9001')!.resistances).toEqual({ ...createZeroElemMap(), 凝结: -0.20 })
+})
+
+it('keeps timing estimates separate from the public action packets', () => {
+  const ultimate = ACTION_MAP.get('1504_15041005_Ultimate')!
+  expect(ultimate).toMatchObject({ hitTimingEstimated: true, durationSource: 'unpacked_clock', timeStopMaskTicks: 40 })
+  expect(getEffectiveDurationTicks(ultimate, createDefaultFormulaConfig())).toBe(0)
+  const counter = ACTION_MAP.get('1001_10011091_BasicAttack')!
+  expect(counter.hitTimingEstimated).toBe(false)
+  for (const id of ['1001', '1002', '1504']) expect(ACTION_MAP.has(`${id}_perfect_dodge`)).toBe(false)
+})
 
 it('clips Dark Star and Decay at one second from filling the gauge', () => {
   expect(RESONANCE_SPECS.重力).toMatchObject({ durationSec: 1, hits: [[2, 1.87263], [6, 1.4044725]] })
@@ -61,7 +89,9 @@ it('uses the documented resonance resistance and two-dice amplitude', () => {
 
 it('keeps contribution snapshots for overflow and resolves multiple full gauges at one hit', () => {
   const team = [bare(0, '1004'), bare(1, '1501')]
-  const atk = computeTeamStats(team, dummy).members
+  const teamStats = computeTeamStats(team, dummy)
+  const { members: atk } = teamStats
+  atk.get(1)!.stats.elementDamageDeepening = { 燃烧: 0.18 }
   const steps = [600, 600, 1800].map((gain, index) => {
     const slot = index === 1 ? 1 : 0
     const original = ACTIONS_BY_CHAR.get(team[slot].characterId!)!.find(({ skillType }) => skillType === 'BasicAttack')!
@@ -72,7 +102,7 @@ it('keeps contribution snapshots for overflow and resolves multiple full gauges 
     return { id: actionId, slot, actionId, startTick: index * 20 }
   })
   try {
-    const result = simulateTimeline(team, steps, dummy, createDefaultFormulaConfig(), 80)
+    const result = simulateTimeline(team, steps, dummy, createDefaultFormulaConfig(), 80, false, { teamStats })
     expect(result.warnings).toEqual([])
     expect(result.resonances.map(({ panel }) => panel.contributors)).toEqual([
       [{ slot: 0, points: 600 }, { slot: 1, points: 400 }],
@@ -82,10 +112,30 @@ it('keeps contribution snapshots for overflow and resolves multiple full gauges 
     expect(result.resonances[0].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk * 0.6 + atk.get(1)!.stats.atk * 0.4, 3)
     expect(result.resonances[1].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk * 0.8 + atk.get(1)!.stats.atk * 0.2, 3)
     expect(result.resonances[2].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk, 3)
+    expect(result.resonances.map(({ panel }) => panel.elemDmgMult)).toEqual([1.072, 1.036, 1])
+    expect(atk.get(1)!.stats.elementDamageDeepening?.燃烧).toBe(0.18)
     expect(result.snapshots.at(-1)?.enemyResonance.燃烧).toBe(0)
   } finally {
     for (const { actionId } of steps) ACTION_MAP.delete(actionId)
   }
+})
+
+it('shows active target resistance at resonance activation and still reads each later hit separately', () => {
+  const team = [{ ...bare(0, '1010'), constellation: 5 }]
+  const enemy = { ...dummy, initialFullUlt: true, maxStun: 100_000,
+    resonanceThreshold: 100, resistances: { ...createZeroElemMap(), 辐射: 0.10 } }
+  const result = simulateTimeline(team, [
+    { id: 'debuff', slot: 0, actionId: '1010_10103001_Ultimate', startTick: 0 },
+    { id: 'radiation', slot: 0, actionId: '1010_10101011_BasicAttack', startTick: 497 },
+  ], enemy, createDefaultFormulaConfig(), 520)
+  const debuff = result.buffSpans.find(({ id }) => id === 'target_res_1010')!
+  const burst = result.resonances.find(({ stepId }) => stepId === 'radiation')!
+  expect(result.warnings).toEqual([])
+  expect(burst.triggerTick).toBeLessThan(debuff.endTick)
+  expect(burst.panel.resNetMult).toBeCloseTo(1.05)
+  expect(burst.hits[0].tick).toBeLessThan(debuff.endTick)
+  expect(burst.hits.at(-1)!.tick).toBeGreaterThanOrEqual(debuff.endTick)
+  expect(burst.hits[0].damage).toBeGreaterThan(burst.hits.at(-1)!.damage)
 })
 
 it('keeps the actor’s damage unchanged when a third element joins the team', () => {
