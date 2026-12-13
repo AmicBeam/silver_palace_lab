@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { loadPublicPage, uploadData } from '../src/storage/onlinePlaza'
 import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
 import { encodeShareCode, decodeShareCode } from '../src/storage/shareCode'
 import { curatedRotations } from '../src/storage/plazaPreview'
@@ -31,6 +32,27 @@ test('rejects old tokens, malformed codes and excessive timelines', async () => 
 
 test('retired fixtures stay out of the static plaza', () => {
   expect(curatedRotations.filter(item => retired.includes(item.id))).toEqual([])
+})
+
+test('only sends public fields, omitting notes, local IDs and scores', () => {
+  const data = uploadData({ ...plan, authorName: 'private' }, '  标题  ')
+  expect(data.title).toBe('标题')
+  expect(Object.keys(data).sort()).toEqual(['enemyId', 'rotationSettings', 'steps', 'team', 'title', 'totalSeconds'])
+  expect(data.steps[0]).toEqual({ slot: 0, actionId, startTick: 0 })
+})
+
+test('reads anonymous pages without credentials and replays compatible entries', async () => {
+  const row = { ...curatedRotations[0], dps: -1, authorName: 'private' }
+  const fetcher = vi.fn(async () => Response.json({ items: [{ ...row, steps: [] }, row], before: 25 }))
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    const page = await loadPublicPage(config, 50)
+    expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
+      expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
+    expect(page).toMatchObject({ before: 25, skipped: 1, items: [{ dps: 5910, authorName: '匿名侦探' }] })
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 test('the zero-gold detective share replays the original Cinderella rotation', async () => {

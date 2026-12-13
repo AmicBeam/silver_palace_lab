@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REACTOR_MAX, SUIT_MAP,
   computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
@@ -17,6 +17,11 @@ import {
 import { curatedRotations } from '../storage/plazaPreview'
 import CopyShareCode from './CopyShareCode.vue'
 import { decodeShareCode } from '../storage/shareCode'
+
+const onlinePlazaEnabled = import.meta.env.VITE_ONLINE_PLAZA === '1'
+const PlazaSubmissions = onlinePlazaEnabled
+  ? defineAsyncComponent(() => import('./PlazaSubmissions.vue'))
+  : null
 
 const store = useLabStore()
 const sources = [
@@ -93,7 +98,33 @@ const localCards = computed(() => {
     .filter((item) => !item.sourcePlanId || !planIds.has(item.sourcePlanId))
     .map((item) => toCard(item, 'local'))]
 })
-const publicCards = computed(() => curatedRotations.map((item) => toCard(item, 'plaza')))
+const submissions = ref<{ open(item?: PlazaRotationItem): void }>()
+const online = ref<PlazaRotationItem[]>([])
+const loading = ref(false)
+const cursor = ref<number | null>(null)
+const networkStatus = ref('')
+const publicCards = computed(() => [...curatedRotations, ...online.value].map((item) => toCard(item, 'plaza')))
+
+async function refreshPlaza(before?: number) {
+  if (import.meta.env.VITE_ONLINE_PLAZA !== '1' || loading.value) return
+  loading.value = true
+  networkStatus.value = ''
+  try {
+    const { loadPublicPage } = await import('../storage/onlinePlaza')
+    const page = await loadPublicPage(store.formulaConfig.value, before)
+    online.value = before ? [...online.value, ...page.items] : page.items
+    cursor.value = page.before
+    if (page.skipped) networkStatus.value = `跳过 ${page.skipped} 条不兼容排轴`
+  } catch {
+    networkStatus.value = '在线广场连接失败，仍可使用已加载的排轴'
+  } finally {
+    loading.value = false
+  }
+}
+
+function onWithdrawn(id: string) {
+  online.value = online.value.filter(item => item.id !== id)
+}
 const sourceCards = computed(() => {
   if (activeSource.value === 'local') return localCards.value
   if (activeSource.value === 'plaza') return publicCards.value
@@ -206,6 +237,7 @@ async function removeLocalAxis(item: RotationCard) {
 }
 
 onMounted(() => {
+  void refreshPlaza()
   const card = publicCards.value.find(({ id }) => id === startupSelection)
   if (card && !new URLSearchParams(location.hash.slice(1)).has('share')) void openDetails(card)
   else openSharedRotation()
@@ -310,7 +342,15 @@ onUnmounted(() => {
       </form>
       <div class="plaza-filter-footer">
         <span class="muted" aria-live="polite">{{ actionStatus || `${items.length} 条排轴` }}</span>
-        <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
+        <span v-if="onlinePlazaEnabled" class="muted" role="status">{{ loading ? '正在读取广场…' : networkStatus }}</span>
+        <div class="pz-actions">
+          <template v-if="onlinePlazaEnabled">
+            <button type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza()">刷新广场</button>
+            <button v-if="cursor" type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza(cursor)">加载更多</button>
+            <button type="button" class="btn btn-sm" :disabled="loading || !submissions" @click="submissions?.open()">我的投稿</button>
+          </template>
+          <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
+        </div>
       </div>
     </section>
 
@@ -355,7 +395,7 @@ onUnmounted(() => {
 
           <div class="pz-dps-box">
             <div class="pz-dps-num">{{ item.dps.toLocaleString() }}</div>
-            <div class="muted" style="font-size: 11px" title="载入后按当前导论重新计算">{{ item.source === 'local' ? '模拟 DPS' : '收录时 DPS' }}</div>
+            <div class="muted" style="font-size: 11px" title="载入后按当前导论重新计算">{{ item.isCuratedSeed ? '收录时 DPS' : '模拟 DPS' }}</div>
           </div>
         </div>
 
@@ -429,6 +469,8 @@ onUnmounted(() => {
           </div>
           <div class="pz-actions">
             <CopyShareCode :item="item" :author="shareAuthor(item)" :disabled="managing" />
+            <button v-if="onlinePlazaEnabled && item.source === 'local'" type="button" class="btn btn-sm"
+              :disabled="managing || !submissions || !item.steps.length" @click="submissions?.open(item)">上传到广场</button>
             <button v-if="item.source === 'local'" type="button" class="btn btn-sm btn-danger"
               :disabled="managing" @click="removeLocalAxis(item)">删除</button>
             <RotationLoadButtons @load="loadRotation(item, $event)" />
@@ -497,12 +539,15 @@ onUnmounted(() => {
         />
         <footer class="detail-footer">
           <CopyShareCode :item="selected" :author="shareAuthor(selected)" :disabled="managing" />
+          <button v-if="onlinePlazaEnabled && selected.source === 'local'" type="button" class="btn btn-sm"
+            :disabled="managing || !submissions || !selected.steps.length" @click="submissions?.open(selected)">上传到广场</button>
           <button v-if="selected.source === 'local'" type="button" class="btn btn-sm btn-danger"
             :disabled="managing" @click="removeLocalAxis(selected)">删除</button>
           <RotationLoadButtons @load="loadRotation(selected, $event)" />
         </footer>
       </div>
     </dialog>
+    <PlazaSubmissions v-if="PlazaSubmissions" ref="submissions" @withdrawn="onWithdrawn" />
   </div>
 </template>
 

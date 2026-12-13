@@ -13,6 +13,28 @@
 - **默认浅色主题 + 夜间模式**：首次进入默认浅色背景，支持在设置/顶栏一键切换深色夜间模式（零闪烁持久化）。
 - **静态轴广场**：精选列表由 `apps/plaza-seeds/curated.json` 随站点发布。自己的排轴保存在当前浏览器。保存后到轴广场复制分享码，接收者粘贴分享码，预览后载入配装或时间轴，再手动保存。分享码含标题、备注、署名、配装和动作，分享前请检查内容。旧的在线短链接不再可用。
 
+## 可选的在线投稿
+
+默认构建保留离线广场。Toy 开通「外部服务访问」和「用户内容输入」并确认接口可用后，联网版使用以下 PowerShell 命令构建。
+
+```powershell
+$env:VITE_ONLINE_PLAZA='1'
+npm run build:toy
+Copy-Item dist/silver-palace-lab-toy.zip dist/silver-palace-lab-toy-online.zip
+Remove-Item Env:VITE_ONLINE_PLAZA
+```
+
+联网版通过 `https://amicbeam.fun/silver-palace/plaza.json` 分页读取已审核的排轴。DPS 在本地重新计算，断网时仍可使用内置轴和本地轴。上传前可编辑公开标题，投稿不包括备注和署名。「我的投稿」使用当前浏览器保存的随机凭据管理撤回与下架，清除站点数据后需联系站点管理者处理。
+
+服务随 NTE 的 Flask 应用运行，数据保存在其项目根目录的 `silver_palace.db`。备份时使用 SQLite 的备份功能。审核人员可在服务器的 NTE 根目录执行以下命令。检查标题及数据后再批准，公开列表只包含已批准的条目。
+
+```powershell
+python app/modules/silver_palace.py pending
+python app/modules/silver_palace.py show 投稿ID
+python app/modules/silver_palace.py approve 投稿ID
+python app/modules/silver_palace.py remove 投稿ID
+```
+
 ## 本地开发与验证
 
 ```bash

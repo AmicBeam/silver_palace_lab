@@ -4,7 +4,7 @@ import type { PlazaRotationItem } from './plazaAdapter'
 
 const limit = 256 * 1024
 const prefix = 'SP1-'
-type Snapshot = Pick<PlazaRotationItem,
+export type Snapshot = Pick<PlazaRotationItem,
   'title' | 'description' | 'authorName' | 'enemyId' | 'team' | 'steps' | 'rotationSettings' | 'totalSeconds'>
 
 function validate(snapshot: Snapshot) {
@@ -68,7 +68,12 @@ async function decodeSnapshot(code: string): Promise<Snapshot> {
 }
 
 export async function decodeShareCode(code: string, config: FormulaConfig): Promise<PlazaRotationItem> {
-  const { title, description, authorName, enemyId, team, steps, rotationSettings, totalSeconds } = await decodeSnapshot(code)
+  return replaySnapshot(await decodeSnapshot(code), config)
+}
+
+export function replaySnapshot(snapshot: Snapshot, config: FormulaConfig): PlazaRotationItem {
+  validate(snapshot)
+  const { title, description, authorName, enemyId, team, steps, rotationSettings, totalSeconds } = snapshot
   const enemy = ENEMY_MAP.get(enemyId)
   if (!enemy) throw new Error('当前版本没有该敌对目标。')
   const endTick = visualEndTickForBattleDuration(steps, config, Math.round(totalSeconds * 10))
