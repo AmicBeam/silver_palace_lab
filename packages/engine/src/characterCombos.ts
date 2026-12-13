@@ -118,7 +118,10 @@ const routes: Record<string, CharacterComboGuide[]> = {
     route('1016', '奇袭补研究结论接蓄力', '10167001_ChainSkill 10162102_ChargeAttack'),
     route('1016', '短普攻接实践', '10161011_BasicAttack 10161021_BasicAttack practice'),
     route('1016', '研究结论满后蓄力', '10162102_ChargeAttack', { opening: { secondary: 300 } }),
-    route('1016', '蓄力战技消耗学术热忱', '10164101_SelfSkill', { opening: { primary: 300 } }),
+    route('1016', '蓄力战技消耗学术热忱', '10164101_SelfSkill', {
+      opening: { primary: 300 }, condition: '学术热忱满 300',
+      buffs: ['超自然探索命中后，目标受到的纯化伤害 +10%，持续 50 秒'],
+    }),
   ],
   '1501': [
     route('1501', '完整扫射接淬火爆发', '15014002_SelfSkill 15013001_Ultimate 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack 15014102_ChargeAttack',

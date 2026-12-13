@@ -21,6 +21,12 @@ it('carries release combo conditions and distinguishes self effects from effects
   expect(tinsley.buffs).toContain('本性 VI 自身绝技最终伤害 +20%')
 })
 
+it('shows Guna’s charged skill vulnerability and its resource requirement', () => {
+  const guide = getCharacterComboGuides('1016').find(({ id }) => id === '1016_10164101_SelfSkill')!
+  expect(guide.condition).toBe('学术热忱满 300')
+  expect(guide.buffs).toContain('超自然探索命中后，目标受到的纯化伤害 +10%，持续 50 秒')
+})
+
 it('uses the current runtime packets, stun state and live panel for execution previews', () => {
   const member = { ...createDefaultMemberBuild(0, '1001'), level: 60 }
   const guide = getCharacterSingleActionGuides('1001').find(({ actions }) => actions[0].id === '1001_10015001_Execution')!

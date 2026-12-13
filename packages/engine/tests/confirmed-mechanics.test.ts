@@ -36,6 +36,11 @@ it('settles every firefly with the skill and ultimate that spawned it', () => {
   expect(q.warnings).toEqual([])
   expect(e.events[0].directHits?.slice(1).map(({ tick }) => tick)).toEqual(Array(3).fill(e.events[0].endTick))
   expect(q.events[0].directHits?.slice(1).map(({ tick }) => tick)).toEqual(Array(5).fill(q.events[0].endTick))
+  const firstHitTick = e.events[0].directHits![0].tick
+  expect(e.buffSpans.find(({ id }) => id === 'guna_flies')).toMatchObject({
+    startTick: firstHitTick, endTick: firstHitTick + 500, summary: '敌人受到纯化伤害+10% · 50秒',
+  })
+  expect(q.buffSpans.some(({ id }) => id === 'guna_flies')).toBe(false)
 })
 
 it('uses the resource available for Faessy’s shot count and credits each pair when it fires', () => {
