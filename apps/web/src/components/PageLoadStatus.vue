@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { activePage, plazaStartupQuery, selectPlazaStartupItem, workspaceStorageKey } from '../composables/workspaceNavigation'
+import { activePage, pageLoadingProgress, plazaStartupQuery, selectPlazaStartupItem, workspaceStorageKey } from '../composables/workspaceNavigation'
 import { fetchPlazaPreview, previewSharedRotation, type PlazaPreviewItem } from '../storage/plazaPreview'
 
 defineProps<{ error?: Error }>()
@@ -12,6 +12,7 @@ const selected = ref('')
 const loading = ref(activePage.value === 'plaza')
 const failed = ref(false)
 let request: AbortController | undefined
+const progress = computed(() => pageLoadingProgress[activePage.value] ?? 0)
 
 const filtered = computed(() => {
   const query = plazaStartupQuery.value.trim().toLowerCase()
@@ -119,8 +120,12 @@ function reload() {
     <span>完整页面加载失败</span>
     <button type="button" class="btn btn-sm" @click="reload">重新加载</button>
   </div>
-  <div v-else class="card page-load-status muted" role="status">
-    {{ activePage === 'plaza' || workspace ? '正在加载完整工具…' : '正在加载页面…' }}
+  <div v-else class="card muted">
+    <div class="page-load-label">
+      <span role="status">{{ activePage === 'plaza' || workspace ? '正在加载完整工具…' : '正在加载页面…' }}</span>
+      <output aria-hidden="true">{{ progress }}%</output>
+    </div>
+    <progress class="page-load-progress" :value="progress" max="100" aria-label="页面加载进度"></progress>
   </div>
 </template>
 
@@ -130,6 +135,14 @@ function reload() {
   align-items: center;
   gap: 10px;
 }
+.page-load-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.page-load-label output { font-variant-numeric: tabular-nums; }
+.page-load-progress { display: block; width: 100%; height: 10px; accent-color: var(--accent); }
 .startup-preview { margin-bottom: 10px; }
 .startup-preview h2 { font-size: 16px; margin: 0 0 10px; }
 .startup-search { display: grid; gap: 4px; max-width: 320px; }

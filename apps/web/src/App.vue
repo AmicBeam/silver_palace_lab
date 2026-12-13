@@ -2,8 +2,9 @@
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, type Component } from 'vue'
 import meta from '../../../packages/engine/src/data/meta.json'
 import { createPagePrefetcher } from './composables/pagePrefetch'
-import { activePage, openSharedPage, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
+import { activePage, openSharedPage, pageLoadingProgress, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
 import PageLoadStatus from './components/PageLoadStatus.vue'
+import { loadWithProgress, shellProgress } from './loadingProgress'
 
 const loadWorkspace = () => import('./composables/useLabStore')
 const notesOpen = ref(false)
@@ -20,6 +21,7 @@ const pageLoaders = {
 const pageModules = new Map<NavPage, Promise<PageModule>>()
 const loadedPages = new Set<NavPage>()
 const prefetchAttempts = new Set<NavPage>()
+let firstPageLoad = true
 const pagePrefetch = createPagePrefetcher(() => {
   if (activePage.value === 'optimizer' || !loadedPages.has(activePage.value)) return
   const next = navItems.find(({ id }) => !pageModules.has(id) && !prefetchAttempts.has(id))
@@ -47,12 +49,19 @@ function getPageModule(page: NavPage): Promise<PageModule> {
 function loadPage(page: NavPage) {
   return defineAsyncComponent({
     loader: async () => {
+      const start = firstPageLoad ? shellProgress : 0
+      firstPageLoad = false
+      pageLoadingProgress[page] = start
       await nextTick()
-      if (page === 'optimizer') return (await getPageModule(page)).default
-      const [view, { useLabStore }] = await Promise.all([getPageModule(page), loadWorkspace()])
-      void useLabStore().initFromIndexedDb()
-      pagePrefetch.schedule()
-      return view.default
+      return loadWithProgress(async () => {
+        if (page === 'optimizer') return (await getPageModule(page)).default
+        const [view, { useLabStore }] = await Promise.all([getPageModule(page), loadWorkspace()])
+        void useLabStore().initFromIndexedDb()
+        pagePrefetch.schedule()
+        return view.default
+      }, (completed, total) => {
+        pageLoadingProgress[page] = start + Math.floor(completed * (100 - start) / total)
+      })
     },
     loadingComponent: PageLoadStatus,
     errorComponent: PageLoadStatus,

@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 
 const navPages = ['build', 'timeline', 'plaza', 'optimizer', 'catalog'] as const
@@ -34,6 +34,7 @@ function initialPage(): NavPage {
 }
 
 export const activePage = ref<NavPage>(initialPage())
+export const pageLoadingProgress = reactive<Partial<Record<NavPage, number>>>({})
 let openingSharePage = false
 watch(activePage, (page) => {
   if (openingSharePage) return
