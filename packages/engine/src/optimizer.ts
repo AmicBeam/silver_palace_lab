@@ -1035,9 +1035,13 @@ export function optimizeFromPlayerBox(
   function preview(sq: OwnedCharacterItem[], box = req.box) {
     const equipped = assignBestGearFromBox(sq, box, req)
     const team = equipped.map((entry) => entry.build)
-    const sims = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy, { screenOnly: true })
+    const screenOnly = requireRepeatable && !req.twoTeams ? 'warehouse' : true
+    const sims = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy, { screenOnly })
     evaluatedStrategies += sims.length
-    return { equipped, sim: sims[0] }
+    const [sim] = sims.sort(compareRotationResults)
+    const openingDps = sims.reduce((best, candidate) =>
+      candidate.timeline.warnings.length ? best : Math.max(best, candidate.timeline.dps), 0)
+    return { equipped, sim, openingDps }
   }
 
   function refine(
@@ -1453,20 +1457,27 @@ export function optimizeFromPlayerBox(
     ranked.push(result)
     publishSquads(ranked)
   }
+  function screenSquads(entries: typeof squads) {
+    const sorted = entries.map(({ sq }, index) => {
+      if (index === 0) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: entries.length })
+      const result = preview(sq)
+      onProgress?.({ phase: 'screening', unit: 'teams', completed: index + 1, total: entries.length })
+      return result
+    })
+      .filter(({ sim }) => requireRepeatable || sim)
+      .sort((a, b) => a.sim && b.sim ? compareRotationResults(a.sim, b.sim) : Number(Boolean(b.sim)) - Number(Boolean(a.sim)))
+    if (!requireRepeatable) return sorted
+    // Keep the leading drafts by loop quality and use the other finalist places for opening damage.
+    const remaining = sorted.slice(topK).sort((a, b) => b.openingDps - a.openingDps)
+    return [...sorted.slice(0, topK), ...remaining]
+  }
   let evaluatedTeams = 0
   function rankSquads(eligible: typeof squads) {
     evaluatedTeams += eligible.length
     const finalistCount = topK + 2
     const screened = duration === 'repeatable' && eligible.length <= finalistCount
       ? eligible.map(({ sq }) => ({ equipped: assignBestGearFromBox(sq, req.box, req) }))
-      : eligible.map(({ sq }, index) => {
-        if (index === 0) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: eligible.length })
-        const result = preview(sq)
-        onProgress?.({ phase: 'screening', unit: 'teams', completed: index + 1, total: eligible.length })
-        return result
-      })
-        .filter(({ sim }) => requireRepeatable || sim)
-        .sort((a, b) => a.sim && b.sim ? compareRotationResults(a.sim, b.sim) : Number(Boolean(b.sim)) - Number(Boolean(a.sim)))
+      : screenSquads(eligible)
     if (screened.length) onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: screened.length })
     for (const [index, entry] of screened.entries()) {
       if (index >= finalistCount && ranked.length) break

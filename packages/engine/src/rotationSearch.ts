@@ -658,7 +658,7 @@ export function findRotationImprovements({
 export function searchTeamRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
   duration: RotationSearchDuration, compact = false, preferredPolicy?: RotationSearchPolicy,
-  options?: { extraChainSlot?: number; conserveUltimate?: boolean; screenOnly?: boolean; retryResourceCycle?: boolean; fundedOpening?: boolean },
+  options?: { extraChainSlot?: number; conserveUltimate?: boolean; screenOnly?: boolean | 'warehouse'; retryResourceCycle?: boolean; fundedOpening?: boolean },
 ): StrategySimulationResult[] {
   const extraChainSlot = options?.extraChainSlot
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
@@ -1498,13 +1498,24 @@ export function searchTeamRotations(
     const overlaps = new Map<string, SetupBranch>()
     const openingBranch = { steps: [], timeline: opening }
     if (options?.screenOnly) {
-      const trial = simulatePolicy(policy, openingBranch, resourceRound ? 'immediate' : 'rush')
+      const screenSupportOpening = options.screenOnly === 'warehouse' && repeatable &&
+        untilRecovery && members.length === 4 && teamBuffActions.size > 0
+      const coordinated = screenSupportOpening ? simulatePolicy(policy, openingBranch, 'team_burst',
+        undefined, 0, undefined, { maxTimelineTicks: FUNDED_OPENING_LIMIT_TICKS }) : undefined
+      const trial = coordinated ?? simulatePolicy(policy, openingBranch, resourceRound ? 'immediate' : 'rush')
       const linked = chargePaths.size ? simulatePolicy(policy, openingBranch, 'linked') : undefined
       const chargedOpening = resourceRound && chargePaths.size && hasReadyOpeningUltimate
       const saved = chargedOpening ? simulatePolicy(policy, openingBranch, 'linked_save_ultimate') : undefined
-      const [winner] = [trial, linked, saved].flatMap((candidate) => candidate ? [projectResult(candidate)] : [])
+      const drafts = [trial, linked, saved].flatMap((candidate) => candidate ? [projectResult(candidate)] : [])
         .sort(compareRotationResults)
+      const [winner] = drafts
       if (winner) results.push(winner)
+      if (screenSupportOpening && winner) {
+        // A rough loadout can fail the second-round check even with a stronger support opening.
+        const bestOpening = drafts.reduce((best, draft) => !draft.timeline.warnings.length &&
+          draft.timeline.dps > best.timeline.dps ? draft : best, winner)
+        if (bestOpening !== winner) results.push(bestOpening)
+      }
       continue
     }
     const funded = planFundedOpening(policy)
