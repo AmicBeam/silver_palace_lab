@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, CHARACTER_MAP, ENEMY_MAP, GUIDE_EXPERIMENT_ROOMS, GUIDE_ROSTER,
   RESONANCE_SPECS, calculateHitDamage, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
+  createZeroElemMap, getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
 } from '../src/index'
 import type { TeamMemberBuild } from '../src/types'
 
@@ -61,7 +61,9 @@ it('uses the documented resonance resistance and two-dice amplitude', () => {
 
 it('keeps contribution snapshots for overflow and resolves multiple full gauges at one hit', () => {
   const team = [bare(0, '1004'), bare(1, '1501')]
-  const atk = computeTeamStats(team, dummy).members
+  const teamStats = computeTeamStats(team, dummy)
+  const { members: atk } = teamStats
+  atk.get(1)!.stats.elementDamageDeepening = { 燃烧: 0.18 }
   const steps = [600, 600, 1800].map((gain, index) => {
     const slot = index === 1 ? 1 : 0
     const original = ACTIONS_BY_CHAR.get(team[slot].characterId!)!.find(({ skillType }) => skillType === 'BasicAttack')!
@@ -72,7 +74,7 @@ it('keeps contribution snapshots for overflow and resolves multiple full gauges 
     return { id: actionId, slot, actionId, startTick: index * 20 }
   })
   try {
-    const result = simulateTimeline(team, steps, dummy, createDefaultFormulaConfig(), 80)
+    const result = simulateTimeline(team, steps, dummy, createDefaultFormulaConfig(), 80, false, { teamStats })
     expect(result.warnings).toEqual([])
     expect(result.resonances.map(({ panel }) => panel.contributors)).toEqual([
       [{ slot: 0, points: 600 }, { slot: 1, points: 400 }],
@@ -82,10 +84,30 @@ it('keeps contribution snapshots for overflow and resolves multiple full gauges 
     expect(result.resonances[0].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk * 0.6 + atk.get(1)!.stats.atk * 0.4, 3)
     expect(result.resonances[1].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk * 0.8 + atk.get(1)!.stats.atk * 0.2, 3)
     expect(result.resonances[2].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk, 3)
+    expect(result.resonances.map(({ panel }) => panel.elemDmgMult)).toEqual([1.072, 1.036, 1])
+    expect(atk.get(1)!.stats.elementDamageDeepening?.燃烧).toBe(0.18)
     expect(result.snapshots.at(-1)?.enemyResonance.燃烧).toBe(0)
   } finally {
     for (const { actionId } of steps) ACTION_MAP.delete(actionId)
   }
+})
+
+it('shows active target resistance at resonance activation and still reads each later hit separately', () => {
+  const team = [{ ...bare(0, '1010'), constellation: 5 }]
+  const enemy = { ...dummy, initialFullUlt: true, maxStun: 100_000,
+    resonanceThreshold: 100, resistances: { ...createZeroElemMap(), 辐射: 0.10 } }
+  const result = simulateTimeline(team, [
+    { id: 'debuff', slot: 0, actionId: '1010_10103001_Ultimate', startTick: 0 },
+    { id: 'radiation', slot: 0, actionId: '1010_10101011_BasicAttack', startTick: 497 },
+  ], enemy, createDefaultFormulaConfig(), 520)
+  const debuff = result.buffSpans.find(({ id }) => id === 'target_res_1010')!
+  const burst = result.resonances.find(({ stepId }) => stepId === 'radiation')!
+  expect(result.warnings).toEqual([])
+  expect(burst.triggerTick).toBeLessThan(debuff.endTick)
+  expect(burst.panel.resNetMult).toBeCloseTo(1.05)
+  expect(burst.hits[0].tick).toBeLessThan(debuff.endTick)
+  expect(burst.hits.at(-1)!.tick).toBeGreaterThanOrEqual(debuff.endTick)
+  expect(burst.hits[0].damage).toBeGreaterThan(burst.hits.at(-1)!.damage)
 })
 
 it('keeps the actor’s damage unchanged when a third element joins the team', () => {

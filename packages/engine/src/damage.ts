@@ -46,7 +46,7 @@ export interface HitDamageInput {
 }
 
 function getSkillTypeDmgBonus(stats: StatMap, skillType: HitDamageInput['skillType'], isAssistant: boolean): number {
-  if (isAssistant || skillType === 'AssistantAttack') return stats.assistantDmg
+  if (isAssistant) return stats.assistantDmg
   switch (skillType) {
     case 'BasicAttack':
       return stats.basicDmg
@@ -159,15 +159,16 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   const postDefBase = pipeline === 'followup_direct' && !isStunned ? 0 : trunc4(sourceStat * defenseRatio)
 
   // Stage 1.2: Nested Skill Effective Multiplier (Assistant Attack is excluded from multiplierBonus pool!)
+  const isAssistant = isAssistantAttack || skillType === 'AssistantAttack'
   const isAbnormal = pipeline === 'element_abnormal' || pipeline === 'abnormal_dot'
   const isContinuous = pipeline === 'normal_dot' || pipeline === 'abnormal_dot'
   const masteryMultiplier = skillType === 'ChainSkill' ? stats.chainMultiplier ?? 0 : 0
-  const multPool = isAssistantAttack || isAbnormal ? 0 : Math.max(stats.multiplierBonus + masteryMultiplier + scaleBonusPct, -1.0)
+  const multPool = isAssistant || isAbnormal ? 0 : Math.max(stats.multiplierBonus + masteryMultiplier + scaleBonusPct, -1.0)
   const effectiveScale = trunc4(baseScale * rateMultiplier(multPool) + scaleFlatAdd)
   const stage1Base = trunc4(trunc4(postDefBase * effectiveScale) + flatSkillDamage)
 
   // Stage 1.3: General, element and skill-type bonuses share the same pool.
-  const skillTypeBonus = isAbnormal ? 0 : getSkillTypeDmgBonus(stats, skillType, isAssistantAttack)
+  const skillTypeBonus = isAbnormal ? 0 : getSkillTypeDmgBonus(stats, skillType, isAssistant)
   const elemBonus = element === '无属性' ? 0 : (stats.elemDmg[element] ?? 0) + extraElemDmgPct
   const generalDmgPool = stats.allDmg + skillTypeBonus + elemBonus + extraGeneralDmgPct + targetDamageTakenPct
   const generalDmgMult = Math.max(0, rateMultiplier(generalDmgPool))

@@ -858,6 +858,7 @@ export function simulateTimeline(
     resonanceContributions.set(element, queue)
     queue.push({ points: gain, slot, stats: liveStats, buffs: resonanceBuffs })
     enemyResonance[element] += gain
+    const triggerTarget = enemyResonance[element] >= threshold ? enemyWithResistanceDebuffs(element, triggerTick) : enemy
     while (enemyResonance[element] >= threshold) {
       enemyResonance[element] -= threshold
       const snapshot = consumeResonanceSnapshot(queue, threshold, element)
@@ -870,7 +871,7 @@ export function simulateTimeline(
         pipeline: 'element_abnormal' as const,
         triggerLevel: build.level,
         triggerStats: frozenStats,
-        enemy,
+        enemy: triggerTarget,
         isStunned,
         targetDamageTakenPct,
       }

@@ -1071,7 +1071,7 @@ function makeBaseStats(overrides: Partial<StatMap> = {}): StatMap {
   }
 }
 
-describe('Golden Verification Cases from 《白银之城数据机制导论》(2026/12/05)', () => {
+describe('Damage calculations from 《白银之城数据机制导论》 v3.0', () => {
   it('uses the revised non-break damage, defense loss and resonance formulas', () => {
     const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, unstunnedDamageReduction: 0.25, stunVulnerability: 0.3, abnormalRes: 0 }
     const input = {
@@ -1089,7 +1089,7 @@ describe('Golden Verification Cases from 《白银之城数据机制导论》(20
     expect(getHitResonanceGain(100, 1.269, 1.5)).toBe(191)
   })
 
-  it('Case 1: Lv.70 5-Ascension 库拉蒂 exact hidden-decimal panel & single hit = 3670', () => {
+  it('preserves the historical hidden-decimal 库拉蒂 fixture with neutral damage bonuses', () => {
     const charAtk = trunc4(441 * 1.0883) // 479.9403
     const motiveAtk = trunc4(378 * 1.0345) // 391.0410
     const baseAtk = trunc4(charAtk + motiveAtk) // 870.9813
@@ -1115,119 +1115,63 @@ describe('Golden Verification Cases from 《白银之城数据机制导论》(20
     expect(res.nonCritDamage).toBe(3670)
   })
 
-  it('Case 2: Lv.80 6-Ascension 厄什栗 full 3-stage direct pipeline = 3586 (Lv.80) & 3677 (假想实验 Lv.75)', () => {
-    const baseAtk = trunc4(453 * 1.25 + 420 * 1.1875) // 1065.0000
-    const flatAtk = trunc4(162 * 1.4 + 3255 * 0.1) // 552.3000
-    const extraAtk = trunc4(baseAtk * 0.45 + flatAtk) // 1031.5500
-    const panelAtk = trunc4(baseAtk + extraAtk) // 2096.5500
-
-    expect(Math.floor(panelAtk)).toBe(2096)
-    expect(panelAtk).toBe(2096.55)
-
-    const stats = makeBaseStats({
-      atk: panelAtk,
-      critDmg: 0.5,
-      multiplierBonus: 0.15,
-      allDmg: 0.1,
-      finalDmgPct: 0.12,
-      elemDmg: { ...createZeroElemMap(), 燃烧: 0.31 },
+  it('adds applicable bonuses and target vulnerability in layer two before multiplying layer three (Guide table 2.2)', () => {
+    const result = calculateHitDamage({
+      pipeline: 'normal_direct', attackerLevel: 80, sourceStat: 1000, baseScale: 1,
+      element: '凝结', skillType: 'ChargeAttack', isCrit: false, enemy: ENEMY_MAP.get('dummy_zero_def')!,
+      targetDamageTakenPct: 0.15 - 0.05,
+      stats: makeBaseStats({ allDmg: 0.20, chargeDmg: 0.10, damageDeepening: 0.08,
+        elemDmg: { ...createZeroElemMap(), 凝结: 0.30 } }),
     })
-
-    const enemy80 = ENEMY_MAP.get('standard_boss_80')!
-    const res80 = calculateHitDamage({
-      pipeline: 'normal_direct',
-      attackerLevel: 80,
-      sourceStat: panelAtk,
-      baseScale: 1.365,
-      element: '燃烧',
-      skillType: 'BasicAttack',
-      stats,
-      enemy: enemy80,
-      isCrit: true,
-    })
-    expect(res80.defenseRatio).toBe(0.5)
-    expect(res80.critDamage).toBe(3586)
-
-    const enemyThoughtExp = ENEMY_MAP.get('thought_exp_max')!
-    const res75 = calculateHitDamage({
-      pipeline: 'normal_direct',
-      attackerLevel: 80,
-      sourceStat: panelAtk,
-      baseScale: 1.365,
-      element: '燃烧',
-      skillType: 'BasicAttack',
-      stats,
-      enemy: enemyThoughtExp,
-      isCrit: true,
-    })
-    expect(res75.defenseRatio).toBe(0.5128)
-    expect(res75.critDamage).toBe(3677)
+    expect(result).toMatchObject({ generalDmgMult: 1.70, elemDmgMult: 1.08, nonCritDamage: 1836 })
   })
 
-  it('Case 3: Normal Direct flat damage (232,187) vs True Damage pipeline bypass (1,064)', () => {
-    const enemy80 = ENEMY_MAP.get('standard_boss_80')!
-    const stats = makeBaseStats({
-      atk: 2000,
-      critDmg: 0.5,
-      allDmg: 0.6,
-      finalDmgPct: 0.5,
-      elemDmg: { ...createZeroElemMap(), 燃烧: 0.3 },
+  it.each([[2, 8268], [2.5, 10083]])('matches Guide example 2.1 with a starting multiplier of %s', (baseScale, expected) => {
+    const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, def: 300 }
+    const result = calculateHitDamage({
+      pipeline: 'normal_direct', attackerLevel: 10, sourceStat: 2000, baseScale,
+      scaleBonusPct: 0.20, scaleFlatAdd: 0.30,
+      element: '燃烧', skillType: 'SelfSkill', isCrit: false, enemy,
+      stats: makeBaseStats({ allDmg: 1.20, damageDeepening: 0.25, finalDmgPct: 0.10, finalDmgFlat: 100 }),
     })
-
-    const direct = calculateHitDamage({
-      pipeline: 'normal_direct',
-      attackerLevel: 80,
-      sourceStat: 2000,
-      baseScale: 1.125,
-      flatSkillDamage: 54000,
-      element: '燃烧',
-      skillType: 'BasicAttack',
-      stats,
-      enemy: enemy80,
-      isCrit: true,
-    })
-    expect(direct.critDamage).toBe(232187)
-
-    const trueDmg = calculateHitDamage({
-      pipeline: 'true_damage',
-      attackerLevel: 80,
-      sourceStat: 2000,
-      baseScale: 0,
-      flatSkillDamage: 1064,
-      element: '燃烧',
-      skillType: 'BasicAttack',
-      stats,
-      enemy: enemy80,
-      isCrit: true,
-    })
-    expect(trueDmg.expectedDamage).toBe(1064)
+    expect(result.defenseRatio).toBe(0.5)
+    expect(result.nonCritDamage).toBe(expected)
   })
 
-  it('Assistant Attack excludes both multiplierBonus and elementDmg pools (Guide §1.5)', () => {
-    const dummy = ENEMY_MAP.get('dummy_zero_def')!
-    const stats = makeBaseStats({
-      atk: 1000,
-      multiplierBonus: 0.5,
-      allDmg: 0.2,
-      assistantDmg: 0.3,
-      elemDmg: { ...createZeroElemMap(), 燃烧: 0.4 },
+  it('matches the non-break, critical and stunned damage in Guide example 2.2', () => {
+    const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, def: 1300, stunVulnerability: 0.30,
+      resistances: { ...createZeroElemMap(), 电激: 0.10 } }
+    const input = {
+      pipeline: 'normal_direct', attackerLevel: 80, sourceStat: 2400, baseScale: 2.50,
+      element: '电激', skillType: 'BasicAttack', enemy, targetDefenseLoss: 1.50, nonBreakCoefficient: 2.5994,
+      stats: makeBaseStats({ allDmg: 0.60, damageDeepening: 0.20, critDmg: 1.50,
+        defIgnore: 0.30, stunDmgBonus: 0.80, resPen: { ...createZeroElemMap(), 电激: 0.20 } }),
+    } as const
+    const normal = calculateHitDamage(input)
+    expect(normal).toMatchObject({ defenseRatio: 0.5235, nonCritDamage: 20429, critDamage: 30380 })
+    expect(calculateHitDamage({ ...input, isCrit: true, isStunned: true }).critDamage).toBe(32340)
+  })
+
+  it('keeps true fixed damage outside the ordinary bonuses and target defense', () => {
+    const result = calculateHitDamage({
+      pipeline: 'true_damage', attackerLevel: 80, sourceStat: 2000, baseScale: 0, flatSkillDamage: 1064,
+      element: '燃烧', skillType: 'BasicAttack', isCrit: true, enemy: ENEMY_MAP.get('standard_boss_80')!,
+      stats: makeBaseStats({ critDmg: 0.5, allDmg: 0.6, finalDmgPct: 0.5, elemDmg: { ...createZeroElemMap(), 燃烧: 0.3 } }),
     })
-    const res = calculateHitDamage({
-      pipeline: 'normal_direct',
-      attackerLevel: 80,
-      sourceStat: 1000,
-      baseScale: 1.0,
-      element: '燃烧',
-      skillType: 'AssistantAttack',
-      isAssistantAttack: true,
-      stats,
-      enemy: dummy,
-      isCrit: false,
+    expect(result.expectedDamage).toBe(1064)
+  })
+
+  it.each([
+    { skillType: 'SelfSkill', isAssistantAttack: true },
+    { skillType: 'AssistantAttack' },
+  ] as const)('keeps elemental bonuses for auxiliary hits marked as %o (Guide §2.3)', (classification) => {
+    const result = calculateHitDamage({
+      pipeline: 'normal_direct', attackerLevel: 80, sourceStat: 1000, baseScale: 1,
+      element: '燃烧', ...classification, isCrit: false, enemy: ENEMY_MAP.get('dummy_zero_def')!,
+      stats: makeBaseStats({ multiplierBonus: 0.50, allDmg: 0.20, assistantDmg: 0.30,
+        elemDmg: { ...createZeroElemMap(), 燃烧: 0.40 } }),
     })
-    // Should be 1000 * 1.0 * (1 + 0.2 + 0.3) = 1500 (no +50% scale bonus, no +40% fire bonus)
-    expect(res.effectiveScale).toBe(1.0)
-    expect(res.elemDmgMult).toBe(1.0)
-    expect(res.nonCritDamage).toBe(1500)
+    expect(result).toMatchObject({ effectiveScale: 1, generalDmgMult: 1.9, nonCritDamage: 1900 })
   })
 
   it('Defense curve matches Guide §1.6 table across DEF 0~2000 & DefIgnore 0~50%', () => {
