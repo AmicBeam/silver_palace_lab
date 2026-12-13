@@ -5,6 +5,19 @@ const navPages = ['build', 'timeline', 'plaza', 'optimizer', 'catalog'] as const
 export type NavPage = typeof navPages[number]
 
 const activePageKey = 'sp-lab-active-page'
+export const workspaceStorageKey = 'sp-lab-last-workspace-v1'
+export const plazaStartupQuery = ref('')
+let plazaStartupSelection: string | undefined
+
+export function selectPlazaStartupItem(id: string) {
+  plazaStartupSelection = id
+}
+
+export function takePlazaStartupSelection() {
+  const selected = plazaStartupSelection
+  plazaStartupSelection = undefined
+  return selected
+}
 
 function hasShareLink(): boolean {
   return typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.hash.slice(1)).get('share'))
