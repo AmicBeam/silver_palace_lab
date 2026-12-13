@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CATALYST_MAP, CHARACTER_MAP, ROTATION_SEARCH_POLICIES, computeTeamCatalystPower, getTeamCatalystPowerLimit } from '@sp-lab/engine'
+import { CATALYST_MAP, CHARACTER_MAP, ROTATION_SEARCH_POLICIES, computeTeamCatalystPower, getTeamCatalystPowerLimit, teamActionCoverage } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
@@ -11,18 +11,28 @@ const expandedCandidateKey = ref<string | null>()
 watch(store.optimizerRunning, (running) => {
   if (running) expandedCandidateKey.value = undefined
 })
-const rankedEntries = computed(() => {
+const displayedEntries = computed(() => {
   const result = store.optimizerResult.value ?? store.optimizerStandings.value
   if (!result) return []
   const entries = result.pairs ?? result.candidates.map((candidate) => ({
     rank: candidate.rank, teams: [candidate], harmonicDps: undefined,
   }))
+  if (!entries.length && result.draft) {
+    return [{ rank: 0, teams: [result.draft], harmonicDps: undefined, key: 'draft', draft: true }]
+  }
   return entries.map((entry) => ({
-    ...entry, key: entry.teams.map(({ team }) => team.map(({ characterId }) => characterId).join(',')).join('/'),
+    ...entry, draft: false, key: entry.teams.map(({ team }) => team.map(({ characterId }) => characterId).join(',')).join('/'),
   }))
 })
-const openCandidateKey = computed(() => expandedCandidateKey.value === undefined && rankedEntries.value.length
-  ? `${rankedEntries.value[0].key}:0` : expandedCandidateKey.value)
+const draftCoverage = computed(() => {
+  const [entry] = displayedEntries.value
+  return entry?.draft ? teamActionCoverage(entry.teams[0].timeline.events) : undefined
+})
+const openCandidateKey = computed(() => {
+  const key = expandedCandidateKey.value
+  if (key === null || displayedEntries.value.some((entry) => entry.teams.some((_, index) => key === `${entry.key}:${index}`))) return key
+  return displayedEntries.value.length ? `${displayedEntries.value[0].key}:0` : undefined
+})
 const searchProgress = computed<{ label: string; completed?: number; total?: number; unitLabel?: string }>(() => {
   const progress = store.optimizerProgress.value
   if (!progress) return { label: '准备寻优' }
@@ -111,11 +121,13 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
     </p>
 
     <p v-if="store.optimizerError.value" class="empty-opt" role="alert">{{ store.optimizerError.value }}</p>
+    <p v-if="store.optimizerRunning.value && store.optimizerProgress.value?.phase === 'refining' && !displayedEntries.length"
+      class="muted pending-draft">正在寻找可回放的首轮动作。</p>
     <div v-if="!store.optimizerRunning.value && !store.optimizerResult.value && !store.optimizerError.value" class="empty-opt">
       点击「开始计算最优 DPS 打法」，按仓库中的角色、动机、行装、启示和催化剂模拟并排名。
     </div>
 
-    <div v-else-if="store.optimizerResult.value || rankedEntries.length">
+    <div v-else-if="store.optimizerResult.value || displayedEntries.length">
       <div v-if="store.optimizerResult.value?.message" class="empty-opt">
         <p role="status">{{ store.optimizerResult.value.message }}</p>
         <button
@@ -131,12 +143,12 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
         {{ store.optimizerResult.value.evaluatedStrategies }} 个策略结果 · 耗时
         {{ store.optimizerResult.value.elapsedMs }} ms（目标：{{ store.enemy.value.name }}）
       </p>
-      <p v-else class="muted" style="margin: 8px 0 12px">
+      <p v-else-if="!draftCoverage" class="muted" style="margin: 8px 0 12px">
         {{ store.optimizerRunning.value ? '当前榜单 · 按已完成方案排序' : '已完成的方案' }}
       </p>
 
       <div class="leaderboard-list">
-        <section v-for="entry in rankedEntries" :key="entry.key" :class="{ 'lb-pair': entry.harmonicDps !== undefined }">
+        <section v-for="entry in displayedEntries" :key="entry.key" :class="{ 'lb-pair': entry.harmonicDps !== undefined }">
           <header v-if="entry.harmonicDps !== undefined" class="pair-heading">
             <strong>#{{ entry.rank }} · 双队组合</strong>
             <span>调和平均 DPS <strong>{{ entry.harmonicDps.toLocaleString('zh-CN', { maximumFractionDigits: 1 }) }}</strong></span>
@@ -147,7 +159,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
             class="lb-card"
           >
             <div class="lb-head" @click="expandedCandidateKey = openCandidateKey === `${entry.key}:${idx}` ? null : `${entry.key}:${idx}`">
-              <div class="lb-rank">{{ entry.harmonicDps === undefined ? `#${cand.rank}` : `队 ${idx + 1}` }}</div>
+              <div class="lb-rank">{{ entry.draft ? '草案' : entry.harmonicDps === undefined ? `#${cand.rank}` : `队 ${idx + 1}` }}</div>
               <div class="lb-avatars">
                 <img
                   v-for="m in cand.team"
@@ -165,6 +177,11 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
                   <span v-if="cand.timeline.rotationBalance" class="pill">
                     {{ cand.timeline.rotationBalance.sustainable ? '资源闭合' : '资源未闭合' }}
                   </span>
+                  <template v-if="entry.draft && draftCoverage">
+                    <span class="pill">首轮可回放</span>
+                    <span class="pill">绝技 {{ draftCoverage.ultimates }}/4</span>
+                    <span v-if="draftCoverage.overlaps === 0" class="pill">未合轴</span>
+                  </template>
                 </div>
                 <div class="muted">
                   时长 {{ cand.timeline.totalSeconds }}s · 总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振
@@ -183,6 +200,9 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
             </div>
 
             <div v-if="openCandidateKey === `${entry.key}:${idx}`" class="lb-detail">
+              <p v-if="entry.draft && cand.timeline.rotationBalance?.repeatability?.warnings[0]" class="muted draft-warning">
+                循环自检未通过 · {{ cand.timeline.rotationBalance.repeatability.warnings[0].message }}
+              </p>
               <table class="data-table">
                 <thead>
                   <tr>
@@ -361,6 +381,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
   padding: 12px;
   border-top: 1px solid var(--border-subtle);
 }
+.pending-draft, .draft-warning { margin: 8px 0; }
 .idle-tag { margin-left: 6px; }
 .idle-replacements {
   margin-top: 12px;

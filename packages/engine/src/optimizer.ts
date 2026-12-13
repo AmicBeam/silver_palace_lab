@@ -958,7 +958,7 @@ export function optimizeFromPlayerBox(
   }
 
   function refine(
-    { equipped }: { equipped: AssignedLoadout[] }, box = req.box,
+    { equipped }: { equipped: AssignedLoadout[] }, box = req.box, onDraft?: (draft: RankedSquad) => void,
   ): RankedSquad | undefined {
     if (!req.twoTeams && (duration === 'repeatable' || duration === 'kill')) {
       const presetGear = assignWarehousePreset(equipped, box, req, searchConfig)
@@ -966,6 +966,7 @@ export function optimizeFromPlayerBox(
         const team = presetGear.map(({ build }) => build)
         const presets = searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage')
         evaluatedStrategies += presets.length
+        if (presets[0]) onDraft?.({ team, equipped: presetGear, sim: presets[0] })
         const sim = presets.find((candidate) => canRecommendRotation(candidate, requireRepeatable))
         if (sim) {
           const baseline = { team, equipped: presetGear, sim }
@@ -1022,11 +1023,20 @@ export function optimizeFromPlayerBox(
     const initialTeam = equipped.map((entry) => entry.build)
     let team = initialTeam
     const sharedSearch = duration === 'repeatable' || duration === 'kill'
-    const initial = sharedSearch
+    function planLongRound(builds: TeamMemberBuild[], draft?: StrategySimulationResult) {
+      if (!requireRepeatable || req.twoTeams) return
+      const end = draft?.timeline.snapshots.at(-1)
+      const trials = retryRepeatableRotations(builds, enemy, searchConfig, req.rotationPolicy, { withoutStunWindow: true, openingHint: end })
+      evaluatedStrategies += trials.length
+      return trials[0]
+    }
+    const regular = sharedSearch
       ? searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage', checkUltimates)[0]
       : replan(team)
+    const initial = regular ?? planLongRound(team)
     if (!initial) return
-    evaluatedStrategies++
+    onDraft?.({ team, equipped, sim: initial })
+    if (regular) evaluatedStrategies++
     const recommendation = improveGearFromBox(equipped, initial, enemy, { ...req, box })
     let sim = initial
     const hasClosedRound = (rotation: StrategySimulationResult) =>
@@ -1038,14 +1048,27 @@ export function optimizeFromPlayerBox(
       if (replanned) evaluatedStrategies++
       sim = replanned && compareTeamPlans(replanned, replay, team) < 0 ? replanned : replay
     }
-    const charged = improveUltimateUsageFromBox({ team, sim, equipped: recommendation.equipped },
-      enemy, { ...req, box }, (builds) => {
-        const candidate = replan(builds)
-        if (candidate) evaluatedStrategies++
-        return candidate
-      }, checkUltimates)
+    const replanForUltimate = (builds: TeamMemberBuild[]) => {
+      const candidate = replan(builds)
+      if (candidate) evaluatedStrategies++
+      return candidate
+    }
+    let charged = improveUltimateUsageFromBox({ team, sim, equipped: recommendation.equipped },
+      enemy, { ...req, box }, replanForUltimate, checkUltimates)
     team = charged.team
     sim = charged.sim
+    if (requireRepeatable && !req.twoTeams && !canRecommendRotation(sim, true)) {
+      const longer = planLongRound(team, sim)
+      if (longer) {
+        onDraft?.({ team, equipped: charged.equipped, sim: longer })
+        if (compareTeamPlans(longer, sim, team) < 0) {
+          charged = improveUltimateUsageFromBox({ team, sim: longer, equipped: charged.equipped },
+            enemy, { ...req, box }, replanForUltimate, checkUltimates)
+          team = charged.team
+          sim = charged.sim
+        }
+      }
+    }
     const availableCatalystIds = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
     const beforeCatalysts = { team, sim }
     const fitted = replayCatalystLoadout(beforeCatalysts, enemy, req.formulaConfig, availableCatalystIds)
@@ -1102,6 +1125,8 @@ export function optimizeFromPlayerBox(
     const qualified = [result, finalAxis, { team: initialTeam, sim: initial, equipped }]
       .filter(({ sim }) => canRecommendRotation(sim, requireRepeatable))
     if (qualified.length) return qualified.sort((a, b) => compareRotationResults(a.sim, b.sim))[0]
+    onDraft?.(result)
+    if (result !== finalAxis) onDraft?.(finalAxis)
     if (requireRepeatable && !req.twoTeams &&
         (!retryDraft || compareTeamPlans(finalAxis.sim, retryDraft.sim, finalAxis.team) < 0)) retryDraft = finalAxis
   }
@@ -1363,6 +1388,20 @@ export function optimizeFromPlayerBox(
   ]
   const ranked: RankedSquad[] = []
   const compareSquads = (a: RankedSquad, b: RankedSquad) => compareRotationResults(a.sim, b.sim)
+  let bestDraft: RankedSquad | undefined
+  let publishedDraft: RankedSquad | undefined
+  function publishDraft() {
+    if (ranked.length || !bestDraft || bestDraft === publishedDraft || !onStandings) return
+    publishedDraft = bestDraft
+    onStandings({ candidates: [], draft: toCandidate(bestDraft, 0) })
+  }
+  function considerDraft(entry: RankedSquad) {
+    const { timeline, steps } = entry.sim
+    if (!requireRepeatable || ranked.length || !steps.length || !timeline.events.length || timeline.warnings.length) return
+    if (!bestDraft || compareSquads(entry, bestDraft) < 0) bestDraft = entry
+    // Send the first replayable draft immediately and batch improvements at phase boundaries.
+    if (!publishedDraft) publishDraft()
+  }
   const publishSquads = standingsPublisher(compareSquads, (entries) => ({
     candidates: entries.map((entry, index) => toCandidate(entry, index + 1)),
   }))
@@ -1374,6 +1413,7 @@ export function optimizeFromPlayerBox(
     const sorted = entries.map(({ sq }, index) => {
       if (index === 0) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: entries.length })
       const result = preview(sq)
+      if (result.sim) considerDraft({ team: result.equipped.map(({ build }) => build), equipped: result.equipped, sim: result.sim })
       onProgress?.({ phase: 'screening', unit: 'teams', completed: index + 1, total: entries.length })
       return result
     })
@@ -1391,11 +1431,13 @@ export function optimizeFromPlayerBox(
     const screened = duration === 'repeatable' && eligible.length <= finalistCount
       ? eligible.map(({ sq }) => ({ equipped: assignBestGearFromBox(sq, req.box, req) }))
       : screenSquads(eligible)
+    publishDraft()
     if (screened.length) onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: screened.length })
     for (const [index, entry] of screened.entries()) {
       if (index >= finalistCount && ranked.length) break
-      const result = refine(entry)
+      const result = refine(entry, req.box, requireRepeatable && !ranked.length ? considerDraft : undefined)
       if (result) addRankedSquad(result)
+      else publishDraft()
       onProgress?.({ phase: 'refining', unit: 'teams', completed: index + 1, total: screened.length })
     }
   }
@@ -1431,6 +1473,7 @@ export function optimizeFromPlayerBox(
   return {
     evaluatedTeams, evaluatedStrategies, elapsedMs: elapsed(),
     candidates,
+    ...(!candidates.length && bestDraft && { draft: toCandidate(bestDraft, 0) }),
     ...(canSearchMore && { canSearchMore }),
     ...(!candidates.length && { message: requireRepeatable
       ? '本次未找到四人均释放绝技、有合轴且通过循环自检的仓库方案。' : '当前仓库和条件下没有可回放的结果。' }),

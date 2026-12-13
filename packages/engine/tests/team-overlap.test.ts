@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   ENEMY_MAP, canRecommendRotation, computeTeamCatalystPower, createDefaultFormulaConfig,
   createDefaultMemberBuild, createStarterPlayerBox, ensureDefaultBoxOwnership, equipGear, findRotationImprovements, getEquippedGear,
-  getStandardSuitGear, optimizeFromPlayerBox, optimizeTimeline, searchTeamRotations,
+  getStandardSuitGear, optimizeFromPlayerBox, optimizeTimeline, retryRepeatableRotations, searchTeamRotations,
 } from '../src'
 import type { RotationStep, TeamMemberBuild } from '../src'
 import fixture from './fixtures/four-member-overlap.json'
@@ -17,6 +17,17 @@ it('finds a four-ultimate overlapping cycle with the existing loadout when the i
   expect(canRecommendRotation(rotation)).toBe(true)
   expect(rotation.timeline.rotationBalance?.repeatability?.warnings).toEqual([])
   expect(rotation.steps.every(({ id }) => !id.startsWith('replenish_'))).toBe(true)
+}, 180_000)
+
+it('can fund all four ultimates through a longer rotation without breaking the enemy', () => {
+  const team = fixture.team as TeamMemberBuild[]
+  const enemy = { ...ENEMY_MAP.get(fixture.enemyId)!, maxStun: 1_000_000, initialFullUlt: false }
+  const [rotation] = retryRepeatableRotations(team, enemy, createDefaultFormulaConfig(), 'damage', { withoutStunWindow: true })
+  expect(rotation).toBeDefined()
+  expect(canRecommendRotation(rotation)).toBe(true)
+  expect(rotation.timeline.stunCount).toBe(0)
+  expect(rotation.timeline.totalSeconds).toBeGreaterThan(60)
+  expect(rotation.timeline.rotationBalance?.repeatability).toMatchObject({ rounds: 2, warnings: [] })
 }, 180_000)
 
 it('generates a short four-ultimate cycle directly from an empty timeline', () => {

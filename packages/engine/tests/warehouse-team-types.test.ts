@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import {
   CHARACTER_MAP, ENEMY_MAP, MOTIVES, createDefaultFormulaConfig, createStarterPlayerBox, findRotationImprovements,
-  getDefaultEnemy, isBreakRole, optimizeFromPlayerBox,
+  getDefaultEnemy, isBreakRole, optimizeFromPlayerBox, replayRotation,
 } from '../src'
 import type { OptimizerProgress, OptimizerStandings } from '../src'
 import * as rotationSearch from '../src/rotationSearch'
@@ -255,4 +255,44 @@ it('counts only template teams before screening, with locks, bans, and distinct 
   expect(expected).toBeGreaterThan(0)
   expect(progress[0]).toEqual({ phase: 'matching', unit: 'teams', completed: 0, total: expected })
   expect(progress.at(-1)).toEqual({ phase: 'matching', unit: 'teams', completed: expected, total: expected })
+})
+
+
+it('streams a replayable opening and retains it when no warehouse axis qualifies', () => {
+  const enemy = getDefaultEnemy()
+  const ids = ['1001', '1009', '1505', '1003']
+  const box = {
+    ...createStarterPlayerBox(), motives: [], revelations: [], availableSuitIds: [], availableCatalystIds: [],
+    characters: ids.map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 10 })),
+  }
+  const req = {
+    box, enemyId: enemy.id, formulaConfig: createDefaultFormulaConfig(), duration: 'repeatable' as const,
+    enforceUniqueGear: false, topK: 3, bannedCharacterIds: [], lockedCharacterIds: ids, searchScope: 'templates' as const,
+  }
+  const rotationSettings = { mode: 'repeatable' as const }
+  const steps = [{ id: 'opening', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }]
+  const search = vi.spyOn(rotationSearch, 'searchRotationCandidates').mockImplementation((team, enemy, config) => [{
+    steps,
+    timeline: replayRotation(team, steps, enemy, config, 10, rotationSettings),
+    rotationSettings,
+    strategy: { id: 'opening', name: '试算', description: '', archetype: 'custom', targetDurationSec: 1, rules: [] },
+    ruleHits: {},
+  }])
+  const ultimates = vi.spyOn(rotationSearch, 'compareUltimateInsertions').mockImplementation((_, opening) =>
+    ({ best: opening, energyLimited: new Set<number>() }))
+  const retry = vi.spyOn(rotationSearch, 'retryRepeatableRotations').mockReturnValue([])
+  try {
+    const standings: OptimizerStandings[] = []
+    const result = optimizeFromPlayerBox(req, undefined, (entry) => standings.push(entry))
+    expect(result.candidates).toEqual([])
+    expect(result.draft?.steps).toEqual(steps)
+    expect(result.draft?.timeline.warnings).toEqual([])
+    expect(standings).toEqual([{ candidates: [], draft: result.draft }])
+    expect(ultimates).toHaveBeenCalled()
+    expect(retry.mock.calls.map((call) => call[4])).toEqual([expect.objectContaining({ withoutStunWindow: true }), undefined])
+  } finally {
+    search.mockRestore()
+    ultimates.mockRestore()
+    retry.mockRestore()
+  }
 })

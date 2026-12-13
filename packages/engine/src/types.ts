@@ -924,6 +924,7 @@ export interface OptimizerCandidate {
 
 export interface OptimizerStandings {
   candidates: OptimizerCandidate[]
+  draft?: OptimizerCandidate
   pairs?: Array<{ rank: number; harmonicDps: number; teams: [OptimizerCandidate, OptimizerCandidate] }>
 }
 

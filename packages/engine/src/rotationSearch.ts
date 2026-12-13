@@ -99,7 +99,7 @@ function isBurstDamageDealer(characterId: string | null | undefined): boolean {
   return ['战技输出', '谐振输出'].includes(CHARACTER_MAP.get(characterId ?? '')?.roleTag ?? '')
 }
 
-function teamActionCoverage(events: TimelineResult['events']) {
+export function teamActionCoverage(events: TimelineResult['events']) {
   const used = new Set<number>()
   const ultimates = new Set<string>()
   const burstUltimates = new Set<string>()
@@ -589,9 +589,12 @@ export function searchRotationCandidates(
 
 export function retryRepeatableRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig, preferredPolicy: RotationSearchPolicy = 'damage',
+  options?: { withoutStunWindow: true; openingHint?: CursorHudState },
 ): StrategySimulationResult[] {
-  return searchTeamRotations(team, enemy, config, 'repeatable', false, preferredPolicy, { retryResourceCycle: true })
-    .map((candidate) => compareCycleEndings(team, candidate, enemy, config).best)
+  const retries = searchTeamRotations(team, enemy, config, 'repeatable', Boolean(options), preferredPolicy, {
+    retryResourceCycle: options ?? true,
+  })
+  return options ? retries : retries.map((candidate) => compareCycleEndings(team, candidate, enemy, config).best)
 }
 
 export function findRotationImprovements({
@@ -658,7 +661,7 @@ export function findRotationImprovements({
 export function searchTeamRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
   duration: RotationSearchDuration, compact = false, preferredPolicy?: RotationSearchPolicy,
-  options?: { extraChainSlot?: number; conserveUltimate?: boolean; screenOnly?: boolean | 'warehouse'; retryResourceCycle?: boolean; fundedOpening?: boolean },
+  options?: { extraChainSlot?: number; conserveUltimate?: boolean; screenOnly?: boolean | 'warehouse'; retryResourceCycle?: true | { withoutStunWindow: true; openingHint?: CursorHudState }; fundedOpening?: boolean },
 ): StrategySimulationResult[] {
   const extraChainSlot = options?.extraChainSlot
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
@@ -667,11 +670,13 @@ export function searchTeamRotations(
   const killHp = duration === 'kill' ? getFiniteEnemyHp(enemy) : undefined
   const repeatable = duration === 'repeatable' || (duration === 'kill' && killHp === undefined)
   const compareExecution = repeatable || killHp !== undefined
-  const usesStunWindow = teamUsesStunWindow(members)
+  const extendedCycle = typeof options?.retryResourceCycle === 'object' ? options.retryResourceCycle : undefined
+  const withoutStunWindow = Boolean(extendedCycle)
+  const usesStunWindow = !withoutStunWindow && teamUsesStunWindow(members)
   const resourceRound = repeatable && !usesStunWindow
   const untilRecovery = (repeatable && usesStunWindow) || duration === 'stun_cycle'
-  if (options?.retryResourceCycle && !(repeatable && untilRecovery && members.length === 4)) return []
-  const seconds = untilRecovery || killHp !== undefined ? STUN_CYCLE_LIMIT_SEC
+  if (options?.retryResourceCycle && !(repeatable && (untilRecovery || withoutStunWindow) && members.length === 4)) return []
+  const seconds = untilRecovery || withoutStunWindow || killHp !== undefined ? STUN_CYCLE_LIMIT_SEC
     : typeof duration === 'number' && Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : RESOURCE_ROUND_LIMIT_SEC
   const limit = Math.round(seconds * 10)
   const ashleySlot = members.find((member) => member.characterId === '1501')?.slot
@@ -834,7 +839,7 @@ export function searchTeamRotations(
     let wait = 0
     let firstSpendTick = initial.timeline.events.find(({ actionId, ammoSpent }) => spendsRoundResource(ACTION_MAP.get(actionId), ammoSpent))?.startTick
     let firstBreakOpportunity: number | undefined
-    const maxStunCount = timing?.expandResourceCycle ? 2 : 1
+    const maxStunCount = withoutStunWindow ? Infinity : timing?.expandResourceCycle ? 2 : 1
     function cycleEnergyGaps(result: TimelineResult) {
       if (!budgetsCycle) return []
       const budget = cycleBudgets.get(result)
@@ -855,7 +860,7 @@ export function searchTeamRotations(
     const usesCombos = plan === 'linked' || plan === 'linked_save_ultimate' || alignsBurst || carryField
     const energyWeight = repeatable && members.length > 1 ? (coordinatesTeam || carryField ? 1.5 : 0.65) : 0
     const savesUltimate = plan === 'save_ultimate' || plan === 'linked_save_ultimate' || Boolean(options?.conserveUltimate)
-    const compareQuickPrefixes = resourceRound || plan === 'linked_save_ultimate'
+    const compareQuickPrefixes = (resourceRound && !withoutStunWindow) || plan === 'linked_save_ultimate'
     const recoveryBoundary = () => untilRecovery && timeline.stunCount
       ? getFirstStunRecoveryEndTick(timeline.snapshots)
       : 0
@@ -998,7 +1003,7 @@ export function searchTeamRotations(
           Math.max(1, option.stunRemaining / option.stunGain)
         return readyIn < horizon - (last?.startTick ?? 0) && (plan !== 'prepare' || readyIn <= 50)
       })
-      const beforeBreak = !timeline.stunCount && !recoveryEnd
+      const beforeBreak = !withoutStunWindow && !timeline.stunCount && !recoveryEnd
       const canBreak = (option: MoveOption) => option.stunGain > 0 && option.stunGain >= option.stunRemaining
       if (alignsBurst && beforeBreak && moves.some(canBreak)) firstBreakOpportunity ??= last?.endTick ?? 0
       const setupBeforeBreak = alignsBurst && beforeBreak && firstBreakOpportunity !== undefined
@@ -1269,16 +1274,16 @@ export function searchTeamRotations(
       wait = 0
       earliestNextTick = 0
       recoveryEnd = recoveryBoundary()
-      if (budgetsCycle && recoveryEnd && timeline.totalTicks >= recoveryEnd &&
-          (timeline.totalTicks >= nextCycleCheck || cycleGap(cycleEnergyGaps(timeline)) < 1e-8) &&
+      if (budgetsCycle && (withoutStunWindow || (recoveryEnd > 0 && timeline.totalTicks >= recoveryEnd)) &&
+          (timeline.totalTicks >= nextCycleCheck || (!withoutStunWindow && cycleGap(cycleEnergyGaps(timeline)) < 1e-8)) &&
           hasFourUltimatesAndOverlap(teamActionCoverage(timeline.events))) {
         nextCycleCheck = timeline.totalTicks + 10
         const projected = toVisualRotationSteps(steps, config)
         const end = visualEndTickForBattleDuration(projected, config, timeline.totalTicks)
         const checked = replayRotation(team, projected, enemy, config, end, { mode: 'repeatable' }, undefined, { teamStats })
-        if (checked.rotationBalance?.sustainable && checked.stunCount >= 1 && checked.stunCount <= maxStunCount) break
+        if (checked.rotationBalance?.sustainable && (withoutStunWindow || (checked.stunCount >= 1 && checked.stunCount <= maxStunCount))) break
       }
-      if (resourceRound && !(extraChainSlot !== undefined && visit)) {
+      if (resourceRound && !withoutStunWindow && !(extraChainSlot !== undefined && visit)) {
         const events = timeline.events.slice(-added.length)
         firstSpendTick ??= events.find(({ actionId, ammoSpent }) => spendsRoundResource(ACTION_MAP.get(actionId), ammoSpent))?.startTick
         const minimum = usesCombos ? 200 : 80
@@ -1458,24 +1463,28 @@ export function searchTeamRotations(
   for (const policy of policies) {
     if (options?.retryResourceCycle) {
       let bestCycle: StrategySimulationResult | undefined
-      for (const delayBreakForEnergy of [false, true]) {
-        let nextOpening = openingHud
+      let draftCycle: StrategySimulationResult | undefined
+      for (const delayBreakForEnergy of withoutStunWindow ? [false] : [false, true]) {
+        let nextOpening = extendedCycle?.openingHint ?? openingHud
         const checkedOpenings = new Set<string>()
-        for (let attempt = 0; attempt < 5; attempt++) {
+        for (let attempt = 0; attempt < (withoutStunWindow ? 2 : 5); attempt++) {
           const resources = Object.fromEntries(members.map(({ characterId, slot }) => [characterId!, {
             ultimate: 0,
-            primary: nextOpening.slotResource[slot],
-            secondary: nextOpening.slotSecondaryResource[slot],
-            auxiliary: nextOpening.slotAuxiliaryResource[slot],
+            primary: withoutStunWindow ? Math.min(openingHud.slotResource[slot], nextOpening.slotResource[slot])
+              : nextOpening.slotResource[slot],
+            secondary: withoutStunWindow ? Math.min(openingHud.slotSecondaryResource[slot], nextOpening.slotSecondaryResource[slot])
+              : nextOpening.slotSecondaryResource[slot],
+            auxiliary: withoutStunWindow ? Math.min(openingHud.slotAuxiliaryResource[slot], nextOpening.slotAuxiliaryResource[slot])
+              : nextOpening.slotAuxiliaryResource[slot],
           }]))
-          const key = JSON.stringify([nextOpening.activeSlot, resources])
+          const openingSlot = withoutStunWindow ? openingHud.activeSlot : nextOpening.activeSlot
+          const key = JSON.stringify([openingSlot, resources])
           if (checkedOpenings.has(key)) break
           checkedOpenings.add(key)
           // Budget each cast from the hits in this draft, starting with the carried personal gauges.
           const openingEnergy: FormulaConfig = {
             ...config, initialRotationResources: { ...config.initialRotationResources, ...resources },
           }
-          const openingSlot = nextOpening.activeSlot
           const start = simulateTimeline(team, [], enemy, openingEnergy, 0, false, { teamStats, initialActiveSlot: openingSlot })
           const draft = simulatePolicy(policy, { steps: [], timeline: start }, 'team_burst', undefined, 0, undefined,
             { openingEnergy, openingSlot, expandResourceCycle: true, delayBreakForEnergy })
@@ -1485,13 +1494,16 @@ export function searchTeamRotations(
             bestCycle = replay
             break
           }
+          if (withoutStunWindow && !replay.timeline.warnings.length &&
+              (!draftCycle || compareTeamPlans(replay, draftCycle, team) < 0)) draftCycle = replay
           const end = replay.timeline.snapshots.at(-1)
           if (!end) break
           nextOpening = end
         }
         if (bestCycle) break
       }
-      if (bestCycle) results.push(bestCycle)
+      const result = bestCycle ?? draftCycle
+      if (result) results.push(result)
       continue
     }
     const branches = new Map<string, SetupBranch>()
