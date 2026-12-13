@@ -12,6 +12,8 @@ export function createCharacterTalentEffects(
   buffs: readonly RuntimeBuff[],
   register: (buff: RuntimeBuff, tick: number) => void,
 ) {
+  const faessyCharged = new Set<number>()
+
   function current(id: string, slot: number, tick: number) {
     return buffs.find((buff) => buff.id === id && buff.sourceSlot === slot && buff.startTick <= tick && tick < buff.endTick)
   }
@@ -36,6 +38,19 @@ export function createCharacterTalentEffects(
     const atkPct = initial + stackCount * amount
     const duration = clockEnd === undefined ? seconds : (clockEnd - tick) / 10
     add(slot, tick, id, duration, { atkPct }, `攻击力+${Number((atkPct * 100).toFixed(2))}% · ${stackCount}层`, { stackCount })
+  }
+
+  function addFaessyAttackBuff(slot: number, tick: number) {
+    const passive = members.get(slot)?.talentPassive
+    if (!passive) return
+    const [amount, seconds] = passive.params.map(Number)
+    add(slot, tick, 'talent_faessy_release', seconds, { atkPct: amount / 100 }, `全队攻击力+${amount}%`, { target: 'team' })
+  }
+
+  function onSecondaryResourceFull(slot: number, tick: number) {
+    if (members.get(slot)?.characterId !== '1014') return
+    faessyCharged.add(slot)
+    addFaessyAttackBuff(slot, tick)
   }
 
   function onCast(slot: number, action: ActionDef, tick: number, weaponPrimary: number) {
@@ -72,6 +87,12 @@ export function createCharacterTalentEffects(
         break
       case '1016':
         if (chain || skill) attackStack(slot, tick, 'guna_illumination', p[1] / 100, p[2], p[3])
+        break
+      case '1014':
+        if (action.id === '1014_1014400201_release_SelfSkill' && !faessyCharged.delete(slot)) {
+          // Standalone previews and rotations with prefilled resources skip the depot-full event.
+          addFaessyAttackBuff(slot, tick)
+        }
         break
       case '1502':
         if (chain) add(slot, tick, 'talent_gratia_chain_hp', p[1], { hpPct: p[0] / 100 }, `生命值上限+${p[0]}%`)
@@ -121,5 +142,5 @@ export function createCharacterTalentEffects(
     return Number(passive.params[1]) / 100
   }
 
-  return { onCast, onHit, onPressureSpent, onRoseHits, extraSkillDamage }
+  return { onCast, onHit, onPressureSpent, onRoseHits, onSecondaryResourceFull, extraSkillDamage }
 }

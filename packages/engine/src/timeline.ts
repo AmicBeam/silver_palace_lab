@@ -421,6 +421,7 @@ export function simulateTimeline(
     (slot, track, tick, before, after) => {
       if (track === 'primary' && after < before) talentEffects.onPressureSpent(slot, tick)
       if (track === 'secondary' && before < after && after === weapon.maxima.secondary[slot]) {
+        talentEffects.onSecondaryResourceFull(slot, tick)
         const gain = affixEffects.depotFullReactorGain(slot, FAESSY_SHIELD_DEPOT_ID)
         if (gain) grantReactorEnergy(slot, gain)
       }

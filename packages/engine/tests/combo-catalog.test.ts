@@ -223,17 +223,18 @@ it('shows newcomer team buffs on combo cards and single-action cards', () => {
   expect(ultimate.buffs).toContain('全队重力伤害 +15% · 50秒')
   const shield = getCharacterComboGuides('1014').find(({ actions }) => actions.some((action) => action.teamShield))!
   expect(shield.buffs).toContain('全队获得护盾 · 50秒')
+  expect(shield.buffs).toContain('小憩时间蓄满触发天赋，全队攻击力 +8%，持续 50 秒')
   expect(shield.buffs).toContain('本性 II 全队攻击力 +10%，持续 50 秒')
   const heavy = getCharacterComboGuides('1509').find(({ actions }) => actions.some(({ id }) => id === '1509_15094001_heavy_SelfSkill'))!
   expect(heavy.buffs?.some((buff) => buff.includes('全队纯化伤害 +15%'))).toBe(true)
 })
 
-it('applies Faessy’s shield on the release impact and grants a teammate the C2 attack buff', () => {
+it('grants Faessy’s attack talent on a valid release and applies the shield and C2 on impact', () => {
   const release = ACTION_MAP.get('1014_1014400201_release_SelfSkill')!
   const attack = ACTION_MAP.get('1001_10011011_BasicAttack')!
   const makeMember = (slot: number, id: string) => ({ ...createDefaultMemberBuild(slot, id),
     motiveId: null, suitId: null, revelationId: null, catalystIds: [] })
-  const faessy = makeMember(0, '1014')
+  const faessy = { ...makeMember(0, '1014'), level: 60, enableTalents: true }
   const ally = makeMember(1, '1001')
   const steps = [
     { id: 'shield', slot: 0, actionId: release.id, startTick: 0 },
@@ -249,6 +250,14 @@ it('applies Faessy’s shield on the release impact and grants a teammate the C2
   expect(base.buffSpans.find(({ name }) => name === '松弛心态')).toMatchObject({
     startTick: impact, endTick: impact + 500, targetSlot: 'team',
   })
+  expect(base.buffSpans.find(({ id }) => id === 'talent_faessy_release')).toMatchObject({
+    startTick: base.events[0].startTick, endTick: base.events[0].startTick + 500,
+    targetSlot: 'team', summary: '全队攻击力+8% · 50秒',
+  })
+  expect(base.events[1].activeBuffs.some(({ id }) => id === 'talent_faessy_release')).toBe(true)
+  const withoutTalent = simulateTimeline([{ ...faessy, enableTalents: false }, ally], steps, enemy, config)
+  expect(withoutTalent.buffSpans.some(({ id }) => id === 'talent_faessy_release')).toBe(false)
+  expect(base.events[1].damage).toBeGreaterThan(withoutTalent.events[1].damage)
   expect(base.buffSpans.some(({ id }) => id.includes('51014102'))).toBe(false)
   expect(buffed.buffSpans.find(({ id }) => id.includes('51014102'))).toMatchObject({
     startTick: impact, endTick: impact + 500, targetSlot: 'team',
@@ -259,6 +268,40 @@ it('applies Faessy’s shield on the release impact and grants a teammate the C2
   const unfunded = simulateTimeline([faessy, ally], steps, enemy, formula)
   expect(unfunded.warnings.length).toBeGreaterThan(0)
   expect(unfunded.buffSpans.some(({ name }) => name === '松弛心态')).toBe(false)
+  expect(unfunded.buffSpans.some(({ id }) => id === 'talent_faessy_release')).toBe(false)
+
+  const pressureCombo = getCharacterComboGuides('1014').find(({ actions }) => actions.includes(release))!
+  const comboSteps: RotationStep[] = []
+  let tick = 0
+  for (const action of pressureCombo.actions) {
+    if (action === release) tick += 10
+    comboSteps.push({ id: action.id, slot: 0, actionId: action.id, startTick: tick })
+    tick += getEffectiveDurationTicks(action, formula)
+  }
+  const combo = simulateTimeline([faessy, ally], comboSteps, enemy, formula)
+  expect(combo.warnings).toEqual([])
+  const [readyBuff] = combo.buffSpans.filter(({ id }) => id === 'talent_faessy_release')
+  expect(readyBuff.startTick).toBeLessThan(combo.events.find(({ actionId }) => actionId === release.id)!.startTick)
+  expect(readyBuff.endTick - readyBuff.startTick).toBe(500)
+})
+
+it('applies Grimm’s ultimate talent to a Gravity ally at C0', () => {
+  const grimm = { ...createDefaultMemberBuild(0, '1005'), level: 60, constellation: 0,
+    motiveId: null, suitId: null, revelationId: null, catalystIds: [] }
+  const ally = { ...createDefaultMemberBuild(1, '1001'), motiveId: null, suitId: null, revelationId: null, catalystIds: [] }
+  const ultimate = getCharacterSingleActionGuides('1005').find(({ actions: [action] }) => action.ultCost > 0)!
+  const steps = [
+    { id: 'grimm-q', slot: 0, actionId: ultimate.id, startTick: 0 },
+    { id: 'gravity-hit', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 70 },
+  ]
+  const config = { ...formula, initialRotationResources: { '1005': { ultimate: 120 } } }
+  const base = simulateTimeline([{ ...grimm, enableTalents: false }, ally], steps, enemy, config)
+  const buffed = simulateTimeline([{ ...grimm, enableTalents: true }, ally], steps, enemy, config)
+  expect(ultimate.buffs).toContain('天赋使全队伤害加深 +8%，持续 50 秒')
+  expect(buffed.warnings).toEqual([])
+  expect(buffed.events[1].activeBuffs.find(({ id }) => id === 'talent_ultimate_deepening')?.summary)
+    .toBe('全队伤害加深+8% · 50秒')
+  expect(buffed.events[1].damage).toBeGreaterThan(base.events[1].damage)
 })
 
 it('previews all 32 Morgane ultimate hits over the foreground duration and grants the buff at the explosion', () => {
