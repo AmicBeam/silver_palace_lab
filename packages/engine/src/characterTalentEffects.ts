@@ -125,6 +125,14 @@ export function createCharacterTalentEffects(
     }
   }
 
+  function onMorganeDetonation(slot: number, tick: number) {
+    const passive = members.get(slot)?.talentPassive
+    if (!passive) return
+    const [amount, seconds] = passive.params.map(Number)
+    add(slot, tick, 'morgane_pain_resonance', seconds, { ampRate: amount / 100 },
+      `全队谐振暴击+${amount}%`, { target: 'team' })
+  }
+
   function onRoseHits(slot: number, tick: number, hitCount: number, constellation: number) {
     const passive = members.get(slot)?.talentPassive
     if (!passive || hitCount <= 0) return
@@ -142,5 +150,5 @@ export function createCharacterTalentEffects(
     return Number(passive.params[1]) / 100
   }
 
-  return { onCast, onHit, onPressureSpent, onRoseHits, onSecondaryResourceFull, extraSkillDamage }
+  return { onCast, onHit, onPressureSpent, onMorganeDetonation, onRoseHits, onSecondaryResourceFull, extraSkillDamage }
 }

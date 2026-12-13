@@ -1508,6 +1508,7 @@ export function simulateTimeline(
       const skillHitReactor = affixEffects.actionReactorGain(step.slot, 'hit', hitAction)
       const hits: NonNullable<TimelineEventResult['directHits']> = []
       const morganeUltimate = hitAction.id === '1507_15073001_Ultimate'
+      let morganeDetonationPending = hitAction.id === '1507_15071071_pain_ChargeAttack'
       const roseFinisher = hitAction.id === '1504_15044002_SelfSkill'
       let reactorAfter = slotReactor[step.slot]
       let ultAfter = slotUlt[step.slot]
@@ -1635,6 +1636,15 @@ export function simulateTimeline(
         if (batchDamage > 0 && (firstBatch || (hitAction.characterId === '1505' &&
           hitAction.skillType === 'Ultimate' && build.constellation >= 2))) {
           applyCharacterHitEffects(hitAction, build, step.slot, tick)
+        }
+        if (morganeDetonationPending && landedHits > 0) {
+          morganeDetonationPending = false
+          talentEffects.onMorganeDetonation(step.slot, tick)
+          if (build.constellation >= 1) {
+            registerBuff({ id: 'morgane_pain_amp_mult', name: ch.constellations[0].name, sourceSlot: step.slot,
+              sourceName: ch.name, targetSlot: 'team', startTick: tick, endTick: tick + 500, effects: { ampMult: 0.36 },
+              summary: '全队谐振暴击倍率+36% · 50秒' }, tick)
+          }
         }
         if (firstBatch && hitAction.teamShield) applyTeamShield(build, computed, tick, hitAction)
         if (!attachedHit && !morganeUltimate && landedHits > 0 && mainHitCount === directTimings.length && hitAction.teamBuff?.afterLastHit) {

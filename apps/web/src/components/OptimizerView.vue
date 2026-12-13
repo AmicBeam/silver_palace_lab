@@ -180,9 +180,11 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
                   </span>
                   <template v-if="entry.draft && draftCoverage">
                     <span class="pill">首轮可回放</span>
-                    <span class="pill">绝技 {{ draftCoverage.ultimates }}/4</span>
                     <span v-if="draftCoverage.overlaps === 0" class="pill">未合轴</span>
                   </template>
+                  <span v-if="cand.timeline.rotationBalance" class="pill" title="本轮成功释放绝技的角色数">
+                    绝技 {{ teamActionCoverage(cand.timeline.events).ultimates }}/{{ cand.team.length }}
+                  </span>
                 </div>
                 <div class="muted">
                   时长 {{ cand.timeline.totalSeconds }}s · 总伤 {{ cand.timeline.totalDamage.toLocaleString() }} · 破韧 {{ cand.timeline.stunCount }} 次 · 谐振

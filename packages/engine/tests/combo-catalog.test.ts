@@ -310,6 +310,18 @@ it('applies Grimm’s ultimate talent to a Gravity ally at C0', () => {
   expect(buffed.events[1].damage).toBeGreaterThan(base.events[1].damage)
 })
 
+it('lists and previews Morgane’s team resonance critical chance on the Pain detonation combo', () => {
+  const member = { ...createDefaultMemberBuild(0, '1507'), level: 60, enableTalents: true }
+  const guides = getCharacterComboGuides('1507')
+  const detonation = guides.find(({ name }) => name === '满思绪引导接苦痛引爆')!
+  const charge = guides.find(({ name }) => name === '普攻蓄力')!
+  expect(detonation.buffs).toContain('引爆 10 层苦痛触发「思潮起落」，全队谐振暴击 +18%，持续 50 秒')
+  expect(previewCharacterCombo(detonation, member, enemy, formula).prefixes.at(-1)?.buffs)
+    .toContain('全队谐振暴击+18% · 50秒')
+  expect(previewCharacterCombo(charge, member, enemy, formula).prefixes.at(-1)?.buffs)
+    .not.toContain('全队谐振暴击+18% · 50秒')
+})
+
 it('previews all 32 Morgane ultimate hits over the foreground duration and grants the buff at the explosion', () => {
   const member = createDefaultMemberBuild(0, '1507')
   const guide = getCharacterSingleActionGuides('1507').find(({ actions: [action] }) => action.ultCost > 0)!

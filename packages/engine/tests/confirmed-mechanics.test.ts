@@ -108,6 +108,30 @@ it('switches away after Morgane’s ultimate and detonates on the first return',
   expect(result.buffSpans.find(({ name }) => name === '直面真实')).toMatchObject({ startTick: 60, endTick: 560 })
 })
 
+it('grants Morgane’s talent and first-constellation stats after a successful Pain detonation', () => {
+  const member = { ...createDefaultMemberBuild(0, '1507'), level: 60, constellation: 1, enableTalents: true }
+  const team = [member, createDefaultMemberBuild(1, '1001')]
+  const opening = { ...config, captureActionDetails: true, initialRotationResources: { '1507': { secondary: 10 } } }
+  const charge = action('1507_15071071_pain_ChargeAttack', 0)
+  const allyHit = action('1001_10011011_BasicAttack', 35, 1)
+  const result = simulateTimeline(team, [charge, allyHit], enemy, opening)
+  const baseline = simulateTimeline(team, [allyHit], enemy, opening)
+  const startTick = result.events[0].directHits![0].tick
+  expect(result.warnings).toEqual([])
+  expect(result.buffSpans.filter(({ id }) => id.startsWith('morgane_pain'))).toEqual([
+    expect.objectContaining({ id: 'morgane_pain_resonance', targetSlot: 'team', startTick, endTick: startTick + 500 }),
+    expect.objectContaining({ id: 'morgane_pain_amp_mult', targetSlot: 'team', startTick, endTick: startTick + 500 }),
+  ])
+  const stats = result.events[1].directHits![0].calculation!.stats
+  const baseStats = baseline.events[0].directHits![0].calculation!.stats
+  expect(stats.ampRate - baseStats.ampRate).toBeCloseTo(0.18)
+  expect(stats.ampMult - baseStats.ampMult).toBeCloseTo(0.36)
+  const blocked = simulateTimeline(team, [charge], enemy,
+    { ...opening, initialRotationResources: { '1507': { secondary: 9 } } })
+  expect(blocked.events[0].weaponResourceBlocked).toBe(true)
+  expect(blocked.buffSpans.some(({ id }) => id.startsWith('morgane_pain'))).toBe(false)
+})
+
 it('charges riding stamina by tick and doubles Cordelia’s spin recovery from the contact', () => {
   const party = [createDefaultMemberBuild(0, '1011')]
   const opening = { ...config, initialRotationResources: { '1011': { primary: 0 } } }

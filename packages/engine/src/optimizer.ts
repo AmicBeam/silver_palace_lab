@@ -1124,7 +1124,8 @@ export function optimizeFromPlayerBox(
       ? finalAxis : improveGearFromBox(finalAxis.equipped, finalAxis.sim, enemy, { ...req, box }, true)
     const qualified = [result, finalAxis, { team: initialTeam, sim: initial, equipped }]
       .filter(({ sim }) => canRecommendRotation(sim, requireRepeatable))
-    if (qualified.length) return qualified.sort((a, b) => compareRotationResults(a.sim, b.sim))[0]
+    if (qualified.length) return qualified.sort((a, b) => requireRepeatable
+      ? compareTeamPlans(a.sim, b.sim, initialTeam) : compareRotationResults(a.sim, b.sim))[0]
     onDraft?.(result)
     if (result !== finalAxis) onDraft?.(finalAxis)
     if (requireRepeatable && !req.twoTeams &&
@@ -1337,7 +1338,7 @@ export function optimizeFromPlayerBox(
     return { candidates: [], pairs, evaluatedTeams: previews.size, evaluatedStrategies, elapsedMs: elapsed(),
       ...(canSearchMore && { canSearchMore }),
       ...(!pairs.length && { message: requireRepeatable
-        ? '本次未找到两队均满足四人开绝技、合轴和循环自检的方案。' : '当前仓库和条件下没有可回放的双队结果。' }) }
+        ? '本次未找到两队都能合轴且通过循环自检的方案。' : '当前仓库和条件下没有可回放的双队结果。' }) }
   }
 
   if (requireRepeatable && pool.length < 4) {
@@ -1477,7 +1478,7 @@ export function optimizeFromPlayerBox(
     ...(!candidates.length && bestDraft && { draft: toCandidate(bestDraft, 0) }),
     ...(canSearchMore && { canSearchMore }),
     ...(!candidates.length && { message: requireRepeatable
-      ? '本次未找到四人均释放绝技、有合轴且通过循环自检的仓库方案。' : '当前仓库和条件下没有可回放的结果。' }),
+      ? '本次未找到有合轴且通过循环自检的仓库方案。' : '当前仓库和条件下没有可回放的结果。' }),
   }
 }
 

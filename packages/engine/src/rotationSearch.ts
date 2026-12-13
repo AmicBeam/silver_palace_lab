@@ -135,10 +135,6 @@ function teamPlay(timeline: TimelineResult) {
   return { ...teamActionCoverage(timeline.events), buffs: buffs.size }
 }
 
-function hasFourUltimatesAndOverlap({ ultimates, overlaps }: ReturnType<typeof teamActionCoverage>): boolean {
-  return ultimates === 4 && overlaps > 0
-}
-
 export function compareRotationResults(a: ComparableRotation, b: ComparableRotation): number {
   const byValidity = Number(Boolean(a.timeline.warnings.length)) - Number(Boolean(b.timeline.warnings.length))
   if (byValidity) return byValidity
@@ -179,7 +175,7 @@ export function canRecommendRotation(
   const { timeline } = result
   if (!timeline.events.length || timeline.warnings.length) return false
   if (!requireRepeatable) return true
-  return timeline.rotationBalance?.sustainable === true && hasFourUltimatesAndOverlap(teamActionCoverage(timeline.events))
+  return timeline.rotationBalance?.sustainable === true && teamActionCoverage(timeline.events).overlaps > 0
 }
 
 /** Rank cooperation and output after checking whether the round can repeat. */
@@ -202,21 +198,22 @@ export function compareTeamPlans(a: StrategySimulationResult, b: StrategySimulat
     const left = teamPlay(a.timeline)
     const right = teamPlay(b.timeline)
     if (a.timeline.rotationBalance?.sustainable && b.timeline.rotationBalance?.sustainable) {
-      const byReleaseCriteria = Number(hasFourUltimatesAndOverlap(right)) - Number(hasFourUltimatesAndOverlap(left))
-      if (byReleaseCriteria) return byReleaseCriteria
-      if (hasFourUltimatesAndOverlap(left) && hasFourUltimatesAndOverlap(right) &&
-          a.stunCycleCompleted === b.stunCycleCompleted) {
-        // Prefer a small damage trade for a cleaner finish, but allow a longer round to earn its time.
-        const score = ({ timeline }: StrategySimulationResult) => {
+      const byOverlap = Number(right.overlaps > 0) - Number(left.overlaps > 0)
+      if (byOverlap) return byOverlap
+      if (left.overlaps > 0 && a.stunCycleCompleted === b.stunCycleCompleted) {
+        // Reward broader ultimate coverage and cleaner endings while retaining the DPS tradeoff.
+        const score = ({ timeline }: StrategySimulationResult, ultimates: number) => {
+          const output = timeline.dps * (1 + 0.02 * ultimates)
           const stunEnd = timeline.snapshots.reduce((end, state) => Math.max(end, state.enemyStunEndTick), 0)
-          if (!stunEnd) return timeline.dps
+          if (!stunEnd) return output
           const tail = Math.max(0, timeline.totalTicks - stunEnd)
           const tailActions = timeline.events.filter(({ startTick }) => startTick >= stunEnd).length
-          return timeline.dps / (1 + (tail + 2 * tailActions) / 3000)
+          return output / (1 + (tail + 2 * tailActions) / 3000)
         }
-        return score(b) - score(a) || a.timeline.totalTicks - b.timeline.totalTicks ||
+        return score(b, right.ultimates) - score(a, left.ultimates) || a.timeline.totalTicks - b.timeline.totalTicks ||
           a.timeline.events.length - b.timeline.events.length
       }
+      if (left.overlaps > 0) return compareRotationResults(a, b)
     }
     const byParticipation = right.used - left.used
     if (byParticipation) return byParticipation
@@ -475,16 +472,9 @@ function compareCycleEndings(
   if (!recovery || stunEnd === undefined) return { best: rotation }
   const steps = toVisualRotationSteps(rotation.steps, config)
   const events = new Map(rotation.timeline.events.map((event) => [event.stepId, event]))
-  const requiredCast = new Map<number, number>()
-  for (const [index, step] of steps.entries()) {
-    const event = events.get(step.id)
-    if (event && !event.warnings.length && (ACTION_MAP.get(event.actionId)?.ultCost ?? 0) > 0 &&
-        !requiredCast.has(step.slot)) requiredCast.set(step.slot, index)
-  }
-  if (requiredCast.size < 4) return { best: rotation }
-  const firstRecoveryEnding = Math.max(1, ...requiredCast.values(), steps.findIndex((step) =>
+  const firstRecoveryEnding = Math.max(1, steps.findIndex((step) =>
     (events.get(step.id)?.endTick ?? 0) >= recovery))
-  const firstStunEnding = Math.max(1, ...requiredCast.values(), steps.findIndex((step) =>
+  const firstStunEnding = Math.max(1, steps.findIndex((step) =>
     (events.get(step.id)?.endTick ?? 0) >= stunEnd))
   const teamStats = computeTeamStats(team, enemy)
   const considered = new Set<string>()
@@ -624,8 +614,9 @@ export function findRotationImprovements({
     return {
       current,
       candidates: improvements,
-      message: requireRepeatable && !eligible.length && !(reference && canRecommendRotation(reference, true))
-        ? '本次未找到四人均释放绝技、有合轴且通过循环自检的候选轴。' : undefined,
+      message: !canSearch ? '可循环单轮需要四人组队。'
+        : requireRepeatable && !eligible.length && !(reference && canRecommendRotation(reference, true))
+          ? '本次未找到有合轴且通过循环自检的候选轴。' : undefined,
     }
   }
   if (!steps.length) return finish(null)
@@ -1275,13 +1266,16 @@ export function searchTeamRotations(
       earliestNextTick = 0
       recoveryEnd = recoveryBoundary()
       if (budgetsCycle && (withoutStunWindow || (recoveryEnd > 0 && timeline.totalTicks >= recoveryEnd)) &&
-          (timeline.totalTicks >= nextCycleCheck || (!withoutStunWindow && cycleGap(cycleEnergyGaps(timeline)) < 1e-8)) &&
-          hasFourUltimatesAndOverlap(teamActionCoverage(timeline.events))) {
-        nextCycleCheck = timeline.totalTicks + 10
-        const projected = toVisualRotationSteps(steps, config)
-        const end = visualEndTickForBattleDuration(projected, config, timeline.totalTicks)
-        const checked = replayRotation(team, projected, enemy, config, end, { mode: 'repeatable' }, undefined, { teamStats })
-        if (checked.rotationBalance?.sustainable && (withoutStunWindow || (checked.stunCount >= 1 && checked.stunCount <= maxStunCount))) break
+          (timeline.totalTicks >= nextCycleCheck || (!withoutStunWindow && cycleGap(cycleEnergyGaps(timeline)) < 1e-8))) {
+        const { ultimates, overlaps } = teamActionCoverage(timeline.events)
+        // Keep exploring for broader coverage before ending an unfinished search early.
+        if (ultimates === members.length && overlaps > 0) {
+          nextCycleCheck = timeline.totalTicks + 10
+          const projected = toVisualRotationSteps(steps, config)
+          const end = visualEndTickForBattleDuration(projected, config, timeline.totalTicks)
+          const checked = replayRotation(team, projected, enemy, config, end, { mode: 'repeatable' }, undefined, { teamStats })
+          if (checked.rotationBalance?.sustainable && (withoutStunWindow || (checked.stunCount >= 1 && checked.stunCount <= maxStunCount))) break
+        }
       }
       if (resourceRound && !withoutStunWindow && !(extraChainSlot !== undefined && visit)) {
         const events = timeline.events.slice(-added.length)

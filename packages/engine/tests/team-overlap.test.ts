@@ -1,12 +1,44 @@
 import { expect, it } from 'vitest'
 import {
-  ENEMY_MAP, canRecommendRotation, computeTeamCatalystPower, createDefaultFormulaConfig,
+  ACTIONS_BY_CHAR, ENEMY_MAP, canRecommendRotation, computeTeamCatalystPower, createDefaultFormulaConfig,
   createDefaultMemberBuild, createStarterPlayerBox, ensureDefaultBoxOwnership, equipGear, findRotationImprovements, getEquippedGear,
   getStandardSuitGear, optimizeFromPlayerBox, optimizeTimeline, retryRepeatableRotations, searchTeamRotations,
+  simulateTimeline,
 } from '../src'
 import type { OptimizerProgress, RotationStep, TeamMemberBuild } from '../src'
+import { compareTeamPlans } from '../src/rotationSearch'
 import fixture from './fixtures/four-member-overlap.json'
 import fundedOpeningFixture from './fixtures/funded-opening-cycle.json'
+
+it('recommends a closed overlapping rotation with fewer than four ultimates and trades coverage against output', () => {
+  const team = fundedOpeningFixture.team as TeamMemberBuild[]
+  const enemy = ENEMY_MAP.get(fundedOpeningFixture.enemyId)!
+  const timeline = simulateTimeline(team, [{ id: 'a1', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }],
+    enemy, createDefaultFormulaConfig())
+  const ultimateFor = (id: string) => ACTIONS_BY_CHAR.get(id)!.find(({ ultCost }) => ultCost > 0)!.id
+  const events = team.map(({ characterId, slot }, index) => ({
+    ...timeline.events[0], characterId: characterId!, slot, stepId: String(slot), startTick: index * 2, endTick: index * 2 + 3,
+    actionId: index < 2 ? ultimateFor(characterId!) : ACTIONS_BY_CHAR.get(characterId!)!.find(({ skillType }) =>
+      skillType === 'BasicAttack')!.id, warnings: [],
+  }))
+  const result = {
+    timeline: { ...timeline, events, dps: 1000, rotationBalance: { resources: [], sustainable: true } },
+    rotationSettings: { mode: 'repeatable' as const }, steps: [], ruleHits: {},
+    strategy: { id: 'test', name: '', description: '', archetype: 'custom' as const, targetDurationSec: 1, rules: [] },
+  }
+  const allCasts = { ...result, timeline: { ...result.timeline, dps: 990,
+    events: events.map((event) => ({ ...event, actionId: ultimateFor(event.characterId) })),
+  } }
+  expect(canRecommendRotation(result)).toBe(true)
+  expect(canRecommendRotation({ ...result, timeline: { ...result.timeline,
+    rotationBalance: { resources: [], sustainable: false },
+  } })).toBe(false)
+  expect(canRecommendRotation({ ...result, timeline: { ...result.timeline,
+    events: events.map((event) => ({ ...event, endTick: event.startTick + 1 })),
+  } })).toBe(false)
+  expect(compareTeamPlans(allCasts, result, team)).toBeLessThan(0)
+  expect(compareTeamPlans({ ...allCasts, timeline: { ...allCasts.timeline, dps: 900 } }, result, team)).toBeGreaterThan(0)
+})
 
 it('finds a four-ultimate overlapping cycle with the existing loadout when the initial strategy cannot close', () => {
   const team = fixture.team as TeamMemberBuild[]
