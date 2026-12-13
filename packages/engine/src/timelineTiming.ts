@@ -1,18 +1,22 @@
-import { ACTION_MAP } from './catalog'
+import { ACTION_MAP, CHARGE_SEGMENT_MAP } from './catalog'
 import type { ActionDef, FormulaConfig, RotationStep, TimelineEventResult, TimeStopInterval } from './types'
 
 export const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2
+const COAXIAL_WINDOW_BUFFER_TICKS = 2
 const LEGACY_MIN_MASK_TICKS = 5
 const MIN_ACTION_CARD_TICKS = 5
 const legacyMaskLimits = new Map([
   ['1504_15041005_Ultimate', 40], ['1501_15013001_Ultimate', 30], ['1501_15013002_Ultimate', 36],
-  ['1501_15013003_Ultimate', 36],
 ])
 
 export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConfig, stepOverride?: number): number {
-  if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.round(stepOverride)
-  const override = config.durationOverrides[action.id]
-  if (Number.isFinite(override) && override > 0) return Math.round(override)
+  const segment = CHARGE_SEGMENT_MAP.get(action.id)
+  if (segment) {
+    const end = segment.nextOffset ?? getEffectiveDurationTicks(segment.source, config, stepOverride)
+    return Math.max(1, end - segment.offset)
+  }
+  const minimum = action.chargeStages?.length || action.locksForeground ? (action.chargeTicks ?? 0) + 1 : 1
+  if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.max(minimum, Math.round(stepOverride))
   if (action.durationSource === 'measured' || action.durationSource === 'unpacked_clock') return action.durationTicks
   const hitstopTicks = config.includeHitstopInDuration ? Math.round(action.hitstopSec * 10) : 0
   return Math.max(2, action.durationTicks + hitstopTicks)
@@ -22,18 +26,37 @@ export function getChargeDurationTicks(action: ActionDef | undefined, durationTi
   return Math.min(action?.chargeTicks ?? 0, Math.max(0, durationTicks - 1))
 }
 
+export function getEstimatedDirectHitTimings(action: ActionDef, durationTicks: number) {
+  const packets = action.estimatedDirectHits
+  if (!packets?.length) return undefined
+
+  const charge = getChargeDurationTicks(action, durationTicks)
+  const activeDuration = Math.max(0, durationTicks - charge)
+  return packets.map((packet, index) => {
+    const fraction = packets.length === 1 ? 0.5 : 0.25 + 0.5 * index / (packets.length - 1)
+    return { ...packet, tick: charge + Math.round(fraction * activeDuration) }
+  })
+}
+
 export function getForegroundReleaseTicks(action: ActionDef | undefined, duration: number, requested = 0): number {
   if (action?.locksForeground || action?.skillType === 'Ultimate' || action?.skillType === 'Execution') {
     return Math.max(requested, duration)
   }
   const charge = getChargeDurationTicks(action, duration)
-  if (charge) return Math.max(requested, Math.min(duration, charge + MIN_FOREGROUND_SWITCH_GAP_TICKS))
+  if (charge && !action?.coaxialWindows?.length) {
+    return Math.max(requested, Math.min(duration, charge + MIN_FOREGROUND_SWITCH_GAP_TICKS))
+  }
   if (action?.foregroundReleaseTicks !== undefined) return Math.max(requested, Math.min(duration, action.foregroundReleaseTicks))
   for (const [start, end] of action?.coaxialWindows ?? []) {
-    const tick = Math.max(requested, start, MIN_FOREGROUND_SWITCH_GAP_TICKS)
+    const tick = Math.max(requested, start + COAXIAL_WINDOW_BUFFER_TICKS)
     if (tick < end && tick < duration) return tick
   }
   return Math.max(requested, duration)
+}
+
+export function getForegroundReleaseMarkTicks(action: ActionDef, duration: number): number | undefined {
+  const release = getForegroundReleaseTicks(action, duration)
+  return release < duration ? release : undefined
 }
 
 interface VisualSpan {
@@ -87,6 +110,29 @@ export function buildVisualTimeline(steps: readonly RotationStep[], config: Form
   const ordered = [...steps].sort((a, b) => a.startTick - b.startTick)
   ordered.forEach((step, index) => appendVisualStep(layout, step, config, ordered[index + 1]?.startTick))
   return layout
+}
+
+/** Shift recorded switches into the buffered window while retaining the following gaps. */
+export function alignCoaxialSwitches(steps: RotationStep[], config: FormulaConfig) {
+  const spans = usesVisualTimeline(steps) ? buildVisualTimeline(steps, config).spans : undefined
+  const ordered = [...steps].sort((a, b) => a.startTick - b.startTick)
+  let delay = 0
+  let previous: RotationStep | undefined
+  const aligned = ordered.map((step) => {
+    if (previous && previous.slot !== step.slot) {
+      const action = ACTION_MAP.get(previous.actionId)
+      if (action?.coaxialWindows?.length) {
+        const span = spans?.get(previous.id)
+        const duration = span?.duration ?? getEffectiveDurationTicks(action, config, previous.durationTicksOverride)
+        const start = span ? span.endTick - duration : previous.startTick
+        const offset = step.startTick - start
+        delay += getForegroundReleaseTicks(action, duration, offset) - offset
+      }
+    }
+    previous = step
+    return delay ? { ...step, startTick: step.startTick + delay } : step
+  })
+  return { steps: delay ? aligned : steps, delay }
 }
 
 /** Legacy axes and search results use battle ticks. Only the editor's visual coordinates are saved on new axes. */

@@ -8,7 +8,6 @@
     {"slot": 3, "characterId": "1009", "level": 60, "constellation": 0, "skillLevels": {"basic": 10, "skill": 10, "ultimate": 10, "chain": 10}, "motiveId": "12045002", "motiveRefinement": 5, "suitId": "2", "suitPieceCount": 4, "revelationId": "72705135", "revelationStudyLevels": [3, 3, 3], "revelationAffixId": null, "enableTalents": true, "gearIds": ["71605021", "71605022", "71605023", "71605024"], "catalystIds": []}
   ],
   "steps": [
-    {"id": "search_1", "slot": 1, "actionId": "1505_15054001_full_SelfSkill", "startTick": 0, "timeBasis": "display"},
     {"id": "search_2", "slot": 3, "actionId": "1009_10092002_level1_ChargeAttack", "startTick": 7, "timeBasis": "display"},
     {"id": "search_3", "slot": 0, "actionId": "1001_10012101_ChargeAttack", "startTick": 14, "timeBasis": "display"},
     {"id": "search_4", "slot": 3, "actionId": "1009_10093011_SelfSkill", "startTick": 27, "timeBasis": "display"},

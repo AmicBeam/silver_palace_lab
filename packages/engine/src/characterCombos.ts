@@ -1,227 +1,259 @@
-interface CharacterComboGuide {
+import { ACTIONS_BY_CHAR, ACTION_MAP, RELEASE_CHARACTER_COMBOS, canAutoScheduleAction } from './catalog'
+import type { ActionDef, RotationResource } from './types'
+
+export interface CharacterComboGuide {
+  id: string
   name: string
-  condition: string
-  description: string
-  steps: ReadonlyArray<readonly [input: string, action: string]>
+  condition?: string
+  actions: ActionDef[]
+  opening?: Partial<Record<RotationResource, number>>
+  buffs?: readonly string[]
+  manual?: boolean
 }
 
-const detective: CharacterComboGuide[] = [
-  {
-    name: '左轮三连与蓄力强化射击',
-    condition: '每段左轮射击消耗 1 发子弹，蓄力强化射击需要 100 点重力势能',
-    description: '短按 E 走射击派生，分别获得 10、20、30 点重力势能。势能满后长按 E 消耗全部势能。',
-    steps: [['E', '射击 1'], ['E', '射击 2'], ['E', '射击 3'], ['长按 E', '蓄力强化射击']],
-  },
-  {
-    name: '左轮接普攻回弹',
-    condition: '开局 6 发，空仓时可从普攻起手',
-    description: '第三段和二段蓄力各补 1 发，第五段补 2 发。射击 2 后也能插普攻末段回弹，再接射击 3。',
-    steps: [['E', '射击 1'], ['E', '射击 2'], ['左键', '普攻末段'], ['E', '射击 3']],
-  },
-  {
-    name: '奇袭接强化射击',
-    condition: '切入奇袭需要 1 格反应釜',
-    description: '奇袭补满重力势能，随后可打蓄力强化射击。',
-    steps: [['切入', '奇袭技'], ['长按 E', '蓄力强化射击']],
-  },
-]
+function guideFromActions(name: string, ids: string[], details: Omit<CharacterComboGuide, 'id' | 'name' | 'actions'>): CharacterComboGuide {
+  const actions = ids.map((key) => {
+    const action = ACTION_MAP.get(key)
+    if (!action || action.combatUnavailableReason) throw new Error(`Invalid combo action: ${key}`)
+    return action
+  })
+  return { id: actions.map(({ id }) => id).join('/'), name, actions, ...details }
+}
 
-const alfEeFinisher: CharacterComboGuide['steps'] = [
-  ['E', '霰弹起手'],
-  ['E', '霰弹派生'],
-  ['Shift / 右键', '派生射击'],
-  ['长按左键', '蓄力重击'],
-]
+function route(characterId: string, name: string, ids: string, details: Omit<CharacterComboGuide, 'id' | 'name' | 'actions'> = {}): CharacterComboGuide {
+  return guideFromActions(name, ids.split(' ').map((id) => `${characterId}_${id}`), details)
+}
 
-const guides: Record<string, CharacterComboGuide[]> = {
-  '1001': detective,
-  '1002': detective,
+function detective(id: string) {
+  const female = id === '1001'
+  const e = female ? '10011051_BasicAttack 10011061_SelfSkill' : '10021061_SelfSkill 10021071_SelfSkill'
+  const a5 = female ? '10011081_SelfSkill' : '10021051_BasicAttack'
+  const e3 = female ? '10011071_SelfSkill' : '10021081_SelfSkill'
+  const quick = female ? '10012002_ChargeAttack' : '10022103_ChargeAttack'
+  return [
+    route(id, '左轮连段接快速二级蓄力', `${e} ${a5} ${e3} ${quick}`,
+      { condition: 'E1、E2 和 E3 各耗 1 发，穿插 A5 装填 2 发' }),
+    route(id, '左轮三连', `${e} ${e3}`),
+    route(id, '普攻五连', `${id}1011_BasicAttack ${id}1021_BasicAttack ${id}1031_BasicAttack ${id}1041_BasicAttack ${a5}`),
+    route(id, '奇袭接左轮三连', `${id}7001_ChainSkill ${e} ${e3}`, { condition: '奇袭装填子弹' }),
+    route(id, '蓄力强化 E', `${id}4001_SelfSkill`, { opening: { primary: 100 }, condition: '重力势能满 100', buffs: ['自身绝技伤害 +10%，持续 6 秒'] }),
+    route(id, '蓄力一级', `${id}2101_ChargeAttack`),
+    route(id, '蓄力二级', `${id}2102_ChargeAttack`),
+  ]
+}
+
+const alfBasics = '10041011_BasicAttack 10041021_BasicAttack 10041031_BasicAttack'
+const alfFireToCharge = `${Array(5).fill('10042001_SelfSkill').join(' ')} 10042002_ChargeAttack`
+
+const routes: Record<string, CharacterComboGuide[]> = {
+  '1001': detective('1001'),
+  '1002': detective('1002'),
   '1003': [
-    {
-      name: '锯刃攒能接开刀格挡',
-      condition: '锯刃能量满 10 点',
-      description: '用命中积攒锯刃能量，长按 E 消耗满能进入强化格挡并接蓄力打击。槽未满时继续用普攻攒能。',
-      steps: [['左键', '锯刃普攻'], ['长按 E', '开刀格挡与蓄力打击']],
-    },
+    route('1003', '满蓄第二心脏', '10032011_SelfSkill',
+      { condition: '18 支特制针剂', buffs: ['全队攻击力最多 +12%，持续 50 秒', '本性 II 提供全队谐振暴击 +12%'] }),
+    route('1003', '截肢锯普攻六连', '10031011_BasicAttack 10031021_BasicAttack 10031031_BasicAttack 10031041_BasicAttack 10031053_BasicAttack 10031063_BasicAttack'),
+    route('1003', '点按第二心脏', '10032010_SelfSkill'),
   ],
   '1004': [
-    {
-      name: 'EE 派生重击',
-      condition: '至少 4 发备用弹药',
-      description: '两次 E 和派生射击各消耗 1 发。接长按左键蓄力清空剩余弹药，出手后可以切人。',
-      steps: alfEeFinisher,
-    },
-    {
-      name: '绝技补满后开下一轮',
-      condition: '绝技就绪',
-      description: '绝技补满 6 发，喷火结束后接 EE 派生重击。',
-      steps: [['Q', '绝技与补弹'], ...alfEeFinisher],
-    },
-    {
-      name: '空仓普攻转头槌',
-      condition: '专属弹药为 0',
-      description: '连到第三段改走头槌并装填。带弹时第三段走霰弹，消耗 1 发。',
-      steps: [['左键', 'A1'], ['左键', 'A2'], ['左键', 'A3 头槌']],
-    },
+    route('1004', '滑铲射击转拙稚的一击', `10044001_SelfSkill ${alfFireToCharge}`, { condition: '以 6 发备用弹药起手' }),
+    route('1004', '普攻装填转零号霰弹', `${alfBasics} 10041041_SelfSkill ${alfFireToCharge}`, { opening: { primary: 0 } }),
+    route('1004', '长按普攻转零号霰弹', `10042003_SelfSkill ${alfFireToCharge}`, { condition: '以 6 发备用弹药起手' }),
+    route('1004', '奇袭补弹转零号霰弹', `10042011_ChainSkill 10044001_SelfSkill ${alfFireToCharge}`),
+    route('1004', '绝技接拙稚的一击', '10044002_Ultimate 10042002_ChargeAttack'),
+    route('1004', '拙稚的一击', '10042002_ChargeAttack', { opening: { secondary: 6 }, condition: '特殊弹药达到 6 发' }),
+    route('1004', '空仓蓄力射击', '10042004_ChargeAttack', { opening: { primary: 0 }, condition: '备用弹药为 0，特殊弹药不足 6 发' }),
+    route('1004', '空仓头槌', '10042005_BasicAttack', { opening: { primary: 0 } }),
   ],
   '1005': [
-    {
-      name: '奇袭接快速蓄力',
-      condition: '可切入触发奇袭',
-      description: '格林奇袭后点一次左键即可走快速蓄力。也能直接接进第三段普攻，再补后续两段。',
-      steps: [['切入', '奇袭技'], ['左键', '快速蓄力']],
-    },
-    {
-      name: '相机充能后接蓄力技能',
-      condition: '相机电量满 40 点',
-      description: '相机可在后台持续充电。长按 E 瞄准，释放时消耗电量。',
-      steps: [['长按 E', '进入瞄准'], ['松开 E', '释放技能']],
-    },
+    route('1005', '奇袭补情报接双拍与完美瞬间', '10052012_ChainSkill 10053002_SelfSkill 10053003_SelfSkill 10054001_perfect_ChargeAttack'),
+    route('1005', '普攻五连', '10051011_BasicAttack 10051021_BasicAttack 10051031_BasicAttack 10051041_BasicAttack 10051051_BasicAttack'),
+    route('1005', '爆炸新闻接持续追踪', '10053002_SelfSkill 10053003_SelfSkill', { opening: { primary: 60 },
+      buffs: ['持续追踪使目标受到的电激伤害 +10%，持续 50 秒'] }),
+    route('1005', '蓄力拍摄', '10054001_standard_ChargeAttack', { opening: { secondary: 3 },
+      buffs: ['冲击头条使自身电激伤害 +40%，持续 15 秒'] }),
+    route('1005', '完美瞬间', '10054001_perfect_ChargeAttack', { opening: { secondary: 3 },
+      condition: '三颗相机电池，焦距锁与卡槽重合时松手' }),
   ],
   '1006': [
-    {
-      name: '摇闪接第三段拳击',
-      condition: '在第一或第二段普攻的摇闪窗口内',
-      description: '低段普攻后按 Shift 走摇闪，接左键直接转入第三段。',
-      steps: [['左键', 'A1 / A2'], ['Shift', '摇闪'], ['左键', 'A3']],
-    },
-    {
-      name: '中段摇闪直达第五段',
-      condition: '在第三或第四段普攻的摇闪窗口内',
-      description: '中段摇闪后的左键可接第五段。第五段受劳伦本性强化，遇到敌方攻击时可用摇闪保持连段。',
-      steps: [['左键', 'A3 / A4'], ['Shift', '摇闪'], ['左键', 'A5']],
-    },
+    route('1006', '拳击五连', '10061011_BasicAttack 10061021_BasicAttack 10061031_BasicAttack 10061041_BasicAttack 10061051_BasicAttack'),
+    route('1006', '一段普攻接摇闪三段', '10061011_BasicAttack 10066003_BasicAttack 10061031_BasicAttack', { manual: true }),
+    route('1006', '三段普攻接摇闪五段', '10061011_BasicAttack 10061021_BasicAttack 10061031_BasicAttack 10066004_BasicAttack 10061051_BasicAttack', { manual: true }),
+    route('1006', '街头经验满后释放战技', '10063011_SelfSkill'),
+    route('1006', '两点战斗本能接银拳重击', '10062004_SelfSkill', { opening: { primary: 2 } }),
+    route('1006', '上勾拳与绝技接银拳重击', '10063011_SelfSkill 10068011_Ultimate 10062004_SelfSkill'),
   ],
   '1007': [
-    {
-      name: '战技开启弱点击破',
-      condition: 'E 需要 12 点倾诉欲',
-      description: 'E 消耗倾诉欲并开启弱点击破。在该状态下打到 A4 会变为居合斩，二级蓄力命中可提升全队伤害。',
-      steps: [['E', '开启弱点击破'], ['左键 ×4', '居合斩'], ['长按左键', '二级蓄力']],
-    },
-    {
-      name: '化解接特殊第四段',
-      condition: '成功化解',
-      description: '在化解分支按左键触发特殊第四段，可以跳过前三段。',
-      steps: [['化解', '接住敌方攻击'], ['左键', '特殊 A4']],
-    },
+    route('1007', '波澜香槟', '10074001_SelfSkill', { opening: { primary: 6 },
+      buffs: ['微醺使目标受到的凝结伤害 +5%，持续 50 秒'] }),
+    route('1007', '静置香槟', '10074002_SelfSkill', { opening: { primary: 1 } }),
+    route('1007', '绝技接满沫香槟', '10073001_Ultimate 10074003_SelfSkill',
+      { buffs: ['酩酊使目标受到的凝结伤害 +10%，本性 I 为 +20%，持续 50 秒'] }),
+    route('1007', '普攻装满香槟泡沫', '10071011_BasicAttack 10071021_BasicAttack 10071031_BasicAttack', { opening: { primary: 0 } }),
+    route('1007', '醉意普攻派生', '10073001_Ultimate 10071011_BasicAttack 10071021_BasicAttack 10071031_BasicAttack 10071141_BasicAttack'),
+    route('1007', '奇袭接第三段普攻', '10072101_ChainSkill 10071031_BasicAttack'),
   ],
   '1008': [
-    {
-      name: '双战技接普攻第三段',
-      condition: 'E2 的派生窗口仍在，两段共需要 80 点资金',
-      description: '第一段 E 后再按 E 触发追加攻击，接左键直接进入 A3，再接 A4。本性 I 时，A4 也可引出 E2。',
-      steps: [['E', 'E1'], ['E', 'E2'], ['左键', 'A3'], ['左键', 'A4']],
-    },
-    {
-      name: '架势腿法与右键三段',
-      condition: '由后闪进入架势，或在支持切架势的动作后长按 Shift',
-      description: '在架势中连按右键可走三段。架势和这三段中都可改按左键转入百烈腿。',
-      steps: [['长按 Shift', '切架势'], ['右键 ×3', '架势三段'], ['左键', '百烈腿派生']],
-    },
+    route('1008', '双战技接普攻三、四段', '10084001_SelfSkill 10084002_SelfSkill 10081031_BasicAttack 10081041_BasicAttack',
+      { condition: '两次 E 各消耗 40 资金，各回 2 流动资产' }),
+    route('1008', '双战技接四资产连踢', '10084001_SelfSkill 10084002_SelfSkill 10082004_4_ChargeAttack',
+      { condition: '从零资产开始，两次 E 后转蓄力连踢' }),
+    route('1008', '普攻四连', '10081011_BasicAttack 10081021_BasicAttack 10081031_BasicAttack 10081041_BasicAttack'),
+    ...Array.from({ length: 7 }, (_, asset) => route('1008', `${asset} 资产连踢`, `10082004_${asset}_ChargeAttack`,
+      { opening: { primary: asset }, condition: `起手有 ${asset} 流动资产` })),
   ],
   '1009': [
-    {
-      name: '普攻中途转快速蓄力',
-      condition: '前一段为 A2、A3 或 A4',
-      description: 'A2、A3 或 A4 后长按左键，消耗 30 点压力可打二级终结，继续长按并再消耗 30 点可升到三级。',
-      steps: [['左键', 'A1'], ['左键', 'A2'], ['长按左键', '快速蓄力']],
-    },
-    {
-      name: '化解直连第三段',
-      condition: '成功化解',
-      description: '化解后按左键可直接派生 A3，再按一下接 A4。',
-      steps: [['化解', '接住敌方攻击'], ['左键', 'A3'], ['左键', 'A4']],
-    },
+    route('1009', '普攻转快速二级蓄力', '10091011_BasicAttack 10091021_BasicAttack 10092003_level2_ChargeAttack', { opening: { primary: 30 } }),
+    route('1009', '普攻转快速三级蓄力', '10091011_BasicAttack 10091021_BasicAttack 10092003_level3_ChargeAttack', { opening: { primary: 60 } }),
+    route('1009', '三段普攻转快速二级蓄力', '10091011_BasicAttack 10091021_BasicAttack 10091031_BasicAttack 10092003_level2_ChargeAttack', { opening: { primary: 30 } }),
+    route('1009', '四段普攻转快速二级蓄力', '10091011_BasicAttack 10091021_BasicAttack 10091031_BasicAttack 10091041_BasicAttack 10092003_level2_ChargeAttack', { opening: { primary: 30 } }),
+    route('1009', '普攻四连', '10091011_BasicAttack 10091021_BasicAttack 10091031_BasicAttack 10091041_BasicAttack'),
+    route('1009', '气泵战技', '10093011_SelfSkill'),
+    route('1009', '低压重击', '10092001_ChargeAttack', { opening: { primary: 0 }, condition: '起手压力低于 30' }),
+    ...[1, 2, 3].map((level) => route('1009', `连续蓄力至 ${level} 级`, `10092002_level${level}_ChargeAttack`,
+      { opening: { primary: 30 * level } })),
   ],
   '1016': [
-    {
-      name: '提灯引导接消耗技',
-      condition: '先积攒学术热忱，学术热忱上限 300',
-      description: '长按普攻引导提灯，积攒学术热忱。长按 E 释放消耗技，已有资源会影响这一段的收益。',
-      steps: [['长按左键', '提灯引导'], ['长按 E', '消耗学术热忱']],
-    },
+    route('1016', '普攻转研究结论', '10161011_BasicAttack 10161021_BasicAttack 10161031_BasicAttack 10161041_BasicAttack practice',
+      { condition: '末段进入实践窗口后短按 E' }),
+    route('1016', '奇袭补研究结论接蓄力', '10167001_ChainSkill 10162102_ChargeAttack'),
+    route('1016', '短普攻接实践', '10161011_BasicAttack 10161021_BasicAttack practice'),
+    route('1016', '研究结论满后蓄力', '10162102_ChargeAttack', { opening: { secondary: 300 } }),
+    route('1016', '蓄力战技消耗学术热忱', '10164101_SelfSkill', { opening: { primary: 300 } }),
   ],
   '1501': [
-    {
-      name: '机枪充热接淬火双段绝技',
-      condition: '完整扫射需要 80 点复仇之火，强化重击需要 120 点热能',
-      description: '强化重击在常态和淬火状态都可用。已有满热能时，开一段 Q 后可接强化重击。用一轮爆发普攻回热，再打一次强化重击，随后持续普攻至淬火结束。',
-      steps: [['长按 E', '机枪扫射'], ['Q', '开启淬火'], ['长按左键', '强化重击'],
-        ['左键 ×4', '爆发普攻回热'], ['长按左键', '强化重击'], ['连续左键', '爆发普攻'],
-        ['淬火结束', '共燃于烬']],
-    },
-    {
-      name: '普攻四段接战技装填',
-      condition: '常态，当前连段到 A4',
-      description: 'A4 后按 E 会走装填射击分支，回复复仇之火，可为下次扫射做准备。',
-      steps: [['左键', 'A4'], ['E', '战技装填']],
-    },
+    route('1501', '完整扫射接淬火爆发', '15014002_SelfSkill 15013001_Ultimate 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack 15014102_ChargeAttack',
+      { condition: '满 80 复仇之火可完整扫射，热能达到 120 才能追加强化重击' }),
+    route('1501', '战技装填', '15011011_BasicAttack 15011021_BasicAttack 15011031_BasicAttack 15011041_BasicAttack 15014103_SelfSkill'),
+    route('1501', '普攻五连', '15011011_BasicAttack 15011021_BasicAttack 15011031_BasicAttack 15011041_BasicAttack 15011051_BasicAttack'),
+    route('1501', '淬火普攻四连', '15013001_Ultimate 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack'),
+    route('1501', '淬火战技接爆发普攻', '15013001_Ultimate 15014201_SelfSkill 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack'),
+    route('1501', '强化重击', '15014102_ChargeAttack', { opening: { secondary: 120 }, condition: '满 120 热能，普通与淬火状态均可用' }),
+    route('1501', '普通蓄力', '15012001_ChargeAttack'),
+    route('1501', '机枪点射', '15014101_SelfSkill'),
+    route('1501', '机枪首发', '15014001_SelfSkill'),
+    route('1501', '完整扫射', '15014002_SelfSkill'),
   ],
   '1502': [
-    {
-      name: '蓄力后跨段接大剑',
-      condition: '蓄力为当前前置动作',
-      description: '长按左键打出蓄力，指令表允许接入 A2 或 A4 的分支；进入 A4 后可继续 A5。',
-      steps: [['长按左键', '大剑蓄力'], ['左键', 'A2 / A4 派生'], ['左键', '继续普攻']],
-    },
-    {
-      name: '化解接第三段大剑',
-      condition: '成功化解',
-      description: '化解后跳至 A3，再接 A4、A5。',
-      steps: [['右键', '化解'], ['左键', 'A3'], ['左键', 'A4'], ['左键', 'A5']],
-    },
+    route('1502', '大剑普攻五连', '15021011_BasicAttack 15021021_BasicAttack 15021031_BasicAttack 15021041_BasicAttack 15021051_BasicAttack'),
+    route('1502', '一级蓄力续第二段', '15022001_ChargeAttack 15021021_BasicAttack 15021031_BasicAttack'),
+    route('1502', '二级蓄力续第二段', '15022002_ChargeAttack 15021021_BasicAttack 15021031_BasicAttack 15021041_BasicAttack 15021051_BasicAttack'),
+    route('1502', '守护战技', '15022011_SelfSkill'),
   ],
   '1503': [
-    {
-      name: '战技两段棍击接 E2',
-      condition: '保持 E1 派生窗口，每段需要 60 点怒意',
-      description: 'E1 后连续两次左键可打 E 派生 1、2。E2 可以在 E1 或其派生后接出，随后可进普攻第四段。',
-      steps: [['E', 'E1'], ['左键', 'E 派生 1'], ['左键', 'E 派生 2'], ['E', 'E2'], ['左键', 'A4']],
-    },
-    {
-      name: '战技改接长棍追击',
-      condition: 'E1 或任意一段战技派生后',
-      description: '连段中的长按左键可触发长棍追击。追击后点按左键，接回第三段普攻。',
-      steps: [['E', 'E1'], ['长按左键', '长棍追击'], ['左键', 'A3']],
-    },
+    route('1503', '双棍接长棍', '15034011_SelfSkill 15034021_SelfSkill',
+      { condition: '每段消耗 60 怒意，回 1 格电能' }),
+    route('1503', '双棍、长棍接双截棍', '15034011_SelfSkill 15034021_SelfSkill 15034031_SelfSkill', { opening: { secondary: 20 } }),
+    route('1503', '满电双截棍', '15034031_SelfSkill', { opening: { secondary: 60 } }),
+    route('1503', '普攻四连', '15031011_BasicAttack 15031021_BasicAttack 15031031_BasicAttack 15031041_BasicAttack'),
   ],
   '1504': [
-    {
-      name: 'E 接强化射击',
-      condition: '至少 6 片花瓣',
-      description: '长按 E 转化花瓣，趁燃烧能量未耗尽接强化射击。开火后可切给队友。',
-      steps: [['E', '消耗花瓣'], ['长按左键', '强化射击']],
-    },
-    {
-      name: '强化射击后接绝技',
-      condition: '绝技就绪',
-      description: '强化射击后可以直接开 Q，也可以先切队友，再切回施放。',
-      steps: [['E', '消耗花瓣'], ['长按左键', '强化射击'], ['Q', '绝技']],
-    },
-    {
-      name: '奇袭补花瓣后再启动',
-      condition: '可切入触发奇袭',
-      description: '奇袭可补满花瓣。站场时，A3 回 1 片，A5 回 2 片，未凑满前可以靠普攻补齐。',
-      steps: [['切入', '奇袭补满花瓣'], ['E', '战技'], ['长按左键', '强化射击']],
-    },
+    route('1504', 'E 接蓄力强化射击', '15042002_ChargeAttack 15044002_SelfSkill',
+      { condition: '消耗 6 片花瓣，在明快节律内出手', buffs: ['全队伤害加深 +20%，持续 50 秒'] }),
+    route('1504', '奇袭回花瓣接强化射击', '15042101_ChainSkill 15042002_ChargeAttack 15044002_SelfSkill',
+      { opening: { primary: 0 }, buffs: ['全队伤害加深 +20%，持续 50 秒'] }),
+    route('1504', '普攻五连回花瓣', '15041011_BasicAttack 15041021_BasicAttack 15041031_BasicAttack 15041041_BasicAttack 15041051_BasicAttack',
+      { opening: { primary: 0 } }),
+    route('1504', '瞄准射击', '15044001_SelfSkill'),
+    route('1504', '蓄力一级', '15042001_ChargeAttack'),
+    route('1504', '蓄力二级', '15042001_level2_ChargeAttack'),
   ],
   '1505': [
-    {
-      name: '二级蓄力接延长绝技',
-      condition: '绝技就绪，延长效果需要对应本性',
-      description: '长按 E 蓄满并命中后可施加甜度过量。本性 II 可使后续绝技延长至 8 秒，并持续施加甜度过量。',
-      steps: [['长按 E', '二级蓄力技能'], ['Q', '绝技']],
-    },
-    {
-      name: '攒甜度释放猫骑士',
-      condition: '甜度达到蓄力门槛',
-      description: '甜度会随时间回复。切入后可以按住 E 走蓄力分支，消费甜度发动猫骑士。',
-      steps: [['长按 E', '甜度蓄力'], ['松开 E', '释放猫骑士']],
-    },
+    route('1505', '糖果炸弹', '15051101_ChargeAttack',
+      { condition: '满 100 糖分后长按普攻', buffs: ['甜度过量使目标受伤 +15%，本性 I 为 +30%，持续 40 秒'] }),
+    route('1505', '奇袭接强化跃击', '15057001_ChainSkill 15052011_SelfSkill',
+      { buffs: ['毛茸茸使全队伤害加深 +12%，持续 50 秒'] }),
+    route('1505', '跃击接高亮与强化跃击', '15052010_SelfSkill 15052010_highlight_SelfSkill 15052010_highlight_SelfSkill 15052011_SelfSkill'),
+    route('1505', '玩偶家臣普攻五连', '15051011_BasicAttack 15051021_BasicAttack 15051031_BasicAttack 15051041_BasicAttack 15051051_BasicAttack'),
   ],
+}
+
+const characterActionBuffs: Record<string, readonly string[]> = {
+  '1004_10044002_Ultimate': ['本性 V 提供全队燃烧伤害 +15%，持续 50 秒'],
+  '1005_10053001_Ultimate': ['本性 V 全队电激伤害 +10%，持续 50 秒'],
+  '1007_10073001_Ultimate': ['填满香槟泡沫并进入醉意 10 秒', '本性 III 全队攻击力 +10%，本性 V 全队凝结伤害 +15%，均持续 50 秒'],
+  '1016_10163001_Ultimate': ['全队伤害加深 +8%，持续 50 秒', '本性 I 全队谐振暴击倍率 +24%，本性 V 全队攻击力 +10%，均持续 50 秒'],
+  '1016_10167001_ChainSkill': ['本性 II 全队伤害 +10%，持续 50 秒'],
+  '1010_10103001_Ultimate': ['本性 III 全队绝技准备效率 +15%，持续 50 秒', '本性 V 降低敌人 15% 辐射抗性（待模拟）'],
+  '1011_10112001_ChainSkill': ['本性 V 全队燃烧伤害 +15%，持续 50 秒'],
+  '1013_10132001_ChargeAttack': ['本性 I 命中降低敌人 10% 重力抗性，持续 50 秒（待模拟）'],
+  '1013_10133001_SelfSkill': ['本性 V 全队重力伤害 +15%，持续 50 秒'],
+  '1014_1014400201_release_SelfSkill': ['本性 I 全队持续治疗 10 秒（待模拟）', '本性 II 全队攻击力 +10%，持续 50 秒'],
+  '1014_1014800101_Ultimate': ['本性 V 全队重力伤害 +10%，持续 50 秒'],
+  '1504_15041005_Ultimate': ['全队暴击伤害 +40%，每 100 点自身攻击力额外 +1%，额外上限 20%，持续 50 秒', '本性 II 全队忽略防御 +10%，持续 50 秒'],
+  '1505_15053001_Ultimate': ['本性 III 全队攻击力 +15%，持续 50 秒'],
+  '1507_15071071_ChargeAttack': ['本性 V 全队谐振暴击倍率 +36%，持续 50 秒'],
+  '1507_15071071_pain_ChargeAttack': ['本性 I 引爆苦痛时全队谐振暴击倍率 +36%，持续 50 秒（待模拟）', '本性 V 全队谐振暴击倍率 +36%，持续 50 秒'],
+  '1507_15072012_ChainSkill': ['本性 II 全队谐振抗性穿透 +7.5%，持续 50 秒'],
+  '1507_15073001_Ultimate': ['本性 III 绝技起手即生效'],
+  '1509_15094001_heavy_SelfSkill': ['本性 V 全队纯化伤害 +15%，持续 50 秒（待模拟）'],
+}
+
+function actionBuffs(actions: readonly ActionDef[]): string[] {
+  return [...new Set(actions.flatMap((action) => [
+    ...(action.teamBuff ? [action.teamBuff.summary] : []),
+    ...(action.teamShield ? [action.teamShield.summary] : []),
+    ...(characterActionBuffs[action.id] ?? []),
+  ]))]
+}
+
+const unresolvedReactiveActions: Readonly<Record<string, string>> = {
+  '1006_10062003_BasicAttack': '摇闪反击',
+  '1008_10082001_ChargeAttack': '规则场域 · 化解派生一',
+  '1008_10082002_ChargeAttack': '规则场域 · 化解派生二',
+  '1008_10082003_ChargeAttack': '规则场域 · 化解派生三',
+  '1016_10161051_BasicAttack': '极限闪避反击',
+}
+
+const singleActions = new Map<string, CharacterComboGuide[]>()
+const allowed = new Set<string>()
+const starts = new Set<string>()
+const followers = new Map<string, Set<string>>()
+
+for (const { characterId, combos } of RELEASE_CHARACTER_COMBOS) {
+  routes[characterId] = combos.map(({ name, actions, opening }) => {
+    const guide = guideFromActions(name, actions, { opening })
+    return { ...guide, buffs: actionBuffs(guide.actions) }
+  })
+}
+
+for (const [characterId, guides] of Object.entries(routes)) {
+  const singles = (ACTIONS_BY_CHAR.get(characterId) ?? []).filter((action) =>
+    unresolvedReactiveActions[action.id] || (!action.combatUnavailableReason &&
+      (action.skillType === 'Ultimate' || action.skillType === 'ChainSkill' ||
+        action.skillType === 'Execution' || !canAutoScheduleAction(action))))
+    .map((action): CharacterComboGuide => ({
+      id: action.id, name: unresolvedReactiveActions[action.id] ?? action.name, actions: [action],
+      buffs: actionBuffs([action]), condition: action.combatUnavailableReason,
+      ...(canAutoScheduleAction(action) ? {} : { manual: true }),
+    }))
+  singleActions.set(characterId, singles)
+  for (const guide of [...guides, ...singles]) {
+    if (guide.manual) continue
+    for (const [index, action] of guide.actions.entries()) {
+      allowed.add(action.id)
+      const previous = guide.actions[index - 1]
+      if (!previous) starts.add(action.id)
+      else {
+        const next = followers.get(previous.id) ?? new Set<string>()
+        next.add(action.id)
+        followers.set(previous.id, next)
+      }
+    }
+  }
 }
 
 export function getCharacterComboGuides(characterId: string): readonly CharacterComboGuide[] {
-  return guides[characterId] ?? []
+  return routes[characterId] ?? []
+}
+
+export function getCharacterSingleActionGuides(characterId: string): readonly CharacterComboGuide[] {
+  return singleActions.get(characterId) ?? []
+}
+
+export function canScheduleCatalogAction(action: ActionDef): boolean {
+  return canAutoScheduleAction(action) && allowed.has(action.id)
+}
+
+export function canStartCatalogAction(action: ActionDef, previous?: string): boolean {
+  return canScheduleCatalogAction(action) && (starts.has(action.id) || Boolean(previous && followers.get(previous)?.has(action.id)))
 }

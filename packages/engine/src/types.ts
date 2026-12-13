@@ -27,6 +27,8 @@ export type DamagePipeline =
   | 'true_damage'
   | 'heal'
 
+export type ResonanceDamagePipeline = Extract<DamagePipeline, 'element_abnormal' | 'abnormal_dot'>
+
 export type GearSlot = '头部' | '项链' | '副武器' | '饰品'
 
 export interface StatMap {
@@ -58,8 +60,12 @@ export interface StatMap {
   execDmg: number
   assistantDmg: number
   multiplierBonus: number
+  chainMultiplier?: number
+  elementDamageDeepening?: Partial<Record<ElementType, number>>
   finalDmgPct: number
   finalDmgFlat: number
+  damageDeepening?: number
+  resonancePen?: number
   defIgnore: number
   resPen: Partial<Record<ElementType, number>>
   elemDmg: Record<ElementType, number>
@@ -68,6 +74,7 @@ export interface StatMap {
   stunGainRate?: number
   dropletEff: number
   healBonus?: number
+  receivedHealBonus?: number
 }
 
 export interface WeaponResourceDef {
@@ -93,10 +100,40 @@ export interface WeaponResourceChange {
   track: WeaponResourceTrack
   min?: number
   max?: number
+  maxExclusive?: number
   delta?: number
   set?: number
   /** When the resource changes, relative to the beginning of the move. */
   tick?: number
+}
+
+export interface CombatAffixRule {
+  id: number
+  event: 'battle' | 'cast' | 'hit' | 'beforeHit' | 'parry' | 'dodge' | 'heal' | 'shield' | 'resonance' | 'taken' | 'kill' | 'stamina'
+  types?: string[]
+  skills?: string[]
+  damageIds?: number[]
+  element?: ElementType
+  normal?: boolean
+  targetBelow?: number
+  scope?: 'self' | 'team' | 'allies' | 'target'
+  ticks?: number | null
+  layers?: number
+  count?: number
+  stats: Record<string, number>
+}
+
+export interface CombatAffixes {
+  static: Record<string, number>
+  team: Record<string, number>
+  events: CombatAffixRule[]
+}
+
+export interface CharacterConstellation {
+  level: number
+  name: string
+  desc: string
+  combatAffixes?: CombatAffixes
 }
 
 export interface CharacterDef {
@@ -107,6 +144,8 @@ export interface CharacterDef {
   element: ElementType
   profession: ProfessionType
   roleTag: CombatRoleTag | ''
+  roleTags?: CombatRoleTag[]
+  title?: string
   rarity: number
   banner?: 'limited' | 'standard'
   avatarUrl: string
@@ -132,7 +171,7 @@ export interface CharacterDef {
   ultReactorRefund: number
   normalReactorRefund: number
   weaponResource: WeaponResourceDef
-  constellations: Array<{ level: number; name: string; desc: string }>
+  constellations: CharacterConstellation[]
 }
 
 export interface MotiveDef {
@@ -144,6 +183,8 @@ export interface MotiveDef {
   professionIconUrl: string
   substatKey: string
   substatLabel: string
+  motiveType?: number
+  substatLevels?: [key: string, values: number[]][]
   statsLv80: { hp: number; atk: number }
   rawBase: { hp: number; atk: number }
   refinements: Array<{
@@ -151,12 +192,16 @@ export interface MotiveDef {
     name: string
     desc: string
     passiveBonuses: Record<string, number>
+    params?: number[]
+    affixIds?: number[]
+    combatAffixes?: CombatAffixes
   }>
 }
 
 export interface SuitThreshold {
   stat: string
   minValue: number
+  inclusive?: boolean
   desc: string
 }
 
@@ -166,6 +211,7 @@ export interface SuitDef {
   iconUrl: string
   effectText: string
   fourPieceBonuses: Record<string, number>
+  params?: number[]
   threshold: SuitThreshold | null
 }
 
@@ -180,20 +226,34 @@ export interface RevelationDef {
   name: string
   iconUrl: string
   level: number
+  rarity: number
+  familyId: string
+  affixId: number
+  equipmentAffix?: [key: string, value: number] | null
+  enchantmentPools?: number[]
   mainStat: { key: string; label: string; value: number }
   substats: RevelationSubstat[]
   passiveText: string
   passiveBonuses: Record<string, number>
 }
 
-export interface RevelationAffixDef {
+export interface RevelationResearchEntry {
   id: string
-  name: string
-  description: string
-  rarity: number
-  characterId: string | null
-  attributes: Record<string, number>
-  skillLevels: Partial<TeamMemberBuild['skillLevels']>
+  level: number
+}
+
+export type RevelationResearch = Array<RevelationResearchEntry | null>
+
+export interface ActionHitTiming {
+  damageId?: number
+  tick: number
+  scales: number[]
+  reactorGain?: number
+  ultGain?: number
+  stunGain?: number
+  pipeline?: DamagePipeline
+  source?: 'attack' | 'defense' | 'maxHp' | 'targetMaxHp'
+  flat?: number[]
 }
 
 export interface ActionDef {
@@ -215,17 +275,36 @@ export interface ActionDef {
   reactorCost: number
   ultCost: number
   staminaCost: number
+  /** Minimum stamina checked separately from the amount spent. */
+  staminaThreshold?: number
   cooldownTicks: number
   reactorGain: number
   ultGain: number
   resonanceGain: number
+  resonanceByHitLevel?: number[][]
   stunGain: number
   stunHits?: number[]
   /** DT_DamageInfo per-hit pursuit coefficient, base resonance and damage weight. */
   buildupHits?: Array<[pursuit: number, resonance: number, weight: number]>
   buildupHitTicks?: number[]
-  /** Verified hit offsets and per-level scales, ordered like sourceIds. */
-  directHitTimings?: Array<{ tick: number; scales: number[] }>
+  /** Verified hit offsets, per-level scales and hit grants, ordered like sourceIds. */
+  directHitTimings?: ActionHitTiming[]
+  /** Known hit packets with unknown offsets, distributed over the action's battle duration. */
+  estimatedDirectHits?: Array<Omit<ActionHitTiming, 'tick'>>
+  /** Cinematic hit offsets have already been converted to the battle clock. */
+  hitTimingClock?: 'battle'
+  /** Hit times assume the modeled target stays in range for the attack's expected scans. */
+  hitTimingEstimated?: boolean
+  /** A lingering attack can hit after the caster's action ends. */
+  hitsContinueAfterAction?: boolean
+  teamBuff?: {
+    name: string
+    durationTicks: number
+    summary: string
+    effects: { damageDeepening?: number; elemDmg?: Partial<Record<ElementType, number>> }
+    afterLastHit?: boolean
+  }
+  teamShield?: { name: string; durationTicks: number; summary: string }
   requiresStunned: boolean
   requiresEnemyAttack?: boolean
   locksForeground?: boolean
@@ -240,7 +319,9 @@ export interface ActionDef {
   inputBranchReason?: string
   ashleyMode?: 'normal' | 'flare'
   weaponResources?: WeaponResourceChange[]
-  ammoDamage?: { bonusPerRound: number; shotScalesLv1To20: number[] }
+  gunaPractice?: boolean
+  /** Input window for converting Study Preview into Research Results. */
+  gunaPracticeWindow?: { startTick: number; endTick: number; enthusiasm?: number }
   suppressRegenTrack?: WeaponResourceTrack
   chargeTicks?: number
   cinematicPauseSec?: number
@@ -256,10 +337,12 @@ export interface ActionDef {
 export interface CatalystDef {
   id: string
   name: string
+  iconUrl?: string
   element: ElementType | '通用'
   tags: string[]
   durationSec: number
   desc: string
+  simulationNote?: string
   effects: {
     allDmg?: number
     atkPct?: number
@@ -285,7 +368,7 @@ export interface EnemyDef {
   def: number
   tenacity: number
   maxStun: number
-  /** ParrySuccessBleedValue, shared reactor liquid from a successful parry. */
+  /** ParrySuccessBleedValue, reactor liquid from a successful parry. */
   parryReactorGain?: number
   /** DEF_Stun_Sub_Rate, normalized to a fraction. */
   stunResistance?: number
@@ -294,6 +377,10 @@ export interface EnemyDef {
   stunDurationSec: number
   stunRecoverDelaySec: number
   stunRecoveryPerSec?: number
+  /** Time after an execution before the entire team can execute again. */
+  executionCooldownSec?: number
+  executionStunReductionSec?: number
+  executionKillReductionSec?: number
   resonanceThreshold: number
   abnormalRes: number
   critRes: number
@@ -324,6 +411,7 @@ export interface TeamMemberBuild {
   characterId: string | null
   level: number
   constellation: number
+  breakStage?: number
   skillLevels: {
     basic: number
     skill: number
@@ -332,17 +420,21 @@ export interface TeamMemberBuild {
   }
   motiveId: string | null
   motiveRefinement: number
+  motiveLevel?: number
+  motiveBreakStage?: number
   suitId: string | null
   suitPieceCount: number
   revelationId: string | null
-  revelationAffixId?: string | null
+  revelationResearch?: RevelationResearch
   revelationStudyLevels: [number, number, number]
   catalystIds?: string[]
   gearIds?: string[]
+  gearRefinements?: Partial<Record<GearSlot, number>>
   /** Legacy saved builds carried manual rolls. */
   substats?: Partial<SubstatAllocation>
   /** Number of unlocked nodes for each talent attribute. */
   talentLevels?: Record<string, number>
+  talentNodeIds?: number[]
   /** Default for attribute counts absent from older builds. */
   enableTalents: boolean
 }
@@ -351,14 +443,20 @@ export interface FormulaConfig {
   offFieldUltShareRatio: number
   useEnhancedAmplitude: boolean
   includeHitstopInDuration: boolean
+  /** Legacy opening charge for the first occupied slot. Per-character values take precedence. */
   initialReactorEnergy?: number
   initialRotationResources?: RotationStartResources
+  /** Battle-clock ticks at which the active character takes an enemy hit. */
+  incomingHitTicks?: number[]
+  /** Optional fraction of maximum HP lost per scheduled hit, before named talent mitigation. */
+  incomingHitHpFraction?: number
   maxTeamCatalystPower?: number
-  durationOverrides: Record<string, number>
+  /** Record per-action inspection data for an interactive timeline replay. */
+  captureActionDetails?: boolean
 }
 
 export type RotationMode = 'single' | 'repeatable' | 'cycle'
-export type RotationResource = 'ultimate' | WeaponResourceTrack
+export type RotationResource = 'ultimate' | 'reactor' | WeaponResourceTrack
 export type RotationStartResources = Record<string, Partial<Record<RotationResource, number>>>
 export type RotationResourceState = Array<Record<RotationResource, number>>
 
@@ -403,6 +501,7 @@ export interface DamageBreakdown {
   expectedDamage: number
   nonCritDamage: number
   critDamage: number
+  nonBreakDamage?: number
 }
 
 export interface ActiveBuffInfo {
@@ -422,9 +521,32 @@ export interface TimelineDirectHit {
   nonCritDamage: number
   critDamage: number
   isStunned: boolean
+  calculation?: ActionDamageCalculation
+}
+
+export interface ActionDamageCalculation {
+  stats: StatMap
+  buffs: ActiveBuffInfo[]
+  breakdown: DamageBreakdown
+  baseScale: number
+  flatSkillDamage: number
+  targetDamageTakenPct: number
+}
+
+export interface TimelineHealthChange {
+  kind: 'cost' | 'heal'
+  tick: number
+  visualTick: number
+  targetSlot: number
+  targetName: string
+  before: number
+  after: number
+  maxHp: number
+  overheal: number
 }
 
 export interface TimelineEventResult {
+  healthChanges?: TimelineHealthChange[]
   stepId: string
   slot: number
   characterId: string
@@ -440,11 +562,14 @@ export interface TimelineEventResult {
   visualStartTick?: number
   visualEndTick?: number
   damage: number
+  chargePreparation?: boolean
   breakdown: DamageBreakdown
+  calculation?: ActionDamageCalculation
   directHits?: TimelineDirectHit[]
   isStunnedHit: boolean
   reactorBefore: number
   reactorAfter: number
+  reactorPayment?: { slot: number; characterName: string; before: number; after: number }
   ultBefore: number
   ultAfter: number
   stunBefore: number
@@ -485,13 +610,14 @@ export interface TimelineResonanceEvent {
   slot: number
   element: ElementType
   effectName: string
+  pipeline: ResonanceDamagePipeline
   triggerTick: number
   visualTick: number
   damage: number
   hits: TimelineResonanceHit[]
   panel: {
     attack: number
-    teamAvgResonanceBurst: number
+    contributors: Array<{ slot: number; points: number }>
     ampRate: number
     ampMult: number
     effectiveAmpRate: number
@@ -506,7 +632,6 @@ export interface TimelineResonanceEvent {
     stunVulnerability: number
     unstunnedDamageReduction: number
     overflowResonance: number
-    overflowMult: number
   }
   activeBuffs: ActiveBuffInfo[]
 }
@@ -526,6 +651,8 @@ export interface CursorHudState {
   enemyStunRecovering: boolean
   enemyExecutionAvailable: boolean
   enemyExecutionUsed: boolean
+  enemyDefeated?: boolean
+  executionReadyTick: number
   enemyStunLockEndTick: number
   enemyStunRemainSec: number
   enemyStunRecoveryRemainSec: number
@@ -533,13 +660,16 @@ export interface CursorHudState {
   enemyVulnerabilityPct: number
   enemyResonance: Record<ElementType, number>
   enemyResonanceThreshold: number
+  /** The active character's reactor. Use slotReactor for a specific character. */
   reactorEnergy: number
   reactorMax: number
   reactorPips: number
-  phaseTransitionActive: boolean
+  slotReactor: number[]
+  slotHealthRatio: number[]
   distinctElements: ElementType[]
   teamStamina: number
   teamStaminaMax: number
+  staminaResumeTick: number
   slotUlt: number[]
   slotUltMax: number[]
   slotResource: number[]
@@ -574,7 +704,6 @@ export interface TimelineResult {
   resonanceDamage: number
   stunWindowDamage: number
   dps: number
-  phaseTransitionActive: boolean
   distinctElements: ElementType[]
   stunCount: number
   resonanceCount: number
@@ -586,6 +715,7 @@ export interface TimelineResult {
   snapshots: CursorHudState[]
   warnings: Array<{ tick: number; stepId?: string; message: string }>
   enemyKill?: { maxHp: number; tick: number | null }
+  executionKillReductionTicks?: number
   initialCooldowns?: Array<Partial<Record<SkillType, number>>>
   rotationBalance?: {
     resources: RotationResourceBalance[]
@@ -683,16 +813,27 @@ export interface OwnedRevelationItem {
   uid: string
   revelationId: string
   studyLevels: [number, number, number]
-  affixId?: string | null
+  research?: RevelationResearch
+  /** An individually recorded copy keeps its own rarity and study levels. */
+  fixedRarity?: boolean
 }
 
 export interface OwnedSuitGearItem {
   uid: string
   gearId?: string
+  refinement?: number
   suitId?: string
   slot?: GearSlot
   qualityTier?: 'starter' | 'standard' | 'endgame'
   substats?: Partial<SubstatAllocation>
+}
+
+export interface WarehouseLoadoutMember {
+  characterId: string
+  motiveId: string
+  revelationUid: string
+  suitId: string
+  catalystIds: string[]
 }
 
 export interface PlayerBoxSnapshot {
@@ -704,6 +845,8 @@ export interface PlayerBoxSnapshot {
   updatedAt: string
   quickGearRarity?: number
   quickGearLevel?: number
+  quickGearRefinement?: number
+  revelationResearchLevel?: number | null
   maxCharacterLevel?: number
   quickSubstatTier?: 'starter' | 'standard' | 'endgame'
   characters: OwnedCharacterItem[]
@@ -712,6 +855,7 @@ export interface PlayerBoxSnapshot {
   availableSuitIds: string[]
   availableCatalystIds?: string[]
   exactGears: OwnedSuitGearItem[]
+  loadoutPresets?: WarehouseLoadoutMember[][]
 }
 
 export type RotationObjective = 'repeatable' | 'kill'
@@ -729,10 +873,16 @@ export interface OptimizerRequest {
   targetDurationSec?: number
   enforceUniqueGear: boolean
   twoTeams?: boolean
+  /** Existing callers that omit the scope retain automatic fallback. */
+  searchScope?: 'templates' | 'other'
   rotationPolicy?: RotationSearchPolicy
   topK: number
   formulaConfig: FormulaConfig
 }
+
+export type OptimizerProgress =
+  | { phase: 'matching' | 'screening' | 'refining'; unit: 'teams' | 'pairs'; completed: number; total: number }
+  | { phase: 'ranking'; completed: number; total: number }
 
 export interface OptimizerUpgradeHint {
   title: string
@@ -744,7 +894,6 @@ export interface OptimizerIdleReplacement {
   member: TeamMemberBuild
   dps: number
   totalTicks: number
-  phaseTransitionActive: boolean
   sustainable?: boolean
   steps?: RotationStep[]
 }
@@ -757,7 +906,7 @@ export interface OptimizerCandidate {
   timeline: TimelineResult
   rotationSettings?: RotationSettings
   stunCycleCompleted?: boolean
-  phaseTransitionActive: boolean
+  rankingInventory?: { boxId: string }
   gearAssignments: Array<{
     slot: number
     characterName: string
@@ -775,5 +924,6 @@ export interface OptimizerResult {
   elapsedMs: number
   candidates: OptimizerCandidate[]
   pairs?: Array<{ rank: number; harmonicDps: number; teams: [OptimizerCandidate, OptimizerCandidate] }>
+  canSearchMore?: boolean
   message?: string
 }

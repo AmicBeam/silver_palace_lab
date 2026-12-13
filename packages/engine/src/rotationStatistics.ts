@@ -1,10 +1,11 @@
-import { CHARACTER_MAP } from './catalog'
+import { ACTION_MAP, CHARACTER_MAP } from './catalog'
 import type { TeamMemberBuild, TimelineEventResult, TimelineResult } from './types'
 
 export interface ActionContribution {
   id: string
   name: string
   count: number
+  fieldSeconds: number
   directDamage: number
   resonanceGain: number
   stunApplied: number
@@ -73,21 +74,26 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
   }
 
   const actionsBySlot = new Map<number, Map<string, ActionContribution>>()
-  for (const event of timeline.events) {
+  const played = timeline.events.filter((event) =>
+    !event.weaponResourceBlocked && !ACTION_MAP.get(event.actionId)?.combatUnavailableReason)
+  for (const [index, event] of played.entries()) {
     const member = members.get(event.slot)
-    if (!member || event.weaponResourceBlocked) continue
+    if (!member) continue
     const actions = actionsBySlot.get(event.slot) ?? new Map<string, ActionContribution>()
     actionsBySlot.set(event.slot, actions)
     let action = actions.get(event.actionId)
     if (!action) {
       action = {
-        id: event.actionId, name: event.actionName, count: 0, directDamage: 0,
+        id: event.actionId, name: event.actionName, count: 0, fieldSeconds: 0, directDamage: 0,
         resonanceGain: 0, stunApplied: 0,
       }
       actions.set(action.id, action)
       member.actions.push(action)
     }
     action.count++
+    // A new foreground action takes over immediately, even if this action still has hits pending.
+    const end = Math.min(event.endTick, timeline.totalTicks, played[index + 1]?.startTick ?? Infinity)
+    action.fieldSeconds += Math.max(0, end - event.startTick)
     action.resonanceGain += getActionResonanceGain(event)
     const directDamage = event.breakdown.expectedDamage
     member.stunWindowDamage += event.directHits?.reduce((sum, hit) => sum + (hit.isStunned ? hit.damage : 0), 0) ??
@@ -105,7 +111,10 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
     member.resonanceDamage += resonance.damage
     member.stunWindowDamage += resonance.hits.reduce((total, hit) => total + (hit.isStunned ? hit.damage : 0), 0)
   }
-  for (const member of members.values()) member.damage = member.directDamage + member.resonanceDamage
+  for (const member of members.values()) {
+    member.damage = member.directDamage + member.resonanceDamage
+    for (const action of member.actions) action.fieldSeconds /= 10
+  }
   return {
     duration: timeline.totalTicks / 10,
     dps: timeline.dps,

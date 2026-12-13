@@ -1,0 +1,225 @@
+import { expect, it } from 'vitest'
+import {
+  ACTION_MAP, ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP,
+  getAllowedForegroundActionsAtTick, getHudStateAtTick, replayRotation, searchTeamRotations, simulateTimeline,
+} from '../src/index'
+import { getAshleyQuenchEndTick } from '../src/timeline'
+
+const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, maxStun: 100_000, initialFullUlt: true }
+const config = createDefaultFormulaConfig()
+const alfEntry = '1004_10042011_ChainSkill'
+const alfBasic = '1004_10041011_BasicAttack'
+const team = [createDefaultMemberBuild(0, '1001'), createDefaultMemberBuild(1, '1004')]
+const step = (id: string, slot: number, actionId: string, startTick: number) =>
+  ({ id, slot, actionId, startTick, timeBasis: 'display' as const })
+
+it('cannot use a charged reserve character’s reactor to switch to them', () => {
+  const opening = { ...config, initialRotationResources: { '1004': { reactor: 100 } } }
+  const allowed = getAllowedForegroundActionsAtTick(team, [], enemy, opening, 1, 0)
+  expect(allowed.find(({ action }) => action.id === alfEntry)).toMatchObject({
+    allowed: false, reason: expect.stringContaining('反应釜未满'),
+  })
+  const result = simulateTimeline(team, [step('blocked', 1, alfEntry, 0)], enemy, opening, 25)
+  expect(result.events[0]).toMatchObject({ reactorBefore: 100, reactorAfter: 100, damage: 0 })
+  expect(result.warnings).toHaveLength(1)
+  expect(getHudStateAtTick(result, 25)?.slotReactor).toEqual([0, 100, 0, 0])
+})
+
+it('pays from the outgoing character and credits the incoming character for their hits', () => {
+  const withCatalyst = [team[0], { ...team[1], catalystIds: ['21501037'] }, createDefaultMemberBuild(2, '1008')]
+  const opening = { ...config, initialRotationResources: { '1001': { reactor: 100 }, '1004': { reactor: 37 } } }
+  expect(getAllowedForegroundActionsAtTick(withCatalyst, [], enemy, opening, 1, 0)
+    .find(({ action }) => action.id === alfEntry)?.allowed).toBe(true)
+  const steps = [step('alf-enter', 1, alfEntry, 0), step('switch', 0, '1001_10011011_BasicAttack', 25)]
+  const result = simulateTimeline(withCatalyst, steps, enemy, opening, 60)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].reactorBefore).toBe(37)
+  expect(result.events[0].reactorAfter).toBeGreaterThan(37)
+  expect(result.events[0].reactorPayment).toMatchObject({ slot: 0, before: 100, after: 0 })
+  const afterEntry = getHudStateAtTick(result, 24)!
+  expect(afterEntry.slotReactor[0]).toBe(0)
+  expect(result.buffSpans.some(({ id }) => id === 'catalyst_21501037')).toBe(true)
+  expect(afterEntry.slotReactor[1]).toBeGreaterThan(37)
+  expect(getHudStateAtTick(result, 60)?.slotReactor[1]).toBe(afterEntry.slotReactor[1])
+})
+
+it('applies a delayed hit to the character who made it even after a switch', () => {
+  const members = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1504')]
+  const pump = step('pump', 0, '1009_10093011_SelfSkill', 0)
+  const ult = step('mask', 1, '1504_15041005_Ultimate', 14)
+  const result = simulateTimeline(members, [{ ...pump, durationTicksOverride: 20 }, ult], enemy, config, 50)
+  expect(result.warnings).toEqual([])
+  const before = getHudStateAtTick(result, 13, 13)!
+  const after = getHudStateAtTick(result, 14, 19)!
+  expect(after.activeSlot).toBe(1)
+  expect(after.slotReactor[0]).toBeGreaterThan(before.slotReactor[0])
+})
+
+it('carries the foreground into repeatability checks', () => {
+  const opening = { ...config, initialRotationResources: { '1001': { reactor: 100 }, '1004': { reactor: 100 } } }
+  const result = replayRotation(team, [step('alf-enter', 1, alfEntry, 0)], enemy, opening, 25, { mode: 'repeatable' })
+  expect(result.warnings).toEqual([])
+  expect(result.rotationBalance?.resources).toContainEqual(expect.objectContaining({
+    slot: 0, resource: 'reactor', start: 100, end: 0,
+  }))
+  expect(result.rotationBalance).toMatchObject({
+    sustainable: false,
+    repeatability: { rounds: 2, warnings: [{ stepId: 'alf-enter', message: expect.stringContaining('需切人') }] },
+  })
+})
+
+it('keeps automatic rotation entries within each actor’s available reactor', () => {
+  const [result] = searchTeamRotations(team, enemy, { ...config, initialReactorEnergy: 100 }, 8)
+  expect(result.timeline.warnings).toEqual([])
+  for (const event of result.timeline.events.filter(({ skillType }) => skillType === 'ChainSkill')) {
+    expect(event.reactorPayment).toMatchObject({ before: 100 })
+  }
+})
+
+it('requires the incoming entry at a full outgoing reactor and keeps ordinary switches legal below full', () => {
+  for (const reactor of [99.99, 100]) {
+    const opening = { ...config, initialReactorEnergy: reactor }
+    const choices = getAllowedForegroundActionsAtTick(team, [], enemy, opening, 1, 0)
+    expect(choices.find(({ action }) => action.id === alfBasic)?.allowed).toBe(reactor < 100)
+    expect(choices.find(({ action }) => action.id === alfEntry)?.allowed).toBe(reactor === 100)
+    const ordinary = simulateTimeline(team, [step('basic', 1, alfBasic, 0)], enemy, opening)
+    if (reactor < 100) {
+      expect(ordinary.warnings).toEqual([])
+      expect(ordinary.events[0].damage).toBeGreaterThan(0)
+    } else {
+      expect(getAllowedForegroundActionsAtTick(team, [], enemy, opening, 0, 0)
+        .find(({ action }) => action.id === '1001_10011011_BasicAttack')?.allowed).toBe(true)
+      expect(ordinary.warnings[0].message).toContain('切人时须先发动奇袭技')
+      expect(getHudStateAtTick(ordinary, 0)?.activeSlot).toBe(0)
+      const chain = step('chain', 1, alfEntry, 0)
+      const entered = simulateTimeline(team, [chain, step('basic', 1, alfBasic, 30)], enemy, opening)
+      expect(entered.warnings).toEqual([])
+      expect(entered.events[0].reactorPayment).toMatchObject({ slot: 0, before: 100, after: 0 })
+    }
+  }
+})
+
+it('resets each reactor to its configured opening value before the next round', () => {
+  const opening = { ...config, initialReactorEnergy: 99 }
+  const charged = step('charge', 0, '1001_10012102_ChargeAttack', 0)
+  const rotation = [charged, step('switch', 1, alfBasic, 17), step('return', 0, '1001_10011011_BasicAttack', 36)]
+  const replay = replayRotation(team, rotation, enemy, opening, 55, { mode: 'repeatable' })
+  expect(replay.warnings).toEqual([])
+  expect(replay.rotationBalance?.resources).toEqual(expect.arrayContaining([
+    expect.objectContaining({ slot: 0, resource: 'reactor', start: 99, end: 100 }),
+  ]))
+  expect(replay.rotationBalance?.repeatability?.rounds).toBeGreaterThan(1)
+  expect(replay.rotationBalance?.repeatability?.warnings).toEqual([])
+})
+
+it('uses the reactor at the time of the switch inside a detached attack', () => {
+  const opening = { ...config, initialReactorEnergy: 99.2 }
+  const charged = step('charge', 0, '1001_10012102_ChargeAttack', 0)
+  const available = (tick: number, actionId: string) =>
+    getAllowedForegroundActionsAtTick(team, [charged], enemy, opening, 1, tick)
+      .find(({ action }) => action.id === actionId)?.allowed
+  expect(available(17, alfBasic)).toBe(true)
+  expect(available(19, alfBasic)).toBe(false)
+  expect(available(19, alfEntry)).toBe(true)
+  const replay = simulateTimeline(team, [charged, step('entry', 1, alfEntry, 19)], enemy, opening)
+  expect(replay.warnings).toEqual([])
+  expect(replay.events[1].reactorPayment).toMatchObject({ slot: 0, before: 100, after: 0 })
+  expect(replay.events[0].directHits?.filter(({ tick }) => tick > 19)).toHaveLength(2)
+  expect(replay.snapshots.at(-1)?.slotReactor[0]).toBeCloseTo(6.6668, 4)
+})
+
+it.each([
+  ['1001', '1001_10017001_ChainSkill', 3],
+  ['1002', '1002_10027001_ChainSkill', 2],
+] as const)('loads %s’s revolver during a regular chain skill', (detective, action, firstRoundTick) => {
+  const members = [createDefaultMemberBuild(0, '1004'), createDefaultMemberBuild(1, detective)]
+  const opening = { ...config, initialRotationResources: {
+    '1004': { reactor: 100 }, [detective]: { primary: 25, secondary: 0 },
+  } }
+  const result = simulateTimeline(members, [step('entry', 1, action, 0)], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(getHudStateAtTick(result, firstRoundTick - 1)?.slotSecondaryResource[1]).toBe(0)
+  expect(getHudStateAtTick(result, firstRoundTick)?.slotSecondaryResource[1]).toBe(1)
+  expect(result.snapshots.at(-1)?.slotSecondaryResource[1]).toBe(6)
+  expect(result.snapshots.at(-1)?.slotResource[1]).toBe(25)
+})
+
+it('credits Grimm’s three distinct skill refunds to the caster at cast time', () => {
+  const members = [createDefaultMemberBuild(0, '1005'), createDefaultMemberBuild(1, '1004')]
+  const result = simulateTimeline(members, [step('e', 0, '1005_10053002_SelfSkill', 0),
+    step('follow-up', 0, '1005_10053003_SelfSkill', 20), step('q', 0, '1005_10053001_Ultimate', 40)], enemy, config)
+  expect(result.warnings).toEqual([])
+  for (const [tick, total] of [[0, 22], [20, 42], [40, 76]]) {
+    expect(getHudStateAtTick(result, tick)?.slotReactor).toEqual([total, 0, 0, 0])
+  }
+})
+
+it('adds Alf’s absolute refund to the existing skill recovery and caps the pool', () => {
+  const members = [createDefaultMemberBuild(0, '1004')]
+  const q = step('q', 0, '1004_10044002_Ultimate', 0)
+  const result = simulateTimeline(members, [q], enemy, config)
+  expect(getHudStateAtTick(result, 0)?.slotReactor[0]).toBe(40)
+  const capped = simulateTimeline(members, [q], enemy, { ...config, initialReactorEnergy: 92 })
+  expect(getHudStateAtTick(capped, 0)?.slotReactor[0]).toBe(100)
+})
+
+it('adds Firtho’s skill hit affix only when the skill lands', () => {
+  const members = [createDefaultMemberBuild(0, '1003')]
+  const e = step('e', 0, '1003_10032011_SelfSkill', 0)
+  const result = simulateTimeline(members, [e], enemy, config)
+  expect(result.warnings).toEqual([])
+  const hit = result.events[0].directHits![0]
+  expect(getHudStateAtTick(result, hit.tick - 1)?.slotReactor[0]).toBe(0)
+  expect(getHudStateAtTick(result, hit.tick)?.slotReactor[0]).toBeCloseTo(40.1, 4)
+  const blocked = simulateTimeline(members, [e], enemy,
+    { ...config, initialRotationResources: { '1003': { primary: 0 } } })
+  expect(blocked.warnings).toHaveLength(1)
+  expect(blocked.snapshots.at(-1)?.slotReactor[0]).toBe(0)
+})
+
+it('credits Faessy when her pressure depot reaches full, once per fill', () => {
+  const members = [createDefaultMemberBuild(0, '1014')]
+  const opening = { ...config, initialRotationResources: { '1014': { primary: 60, secondary: 100 } } }
+  const shots = [step('aim', 0, '1014_1014400101_SelfSkill', 0), step('fill', 0, '1014_1014400101_shot_SelfSkill', 20),
+    step('at-cap', 0, '1014_1014400101_shot_SelfSkill', 40)]
+  const result = simulateTimeline(members, shots, enemy, opening)
+  expect(result.warnings).toEqual([])
+  const reactorAt = (tick: number) => getHudStateAtTick(result, tick)!.slotReactor[0]
+  expect(reactorAt(20) - reactorAt(19)).toBeCloseTo(39.25, 4)
+  expect(reactorAt(40)).toBe(reactorAt(39))
+})
+
+it('uses one Ashley finisher in the action list and resolves either official command on replay', () => {
+  const members = [createDefaultMemberBuild(0, '1501')]
+  const opener = step('open', 0, '1501_15013001_Ultimate', 0)
+  const finisher = '1501_15013002_Ultimate'
+  const expiry = getAshleyQuenchEndTick(0)
+  expect(ACTION_MAP.has('1501_15013003_Ultimate')).toBe(false)
+  expect(ACTIONS_BY_CHAR.get('1501')?.filter(({ skillType, ultCost }) => skillType === 'Ultimate' && !ultCost)
+    .map(({ id }) => id)).toEqual([finisher])
+  for (const tick of [50, expiry]) {
+    const allowed = getAllowedForegroundActionsAtTick(members, [opener], enemy, config, 0, tick)
+    expect(allowed.find(({ action }) => action.id === finisher)?.allowed).toBe(true)
+    const result = simulateTimeline(members, [opener, step('finish', 0, finisher, tick)], enemy, config)
+    expect(result.warnings).toEqual([])
+    expect(result.events[1].selfCheckNote).toBe(tick === expiry ? '共燃于烬在淬火结束时自动触发' : undefined)
+    expect(getHudStateAtTick(result, tick)?.slotReactor[0]).toBeCloseTo(36.66, 4)
+  }
+})
+
+it('settles Quench damage due on the finisher tick and cancels later ticks', () => {
+  const members = [createDefaultMemberBuild(0, '1501')]
+  const opener = step('open', 0, '1501_15013001_Ultimate', 0)
+  const firstPulse = 13
+  const expiry = getAshleyQuenchEndTick(0)
+  for (const [finish, count] of [[32, 2], [33, 3], [expiry, 12]]) {
+    const result = simulateTimeline(members, [opener, step('finish', 0, '1501_15013002_Ultimate', finish)],
+      enemy, config, expiry + 20)
+    expect(result.warnings).toEqual([])
+    const opening = result.events[0]
+    expect(opening.directHits?.slice(1).map(({ tick }) => tick))
+      .toEqual(Array.from({ length: count }, (_, index) => firstPulse + index * 10))
+    expect(opening.directHits?.slice(1).every(({ damage }) => damage > 0)).toBe(true)
+    expect(opening.resonanceBuildup?.hits).toHaveLength(count + 1)
+  }
+})

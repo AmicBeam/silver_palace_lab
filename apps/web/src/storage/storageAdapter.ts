@@ -114,7 +114,9 @@ export class IndexedDbStorageAdapter implements StorageAdapter {
   async loadFormulaConfig(): Promise<FormulaConfig | null> {
     try {
       const items = await idbGetAll<{ key: string; value: FormulaConfig }>('kv')
-      return items.find((i) => i.key === 'formulaConfig')?.value ?? null
+      const config = items.find((i) => i.key === 'formulaConfig')?.value ?? null
+      if (config && 'durationOverrides' in config) delete config.durationOverrides
+      return config
     } catch {
       return null
     }

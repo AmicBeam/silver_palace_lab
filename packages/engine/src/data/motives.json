@@ -4,8 +4,8 @@
     "name": "小美人鱼之谜",
     "rarity": 5,
     "profession": "亡者",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12054001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12054001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_03.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -64,8 +64,8 @@
     "name": "石中流火之谜",
     "rarity": 5,
     "profession": "凶手",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12053001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12053001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_04.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -80,7 +80,7 @@
       {
         "level": 1,
         "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升30%。普攻命中敌人时，自身暴击伤害提升18%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "desc": "启用该动机的角色暴击率提升30%。普攻命中敌人时，自身暴击伤害提升18%，持续5秒，最多可叠加10层，重复叠加时刷新全部层数的持续时间。释放绝技时，该效果立刻叠加至10层。",
         "passiveBonuses": {
           "critRate": 0.3
         }
@@ -88,7 +88,7 @@
       {
         "level": 2,
         "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升35%。普攻命中敌人时，自身暴击伤害提升21%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "desc": "启用该动机的角色暴击率提升35%。普攻命中敌人时，自身暴击伤害提升21%，持续5秒，最多可叠加10层，重复叠加时刷新全部层数的持续时间。释放绝技时，该效果立刻叠加至10层。",
         "passiveBonuses": {
           "critRate": 0.35
         }
@@ -96,7 +96,7 @@
       {
         "level": 3,
         "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升40%。普攻命中敌人时，自身暴击伤害提升24%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "desc": "启用该动机的角色暴击率提升40%。普攻命中敌人时，自身暴击伤害提升24%，持续5秒，最多可叠加10层，重复叠加时刷新全部层数的持续时间。释放绝技时，该效果立刻叠加至10层。",
         "passiveBonuses": {
           "critRate": 0.4
         }
@@ -104,7 +104,7 @@
       {
         "level": 4,
         "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升45%。普攻命中敌人时，自身暴击伤害提升27%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "desc": "启用该动机的角色暴击率提升45%。普攻命中敌人时，自身暴击伤害提升27%，持续5秒，最多可叠加10层，重复叠加时刷新全部层数的持续时间。释放绝技时，该效果立刻叠加至10层。",
         "passiveBonuses": {
           "critRate": 0.45
         }
@@ -112,7 +112,7 @@
       {
         "level": 5,
         "name": "石中流火",
-        "desc": "启用该动机的角色暴击率提升50%。普攻命中敌人时，自身暴击伤害提升30%，持续5秒，最多可叠加10层，释放绝技时，该效果立刻叠加至10层。",
+        "desc": "启用该动机的角色暴击率提升50%。普攻命中敌人时，自身暴击伤害提升30%，持续5秒，最多可叠加10层，重复叠加时刷新全部层数的持续时间。释放绝技时，该效果立刻叠加至10层。",
         "passiveBonuses": {
           "critRate": 0.5
         }
@@ -124,8 +124,8 @@
     "name": "骑士精神之谜",
     "rarity": 5,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12052001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12052001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -184,8 +184,8 @@
     "name": "灰姑娘之谜",
     "rarity": 5,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12052002_Back.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12052002_Back.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -244,8 +244,8 @@
     "name": "血洗礼之谜",
     "rarity": 5,
     "profession": "救星",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12055001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12055001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -304,8 +304,8 @@
     "name": "镜中你我之谜",
     "rarity": 5,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12051001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12051001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -364,8 +364,8 @@
     "name": "秩序与罚之谜",
     "rarity": 5,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12051002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12051002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -424,8 +424,8 @@
     "name": "午间梦之谜",
     "rarity": 5,
     "profession": "证人",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12056001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12056001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -484,8 +484,8 @@
     "name": "睡美人之谜",
     "rarity": 5,
     "profession": "证人",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12056002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12056002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -544,8 +544,8 @@
     "name": "繁盛辉光之谜",
     "rarity": 4,
     "profession": "亡者",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12044001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12044001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_03.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -604,8 +604,8 @@
     "name": "办公室之谜",
     "rarity": 4,
     "profession": "凶手",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12043001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12043001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_04.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -664,8 +664,8 @@
     "name": "机械造物之谜",
     "rarity": 4,
     "profession": "凶手",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12043002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12043002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_04.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -724,8 +724,8 @@
     "name": "心跳率之谜",
     "rarity": 4,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -784,8 +784,8 @@
     "name": "形式主义之谜",
     "rarity": 4,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -844,8 +844,8 @@
     "name": "野家族之谜",
     "rarity": 4,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042003.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042003.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -904,8 +904,8 @@
     "name": "死体苏生之谜",
     "rarity": 4,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042004.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12042004.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -964,8 +964,8 @@
     "name": "象牙塔之谜",
     "rarity": 4,
     "profession": "救星",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1024,8 +1024,8 @@
     "name": "小大人之谜",
     "rarity": 4,
     "profession": "救星",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1089,8 +1089,8 @@
     "name": "细针脚之谜",
     "rarity": 4,
     "profession": "救星",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045003.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12045003.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1139,8 +1139,8 @@
     "name": "求知欲之谜",
     "rarity": 4,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1199,8 +1199,8 @@
     "name": "洞若观火之谜",
     "rarity": 4,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1259,8 +1259,8 @@
     "name": "洞若观火之谜",
     "rarity": 4,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041003.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041003.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1319,8 +1319,8 @@
     "name": "茶涩味之谜",
     "rarity": 4,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041004.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1379,8 +1379,8 @@
     "name": "白银失窃之谜",
     "rarity": 4,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041005.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041005.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1439,8 +1439,8 @@
     "name": "茶涩味之谜",
     "rarity": 4,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12041006.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1499,8 +1499,8 @@
     "name": "假真心之谜",
     "rarity": 4,
     "profession": "证人",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1559,8 +1559,8 @@
     "name": "闪光灯之谜",
     "rarity": 4,
     "profession": "证人",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1619,8 +1619,8 @@
     "name": "庆典冷饮之谜",
     "rarity": 4,
     "profession": "证人",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046003.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12046003.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1679,8 +1679,8 @@
     "name": "守护之谜",
     "rarity": 3,
     "profession": "亡者",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12034001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12034001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_03.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1729,8 +1729,8 @@
     "name": "婉歌之谜",
     "rarity": 3,
     "profession": "亡者",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12034002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_03.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12034002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_03.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1779,8 +1779,8 @@
     "name": "异类之谜",
     "rarity": 3,
     "profession": "凶手",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12033001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12033001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_04.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1839,8 +1839,8 @@
     "name": "狂速之谜",
     "rarity": 3,
     "profession": "凶手",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12033002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12033002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_04.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1889,8 +1889,8 @@
     "name": "醇厚之谜",
     "rarity": 3,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12032001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12032001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1954,8 +1954,8 @@
     "name": "螯肢之谜",
     "rarity": 3,
     "profession": "护卫",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12032002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12032002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -1971,41 +1971,31 @@
         "level": 1,
         "name": "螯肢",
         "desc": "启用该动机的角色击败敌人时，自身的绝技准备效率提升30%，持续12秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.3
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 2,
         "name": "螯肢",
         "desc": "启用该动机的角色击败敌人时，自身的绝技准备效率提升37.5%，持续12秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.375
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 3,
         "name": "螯肢",
         "desc": "启用该动机的角色击败敌人时，自身的绝技准备效率提升45%，持续12秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.45
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 4,
         "name": "螯肢",
         "desc": "启用该动机的角色击败敌人时，自身的绝技准备效率提升52.5%，持续12秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.525
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 5,
         "name": "螯肢",
         "desc": "启用该动机的角色击败敌人时，自身的绝技准备效率提升60%，持续12秒。",
-        "passiveBonuses": {
-          "ultChargeEff": 0.6
-        }
+        "passiveBonuses": {}
       }
     ]
   },
@@ -2014,8 +2004,8 @@
     "name": "铅弹之谜",
     "rarity": 3,
     "profession": "救星",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12035001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12035001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2074,8 +2064,8 @@
     "name": "刃风之谜",
     "rarity": 3,
     "profession": "救星",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12035002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12035002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2124,8 +2114,8 @@
     "name": "硬币之谜",
     "rarity": 3,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12031001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12031001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2174,8 +2164,8 @@
     "name": "尖啸之谜",
     "rarity": 3,
     "profession": "英雄",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12031002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12031002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2191,41 +2181,31 @@
         "level": 1,
         "name": "尖啸",
         "desc": "启用该动机的角色击败敌人后，攻击力提升24%，持续16秒。",
-        "passiveBonuses": {
-          "atkPct": 0.24
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 2,
         "name": "尖啸",
         "desc": "启用该动机的角色击败敌人后，攻击力提升30%，持续16秒。",
-        "passiveBonuses": {
-          "atkPct": 0.3
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 3,
         "name": "尖啸",
         "desc": "启用该动机的角色击败敌人后，攻击力提升36%，持续16秒。",
-        "passiveBonuses": {
-          "atkPct": 0.36
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 4,
         "name": "尖啸",
         "desc": "启用该动机的角色击败敌人后，攻击力提升42%，持续16秒。",
-        "passiveBonuses": {
-          "atkPct": 0.42
-        }
+        "passiveBonuses": {}
       },
       {
         "level": 5,
         "name": "尖啸",
         "desc": "启用该动机的角色击败敌人后，攻击力提升48%，持续16秒。",
-        "passiveBonuses": {
-          "atkPct": 0.48
-        }
+        "passiveBonuses": {}
       }
     ]
   },
@@ -2234,8 +2214,8 @@
     "name": "糊涂之谜",
     "rarity": 3,
     "profession": "证人",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12036001.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12036001.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {
@@ -2284,8 +2264,8 @@
     "name": "馥郁之谜",
     "rarity": 3,
     "profession": "证人",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterWeapon/T_Icon_CharacterWeapon_12036002.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "iconUrl": "/game-icons/Icon/Character/CharacterWeapon/T_Icon_CharacterWeapon_12036002.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "substatKey": "",
     "substatLabel": "",
     "statsLv80": {

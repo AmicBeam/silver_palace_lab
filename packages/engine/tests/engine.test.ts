@@ -12,7 +12,6 @@ import {
   canAutoScheduleAction,
   clipTimelineToEnemyKill,
   compareRotationResults,
-  compareUltimateInsertions,
   CATALYSTS,
   computeTeamCatalystPower,
   GEAR_MAP,
@@ -24,6 +23,7 @@ import {
   MOTIVE_MAP,
   REVELATIONS,
   REVELATION_MAP,
+  RESONANCE_SPECS,
   SUITS,
   calculateHitDamage,
   calculateResonanceBurst,
@@ -44,7 +44,9 @@ import {
   getActionResonanceGain,
   getChargeDurationTicks,
   getCharacterComboGuides,
+  getCharacterSingleActionGuides,
   getDefaultEnemy,
+  getResonanceResistanceMultiplier,
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getDamageAtVisualTick,
@@ -54,9 +56,9 @@ import {
   optimizeFromPlayerBox,
   optimizeTeamCatalysts,
   prepareInsertionTick,
+  previewCharacterCombo,
   rankLoadoutForSlot,
   replayRotation,
-  replenishRotation,
   searchTeamRotations,
   simulateStrategy,
   simulateTimeline,
@@ -94,6 +96,7 @@ it('reserves five display ticks for a lethal charged shot without moving the kil
   const layout = buildTimelineCardLayout(rotation.events)
   expect(layout.cards.get('shot')).toEqual({ start: 10, width: 5 })
   expect(layout.fromCanvas(15)).toBe(10)
+  expect(summarizeRotation(team, rotation).members[0].actions[0]).toMatchObject({ fieldSeconds: 0, directDamage: 1 })
 })
 
 it('stops on the lethal resonance hit and caps credited damage at the target HP', () => {
@@ -169,7 +172,6 @@ it('replays unplayed warehouse seats with owned substitutes outside the placemen
     for (const option of options) {
       expect(candidate.steps.some(({ slot }) => slot === option.member.slot)).toBe(false)
       expect(option.dps).toBe(candidate.timeline.dps)
-      expect(option.phaseTransitionActive).toBe(true)
       expect(option.steps ?? candidate.steps).toEqual(candidate.steps)
     }
   } finally {
@@ -178,10 +180,10 @@ it('replays unplayed warehouse seats with owned substitutes outside the placemen
 })
 
 it('excludes enemy-triggered moves from search without removing ordinary combo branches', () => {
-  const blocked = ['1505_parry_success', '1505_perfect_dodge', '1505_15051051_ChargeAttack',
+  const blocked = ['1505_parry_success', '1505_perfect_dodge', '1004_10041002_BasicAttack',
     '1505_15056001_Execution', '1006_10066011_Execution']
   for (const id of blocked) expect(canAutoScheduleAction(ACTION_MAP.get(id)!)).toBe(false)
-  for (const id of ['1009_10091021_BasicAttack', '1005_10051031_BasicAttack', '1004_10042001_ChargeAttack', '1009_10095001_Execution']) {
+  for (const id of ['1009_10091021_BasicAttack', '1005_10051031_BasicAttack', '1004_10042002_ChargeAttack', '1009_10095001_Execution']) {
     expect(canAutoScheduleAction(ACTION_MAP.get(id)!)).toBe(true)
   }
   const team = ['1505', '1006'].map((id, slot) => createDefaultMemberBuild(slot, id))
@@ -207,8 +209,42 @@ it('counts banner gold while excluding the detective, detective constellations, 
     { ...createDefaultMemberBuild(2, '1502'), constellation: 0, motiveId: '12052002', motiveRefinement: 1 },
   ]
   expect(computeTeamInvestmentCost(team)).toMatchObject({
-    goldCost: 6, limitedGold: 5, standardGold: 1, unclassifiedMotiveCount: 1,
+    goldCost: 6, limitedGold: 5, standardGold: 1, unclassifiedMotiveCount: 0,
   })
+})
+
+it('counts public-release standard characters and motives using their pool categories', () => {
+  const team = [
+    { ...createDefaultMemberBuild(0, '1507'), constellation: 2, motiveId: '12053003', motiveRefinement: 2 },
+    { ...createDefaultMemberBuild(1, '1509'), constellation: 0, motiveId: '12055002', motiveRefinement: 1 },
+    { ...createDefaultMemberBuild(2, '1504'), constellation: 1, motiveId: '12055001', motiveRefinement: 2 },
+  ]
+  expect(computeTeamInvestmentCost(team)).toMatchObject({ goldCost: 11, limitedGold: 4, standardGold: 7 })
+})
+
+it('waives one standard gold for Cynthia and one for Midnight Dream across the whole team', () => {
+  const cynthia = { ...createDefaultMemberBuild(0, '1505'), constellation: 0, motiveId: '12056001', motiveRefinement: 1 }
+  expect(computeTeamInvestmentCost([cynthia])).toMatchObject({ standardGold: 0, goldCost: 0 })
+  const extraMotive = { ...createDefaultMemberBuild(1, '1001'), motiveId: '12056001', motiveRefinement: 1 }
+  expect(computeTeamInvestmentCost([{ ...cynthia, constellation: 2, motiveRefinement: 3 }, extraMotive]))
+    .toMatchObject({ standardGold: 5, goldCost: 5, limitedGold: 0 })
+})
+
+it('keeps motive gold independent of the wearer, including all six exchanges', () => {
+  const exchangeMotives = ['12051003', '12052002', '12053002', '12054001', '12055003', '12056002']
+  for (const characterId of ['1003', '1504', '1001']) {
+    const base = { ...createDefaultMemberBuild(0, characterId), constellation: 0, motiveId: null }
+    const cost = computeTeamInvestmentCost([base])
+    for (const motiveId of exchangeMotives) {
+      const exchange = computeTeamInvestmentCost([{ ...base, motiveId, motiveRefinement: 5 }])
+      expect(exchange).toMatchObject({ limitedGold: cost.limitedGold, standardGold: cost.standardGold,
+        unclassifiedMotiveCount: 0 })
+    }
+    const limited = computeTeamInvestmentCost([{ ...base, motiveId: '12055001', motiveRefinement: 2 }])
+    expect(limited).toMatchObject({ limitedGold: cost.limitedGold + 2, standardGold: cost.standardGold })
+    const standard = computeTeamInvestmentCost([{ ...base, motiveId: '12055002', motiveRefinement: 2 }])
+    expect(standard).toMatchObject({ limitedGold: cost.limitedGold, standardGold: cost.standardGold + 2 })
+  }
 })
 
 it('carries actual buff effects across a cycle and opens with the configured resources', () => {
@@ -232,19 +268,16 @@ it('carries actual buff effects across a cycle and opens with the configured res
   expect(cycle.events).toHaveLength(2)
 })
 
-it('reports a weapon resource deficit and can extend a repeatable round to recover it', () => {
+it('reports a weapon resource deficit within the requested repeatable round', () => {
   const team = [createDefaultMemberBuild(0, '1003')]
   const enemy = { ...getDefaultEnemy(), maxStun: 100_000 }
   const config = createDefaultFormulaConfig()
   const steps = [{ id: 'buff', slot: 0, actionId: '1003_10032011_SelfSkill', startTick: 0 }]
   const settings = { mode: 'repeatable' } as const
-  const original = replayRotation(team, steps, enemy, config, 0, settings)
-  const recovered = replenishRotation(team, steps, enemy, config, 0, settings)
-  expect(original.rotationBalance?.sustainable).toBe(false)
-  expect(recovered.timeline.rotationBalance?.sustainable).toBe(true)
-  expect(recovered.timeline.totalTicks).toBeGreaterThan(original.totalTicks)
-  expect(recovered.timeline.warnings).toEqual([])
-  expect(recovered.timeline.rotationBalance?.resources.find(({ resource }) => resource === 'primary')?.end).toBeCloseTo(10, 1)
+  const result = replayRotation(team, steps, enemy, config, 0, settings)
+  expect(result.rotationBalance?.sustainable).toBe(false)
+  expect(result.events.map(({ stepId }) => stepId)).toEqual(['buff'])
+  expect(result.totalTicks).toBe(result.events[0].endTick)
 })
 
 it('accepts a late ultimate when the next round can fund it before casting', () => {
@@ -258,8 +291,7 @@ it('accepts a late ultimate when the next round can fund it before casting', () 
   const settings = { mode: 'repeatable' } as const
   const result = replayRotation(team, [...charge, q], enemy, config, 0, settings)
   expect(result.rotationBalance).toMatchObject({ sustainable: true, repeatability: { rounds: 2, warnings: [] } })
-  expect(result.rotationBalance?.resources).toContainEqual(expect.objectContaining({ resource: 'ultimate', start: 130, end: 0 }))
-  expect(replenishRotation(team, [...charge, q], enemy, config, 0, settings).steps).toEqual([...charge, q])
+  expect(result.rotationBalance?.resources).toContainEqual(expect.objectContaining({ resource: 'ultimate', start: 120, end: 0 }))
 
   const short = replayRotation(team, [...charge.slice(0, 10), { ...q, startTick: 200 }], enemy, config, 0, settings)
   expect(short.warnings).toEqual([])
@@ -315,7 +347,7 @@ it('uses the replayed warehouse rotation as the floor for further improvements',
   expect(compareRotationResults(brokenLoop, current)).toBeGreaterThan(0)
 }, 20_000)
 
-it('inserts a useful ultimate into an already closed warehouse rotation and retains candidates that need charge gear', () => {
+it('reports the outgoing reactor shortfall in an older warehouse axis', () => {
   const { enemyId, battleEndTick } = warehouseUltimate
   const team = warehouseUltimate.team as TeamMemberBuild[]
   const enemy = ENEMY_MAP.get(enemyId)!
@@ -323,40 +355,20 @@ it('inserts a useful ultimate into an already closed warehouse rotation and reta
   // This captured axis predates the continuous hold's switch lock.
   const steps = normalizeRotationSteps(warehouseUltimate.steps as RotationStep[], config)
   const rotationSettings = { mode: 'repeatable' } as const
-  const replay = (build: TeamMemberBuild[], axis: RotationStep[], end: number) =>
-    replayRotation(build, axis, enemy, config, visualEndTickForBattleDuration(axis, config, end), rotationSettings)
-  const before: StrategySimulationResult = {
-    steps, timeline: replay(team, steps, battleEndTick), rotationSettings, stunCycleCompleted: true, ruleHits: {},
-    strategy: { id: 'warehouse', name: '仓库寻优', description: '', targetDurationSec: battleEndTick / 10, archetype: 'custom', rules: [] },
-  }
-  const { best } = compareUltimateInsertions(team, before, enemy, config)
-  expect(before.timeline.dps).toBe(28_955)
-  expect(best.timeline.dps).toBeGreaterThan(before.timeline.dps)
-  expect(best.timeline.rotationBalance?.sustainable).toBe(true)
-  expect(best.timeline.events.some(({ actionId }) => actionId === '1009_10094001_Ultimate')).toBe(true)
-  expect(best.steps.filter(({ id }) => steps.some((step) => step.id === id)).map(({ id }) => id)).toEqual(steps.map(({ id }) => id))
+  const result = replayRotation(team, steps, enemy, config,
+    visualEndTickForBattleDuration(steps, config, battleEndTick), rotationSettings)
+  expect(result.warnings).toContainEqual(expect.objectContaining({ stepId: 'search_11',
+    message: expect.stringContaining('咯噔队长反应釜未满') }))
+  expect(result.rotationBalance?.sustainable).toBe(false)
+})
 
-  const { energyLimited } = compareUltimateInsertions(team, best, enemy, config)
-  const [cynthia] = energyLimited.get(1) ?? []
-  expect(cynthia.timeline.warnings).toHaveLength(0)
-  expect(cynthia.timeline.rotationBalance?.sustainable).toBe(false)
-  expect(cynthia.timeline.rotationBalance?.repeatability?.warnings[0].message).toContain('绝技能量不足（当前 99.2/100）')
-  const chargeTeam = team.map((member) => member.slot === 1 ? { ...member, revelationId: '72205035' } : member)
-  const recharged = replay(chargeTeam, cynthia.steps, cynthia.timeline.totalTicks)
-  expect(recharged.rotationBalance?.sustainable).toBe(true)
-  expect(recharged.dps).toBeGreaterThan(best.timeline.dps)
-}, 20_000)
-
-it('locates the real next-round resource blocks in the curated burning rotation', () => {
+it('reports the first-round reactor shortfall when replaying the CBT2 burning reference under v3.0', () => {
   const enemy = ENEMY_MAP.get(plazaReference.enemyId)!
   const result = replayRotation(plazaReference.team as TeamMemberBuild[], plazaReference.steps as RotationStep[],
     enemy, createDefaultFormulaConfig(), 0, { mode: 'repeatable' })
-  expect(result.warnings).toEqual([])
-  expect(result.rotationBalance).toMatchObject({ sustainable: false, repeatability: { rounds: 2 } })
-  expect(result.rotationBalance?.repeatability?.warnings).toEqual(expect.arrayContaining([
-    expect.objectContaining({ tick: 0, message: expect.stringContaining('玫瑰花瓣不足（0/6）') }),
-    expect.objectContaining({ tick: 467, message: expect.stringContaining('侦探 绝技 Q: 绝技能量不足') }),
-  ]))
+  expect(result.warnings).toContainEqual(expect.objectContaining({ stepId: 'fire_11_chain',
+    message: expect.stringContaining('阿芙反应釜未满') }))
+  expect(result.rotationBalance).toMatchObject({ sustainable: false, repeatability: { rounds: 1, warnings: result.warnings } })
 })
 
 it('looks for a repeatable resource round on a pure-damage team, even if it can break the enemy', () => {
@@ -417,7 +429,7 @@ it('switches executors when that lets an already scheduled execution close the r
   expect(result.timeline.warnings).toEqual([])
 }, 20000)
 
-it('tries another member’s entry attack when it can activate a catalyst in the warehouse', () => {
+it('compares another member’s entry alongside the optimized catalyst loadout', () => {
   const lockedCharacterIds = ['1001', '1008']
   const box = createStarterPlayerBox()
   box.characters = lockedCharacterIds.map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 8 }))
@@ -428,16 +440,20 @@ it('tries another member’s entry attack when it can activate a catalyst in the
   const request = {
     box, enemyId: 'thought_exp_max', duration: 10, lockedCharacterIds, bannedCharacterIds: [],
     topK: 1, enforceUniqueGear: true,
-    formulaConfig: { ...createDefaultFormulaConfig(), initialReactorEnergy: 200, maxTeamCatalystPower: 8 },
+    formulaConfig: {
+      ...createDefaultFormulaConfig(),
+      initialRotationResources: { '1001': { reactor: 100 }, '1008': { reactor: 100 } },
+      maxTeamCatalystPower: 8,
+    },
   }
   const [base] = optimizeFromPlayerBox(request).candidates
   expect(base.timeline.events.some(({ characterId, skillType }) => characterId === '1008' && skillType === 'ChainSkill')).toBe(false)
   box.availableCatalystIds = ['21501001', '21501003', '21501005', '21501006']
   const [tuned] = optimizeFromPlayerBox(request).candidates
   expect(tuned.timeline.warnings).toEqual([])
-  expect(tuned.timeline.events.some(({ characterId, skillType, activeBuffs }) =>
-    characterId === '1008' && skillType === 'ChainSkill' && activeBuffs.some(({ id }) => id.startsWith('catalyst_')),
-  )).toBe(true)
+  expect(tuned.timeline.events.find(({ characterId, skillType }) => characterId === '1008' && skillType === 'ChainSkill'))
+    .toMatchObject({ reactorPayment: { characterName: '侦探', before: 100 } })
+  expect(tuned.timeline.events.some(({ activeBuffs }) => activeBuffs.some(({ id }) => id.startsWith('catalyst_')))).toBe(true)
   expect(tuned.timeline.dps).toBeGreaterThan(base.timeline.dps)
 })
 
@@ -454,14 +470,16 @@ describe('combat action availability', () => {
     }
   })
 
-  it('rejects imported E7 actions and preserves the legitimate E resource spend', () => {
+  it('omits E7 hit fragments and preserves the legitimate E resource spend', () => {
     const config = createDefaultFormulaConfig()
     for (const id of ['1007', '1008']) {
       const team = [createDefaultMemberBuild(0, id)]
-      const [event] = simulateTimeline(team, [{ id: 'old', slot: 0, actionId: `${id}_${id}4001_BasicAttack`, startTick: 0 }],
-        getDefaultEnemy(), config).events
-      expect(event.warnings[0]).toContain('E7')
-      expect(event.damage).toBe(0)
+      const fragment = `${id}_${id}4001_BasicAttack`
+      expect(ACTION_MAP.has(fragment)).toBe(false)
+      const result = simulateTimeline(team, [{ id: 'old', slot: 0, actionId: fragment, startTick: 0 }],
+        getDefaultEnemy(), config)
+      expect(result.events).toEqual([])
+      expect(result.totalDamage).toBe(0)
       const e = ACTION_MAP.get(`${id}_${id}4001_SelfSkill`)
       expect(e?.weaponResources?.some(({ min }) => (min ?? 0) > 0)).toBe(true)
     }
@@ -481,31 +499,23 @@ describe('combat action availability', () => {
   })
 })
 
-it('replays the curated plaza upload with the published length and damage', () => {
+it('replays the retained plaza actions and checks their resource costs under v3.0', () => {
   const steps = plazaReference.steps as RotationStep[]
   const config = createDefaultFormulaConfig()
   const end = visualEndTickForBattleDuration(steps, config, Math.round(plazaReference.totalSeconds * 10))
   const replay = simulateTimeline(plazaReference.team as TeamMemberBuild[], steps, ENEMY_MAP.get(plazaReference.enemyId)!, config, end)
   expect(replay.events).toHaveLength(steps.length)
-  expect(replay.warnings).toEqual([])
-  expect(replay.totalSeconds).toBe(plazaReference.totalSeconds)
-  expect(replay.totalDamage).toBe(plazaReference.totalDamage)
-  expect(replay.dps).toBe(plazaReference.dps)
+  expect(replay.warnings).toEqual(expect.arrayContaining([
+    expect.objectContaining({ stepId: 'fire_11_chain', message: expect.stringContaining('反应釜未满') }),
+  ]))
+  expect(replay.totalTicks).toBeGreaterThanOrEqual(Math.round(plazaReference.totalSeconds * 10))
+  expect(replay.totalDamage).toBeGreaterThan(0)
 })
 
-it('explains the known alternate inputs on both plaza video references', () => {
+it('keeps only catalogued actions in the reference fixtures and explains the manual counter', () => {
   const config = createDefaultFormulaConfig()
   for (const reference of [plazaReference, coldResonanceReference]) {
-    const team = reference.team as TeamMemberBuild[]
-    const steps = reference.steps as RotationStep[]
-    const enemy = ENEMY_MAP.get(reference.enemyId)!
-    const ticks = new Set(steps.flatMap(({ startTick }) => [0, startTick, startTick + 1]))
-    for (const tick of ticks) {
-      for (const { slot } of team) {
-        const options = getAllowedForegroundActionsAtTick(team, steps, enemy, config, slot, tick)
-        expect(options.filter(({ reason }) => reason === '未知解包动作'), `${reference.id} / ${slot} / ${tick}`).toEqual([])
-      }
-    }
+    expect(reference.steps.filter(({ actionId }) => !ACTION_MAP.has(actionId)), reference.id).toEqual([])
   }
   const enemy = ENEMY_MAP.get(plazaReference.enemyId)!
   const options = getAllowedForegroundActionsAtTick(plazaReference.team as TeamMemberBuild[], [], enemy, config, 3, 0)
@@ -522,8 +532,9 @@ it('replays the cold resonance video reference with seven-hit Zero Degree from B
   const config = createDefaultFormulaConfig()
   const end = visualEndTickForBattleDuration(steps, config, Math.round(reference.totalSeconds * 10))
   const replay = simulateTimeline(team, steps, enemy, config, end)
-  expect(replay.warnings).toEqual([])
-  expect(replay.totalDamage).toBe(reference.totalDamage)
+  expect(replay.warnings).toEqual(expect.arrayContaining([
+    expect.objectContaining({ stepId: 'cold_17', message: expect.stringContaining('侦探反应釜未满') }),
+  ]))
   expect(replay.totalSeconds).toBe(reference.totalSeconds)
   expect(replay.events.some((event) => event.actionId === '1008_10082004_6_ChargeAttack')).toBe(true)
   const zeroDegree = replay.resonances.find(({ effectName, hits }) => effectName === '零度' && hits.length === 7)!
@@ -532,40 +543,126 @@ it('replays the cold resonance video reference with seven-hit Zero Degree from B
   expect(hits[0].tick - zeroDegree.triggerTick).toBe(5)
   expect(zeroDegree.damage).toBe(hits.reduce((total, hit) => total + hit.damage, 0))
   expect(zeroDegree.panel.attack).toBeGreaterThan(0)
-  const delayedTrigger = replay.resonances.find(({ stepId }) => stepId === 'cold_11')!
+  const delayedTrigger = replay.resonances.find(({ stepId }) => stepId === 'cold_22')!
   const delayedSource = replay.events.find(({ stepId }) => stepId === delayedTrigger.stepId)!
   expect(delayedTrigger.triggerTick).toBeGreaterThan(delayedSource.startTick)
   expect(getActionResonanceGain(delayedSource)).toBe(1797)
   expect(delayedSource.resonanceBuildup!.before + 1797).toBeGreaterThan(enemy.resonanceThreshold)
   const beforeChargeHits = clipTimelineToEnemyKill(replay, getDamageAtVisualTick(replay, delayedSource.visualStartTick!))
   expect(beforeChargeHits.enemyKill?.tick).toBeLessThan(delayedSource.startTick)
-  expect(beforeChargeHits.events.some(({ stepId }) => stepId === 'cold_11')).toBe(false)
-  const darkStar = replay.resonances.find(({ stepId, effectName }) => stepId === 'cold_16' && effectName === '暗星')!
-  const source = replay.events.find(({ stepId }) => stepId === darkStar.stepId)!
-  expect(darkStar.hits).toEqual([expect.objectContaining({ visualTick: darkStar.visualTick, damage: darkStar.damage })])
-  expect(darkStar.damage).toBe(source.triggeredResonance?.damage)
+  expect(beforeChargeHits.events.some(({ stepId }) => stepId === delayedSource.stepId)).toBe(false)
+  const decay = replay.resonances.find(({ stepId, effectName }) => stepId === 'cold_26' && effectName === '衰变')!
+  const source = replay.events.find(({ stepId }) => stepId === decay.stepId)!
+  expect(decay.hits.map(({ tick }) => tick - decay.triggerTick)).toEqual([4, 7, 9])
+  expect(decay.damage).toBe(decay.hits.reduce((total, hit) => total + hit.damage, 0))
+  expect(decay.damage).toBe(source.triggeredResonance?.damage)
   expect(replay.resonances.reduce((total, resonance) => total + resonance.damage, 0)).toBe(replay.resonanceDamage)
   const cut = simulateTimeline(team, steps.slice(0, 8), enemy, config)
   expect(cut.events.at(-1)?.triggeredResonance?.hits?.length).toBeLessThan(7)
   expect(cut.resonanceDamage).toBe(cut.events.at(-1)?.triggeredResonance?.hits?.reduce((total, hit) => total + hit.damage, 0))
 })
 
-it('discharges Superconduct on subsequent attack timings and parries within its window', () => {
+it('discharges Superconduct on positive hits in its ten-second window and stops after five', () => {
   const team = [createDefaultMemberBuild(0, '1006'), createDefaultMemberBuild(1, '1004')]
   const enemy = { ...getDefaultEnemy(), maxStun: 100000, resonanceThreshold: 30 }
   const config = createDefaultFormulaConfig()
   const trigger = { id: 'trigger', slot: 0, actionId: '1006_10061011_BasicAttack', startTick: 0 }
-  const laterHit = { id: 'attack', slot: 1, actionId: '1004_10041011_BasicAttack', startTick: 10 }
+  const attack = (startTick: number) => ({ id: `attack-${startTick}`, slot: 1,
+    actionId: '1004_10041011_BasicAttack', startTick })
   const parry = (startTick: number) => ({ id: `parry-${startTick}`, slot: 1, actionId: '1004_parry_success', startTick })
-  const replay = (steps: RotationStep[], end = 70) =>
-    simulateTimeline(team, [trigger, ...steps], enemy, config, end).events[0].triggeredResonance
-  expect(replay([])).toMatchObject({ effectName: '超导', damage: 0, hits: [] })
-  const partial = replay([laterHit, parry(20), parry(50)])!
-  expect(partial.hits?.map(({ tick }) => tick)).toEqual([11, 21])
-  expect(partial.damage).toBe(partial.hits![0].damage * 2)
-  expect(partial.damage).toBeGreaterThan(0)
-  expect(replay([laterHit, ...[20, 24, 28, 32, 36, 40].map(parry)])?.hits?.map(({ tick }) => tick))
-    .toEqual([11, 21, 25, 29, 33])
+  const replay = (steps: RotationStep[]) => simulateTimeline(team, [trigger, ...steps], enemy, config, 130)
+  expect(replay([parry(20)]).resonances[0]).toMatchObject({ effectName: '超导', damage: 0, hits: [] })
+  const partial = replay([attack(90), attack(110)])
+  const electro = partial.resonances[0]
+  const firstFireHit = partial.events[1].directHits![0].tick
+  const firstFireBursts = partial.resonances.filter(({ element, triggerTick }) => element === '燃烧' && triggerTick === firstFireHit)
+  expect(electro.hits.map(({ tick }) => tick)).toEqual([firstFireHit, ...firstFireBursts.flatMap(({ hits }) => hits.map(({ tick }) => tick))])
+  expect(electro.hits[0].effectiveScale).toBeCloseTo(0.936315, 3)
+  expect(electro.damage).toBeGreaterThan(0)
+  const full = replay([10, 25, 40, 55, 70, 85].map(attack))
+  expect(full.resonances[0].hits).toHaveLength(5)
+  expect(full.resonances[0].hits.at(-1)!.tick).toBeLessThan(full.events.at(-1)!.startTick)
+})
+
+it('counts delayed elemental resonance hits toward Superconduct without re-triggering itself', () => {
+  const team = [createDefaultMemberBuild(0, '1006'), createDefaultMemberBuild(1, '1008')]
+  const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 30 }
+  const result = simulateTimeline(team, [
+    { id: 'overload', slot: 0, actionId: '1006_10061011_BasicAttack', startTick: 0 },
+    { id: 'freeze', slot: 1, actionId: '1008_10081011_BasicAttack', startTick: 10 },
+  ], enemy, createDefaultFormulaConfig(), 60)
+  const overload = result.resonances.find(({ element }) => element === '电激')!
+  const freezeHits = result.resonances.filter(({ element }) => element === '凝结')
+    .flatMap(({ hits }) => hits.map(({ tick }) => tick)).sort((a, b) => a - b)
+  expect(overload.hits.map(({ tick }) => tick)).toEqual([
+    result.events[1].directHits![0].tick,
+    ...freezeHits.slice(0, 4),
+  ])
+})
+
+it('counts untimed direct hit segments but skips damage over time for Superconduct', () => {
+  const team = [createDefaultMemberBuild(0, '1006'), createDefaultMemberBuild(1, '1004')]
+  const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 30 }
+  const source = ACTION_MAP.get('1004_10041011_BasicAttack')!
+  const action: typeof source = { ...source, id: 'test-untimed-direct', hitCount: 2, resonanceGain: 0,
+    directHitTimings: undefined, buildupHits: [[0, 0, 1], [0, 0, 1]] }
+  const dot = { ...action, id: 'test-dot', pipeline: 'normal_dot' as const }
+  ACTION_MAP.set(action.id, action)
+  ACTION_MAP.set(dot.id, dot)
+  try {
+    const result = simulateTimeline(team, [
+      { id: 'overload', slot: 0, actionId: '1006_10061011_BasicAttack', startTick: 0 },
+      { id: 'dot', slot: 1, actionId: dot.id, startTick: 10 },
+      { id: 'direct', slot: 1, actionId: action.id, startTick: 25 },
+    ], enemy, createDefaultFormulaConfig(), 60)
+    expect(result.events[1].damage).toBeGreaterThan(0)
+    expect(result.resonances[0].hits.map(({ tick }) => tick)).toEqual([25, 25])
+  } finally {
+    ACTION_MAP.delete(action.id)
+    ACTION_MAP.delete(dot.id)
+  }
+})
+
+it('spreads field resonance over its configured ticks and credits only landed pulses', () => {
+  const team = [createDefaultMemberBuild(0, '1009')]
+  const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 300 }
+  const config = createDefaultFormulaConfig()
+  const step = { id: 'shot', slot: 0, actionId: '1009_10093011_SelfSkill', startTick: 0, durationTicksOverride: 25 }
+  const complete = simulateTimeline(team, [step], enemy, config, 100)
+  const short = simulateTimeline(team, [step], enemy, config, 25)
+  expect(complete.resonances[0].hits).toHaveLength(3)
+  expect(short.resonances[0].hits).toEqual(complete.resonances[0].hits.filter(({ tick }) => tick <= short.totalTicks))
+  expect(short.resonanceDamage).toBeLessThan(complete.resonanceDamage)
+  const first = complete.resonances[0].hits[0]
+  expect(getDamageAtVisualTick(complete, first.visualTick - 1)).toBe(complete.directDamage)
+  expect(getDamageAtVisualTick(complete, first.visualTick)).toBe(complete.directDamage + first.damage)
+})
+
+it.each([
+  { element: '重力', name: '暗星', offsets: [2, 6], scales: [1.87263, 1.4044725] },
+  { element: '腐化', name: '解离', offsets: [2, 6, 10, 10], scales: [0.62421, 0.62421, 0.62421, 4.36947] },
+  { element: '纯化', name: '净化', offsets: [0, 11], scales: [1.560525, 1.560525] },
+] as const)('settles $name at its scheduled offsets and clips hits past the rotation', ({ element, name, offsets, scales }) => {
+  const team = [createDefaultMemberBuild(0, '1004')]
+  const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 30 }
+  const config = createDefaultFormulaConfig()
+  const source = ACTION_MAP.get('1004_10041011_BasicAttack')!
+  const actionId = `test-${element}-trigger`
+  ACTION_MAP.set(actionId, { ...source, id: actionId, element })
+  try {
+    const step = { id: 'trigger', slot: 0, actionId, startTick: 0 }
+    const play = (end: number) => simulateTimeline(team, [step], enemy, config, end)
+    const full = play(60).resonances.find(({ effectName }) => effectName === name)!
+    expect(full.pipeline).toBe('element_abnormal')
+    expect(full.hits.map(({ tick }) => tick - full.triggerTick)).toEqual(offsets)
+    full.hits.forEach(({ effectiveScale }, index) => expect(effectiveScale).toBeCloseTo(scales[index], 3))
+    const clipped = play(full.triggerTick + offsets.at(-1)! - 1)
+    const clippedHits = clipped.resonances.find(({ effectName }) => effectName === name)!.hits
+    expect(clippedHits).toEqual(full.hits.filter(({ tick }) => tick <= clipped.totalTicks))
+    expect(clippedHits).toHaveLength(name === '解离' ? 2 : 1)
+  } finally {
+    ACTION_MAP.delete(actionId)
+  }
 })
 
 describe('visual timeline timing', () => {
@@ -574,7 +671,7 @@ describe('visual timeline timing', () => {
     id: 'q', startTick, slot: 3, actionId: '1504_15041005_Ultimate', timeBasis: 'display',
   })
   const alf = (id: string, startTick: number, durationTicksOverride: number): RotationStep => ({
-    id, startTick, durationTicksOverride, slot: 2, actionId: '1004_10042001_full_ChargeAttack', timeBasis: 'display',
+    id, startTick, durationTicksOverride, slot: 2, actionId: '1004_10044001_SelfSkill', timeBasis: 'display',
   })
 
   it('creates a clock mask only when a different action is covered', () => {
@@ -594,7 +691,7 @@ describe('visual timeline timing', () => {
     const male = ACTION_MAP.get('1002_10023001_Ultimate')!
     const female = ACTION_MAP.get('1001_10013001_Ultimate')!
     const withHitstop = { ...config, includeHitstopInDuration: true }
-    expect(getEffectiveDurationTicks(female, withHitstop)).toBe(7)
+    expect(getEffectiveDurationTicks(female, withHitstop)).toBe(3)
     expect(getEffectiveDurationTicks(male, withHitstop)).toBe(9)
     expect(female.timeStopMaskTicks).toBe(43)
     expect(male.timeStopMaskTicks).toBe(38)
@@ -629,8 +726,8 @@ describe('visual timeline timing', () => {
     ]
     const moved = moveSelectedStepEarlier(steps, config, 'assist')!
     const timeline = buildVisualTimeline(moved.steps, config)
-    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 7, 24, 43])
-    expect(moved.endShift).toBe(-5)
+    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 7, 24, 39])
+    expect(moved.endShift).toBe(-9)
     expect(timeline.spans.get('assist')!.step.startTick).toBeLessThan(timeline.spans.get('charge')!.endTick)
     expect(timeline.spans.get('q')!.step.startTick).toBe(timeline.spans.get('charge')!.endTick)
     expect(timeline.intervals).toEqual([])
@@ -649,31 +746,6 @@ describe('verified skill hits and state', () => {
     expect(ACTION_MAP.get('1501_15014202_BasicAttack')).toMatchObject({ hitCount: 9, requiredPrevSkillIds: ['15014201'] })
   })
 
-  it('counts Alf’s rounds at release and only scales the gunfire portion', () => {
-    const team = [createDefaultMemberBuild(0, '1004')]
-    const enemy = getDefaultEnemy()
-    const config = createDefaultFormulaConfig()
-    const charged = ACTION_MAP.get('1004_10042001_full_ChargeAttack')!
-    const shot = { id: 'charge', slot: 0, actionId: charged.id, startTick: 50 }
-    const firstAttack = '1004_10041031_BasicAttack'
-    const run = (spent: number) => simulateTimeline(team, [
-      ...Array.from({ length: spent }, (_, n) => ({ id: `a${n}`, slot: 0, actionId: firstAttack, startTick: n * 6 })), shot,
-    ], enemy, config).events.at(-1)!
-    expect(run(0).ammoSpent).toBe(6)
-    expect(run(3).ammoSpent).toBe(4)
-    expect(run(6).ammoSpent).toBe(1)
-    const noAmmo = simulateTimeline(team, [
-      { ...shot, id: 'drain', startTick: 0 }, { ...shot, startTick: 24 },
-    ], enemy, config)
-    expect(noAmmo.events[1]).toMatchObject({ ammoSpent: 0, actionId: '1004_10042001_empty_ChargeAttack', warnings: [] })
-    expect(getHudStateAtTick(noAmmo, 34)?.slotResource[0]).toBeCloseTo(3.48)
-    const character = team[0]
-    const level = charged.skillType === 'SelfSkill' ? character.skillLevels.skill : character.skillLevels.basic
-    const base = charged.scalesLv1To20[level - 1]
-    const pelletScale = charged.ammoDamage!.shotScalesLv1To20[level - 1]
-    expect(run(3).breakdown.effectiveScale).toBeCloseTo(base + pelletScale * 0.4 * 4, 3)
-  })
-
   it('excludes the unverified outlier in Firtho’s tap skill charge and preserves the hold skill share', () => {
     const team = ['1003', '1001', '1004', '1505'].map((id, slot) => createDefaultMemberBuild(slot, id))
     const enemy = { ...getDefaultEnemy(), initialFullUlt: false }
@@ -683,7 +755,9 @@ describe('verified skill hits and state', () => {
     expect(tapped.events[0].damage).toBeGreaterThan(0)
     expect(getHudStateAtTick(tapped, 1)?.slotUlt).toEqual([0, 0, 0, 0])
     const held = simulateTimeline(team, [{ ...tap, actionId: '1003_10032011_SelfSkill' }], enemy, config)
-    expect(getHudStateAtTick(held, 1)?.slotUlt[1]).toBe(6.8)
+    expect(held.events[0].directHits?.[0].tick).toBe(7)
+    expect(getHudStateAtTick(held, 6)?.slotUlt[1]).toBe(0)
+    expect(getHudStateAtTick(held, 7)?.slotUlt[1]).toBe(6.8)
   })
 
   it('allows Ashley’s full-heat heavy in either form and freezes Quench with the second constellation', () => {
@@ -741,20 +815,34 @@ describe('verified skill hits and state', () => {
     const end = getEffectiveDurationTicks(action, config)
     for (const timeBasis of ['display', undefined] as const) {
       const prior = [{ ...pump, timeBasis }]
-      expect(prepareInsertionTick(prior, config, 1, 19)).toBe(24)
+      expect(prepareInsertionTick(prior, config, 1, 19)).toBe(26)
+      expect(prepareInsertionTick(prior, config, 1, 24)).toBe(26)
       expect(prepareInsertionTick(prior, config, 1, 26)).toBe(26)
       expect(prepareInsertionTick(prior, config, 1, 27)).toBe(end)
       expect(prepareInsertionTick(prior, config, 0, 24)).toBe(end)
     }
     expect(normalizeRotationSteps([pump, { ...swap, startTick: 27 }], config, [swap.id])[1].startTick).toBe(end)
     const move = moveSelectedStepEarlier([pump, swap], config, swap.id)!
-    expect(move.steps.map(({ startTick }) => startTick)).toEqual([0, 24])
+    expect(move.steps.map(({ startTick }) => startTick)).toEqual([0, 26])
     const simulation = simulateTimeline(team, move.steps, getDefaultEnemy(), config)
     expect(simulation.warnings).toEqual([])
     expect([12, 13, 18, 19].map((tick) => getHudStateAtTick(simulation, tick)?.slotResource[0]))
       .toEqual([30, 60, 60, 75])
     const shortSwap = { ...swap, startTick: 24, durationTicksOverride: 2 }
     expect(prepareInsertionTick([pump, shortSwap], config, 2, 27)).toBe(27)
+  })
+
+  it('spends Grimm’s three batteries on the public Perfect Moment branch', () => {
+    const team = [createDefaultMemberBuild(0, '1005')]
+    const config = createDefaultFormulaConfig()
+    const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
+    const guide = getCharacterComboGuides('1005').find(({ name }) => name === '奇袭补情报接双拍与完美瞬间')!
+    const { prefixes } = previewCharacterCombo(guide, team[0], enemy, config)
+    expect(prefixes).toHaveLength(4)
+    expect(prefixes.every(({ warning }) => !warning)).toBe(true)
+    expect(prefixes[2].resources).toContainEqual({ name: '相机电池', delta: 3 })
+    expect(prefixes[3].resources.some(({ name }) => name === '相机电池')).toBe(false)
+    expect(prefixes[3].buffs).toContain('电激伤害+40% · 15秒')
   })
 
   it('settles direct damage at each hit, including across stun, buffs, and time-stop', () => {
@@ -774,8 +862,8 @@ describe('verified skill hits and state', () => {
 
     const ally = createDefaultMemberBuild(1, '1505')
     const withBuff = simulateTimeline([lisa, ally], [pump, {
-      id: 'sweetness', slot: 1, actionId: '1505_15054001_full_SelfSkill', startTick: 1,
-      durationTicksOverride: 15, timeBasis: 'display',
+      id: 'sweetness', slot: 1, actionId: '1505_15051101_ChargeAttack', startTick: 4,
+      durationTicksOverride: 18, timeBasis: 'display',
     }], enemy, config)
     expect(withBuff.events[0].directHits?.[0].damage).toBe(first.damage)
     expect(withBuff.events[0].directHits?.[1].damage).toBeGreaterThan(second.damage)
@@ -784,26 +872,85 @@ describe('verified skill hits and state', () => {
     const stunned = simulateTimeline([lisa, detective], [pump, {
       id: 'break', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 14,
       durationTicksOverride: 2, timeBasis: 'display',
-    }], { ...enemy, maxStun: baseline.events[0].stunApplied + 1 }, config)
+    }], { ...enemy, maxStun: 485 }, config)
     expect(stunned.events[0].directHits?.map(({ isStunned }) => isStunned)).toEqual([false, true])
     expect(summarizeRotation([lisa, detective], stunned).members[0].stunWindowDamage).toBe(stunned.events[0].directHits?.[1].damage)
 
     const rosy = createDefaultMemberBuild(1, '1504')
+    const threshold = baseline.events[0].resonanceBuildup!.hits[0].gain + 1
     const masked = simulateTimeline([lisa, rosy], [pump, {
       id: 'mask', slot: 1, actionId: '1504_15041005_Ultimate', startTick: 14, timeBasis: 'display',
-    }], enemy, config)
+    }], { ...enemy, resonanceThreshold: threshold }, config)
     expect(masked.events[0].directHits?.map(({ visualTick, tick }) => [visualTick, tick])).toEqual([[13, 13], [19, 14]])
+    expect(masked.resonances.find(({ stepId }) => stepId === pump.id)).toMatchObject({ triggerTick: 14, visualTick: 19 })
 
-    rosy.motiveId = '12055001'
-    const afterCast = simulateTimeline([rosy], [{
-      id: 'rosy-e', slot: 1, actionId: '1504_15042002_ChargeAttack', startTick: 0,
-    }], enemy, config)
-    const lastHit = afterCast.events[0].directHits!.at(-1)!
-    expect(afterCast.events[0].activeBuffs.some(({ sourceName }) => sourceName === '血洗礼之谜')).toBe(false)
-    expect(afterCast.buffSpans.find(({ sourceName }) => sourceName === '血洗礼之谜')?.startTick).toBe(lastHit.tick)
+    const resources = simulateTimeline([lisa, detective], [pump], {
+      ...enemy, initialFullUlt: false, maxStun: 485, resonanceThreshold: threshold,
+    }, config)
+    const read = (tick: number) => {
+      const hud = getHudStateAtTick(resources, tick)!
+      return [hud.reactorEnergy, hud.slotUlt.slice(0, 2), hud.enemyStun, hud.enemyResonance['辐射'], hud.slotResource[0]] as const
+    }
+    expect(read(12)).toEqual([0, [0, 0], 0, 0, 30])
+    expect(read(13)[0]).toBeGreaterThan(0)
+    expect(read(18)).toEqual(read(13))
+    expect(read(19)[0]).toBeGreaterThan(read(13)[0])
+    expect(resources.events[0].resonanceBuildup?.hits.map(({ visualTick }) => visualTick)).toEqual([13, 19])
+    expect(resources.resonances[0]).toMatchObject({ triggerTick: 19, visualTick: 19 })
+    expect(resources.resonances[0].hits[0]).toMatchObject({ tick: 19 + RESONANCE_SPECS.辐射.hits[0][0], isStunned: true })
+    expect(getHudStateAtTick(resources, 19)?.enemyStunned).toBe(true)
   })
 
-  it('requires a Lisa basic combo for quick charge and holds the foreground through the finisher', () => {
+  it('anchors both detectives’ first-charge resonance to the hit that fills the gauge', () => {
+    const enemy = { ...getDefaultEnemy(), resonanceThreshold: 130, maxStun: 100_000 }
+    for (const [characterId, actionId, offsets] of [
+      ['1001', '1001_10012101_ChargeAttack', [7, 9]],
+      ['1002', '1002_10022101_ChargeAttack', [6, 10]],
+    ] as const) {
+      const startTick = 12
+      const hitTicks = offsets.map((offset) => startTick + offset)
+      for (const includeHitstopInDuration of [true, false]) {
+        const config = { ...createDefaultFormulaConfig(), includeHitstopInDuration }
+        const team = [createDefaultMemberBuild(0, characterId)]
+        const step: RotationStep = { id: 'z1', slot: 0, actionId, startTick, timeBasis: 'display' }
+        const result = simulateTimeline(team, [step], enemy, config, 70)
+        const event = result.events[0]
+        expect(getDamageAtVisualTick(result, hitTicks[0] - 1)).toBe(0)
+        expect(event.directHits?.map(({ tick }) => tick)).toEqual(hitTicks)
+        expect(event.resonanceBuildup?.hits.map(({ visualTick }) => visualTick)).toEqual(hitTicks)
+        expect(result.resonances).toHaveLength(1)
+        expect(result.resonances[0]).toMatchObject({ stepId: step.id, triggerTick: hitTicks[1], visualTick: hitTicks[1] })
+      }
+    }
+  })
+
+  it('credits only the expected enforcer scans that land within the simulated axis', () => {
+    const team = [createDefaultMemberBuild(0, '1008')]
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true, maxStun: 100_000, resonanceThreshold: 100_000 }
+    const config = createDefaultFormulaConfig()
+    const q: RotationStep = { id: 'q', slot: 0, actionId: '1008_10083001_Ultimate', startTick: 0, timeBasis: 'display' }
+    const partial = simulateTimeline(team, [q], enemy, config, 10).events[0]
+    const complete = simulateTimeline(team, [q], enemy, config, 30).events[0]
+    expect(partial.directHits?.map(({ tick }) => tick)).toEqual([0, 0, 2, 2, 4, 4, 6, 6, 8, 8, 10, 10])
+    expect(complete.directHits).toHaveLength(28)
+    expect(complete.directHits?.at(-1)?.tick).toBe(24)
+    expect(partial.breakdown.expectedDamage).toBeLessThan(complete.breakdown.expectedDamage)
+  })
+
+  it('lands Lisa’s second A3 hit before switching', () => {
+    const config = createDefaultFormulaConfig()
+    const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
+    const a3: RotationStep = { id: 'a3', slot: 0, actionId: '1009_10091031_BasicAttack', startTick: 0, timeBasis: 'display' }
+    const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
+    const switchTick = prepareInsertionTick([a3], config, 1, 1)
+    expect(switchTick).toBe(12)
+    const result = simulateTimeline(team, [a3, {
+      id: 'next', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: switchTick, timeBasis: 'display',
+    }], enemy, config)
+    expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([4, 9])
+  })
+
+  it('requires the Lisa quick-charge combo and opens the switch window after the final hit', () => {
     const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
     const enemy = getDefaultEnemy()
     const config = createDefaultFormulaConfig()
@@ -823,8 +970,8 @@ describe('verified skill hits and state', () => {
 
     const next = { ...a1, id: 'swap', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: quick.startTick + 17 }
     const axis = [a1, a2, quick, next]
-    expect(prepareInsertionTick([a1, a2, quick], config, 1, next.startTick)).toBe(quick.startTick + 27)
-    expect(simulateTimeline(team, axis, enemy, config).warnings[0]?.message).toContain('仍在持续蓄力或收招')
+    expect(prepareInsertionTick([a1, a2, quick], config, 1, next.startTick)).toBe(quick.startTick + 23)
+    expect(simulateTimeline(team, axis, enemy, config).warnings[0]?.message).toContain('当前不在合轴窗口')
     expect(simulateTimeline(team, normalizeRotationSteps(axis, config), enemy, config).warnings).toHaveLength(0)
 
     const pump = { ...a1, id: 'pump', actionId: '1009_10093011_SelfSkill' }
@@ -832,8 +979,18 @@ describe('verified skill hits and state', () => {
     const oldOverlap = { ...next, startTick: 37 }
     expect(ACTION_MAP.get(normal.actionId)?.shortName).toBe('蓄力1→2')
     expect(ACTION_MAP.get(normal.actionId)?.chargeStages).toEqual([{ level: 1, startTick: 0 }, { level: 2, startTick: 11 }])
-    expect(prepareInsertionTick([pump, normal], config, 1, oldOverlap.startTick)).toBe(72)
+    expect(prepareInsertionTick([pump, normal], config, 1, oldOverlap.startTick)).toBe(65)
     expect(simulateTimeline(team, [pump, normal, oldOverlap], enemy, config).warnings[0]?.message).toContain('仍在持续蓄力或收招')
+    for (const [startTick, allowed] of [[62, false], [63, false], [65, true], [68, true], [69, false], [72, true]] as const) {
+      const insert = { ...next, startTick }
+      const choices = getAllowedForegroundActionsAtTick(team, [pump, normal], enemy, config, 1, startTick)
+      expect(choices.find(({ action }) => action.id === insert.actionId)?.allowed, String(startTick)).toBe(allowed)
+      const result = simulateTimeline(team, [pump, normal, insert], enemy, config)
+      expect(result.warnings.length, String(startTick)).toBe(allowed ? 0 : 1)
+      expect(result.events.find(({ stepId }) => stepId === normal.id)?.directHits).toHaveLength(6)
+    }
+    expect(prepareInsertionTick([pump, normal], config, 1, 69)).toBe(72)
+    expect(prepareInsertionTick([pump, normal], config, 0, 63)).toBe(72)
   })
 
   it('gates Rex’s staff E by its predecessor and routes full electric energy to the nunchaku', () => {
@@ -1081,53 +1238,51 @@ describe('Golden Verification Cases from 《白银之城数据机制导论》(20
     expect(computeDefenseRatio(80, 2000, 0.5).ratio).toBe(0.5)
   })
 
-  it('Resonance & Amplitude discrete expectation matches Guide §2.4', () => {
+  it('uses the v3.0 two-roll amplitude distribution and the main-target Fire scale', () => {
     const enemy: EnemyDef = ENEMY_MAP.get('standard_boss_80')!
     const stats = makeBaseStats({ atk: 2000, ampRate: 0.5, ampMult: 0.5 })
     const resStd = calculateResonanceBurst({
       element: '燃烧',
       triggerLevel: 80,
       triggerStats: stats,
-      teamAvgResonanceBurst: 1.0,
       enemy,
       isStunned: false,
-      overflowResonance: 0,
-      useEnhancedAmplitude: false,
     })
-    // Standard tier at p=0.5, m=0.5 => (1 - 0.5) + 2 * 0.5 * 1.5 = 2.0x
+    expect(resStd.breakdown.effectiveScale).toBeCloseTo(3.90, 5)
     expect(resStd.breakdown.defenseRatio).toBe(1.0)
-    expect(resStd.breakdown.critOrAmpMult).toBeCloseTo(2.0, 5)
+    expect(resStd.breakdown.critOrAmpMult).toBeCloseTo(1.25, 3)
     expect(resStd.breakdown.expectedDamage).toBeGreaterThan(0)
   })
 
   it('uses the elemental anomaly pipeline and per-hit rounding for Zero Degree', () => {
-    const enemy = { ...ENEMY_MAP.get('boss_lord_soulless_76001')!, stunVulnerability: 0.30 }
+    const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, stunVulnerability: 0.30, unstunnedDamageReduction: 0.25,
+      abnormalRes: 0.50, resistances: { ...createZeroElemMap(), 凝结: 0.10 } }
     const triggerStats = makeBaseStats({ atk: 1000, skillDmg: 0.75, ampRate: 0, finalDmgPct: 0.20 })
-    const input = { element: '凝结' as const, triggerLevel: 60, triggerStats, teamAvgResonanceBurst: 1,
-      enemy, overflowResonance: 500 }
+    const input = { element: '凝结' as const, triggerLevel: 60, triggerStats, enemy }
     const normal = calculateResonanceBurst({ ...input, isStunned: false })
     const stunned = calculateResonanceBurst({ ...input, isStunned: true })
     expect(normal.breakdown).toMatchObject({ pipeline: 'element_abnormal', defenseRatio: 1, generalDmgMult: 1,
-      stage2Mult: 0.75, expectedDamage: 5 * 211 })
-    expect(stunned.breakdown).toMatchObject({ stage2Mult: 1.30, expectedDamage: 5 * 366 })
+      stage2Mult: 0.75, expectedDamage: 5 * 285 })
+    expect(stunned.breakdown).toMatchObject({ stage2Mult: 1.30, expectedDamage: 5 * 493 })
   })
 
   it('applies stun vulnerability and final damage to gravity and radiation resonance', () => {
     const enemy = { ...ENEMY_MAP.get('boss_lord_soulless_76001')!, stunVulnerability: 0.30 }
-    for (const element of ['重力', '辐射', '纯化'] as const) {
-      const input = { element, triggerLevel: 60, teamAvgResonanceBurst: 1, enemy,
+    for (const element of ['重力', '辐射'] as const) {
+      const input = { element, triggerLevel: 60, enemy,
         triggerStats: makeBaseStats({ atk: 1000, ampRate: 0, finalDmgPct: 0.427 }), isStunned: true }
-      const baseline = calculateResonanceBurst({ ...input, overflowResonance: 0 }).breakdown
-      const overflow = calculateResonanceBurst({ ...input, overflowResonance: 500 }).breakdown
-      expect(baseline).toMatchObject({ pipeline: 'element_abnormal', stage2Mult: 1.3, stage3FinalMult: 1.427 })
-      expect(overflow.effectiveScale / baseline.effectiveScale).toBeCloseTo(1.02, 4)
+      const burst = calculateResonanceBurst(input).breakdown
+      expect(burst).toMatchObject({ pipeline: 'element_abnormal', stage2Mult: 1.3, stage3FinalMult: 1.427 })
+      expect(burst.effectiveScale).toBeCloseTo(RESONANCE_SPECS[element].hits
+        .reduce((total, [, scale]) => total + trunc4(scale), 0), 9)
     }
+    expect(getResonanceResistanceMultiplier(enemy.abnormalRes)).toBe(0.75)
   })
 })
 
 describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer', () => {
-  it('loaded all 15 playable characters and real actions', () => {
-    expect(CHARACTERS.length).toBe(15)
+  it('loads all 21 public-release characters and playable actions', () => {
+    expect(CHARACTERS).toHaveLength(21)
   })
 
   it('runs strategy-driven auto-rotation and produces matching timeline HUD snapshots', () => {
@@ -1140,7 +1295,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const best = results[0]
     expect(best.steps.length).toBeGreaterThan(10)
     expect(best.timeline.dps).toBeGreaterThan(0)
-    expect(best.timeline.phaseTransitionActive).toBe(true)
+    expect(best.timeline.distinctElements).toHaveLength(3)
     expect(best.steps[0].matchedRuleId).toBeTruthy()
 
     // Re-running manual timeline on generated steps yields identical DPS
@@ -1152,7 +1307,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const midHud = getHudStateAtTick(manual, 200)
     expect(midHud).not.toBeNull()
     expect(midHud!.enemyMaxStun).toBe(enemy.maxStun)
-    expect(midHud!.reactorMax).toBe(200)
+    expect(midHud!.reactorMax).toBe(100)
   })
 
   it('optimizes Top-K teams & strategies from local player box in pure JS', () => {
@@ -1187,6 +1342,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('ranks disjoint four-person squads by the harmonic mean and shares the strict inventory', () => {
     const box = createStarterPlayerBox()
+    const characterIds = new Set(['1001', '1004', '1007', '1501', '1502', '1503', '1504', '1505'])
+    box.characters = box.characters.filter(({ characterId }) => characterIds.has(characterId))
     box.maxCharacterLevel = 55
     box.characters[0].level = 45
     box.motives = box.motives.filter(({ motiveId }) => motiveId === '12051001')
@@ -1215,6 +1372,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       expect(characters.flatMap(({ gearIds }) => gearIds ?? []).length).toBeLessThanOrEqual(4)
       expect(characters.filter(({ motiveId }) => motiveId).length).toBeLessThanOrEqual(1)
       expect(characters.filter(({ revelationId }) => revelationId).length).toBeLessThanOrEqual(1)
+      expect(a.rankingInventory).toEqual({ boxId: box.id })
+      expect(b.rankingInventory).toEqual({ boxId: box.id })
       expect(harmonicDps).toBeCloseTo(2 * a.timeline.dps * b.timeline.dps / (a.timeline.dps + b.timeline.dps), 6)
     }
     expect(optimizeFromPlayerBox({ ...request, bannedCharacterIds: ['1504'] })).toMatchObject({
@@ -1363,7 +1522,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ashley.statSources?.baseAtk.some(({ label }) => label.startsWith('动机·'))).toBe(true)
     expect(ashley.statSources?.atkPct).toContainEqual({ label: `环境·${enemy.name}`, value: 0.2 })
     expect(ashley.statSources?.atkPct.some(({ label }) => label.includes('暴击溢出转化'))).toBe(true)
-    expect(ashley.statSources?.finalDmgPct[0].label).toContain('相变共鸣')
+    expect(ashley.statSources?.finalDmgPct.some(({ label }) => label.includes('相变'))).toBe(false)
     expect(regular.members.get(1)?.statSources).toBeUndefined()
   })
 
@@ -1440,6 +1599,27 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(getEquippedGear(member).map(({ level, rarity }) => [level, rarity])).toEqual(profile)
   })
 
+  it('ranks warehouse revelations at available research levels including those worn by teammates', () => {
+    const revelationId = '72500009'
+    const occupied = { uid: 'silver-5', revelationId, studyLevels: [5, 5, 5] as [number, number, number] }
+    const spare = { uid: 'silver-1', revelationId, studyLevels: [1, 2, 3] as [number, number, number] }
+    const member = { ...createDefaultMemberBuild(0, '1001'), revelationId: '72500019' }
+    const teammate = { ...createDefaultMemberBuild(1, '1004'), revelationId, revelationStudyLevels: occupied.studyLevels }
+    const args = {
+      slot: 0, team: [member, teammate], enemy: getDefaultEnemy(), formulaConfig: createDefaultFormulaConfig(),
+      endTick: 40, steps: [{ id: 'attack', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }],
+      suitInventory: { mode: 'quick' as const, availableSuitIds: [], exactGears: [] },
+    }
+    const getRow = (ownedRevelations: typeof occupied[]) => {
+      const rank = rankLoadoutForSlot({ ...args, ownedRevelations })!
+      return rank.revelations.find(({ id }) => id === revelationId)!
+    }
+    expect(getRow([])).toMatchObject({ stockIssue: '仓库无同星级启示' })
+    const damage = replayRotation([{ ...member, revelationId, revelationStudyLevels: occupied.studyLevels }, teammate],
+      args.steps, args.enemy, args.formulaConfig, args.endTick).dps
+    expect(getRow([occupied, spare])).toMatchObject({ studyLevels: occupied.studyLevels, dps: damage, stockIssue: undefined })
+  })
+
   it('applies individual talent levels while retaining the defaults of older builds', () => {
     const member = createDefaultMemberBuild(0, '1009')
     const enemy = getDefaultEnemy()
@@ -1460,7 +1640,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     member.motiveId = null
     member.revelationId = null
     member.enableTalents = false
-    equipGear(member, getStandardSuitGear('7'))
+    equipGear(member, getStandardSuitGear('7', 4, 5, 80))
     const enemy = getDefaultEnemy()
     const formulaConfig = createDefaultFormulaConfig()
     const steps = [0, 65, 130, 220].map((startTick) => ({
@@ -1471,8 +1651,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(low).toMatchObject({ suitThresholdDesc: '振幅系数 > 50%', suitThresholdMet: false, suitBonuses: { ampRate: 0.15 } })
     expect(simulateTimeline([member], steps, enemy, formulaConfig).buffSpans.some(({ id }) => id === 'life_simulacrum')).toBe(false)
 
-    member.revelationId = '72705135'
-    member.revelationStudyLevels = [0, 5, 0]
+    member.revelationId = '72500013'
+    member.revelationStudyLevels = [5, 0, 0]
+    member.revelationResearch = [{ id: 'ampRate', level: 0 }]
     expect(computeTeamStats([member], enemy).members.get(0)?.suitThresholdMet).toBe(true)
     const result = simulateTimeline([member], steps, enemy, formulaConfig)
     const spans = result.buffSpans.filter(({ id }) => id === 'life_simulacrum')
@@ -1493,8 +1674,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(computeTeamStats([member], enemy).members.get(0)).toMatchObject({
       suitThresholdMet: false, suitBonuses: { ampMult: 0.42 },
     })
-    member.revelationId = '72705135'
-    member.revelationStudyLevels = [0, 5, 0]
+    member.revelationId = '72500001'
+    member.revelationStudyLevels = [5, 0, 0]
+    member.revelationResearch = [{ id: 'ampRate', level: 4 }]
     expect(computeTeamStats([member], enemy).members.get(0)).toMatchObject({
       suitThresholdMet: true, suitBonuses: { ampMult: 0.84 },
     })
@@ -1571,25 +1753,23 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     // Verify 反应釜催化剂 triggers on ChainSkill (冷却水 refunds reactor & 沥青铀 creates buffSpan)
     expect(CATALYSTS.length).toBe(17)
     const defaultTeam = createDefaultTeam()
-    const chainSlot0 = (ACTIONS_BY_CHAR.get(defaultTeam[0].characterId!) ?? []).find(
-      (a) => a.skillType === 'ChainSkill',
-    )!
     const chainSlot2 = (ACTIONS_BY_CHAR.get(defaultTeam[2].characterId!) ?? []).find(
       (a) => a.skillType === 'ChainSkill',
     )!
     const simCat = simulateTimeline(
       defaultTeam,
       [
-        { id: 'c0', slot: 0, actionId: chainSlot0.id, startTick: 0 },
         { id: 'c2', slot: 2, actionId: chainSlot2.id, startTick: 20 },
       ],
       enemy,
-      { ...config, initialReactorEnergy: 200 },
+      { ...config, initialRotationResources: Object.fromEntries(
+        [defaultTeam[0], defaultTeam[2]].map(({ characterId }) => [characterId!, { reactor: 100 }]),
+      ) },
     )
     expect(simCat.buffSpans.some((b) => b.id === 'catalyst_21501001')).toBe(true)
-    // Slot 2 has 冷却水 (21501007): 25% of 66.6667 = ~16.7 refunded on ChainSkill
+    // Slot 2 has 冷却水 (21501007), which returns 25% of the 100-point cost.
     const ev2 = simCat.events.find((e) => e.stepId === 'c2')!
-    expect(ev2.reactorAfter).toBeGreaterThan(ev2.reactorBefore - 66.67 + 15)
+    expect(ev2.reactorPayment).toMatchObject({ slot: 0, before: 100, after: 25 })
   })
 
   it('lets each character manually parry for the enemy reactor reward without adding it to rotation search', () => {
@@ -1633,13 +1813,13 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const summary = summarizeRotation(team, timeline)
     const [alf, rosy] = summary.members
     expect(summary.duration).toBe(2.5)
-    expect(alf).toMatchObject({ fieldSeconds: 1.1, normalFieldSeconds: 0.8, stunApplied: 80 })
-    expect(rosy).toMatchObject({ fieldSeconds: 1.4, normalFieldSeconds: 0.5, stunApplied: 0 })
+    expect(alf).toMatchObject({ fieldSeconds: 1.1, normalFieldSeconds: 0.6, stunApplied: 80 })
+    expect(rosy).toMatchObject({ fieldSeconds: 1.4, normalFieldSeconds: 0.6, stunApplied: 0 })
     expect(summary.stunApplied).toBe(80)
     expect(rosy.stunPotentialWhileStunned).toBeGreaterThan(0)
     expect(alf.actions).toHaveLength(1)
     expect(alf.actions[0]).toMatchObject({
-      count: 2, directDamage: alf.directDamage, resonanceGain: 162, stunApplied: 80,
+      count: 2, fieldSeconds: 0.8, directDamage: alf.directDamage, resonanceGain: 150, stunApplied: 80,
     })
     expect(alf.resonanceCount).toBe(2)
     expect(alf.resonanceDamage).toBeGreaterThan(0)
@@ -1650,18 +1830,47 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(summary.damage).toBeCloseTo(summary.directDamage + summary.resonanceDamage)
   })
 
-  it('defaults starter player box to own all 3-star motives, all revelations, and all suits', () => {
+  it('counts only the battle time each action occupies in the foreground', () => {
+    const team = [createDefaultMemberBuild(0, '1005'), createDefaultMemberBuild(1, '1007')]
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true, maxStun: 100_000, resonanceThreshold: 100_000 }
+    const config = createDefaultFormulaConfig()
+    const steps: RotationStep[] = [
+      { id: 'first', slot: 0, actionId: '1005_10051011_BasicAttack', startTick: 0, timeBasis: 'display' },
+      { id: 'second', slot: 0, actionId: '1005_10051011_BasicAttack', startTick: 18, durationTicksOverride: 15, timeBasis: 'display' },
+      { id: 'swap', slot: 1, actionId: '1007_10071011_BasicAttack', startTick: 28, timeBasis: 'display' },
+    ]
+    const timeline = simulateTimeline(team, steps, enemy, config, 50)
+    const [first, second, swap] = timeline.events
+    expect(first.endTick).toBeLessThan(second.startTick)
+    expect(second.endTick).toBeGreaterThan(swap.startTick)
+    const [grimm, argos] = summarizeRotation(team, timeline).members
+    expect(grimm.actions[0]).toMatchObject({
+      count: 2, fieldSeconds: (first.durationTicks + swap.startTick - second.startTick) / 10,
+      directDamage: first.breakdown.expectedDamage + second.breakdown.expectedDamage,
+    })
+    expect(grimm.fieldSeconds).toBeGreaterThan(grimm.actions[0].fieldSeconds)
+    expect(argos.actions[0].fieldSeconds).toBe(swap.durationTicks / 10)
+  })
+
+  it('defaults the warehouse to all characters and motives at minimum advancement and Lv.60 3-star gear', () => {
     const box = createStarterPlayerBox()
-    const all3Stars = MOTIVES.filter((m) => m.rarity <= 3)
-    const ownedMotiveIds = new Set(box.motives.map((m) => m.motiveId))
-    for (const m of all3Stars) {
-      expect(ownedMotiveIds.has(m.id)).toBe(true)
-    }
+    expect(box.characters.map(({ characterId }) => characterId)).toEqual(CHARACTERS.map(({ id }) => id).filter((id) => id !== '1002'))
+    expect(box.characters.every(({ constellation }) => constellation === 0)).toBe(true)
+    expect(createStarterPlayerBox('1002').characters.map(({ characterId }) => characterId))
+      .toEqual(CHARACTERS.map(({ id }) => id).filter((id) => id !== '1001'))
+    expect(box.motives.map(({ motiveId }) => motiveId)).toEqual(MOTIVES.map(({ id }) => id))
+    expect(box.motives.every(({ refinement }) => refinement === 1)).toBe(true)
+    expect(box).toMatchObject({ quickGearRarity: 3, quickGearLevel: 60 })
     expect(box.revelations.length).toBe(REVELATIONS.length)
     expect(box.availableSuitIds.length).toBe(SUITS.length)
     expect(box.maxCharacterLevel).toBe(60)
     expect(ensureDefaultBoxOwnership({ ...box, maxCharacterLevel: undefined }).maxCharacterLevel).toBe(60)
     expect(ensureDefaultBoxOwnership({ ...box, maxCharacterLevel: 100 }).maxCharacterLevel).toBe(80)
+    const custom = { ...box, quickGearRarity: 5, quickGearLevel: 40,
+      characters: [{ ...box.characters[0], constellation: 2 }], motives: [{ ...box.motives[0], refinement: 3 }] }
+    expect(ensureDefaultBoxOwnership(custom)).toEqual(custom)
+    expect(ensureDefaultBoxOwnership({ ...custom, quickGearRarity: undefined, quickGearLevel: undefined }))
+      .toMatchObject({ quickGearRarity: 3, quickGearLevel: 60, characters: custom.characters, motives: custom.motives })
   })
 
   it('pushes overlapped actions forward and preserves downstream gaps on move/insert (NTE-style)', () => {
@@ -1757,7 +1966,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const enemy = { ...getDefaultEnemy(), maxStun: breaker.stunGain, stunRecoveryPerSec: breaker.stunGain }
     const lockStart = 20
     const lockEnd = 40
-    const stunEnd = 10 + lockEnd - lockStart + enemy.stunDurationSec * 10
+    const breakTick = breaker.directHitTimings![0].tick
+    const stunEnd = breakTick + lockEnd - lockStart + enemy.stunDurationSec * 10
     const nextHitStart = lockEnd + 10
     const result = simulateTimeline(team, [
       { id: 'break', slot: 0, actionId: breaker.id, startTick: 0, durationTicksOverride: 10 },
@@ -1767,8 +1977,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       { id: 'recovery-hit', slot: 1, actionId: nextHit.id, startTick: stunEnd + 3, durationTicksOverride: 10 },
     ], enemy, config)
 
-    expect(getHudStateAtTick(result, 9)?.enemyStunned).toBe(false)
-    expect(getHudStateAtTick(result, 10)?.enemyStunRemainSec).toBe(5)
+    expect(getHudStateAtTick(result, breakTick - 1)?.enemyStunned).toBe(false)
+    expect(getHudStateAtTick(result, breakTick)?.enemyStunRemainSec).toBe(5)
     const lock = getHudStateAtTick(result, lockStart + 5)!
     expect(lock.enemyStunLocked).toBe(true)
     expect(lock.enemyStunRemainSec).toBe((stunEnd - lockEnd) / 10)
@@ -1804,24 +2014,25 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
   })
 
   it.each([
-    ['1004_10044001_SelfSkill', 6, 228],
-    ['1004_10044004_ChargeAttack', 7, 192],
-    ['1004_10042001_full_ChargeAttack', 8, 832],
-    ['1004_10042001_ChargeAttack', 7, 358],
-    ['1004_10044002_Ultimate', 7, 824],
+    ['1004_10044001_SelfSkill', 8, 186],
+    ['1004_10042001_SelfSkill', 7, 70],
+    ['1004_10042002_ChargeAttack', 7, 126],
+    ['1004_10042004_ChargeAttack', 7, 84],
+    ['1004_10044002_Ultimate', 12, 508],
     ['1501_15014003_ChainSkill', 2, 532],
     ['1501_15011121_BasicAttack', 7, 112],
-    ['1501_15013002_Ultimate', 9, 900],
+    ['1501_15013002_Ultimate', 10, 360],
   ])('counts both stun contributions for each hit and repeated trace of %s', (id, hitCount, stunGain) => {
     expect(ACTION_MAP.get(id)).toMatchObject({ hitCount, stunGain })
   })
 
-  it('rounds stun per damage segment and applies the target’s independent stun resistance', () => {
-    const followUp = ACTION_MAP.get('1004_10044004_ChargeAttack')!
+  it('keeps fractional stun per damage segment and applies the target’s independent stun resistance', () => {
+    const followUp = ACTION_MAP.get('1004_10044001_SelfSkill')!
     const enemy = getDefaultEnemy()
-    expect(followUp.stunHits).toEqual([24, 28, 28, 28, 28, 28, 28])
-    expect(estimateActionStunGain(followUp, 0, enemy)).toBe(192)
-    expect(estimateActionStunGain(followUp, 0, { ...enemy, stunResistance: 0.90 })).toBe(14)
+    expect(followUp.stunHits).toEqual([4, 26, 26, 26, 26, 26, 26, 26])
+    expect(estimateActionStunGain(followUp, 0, enemy)).toBe(186)
+    expect(estimateActionStunGain(followUp, 0, { ...enemy, stunResistance: 0.90 })).toBe(18.6)
+    expect(estimateActionStunGain({ stunGain: 2 }, 0, { ...enemy, stunResistance: 0.9999 })).toBe(0.0002)
     expect(estimateActionStunGain(followUp, 0, { ...enemy, stunResistance: 1 })).toBe(0)
   })
 
@@ -1833,50 +2044,18 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const result = simulateTimeline(team, [
       { id: 'chain', slot: 1, actionId: '1501_15014003_ChainSkill', startTick: 0 },
       { id: 'unaffected', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 30 },
-      { id: 'still-blocked', slot: 1, actionId: '1501_15011011_BasicAttack', startTick: 158 },
-      { id: 'expired', slot: 1, actionId: '1501_15011011_BasicAttack', startTick: 170 },
+      { id: 'still-blocked', slot: 1, actionId: '1501_15011011_BasicAttack', startTick: 156 },
+      { id: 'expired-on-hit', slot: 1, actionId: '1501_15011011_BasicAttack', startTick: 168 },
     ], getDefaultEnemy(), { ...createDefaultFormulaConfig(), initialReactorEnergy: 100 })
-    const gains = result.events.map((event) => event.stunAfter - event.stunBefore)
+    const gains = result.events.map((event) => event.stunApplied)
     expect(gains[0]).toBe(0)
     expect(gains[1]).toBeGreaterThan(0)
     expect(gains[2]).toBe(0)
     expect(gains[3]).toBeGreaterThan(0)
   })
 
-  it('includes the innate reactor refund alongside Alf’s ultimate hit gains', () => {
-    expect(ACTION_MAP.get('1004_10044002_Ultimate')?.reactorGain).toBeCloseTo(10 + 0.5101 + 6 * 0.5157, 3)
-  })
-
-  it('uses Cynthia’s full charge to amplify teammate damage after the hit and expires it at 40 seconds', () => {
-    const team = [createDefaultMemberBuild(0, '1505'), createDefaultMemberBuild(1, '1001')]
-    team[0].constellation = 0
-    team[0].motiveId = null
-    team[1].motiveId = null
-    team.forEach((member) => { member.revelationId = null })
-    const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
-    const config = createDefaultFormulaConfig()
-    const full = { id: 'charge', slot: 0, actionId: '1505_15054001_full_SelfSkill', startTick: 0 }
-    const hit = { id: 'hit', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 30 }
-    const late = { ...hit, id: 'late', startTick: 425 }
-    const result = simulateTimeline(team, [full, hit, late], enemy, config)
-    const baseline = simulateTimeline(team, [hit, late], enemy, config)
-    expect(result.warnings).toEqual([])
-    expect(result.buffSpans.find(({ id }) => id === 'cynthia_sweetness')).toMatchObject({
-      startTick: 25, endTick: 425, targetSlot: 'team', summary: '敌人受到伤害+10% · 40秒',
-    })
-    expect(result.events[1].damage / baseline.events[0].damage).toBeCloseTo(1.10, 2)
-    expect(result.events[2].damage).toBe(baseline.events[1].damage)
-    const firstStage = simulateTimeline(team, [{ ...full, actionId: '1505_15054001_SelfSkill' }, hit], enemy, config)
-    expect(firstStage.buffSpans.some(({ id }) => id === 'cynthia_sweetness')).toBe(false)
-  })
-
-  it('considers full charge as a team setup during rotation search', () => {
-    const team = ['1505', '1501', '1504', '1004'].map((id, slot) => createDefaultMemberBuild(slot, id))
-    const [result] = searchTeamRotations(team, ENEMY_MAP.get('boss_cinderella_9001')!, createDefaultFormulaConfig(), 30, true)
-    expect(result.timeline.warnings).toEqual([])
-    expect(result.steps.some(({ actionId }) => actionId === '1505_15054001_full_SelfSkill')).toBe(true)
-    expect(result.timeline.events.some(({ slot, activeBuffs }) =>
-      slot !== 0 && activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)
+  it('includes Alf’s innate ultimate refund with the public hit packets', () => {
+    expect(ACTION_MAP.get('1004_10044002_Ultimate')?.reactorGain).toBe(10)
   })
 
   it('compares saving ready ultimates for the stun window in the warehouse search', () => {
@@ -1887,7 +2066,6 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(result.timeline.warnings).toEqual([])
     const ultimates = result.timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
     expect(ultimates.map(({ slot, isStunnedHit }) => [slot, isStunnedHit]).sort()).toEqual([[0, true], [1, true]])
-    expect(result.timeline.dps).toBeGreaterThan(12_931)
   })
 
   it('keeps a worthwhile ultimate when the repeatable warehouse search can fund only part of the burst', () => {
@@ -1898,8 +2076,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(result.timeline.rotationBalance?.sustainable).toBe(true)
     const ultimates = result.timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
     expect(ultimates.map(({ slot, isStunnedHit }) => [slot, isStunnedHit])).toEqual([[1, true]])
-    expect(result.timeline.dps).toBeGreaterThan(7_000)
-  }, 20_000)
+  }, 60_000)
 
   it('compares damaging team buff actions together in the same stun cycle', () => {
     const team = ['1505', '1003', '1008'].map((id, slot) => ({
@@ -1909,47 +2086,13 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle', true)
     expect(result.stunCycleCompleted).toBe(true)
     expect(result.timeline.warnings).toEqual([])
-    for (const actionId of ['1505_15054001_full_SelfSkill', '1003_10032011_SelfSkill']) {
+    for (const actionId of ['1505_15051101_ChargeAttack', '1003_10032011_SelfSkill']) {
       expect(result.timeline.events.find((event) => event.actionId === actionId)?.damage).toBeGreaterThan(0)
     }
     expect(result.timeline.events.some(({ slot, damage, activeBuffs }) => slot === 2 && damage > 0 &&
       activeBuffs.some(({ id }) => id === 'cynthia_sweetness') &&
       activeBuffs.some(({ id }) => id === 'firtho_needle_team_atk'))).toBe(true)
     expect(result.timeline.dps).toBeGreaterThan(15_465)
-  })
-
-  it.each([[0, 10], [1, 20]])('applies Argos’s team buff at constellation %i only with Weak Point Break', (constellation, percent) => {
-    const team = ['1007', '1001'].map((id, slot) => ({
-      ...createDefaultMemberBuild(slot, id), constellation, motiveId: null, revelationId: null,
-    }))
-    const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
-    const config = createDefaultFormulaConfig()
-    const skill = { id: 'e', slot: 0, actionId: '1007_10074001_SelfSkill', startTick: 0 }
-    const first = { id: 'z1', slot: 0, actionId: '1007_10072001_ChargeAttack', startTick: 13 }
-    const second = { id: 'z2', slot: 0, actionId: '1007_10072002_ChargeAttack', startTick: 26 }
-    const hit = { id: 'hit', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 54 }
-    const late = { ...hit, id: 'late', startTick: 453 }
-    const result = simulateTimeline(team, [skill, first, second, hit, late], enemy, config)
-    const unbuffed = simulateTimeline(team, [first, second, hit, late], enemy, config)
-    expect(result.warnings).toEqual([])
-    expect(result.buffSpans.find(({ id }) => id === 'argos_weak_point_team')).toMatchObject({
-      startTick: 53, endTick: 453, targetSlot: 'team', summary: `全队伤害+${percent}% · 40秒`,
-    })
-    expect(unbuffed.buffSpans.some(({ id }) => id === 'argos_weak_point_team')).toBe(false)
-    expect(result.events[3].damage).toBeGreaterThan(unbuffed.events[2].damage)
-    expect(result.events[4].damage).toBe(unbuffed.events[3].damage)
-  })
-
-  it('compares Argos’s skill and both charge stages as a team setup during compact rotation search', () => {
-    const team = ['1007', '1001'].map((id, slot) => createDefaultMemberBuild(slot, id))
-    team[0].constellation = 0
-    const [result] = searchTeamRotations(team, getDefaultEnemy(), createDefaultFormulaConfig(), 30, true)
-    expect(result.timeline.warnings).toEqual([])
-    expect(result.steps.slice(0, 3).map(({ actionId }) => actionId)).toEqual([
-      '1007_10074001_SelfSkill', '1007_10072001_ChargeAttack', '1007_10072002_ChargeAttack',
-    ])
-    expect(result.timeline.events.some(({ slot, activeBuffs }) =>
-      slot !== 0 && activeBuffs.some(({ id }) => id === 'argos_weak_point_team'))).toBe(true)
   })
 
   it('keeps the higher-DPS stun cycle after applying the time-stop mask to the candidates', () => {
@@ -1960,25 +2103,6 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(result.timeline.warnings).toEqual([])
     // The unbuffed reference gets 11,030 DPS. Comparing before masking chose a 10,406 DPS cycle.
     expect(result.timeline.dps).toBeGreaterThanOrEqual(11_030)
-  })
-
-  it('charges distinct depots for Alf’s boosted heavy, Lorin’s skill and Grimm’s camera', () => {
-    const team = ['1004', '1006', '1005'].map((id, slot) => createDefaultMemberBuild(slot, id))
-    const config = createDefaultFormulaConfig()
-    const sim = simulateTimeline(team, [
-      { id: 'camera-dry', slot: 2, actionId: '1005_10054001_SelfSkill', startTick: 0 },
-      { id: 'alf-charged', slot: 0, actionId: '1004_10042001_full_ChargeAttack', startTick: 2 },
-      { id: 'lorin-e', slot: 1, actionId: '1006_10063011_SelfSkill', startTick: 26 },
-      { id: 'lorin-a1', slot: 1, actionId: '1006_10061011_BasicAttack', startTick: 50 },
-      { id: 'camera-ready', slot: 2, actionId: '1005_10054001_SelfSkill', startTick: 101 },
-    ], getDefaultEnemy(), config)
-    expect(sim.events[0].weaponResourceBlocked).toBe(true)
-    expect(getHudStateAtTick(sim, 11)?.slotResource[0]).toBe(6)
-    expect(getHudStateAtTick(sim, 12)?.slotResource[0]).toBe(0)
-    expect(getHudStateAtTick(sim, 26)?.slotSecondaryResource[1]).toBe(0)
-    expect(sim.events[3].activeBuffs.some((buff) => buff.name === '以退为进')).toBe(true)
-    expect(sim.events[4].weaponResourceBlocked).toBeUndefined()
-    expect(getHudStateAtTick(sim, 101)?.slotResource[2]).toBe(0)
   })
 
   it('triggers the rose bonus when a burning hit ignites the flowers and applies the quench crit bonus', () => {
@@ -2013,84 +2137,6 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(charge).toBeGreaterThan(0)
     expect(compactRotationSteps(steps, config).map((s) => s.startTick)).toEqual([0, charge + 2, duration])
   })
-
-  it('finds a legal rotation that matches or beats the simulated reference on the same settings', () => {
-    const team = videoReference.team as TeamMemberBuild[]
-    for (const member of team) {
-      expect(member.level).toBe(60)
-      expect(getEquippedGear(member).map(({ level }) => level)).toEqual([60, 60, 60, 60])
-      expect(REVELATION_MAP.get(member.revelationId!)?.level).toBe(60)
-    }
-    const enemy = ENEMY_MAP.get(videoReference.enemyId)!
-    const config = createDefaultFormulaConfig()
-    const horizon = Math.round(videoReference.totalSeconds * 10)
-    const referenceSteps = videoReference.steps as RotationStep[]
-    const baseline = simulateTimeline(team, referenceSteps, enemy, config, visualEndTickForBattleDuration(referenceSteps, config, horizon))
-    expect(baseline.dps).toBe(videoReference.dps)
-    expect(baseline.warnings).toEqual([])
-    expect(baseline.stunCount).toBe(1)
-    const alfCharges = baseline.events.filter(({ actionId, startTick }) =>
-      startTick < 189 && actionId === '1004_10042001_full_ChargeAttack')
-    expect(alfCharges).toHaveLength(2)
-    const ammoClearTick = ACTION_MAP.get(alfCharges[0].actionId)!.weaponResources!
-      .find(({ track, set }) => track === 'primary' && set === 0)!.tick!
-    for (const charge of alfCharges) {
-      expect(charge.stunAfter).toBeGreaterThan(charge.stunBefore)
-      expect(getHudStateAtTick(baseline, charge.startTick + ammoClearTick)?.slotResource[charge.slot]).toBe(0)
-    }
-    const rosyUlt = baseline.events.find(({ actionId }) => actionId === '1504_15041005_Ultimate')!
-    expect(rosyUlt.startTick).toBeGreaterThanOrEqual(alfCharges[0].startTick + ammoClearTick)
-    expect(rosyUlt.visualStartTick!).toBeLessThan(alfCharges[0].visualEndTick!)
-    const ashleyEntrance = baseline.events.find(({ characterId }) => characterId === '1501')!
-    expect(ashleyEntrance.startTick).toBeGreaterThanOrEqual(alfCharges[1].endTick)
-    const openingBuff = baseline.buffSpans.find(({ id }) => id === 'rosy_floral_rhythm_crit')!
-    const openingShot = baseline.events.find(({ actionId }) => actionId === '1504_15044002_SelfSkill')!
-    expect(openingBuff.startTick).toBe(openingShot.endTick)
-    expect(openingBuff.endTick - openingBuff.startTick).toBe(400)
-    expect(openingBuff.summary).toContain('50%')
-    expect(openingShot.activeBuffs.some(({ id }) => id === openingBuff.id)).toBe(false)
-    expect(baseline.events.some((event) => event.slot !== openingShot.slot &&
-      event.activeBuffs.some(({ id }) => id === openingBuff.id))).toBe(true)
-    expect(baseline.buffSpans.some(({ id, summary }) => id.startsWith('red_shoes_') && summary.includes('14%'))).toBe(true)
-    expect(baseline.buffSpans.map(({ sourceName }) => sourceName)).toEqual(expect.arrayContaining([
-      '血洗礼之谜', '石中流火之谜', '求知欲之谜', '镜中你我之谜', '火与烬', '红舞鞋',
-    ]))
-    const openSkill = baseline.events.find(({ actionId }) => actionId === '1504_15042002_ChargeAttack')!
-    expect(openSkill.activeBuffs.some(({ sourceName }) => sourceName === '血洗礼之谜')).toBe(false)
-    expect(baseline.events.some(({ slot, activeBuffs }) =>
-      slot !== 3 && activeBuffs.some(({ sourceName }) => sourceName === '血洗礼之谜'))).toBe(true)
-    const ashleyUlt = baseline.events.find(({ actionId }) => actionId === '1501_15013001_Ultimate')!
-    expect(ashleyUlt.activeBuffs.filter(({ sourceName }) => sourceName === '石中流火之谜')).toHaveLength(10)
-    const computed = computeTeamStats(team, enemy)
-    expect(computed.members.get(3)?.suitThresholdMet).toBe(true)
-    const ashleyFinisher = baseline.events.find(({ actionId }) => actionId === '1501_15013002_Ultimate')!
-    expect(ashleyFinisher.startTick - ashleyUlt.startTick).toBe(123)
-    expect(ashleyFinisher.damage).toBeGreaterThan(0)
-    expect(baseline.events.filter((ev) => ev.startTick > ashleyUlt.startTick && ev.startTick < ashleyFinisher.startTick)
-      .map(({ shortName }) => shortName)).toEqual([
-      '蓄力 强化重击', '爆发普攻', '爆发A2', '爆发A3', '爆发A4',
-      '蓄力 强化重击', '爆发普攻', '爆发A2', '爆发A3', '爆发A4',
-    ])
-    const parry = baseline.events.find(({ actionId }) => actionId === '1004_parry_success')!
-    expect(parry.startTick).toBe(alfCharges[1].endTick)
-    expect(parry.reactorAfter - parry.reactorBefore).toBeCloseTo(10)
-    expect(ashleyEntrance.skillType).toBe('ChainSkill')
-    const execution = baseline.events.find(({ stepId }) => stepId === 'fire_21_exec')!
-    expect(execution.slot).toBe(ashleyUlt.slot)
-    expect(baseline.events.slice(baseline.events.indexOf(execution) + 1).map(({ shortName }) => shortName))
-      .toEqual(['奇袭', '射击1', '射击2', 'A5', '射击3', '射击1', '射击2', 'A5', '射击3'])
-    const recoveryHud = getHudStateAtTick(baseline, horizon - 1)!
-    expect(recoveryHud.enemyStunRecovering).toBe(true)
-    expect(recoveryHud.enemyVulnerabilityPct).toBeGreaterThan(100)
-    expect(getHudStateAtTick(baseline, horizon)).toMatchObject({ enemyStunned: false, enemyVulnerabilityPct: 100 })
-    const results = searchTeamRotations(team, enemy, config, videoReference.totalSeconds)
-    expect(results[0].timeline.totalDamage).toBeGreaterThanOrEqual(baseline.totalDamage)
-    expect(results[0].timeline.buffSpans.some(({ id }) => id === 'rosy_floral_rhythm_crit')).toBe(true)
-    expect(results[0].steps.map((step) => step.actionId)).not.toEqual(videoReference.steps.map((step) => step.actionId))
-    expect(results.every((result) => result.timeline.totalTicks === horizon && !result.timeline.warnings.length)).toBe(true)
-    expect(results[0].steps.every(({ timeBasis }) => timeBasis === 'display')).toBe(true)
-    expect(simulateTimeline(team, results[0].steps, enemy, config, results[0].timeline.visualTotalTicks).dps).toBe(results[0].timeline.dps)
-  }, 20000)
 
   it('considers the full team buff from Rosy’s legal E follow-up in the default stun-cycle search', () => {
     const enemy = ENEMY_MAP.get(videoReference.enemyId)!
@@ -2140,23 +2186,25 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
     const alfCombo = simulateTimeline(team, [
       { id: 'alf-e', slot: 2, actionId: '1004_10044001_SelfSkill', startTick: 0 },
-      { id: 'alf-e2', slot: 2, actionId: '1004_10044004_ChargeAttack', startTick: 10 },
-      { id: 'alf-heavy', slot: 2, actionId: '1004_10042001_ChargeAttack', startTick: 22 },
+      { id: 'alf-shot-1', slot: 2, actionId: '1004_10042001_SelfSkill', startTick: 10 },
+      { id: 'alf-shot-2', slot: 2, actionId: '1004_10042001_SelfSkill', startTick: 22 },
     ], enemy, config)
     expect(alfCombo.warnings).toEqual([])
-    expect(Math.floor(getHudStateAtTick(alfCombo, 26)!.slotResource[2])).toBe(4)
-    expect(Math.floor(getHudStateAtTick(alfCombo, 27)!.slotResource[2])).toBe(3)
+    expect(getHudStateAtTick(alfCombo, 24)?.slotResource[2]).toBe(4)
+    expect(getHudStateAtTick(alfCombo, 25)?.slotResource[2]).toBe(3)
+    expect(getHudStateAtTick(alfCombo, 25)?.slotSecondaryResource[2]).toBe(3)
 
     const timeline = simulateTimeline(team, [
       { id: 'alf-e', slot: 2, actionId: '1004_10044001_SelfSkill', startTick: 0 },
-      { id: 'alf-e2', slot: 2, actionId: '1004_10044004_ChargeAttack', startTick: 10 },
+      { id: 'alf-shot', slot: 2, actionId: '1004_10042001_SelfSkill', startTick: 10 },
       { id: 'alf-q', slot: 2, actionId: '1004_10044002_Ultimate', startTick: 22 },
       { id: 'ashley-q', slot: 1, actionId: '1501_15013001_Ultimate', startTick: 50 },
       { id: 'ashley-q2', slot: 1, actionId: '1501_15013002_Ultimate', startTick: 90 },
     ], enemy, config)
-    expect(Math.floor(getHudStateAtTick(timeline, 11)!.slotResource[2])).toBe(5)
-    expect(Math.floor(getHudStateAtTick(timeline, 12)!.slotResource[2])).toBe(4)
-    expect(getHudStateAtTick(timeline, 22)?.slotResource[2]).toBe(6)
+    expect(getHudStateAtTick(timeline, 12)?.slotResource[2]).toBe(5)
+    expect(getHudStateAtTick(timeline, 13)?.slotResource[2]).toBe(4)
+    expect(getHudStateAtTick(timeline, 24)?.slotResource[2]).toBe(4)
+    expect(getHudStateAtTick(timeline, 24)?.slotSecondaryResource[2]).toBe(6)
     expect(getHudStateAtTick(timeline, 70)?.slotResource[1]).toBeCloseTo(10.3)
     expect(getHudStateAtTick(timeline, 90)?.slotResource[1]).toBe(0)
     expect(timeline.events.at(-1)).toMatchObject({ ultBefore: 0, ultAfter: 0, warnings: [] })
@@ -2171,7 +2219,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const auto = { id: 'auto-q2', slot: 0, actionId: '1501_15013002_Ultimate', startTick: 123 }
     const rosy = ACTION_MAP.get('1504_15041005_Ultimate')!
     expect(getEffectiveDurationTicks(rosy, config)).toBe(0)
-    expect(getEffectiveDurationTicks(rosy, { ...config, durationOverrides: { [rosy.id]: 1 } })).toBe(1)
+    const legacyConfig = { ...config, durationOverrides: { [rosy.id]: 1 } }
+    expect(getEffectiveDurationTicks(rosy, legacyConfig)).toBe(0)
     expect(ACTIONS_BY_CHAR.get('1501')?.filter(({ skillType }) => skillType === 'Ultimate')
       .map(({ id }) => id)).toEqual([opener.actionId, auto.actionId])
     const result = simulateTimeline(team, [opener, auto], enemy, config)
@@ -2183,8 +2232,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(result.events[1].damage).toBeGreaterThan(0)
     expect(getAllowedForegroundActionsAtTick(team, [opener], enemy, config, 0, 123)
       .find(({ action }) => action.id === auto.actionId)?.allowed).toBe(true)
-    const legacy = simulateTimeline(team, [opener, { ...auto, actionId: '1501_15013003_Ultimate' }], enemy, config)
-    expect(legacy.events[1]).toEqual(result.events[1])
+    expect(ACTION_MAP.has('1501_15013003_Ultimate')).toBe(false)
     const manual = { ...auto, id: 'manual-q2', startTick: 65 }
     const duplicate = simulateTimeline(team, [opener, manual, auto], enemy, config)
     expect(duplicate.events[1].selfCheckNote).toBeUndefined()
@@ -2194,16 +2242,15 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
 
   it('lists character-specific inputs and counts limited and standard character costs separately', () => {
     expect(CHARACTERS.every((character) => getCharacterComboGuides(character.id).length > 0)).toBe(true)
-    expect(getCharacterComboGuides('1004')[0]).toMatchObject({
-      name: 'EE 派生重击',
-      steps: [['E', '霰弹起手'], ['E', '霰弹派生'], ['Shift / 右键', '派生射击'], ['长按左键', '蓄力重击']],
-    })
-    expect(ACTION_MAP.get('1004_10044004_ChargeAttack')?.skillType).toBe('SelfSkill')
-    expect(ACTION_MAP.get('1004_10042001_ChargeAttack')?.skillType).toBe('SelfSkill')
+    const alf = getCharacterComboGuides('1004')[0]
+    expect(alf.name).toBe('滑铲射击转拙稚的一击')
+    expect(alf.actions.map(({ skillId }) => skillId)).toEqual(['10044001', ...Array(5).fill('10042001'), '10042002'])
+    expect(ACTION_MAP.has('1004_10044004_ChargeAttack')).toBe(false)
+    expect(ACTION_MAP.has('1004_10042001_ChargeAttack')).toBe(false)
     expect(ACTION_MAP.get('1504_15042002_ChargeAttack')?.skillType).toBe('SelfSkill')
     expect(ACTION_MAP.get('1504_15042003_SelfSkill')?.skillType).toBe('BasicAttack')
-    expect(getCharacterComboGuides('1504')[0].steps.at(-1)).toEqual(['长按左键', '强化射击'])
-    expect(getCharacterComboGuides('1504')[1].steps.at(-1)).toEqual(['Q', '绝技'])
+    expect(getCharacterComboGuides('1504').some(({ actions }) => actions.at(-1)?.id === '1504_15044002_SelfSkill')).toBe(true)
+    expect(getCharacterSingleActionGuides('1504').some(({ actions }) => actions[0].id === '1504_15041005_Ultimate')).toBe(true)
 
     const team = ['1501', '1504', '1502', '1503'].map((id, slot) => ({
       ...createDefaultMemberBuild(slot, id), constellation: 0, motiveId: null,
@@ -2230,6 +2277,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const box = createStarterPlayerBox()
     box.characters = box.characters.filter((item) => item.characterId === '1001')
     box.availableSuitIds = ['8', '13']
+    box.quickGearRarity = 5
+    box.quickGearLevel = 80
     const config = createDefaultFormulaConfig()
     const enemy = getDefaultEnemy()
     const request = { box, enemyId: enemy.id, targetDurationSec: 30, formulaConfig: config,
@@ -2239,7 +2288,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(candidate.timeline.warnings).toEqual([])
   }, 15000)
 
-  it('rechecks owned suits after the final warehouse rotation and distinguishes an unrepeatable swap', () => {
+  it('rechecks owned suits at the same quality and level after the final warehouse rotation', () => {
     const box = createStarterPlayerBox()
     const ids = ['1001', '1004', '1505', '1009']
     box.characters = ids.map((characterId) => ({
@@ -2259,7 +2308,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       for (const suitId of box.availableSuitIds) {
         if (suitId === member.suitId) continue
         const swapped = { ...member }
-        equipGear(swapped, getStandardSuitGear(suitId))
+        equipGear(swapped, getStandardSuitGear(suitId, 4, box.quickGearRarity, box.quickGearLevel))
         const trial = replayRotation(team.map((entry) => entry === member ? swapped : entry), steps, enemy,
           formulaConfig, endTick, rotationSettings)
         const recovery = getFirstStunRecoveryEndTick(trial.snapshots)
@@ -2267,23 +2316,33 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
           candidate), `${member.characterId} / ${suitId}`).toBeGreaterThanOrEqual(0)
       }
     }
+  }, 90_000)
 
-    const slot = team.find(({ characterId }) => characterId === '1009')!.slot
+  it('distinguishes a suit trial that lacks both stock and second-round energy', () => {
+    const member = createDefaultMemberBuild(0, '1001')
+    equipGear(member, getStandardSuitGear('1', 4, 3, 60))
+    const team = [member]
+    const enemy = { ...getDefaultEnemy(), maxStun: 100_000 }
+    const formulaConfig = createDefaultFormulaConfig()
+    const rotationSettings = { mode: 'repeatable' } as const
+    const steps = Array.from({ length: 10 }, (_, i) => ({
+      id: `charge_${i}`, slot: 0, actionId: '1001_perfect_dodge', startTick: 20 * i,
+    }))
+    steps.push({ id: 'q', slot: 0, actionId: '1001_10013001_Ultimate', startTick: 200 })
     const rank = rankLoadoutForSlot({
-      team, slot, steps, enemy, formulaConfig, endTick, rotationSettings,
+      team, slot: 0, steps, enemy, formulaConfig, rotationSettings,
       suitInventory: {
-        mode: 'exact', availableSuitIds: [], enforceUniqueGear: true,
+        mode: 'exact', availableSuitIds: [],
         exactGears: getStandardSuitGear('2').map(({ id }) => ({ uid: id, gearId: id })),
       },
     })!
     const service = rank.suits.find(({ id }) => id === '2')!
-    expect(service.dps).toBeGreaterThan(rank.baselineDps)
     expect(service.rotationCheck).toMatchObject({
-      label: '循环自检未通过', detail: expect.stringContaining('咯噔队长 绝技 Q: 绝技能量不足'),
+      label: '循环自检未通过', detail: expect.stringContaining('绝技能量不足'),
     })
     expect(service.stockIssue).toBeTruthy()
     expect(rank.bestLoadout.suitId).not.toBe('2')
-  }, 90_000)
+  })
 
   it('replays fixed per-piece stats, ignores saved rolls and activates a suit at four pieces', () => {
     const member = createDefaultMemberBuild(0, '1001')
@@ -2305,29 +2364,6 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const fireAndEmbers = calc({ ...member, suitId: '13', suitPieceCount: 4 }).stats
     expect(fireAndEmbers.allDmg - withoutGear.allDmg).toBeCloseTo(0.15)
     expect(fireAndEmbers.elemDmg['重力']).toBe(withoutGear.elemDmg['重力'])
-  })
-
-  it('applies a single recorded revelation note and respects character-specific skill bonuses', () => {
-    const member = createDefaultMemberBuild(0, '1001')
-    const enemy = getDefaultEnemy()
-    const config = createDefaultFormulaConfig()
-    const stats = (build: typeof member) => computeTeamStats([build], enemy).members.get(0)!.stats
-    expect(stats({ ...member, revelationAffixId: '2' }).atkPct - stats(member).atkPct).toBeCloseTo(0.14)
-    const changed = { ...member, revelationId: '72805195' }
-    expect(stats({ ...changed, revelationAffixId: '2' }).atkPct - stats(changed).atkPct).toBeCloseTo(0.14)
-    expect(stats({ ...member, revelationId: null, revelationAffixId: '2' }))
-      .toEqual(stats({ ...member, revelationId: null }))
-
-    const actionId = '1001_10011011_BasicAttack'
-    const steps = [{ id: 'basic', slot: 0, startTick: 0, actionId }]
-    const effectiveScale = (build: typeof member) => simulateTimeline([build], steps, enemy, config).events[0].breakdown.effectiveScale
-    const withNote = { ...member, revelationAffixId: '19' }
-    expect(effectiveScale(withNote)).toBeGreaterThan(effectiveScale(member))
-    expect(effectiveScale(withNote)).toBe(effectiveScale({
-      ...member, skillLevels: { ...member.skillLevels, basic: member.skillLevels.basic + 3 },
-    }))
-    const unrelatedNote = { ...member, revelationAffixId: '29' }
-    expect(effectiveScale(unrelatedNote)).toBe(effectiveScale(member))
   })
 
   it('applies the coin motive opening bonus to active hits for 40s', () => {

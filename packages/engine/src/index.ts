@@ -1,19 +1,24 @@
 export * from './types'
 export * from './fixed'
 export * from './catalog'
+export { CATALYST_PREREQUISITES } from './catalystEffects'
 export * from './stats'
 export * from './gear'
+export * from './talents'
+export * from './revelationResearch'
 export * from './damage'
 export * from './timeline'
 export {
-  buildTimelineCardLayout, buildVisualTimeline, calculationTickFromVisual, moveSelectedStepEarlier, toVisualRotationSteps,
-  visualEndTickForBattleDuration, visualTickFromCalculation,
+  alignCoaxialSwitches, buildTimelineCardLayout, buildVisualTimeline, calculationTickFromVisual, moveSelectedStepEarlier, toVisualRotationSteps,
+  getForegroundReleaseMarkTicks, getForegroundReleaseTicks, visualEndTickForBattleDuration, visualTickFromCalculation,
 } from './timelineTiming'
 export * from './rotationStatistics'
 export * from './rotationModes'
 export * from './enemyKill'
 export * from './strategy'
 export * from './characterCombos'
+export * from './comboPreview'
+export * from './chargeStages'
 export * from './rotationSearch'
 export * from './optimizer'
 export * from './catalystOptimizer'

@@ -3,7 +3,10 @@ import {
   MOTIVES,
   MOTIVE_MAP,
   REVELATIONS,
+  REVELATION_MAP,
   SUITS,
+  getRevelationDisplayName,
+  getStandardRevelation,
 } from './catalog'
 import { equipGear, getEquippedGear, getSuitGearMatchingLoadout, resolveOwnedGear } from './gear'
 import { computeTeamStats, getMotiveRefinement } from './stats'
@@ -11,11 +14,17 @@ import { replayRotation, teamUsesStunWindow } from './rotationModes'
 import { compareRotationResults } from './rotationSearch'
 import { getFiniteEnemyHp } from './enemyKill'
 import { getFirstStunRecoveryEndTick } from './stun'
+import { withMaxUnlockedTalents } from './talents'
+import {
+  formatRevelationResearchRank, getRevelationResearchEffects, revelationResearchAlternatives, revelationResearchSignature,
+} from './revelationResearch'
 import motiveBanners from './data/motiveBanners.json'
+import standardGoldWaivers from './data/standardGoldWaivers.json'
 import type {
   EnemyDef,
   FormulaConfig,
   OwnedMotiveItem,
+  OwnedRevelationItem,
   PlayerBoxSnapshot,
   RotationStep,
   RotationSettings,
@@ -27,9 +36,7 @@ interface RotationCheck {
   detail?: string
 }
 
-export type SuitRankingInventory = Pick<PlayerBoxSnapshot, 'mode' | 'availableSuitIds' | 'exactGears'> & {
-  enforceUniqueGear: boolean
-}
+export type SuitRankingInventory = Pick<PlayerBoxSnapshot, 'mode' | 'availableSuitIds' | 'exactGears'>
 
 export interface MotiveRankItem {
   id: string
@@ -46,6 +53,7 @@ export interface MotiveRankItem {
   isCurrent: boolean
   desc: string
   rotationCheck?: RotationCheck
+  stockIssue?: string
 }
 
 export interface SuitRankItem {
@@ -62,6 +70,8 @@ export interface SuitRankItem {
   effectText: string
   rotationCheck?: RotationCheck
   stockIssue?: string
+  gearIds?: string[]
+  gearRefinements?: TeamMemberBuild['gearRefinements']
 }
 
 export interface RevelationRankItem {
@@ -76,6 +86,24 @@ export interface RevelationRankItem {
   pctOfBest: number
   isCurrent: boolean
   passiveText: string
+  rarity: number
+  studyLevels: TeamMemberBuild['revelationStudyLevels']
+  research: TeamMemberBuild['revelationResearch']
+  stockIssue?: string
+  rotationCheck?: RotationCheck
+}
+
+export interface RevelationResearchRankItem {
+  id: string
+  label: string
+  rankLabel: string
+  slot: number
+  research: NonNullable<TeamMemberBuild['revelationResearch']>
+  dps: number
+  deltaDps: number
+  pctOfBaseline: number
+  pctOfBest: number
+  isCurrent: boolean
   rotationCheck?: RotationCheck
 }
 
@@ -87,11 +115,16 @@ export interface CharacterLoadoutRankingResult {
   motives: MotiveRankItem[]
   suits: SuitRankItem[]
   revelations: RevelationRankItem[]
+  researchNotes: RevelationResearchRankItem[]
   bestLoadout: {
     motiveId: string | null
     motiveRefinement: number
     suitId: string | null
+    gearIds?: string[]
+    gearRefinements?: TeamMemberBuild['gearRefinements']
     revelationId: string | null
+    revelationStudyLevels: TeamMemberBuild['revelationStudyLevels']
+    revelationResearch: TeamMemberBuild['revelationResearch']
     combinedDps: number
     combinedDeltaPct: number
     improved: boolean
@@ -119,9 +152,13 @@ export function rankLoadoutForSlot(params: {
   endTick?: number
   rotationSettings?: RotationSettings
   ownedMotives?: readonly OwnedMotiveItem[]
+  ownedRevelations?: readonly OwnedRevelationItem[]
+  warehouseResearchLevel?: number | null
   suitInventory?: SuitRankingInventory
 }): CharacterLoadoutRankingResult | null {
-  const { team, slot, steps, enemy, formulaConfig, endTick, rotationSettings, ownedMotives, suitInventory } = params
+  const { slot, steps, enemy, formulaConfig, endTick, rotationSettings,
+    ownedMotives, ownedRevelations, warehouseResearchLevel, suitInventory } = params
+  const team = params.team.map(withMaxUnlockedTalents)
   const member = team.find((m) => m.slot === slot)
   if (!member?.characterId) return null
   const ch = CHARACTER_MAP.get(member.characterId)
@@ -183,6 +220,7 @@ export function rankLoadoutForSlot(params: {
       refinement,
       score: evaluation,
       rotationCheck: check(evaluation),
+      stockIssue: ownedMotives && !stockedRefinements.has(m.id) ? '仓库未拥有此动机' : undefined,
       dps,
       deltaDps: dps - baselineDps,
       pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
@@ -198,41 +236,39 @@ export function rankLoadoutForSlot(params: {
     pctOfBest: Number(((x.dps / bestMotiveDps) * 100).toFixed(1)),
   }))
 
-  // 2. All 13 演绎 Suits ranking (4pc)
-  const availableParts = new Map<string, number>()
+  // 2. Four-piece outfit ranking
+  const availableParts = new Map<string, ReturnType<typeof getEquippedGear>[number]>()
   if (suitInventory?.mode === 'exact') {
     for (const item of suitInventory.exactGears) {
       const piece = resolveOwnedGear(item)
-      if (piece) availableParts.set(piece.id, (availableParts.get(piece.id) ?? 0) + 1)
-    }
-    if (suitInventory.enforceUniqueGear) {
-      for (const other of team) {
-        if (other.slot === slot) continue
-        for (const { id } of getEquippedGear(other)) availableParts.set(id, (availableParts.get(id) ?? 0) - 1)
-      }
+      if (piece && piece.refinement >= (availableParts.get(piece.id)?.refinement ?? 0)) availableParts.set(piece.id, piece)
     }
   }
   const suitRaw = SUITS.map((s) => {
     const candidate = { ...member }
-    const pieces = getSuitGearMatchingLoadout(s.id, equipped)
+    const isCurrent = member.suitId === s.id && member.suitPieceCount === 4
+    const proposed = getSuitGearMatchingLoadout(s.id, equipped)
+    const pieces = !isCurrent && suitInventory?.mode === 'exact'
+      ? proposed.map((piece) => availableParts.get(piece.id) ?? piece) : proposed
     equipGear(candidate, pieces)
     const nextTeam = replaceSlot(team, slot, candidate)
     const statsRes = computeTeamStats(nextTeam, enemy)
     const computed = statsRes.members.get(slot)
     const evaluation = score(nextTeam)
     const { dps } = evaluation.timeline
-    const isCurrent = member.suitId === s.id && member.suitPieceCount === 4
     let stockIssue: string | undefined
-    if (!isCurrent && suitInventory?.mode === 'quick' && !suitInventory.availableSuitIds.includes(s.id)) {
-      stockIssue = '仓库未选中此套装'
-    } else if (!isCurrent && suitInventory?.mode === 'exact' &&
-      (pieces.length !== 4 || pieces.some(({ id }) => (availableParts.get(id) ?? 0) < 1))) {
+    if (suitInventory?.mode === 'quick' && !suitInventory.availableSuitIds.includes(s.id)) {
+      stockIssue = '仓库未拥有此套装'
+    } else if (suitInventory?.mode === 'exact' &&
+      (pieces.length !== 4 || pieces.some(({ id }) => !availableParts.has(id)))) {
       stockIssue = '仓库可用件中凑不齐排行所用的装等、品质'
     }
     return {
       id: s.id,
       name: s.name,
       iconUrl: s.iconUrl,
+      gearIds: candidate.gearIds,
+      gearRefinements: candidate.gearRefinements,
       score: evaluation,
       rotationCheck: check(evaluation),
       stockIssue,
@@ -253,14 +289,40 @@ export function rankLoadoutForSlot(params: {
     pctOfBest: Number(((x.dps / bestSuitDps) * 100).toFixed(1)),
   }))
 
-  // 3. All 30 启示 Revelations ranking
-  const revRaw = REVELATIONS.map((r) => {
-    const nextTeam = replaceSlot(team, slot, { revelationId: r.id })
-    const evaluation = score(nextTeam)
+  const currentBook = REVELATION_MAP.get(member.revelationId ?? '')
+  const currentRarity = currentBook?.rarity ?? 5
+  const sameRarity = ownedRevelations?.filter(({ revelationId }) => REVELATION_MAP.get(revelationId)?.rarity === currentRarity)
+  const revIds = REVELATIONS.flatMap(({ id }) => {
+    const variant = getStandardRevelation(id, currentRarity)
+    return variant ? [variant.id] : []
+  })
+  if (currentBook && !revIds.includes(currentBook.id)) revIds.unshift(currentBook.id)
+  const revRaw = [...revIds].flatMap((id) => {
+    const r = id ? REVELATION_MAP.get(id) : undefined
+    if (!r) return []
+    const isEquipped = currentBook?.id === r.id
+    const copies = sameRarity?.filter(({ revelationId }) => REVELATION_MAP.get(revelationId)?.id === r.id) ?? []
+    const choices = copies.map(({ studyLevels, research }) => ({
+      studyLevels, research: warehouseResearchLevel !== undefined ? member.revelationResearch : research,
+    }))
+    const current = { studyLevels: member.revelationStudyLevels, research: member.revelationResearch }
+    const trials = (isEquipped || !choices.length ? [current, ...choices] : choices).map((spec) => {
+      const isCurrent = isEquipped &&
+        revelationResearchSignature(spec.research) === revelationResearchSignature(current.research) &&
+        (spec.studyLevels[0] ?? 0) === (current.studyLevels[0] ?? 0)
+      const evaluation = isCurrent ? baseline : score(replaceSlot(team, slot, {
+        revelationId: r.id, revelationStudyLevels: spec.studyLevels,
+        revelationResearch: spec.research,
+      }))
+      return { ...spec, isCurrent, score: evaluation }
+    })
+    const [best] = trials.sort(compare)
+    const evaluation = best.score
     const { dps } = evaluation.timeline
-    return {
+    const stockIssue = ownedRevelations && !copies.length ? '仓库无同星级启示' : undefined
+    return [{
       id: r.id,
-      name: r.name,
+      name: getRevelationDisplayName(r),
       iconUrl: r.iconUrl,
       mainStatLabel: r.mainStat.label,
       substatLabels: r.substats.map((sub) => sub.label),
@@ -270,9 +332,13 @@ export function rankLoadoutForSlot(params: {
       deltaDps: dps - baselineDps,
       pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
       pctOfBest: 100,
-      isCurrent: member.revelationId === r.id,
+      isCurrent: best.isCurrent,
+      studyLevels: best.studyLevels,
+      research: best.research,
+      rarity: r.rarity,
       passiveText: r.passiveText,
-    }
+      stockIssue,
+    }]
   })
   revRaw.sort(compare)
   const bestRevDps = bestAvailableDps(revRaw)
@@ -281,28 +347,81 @@ export function rankLoadoutForSlot(params: {
     pctOfBest: Number(((x.dps / bestRevDps) * 100).toFixed(1)),
   }))
 
+  const researchCandidates = currentBook
+    ? revelationResearchAlternatives(member.revelationResearch).map((candidate) => {
+      const { entry, research, index, isCurrent } = candidate
+      const evaluation = isCurrent ? baseline : score(replaceSlot(team, slot, { revelationResearch: research }))
+      const [effect] = getRevelationResearchEffects([entry])
+      const { dps } = evaluation.timeline
+      return {
+        id: entry.id,
+        label: effect.label,
+        level: entry.level,
+        rankLabel: formatRevelationResearchRank(entry.level),
+        slot: index,
+        research,
+        score: evaluation,
+        dps,
+        deltaDps: dps - baselineDps,
+        pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
+        isCurrent,
+        rotationCheck: check(evaluation),
+      }
+    }).sort(compare) : []
+  const rankedResearchIds = new Set<string>()
+  const researchRaw = researchCandidates.filter(({ id }) => {
+    if (rankedResearchIds.has(id)) return false
+    rankedResearchIds.add(id)
+    return true
+  })
+  const bestResearchDps = bestAvailableDps(researchRaw)
+  const researchNotes: RevelationResearchRankItem[] = researchRaw.map(({ score: _score, level: _level, ...row }) => ({
+    ...row, pctOfBest: Number(((row.dps / bestResearchDps) * 100).toFixed(1)),
+  }))
+
   // 4. Combined best loadout simulation
   const current = {
     motiveId: member.motiveId, motiveRefinement: member.motiveRefinement,
     suitId: member.suitId, revelationId: member.revelationId,
+    gearIds: member.gearIds, gearRefinements: member.gearRefinements,
+    revelationStudyLevels: member.revelationStudyLevels,
+    revelationResearch: member.revelationResearch,
   }
-  const canRecommend = (candidate: { score: ReturnType<typeof score>; rotationCheck?: RotationCheck }) =>
-    !candidate.rotationCheck && candidate.score.timeline.dps >= baseline.timeline.dps &&
+  const canRecommend = (candidate: { score: ReturnType<typeof score>; rotationCheck?: RotationCheck; stockIssue?: string }) =>
+    !candidate.rotationCheck && !candidate.stockIssue && candidate.score.timeline.dps >= baseline.timeline.dps &&
     compareRotationResults(candidate.score, baseline) < 0
   const motive = motiveRaw.find(canRecommend)
-  const suit = suitRaw.find((candidate) => !candidate.stockIssue && canRecommend(candidate))
-  const revelation = revRaw.find(canRecommend)
+  const suit = suitRaw.find(canRecommend)
+  const currentResearch = revelationResearchSignature(member.revelationResearch)
+  const revelation = revRaw.filter(({ stockIssue }) => !stockIssue).map((candidate) => {
+    if (revelationResearchSignature(candidate.research) === currentResearch) return candidate
+    const evaluation = score(replaceSlot(team, slot, {
+      revelationId: candidate.id, revelationStudyLevels: candidate.studyLevels, revelationResearch: member.revelationResearch,
+    }))
+    return { ...candidate, score: evaluation, rotationCheck: check(evaluation) }
+  }).sort(compare).find(canRecommend)
+  const revelationPatch = revelation && {
+    revelationId: revelation.id, revelationStudyLevels: revelation.studyLevels,
+  }
+  const research = researchCandidates.find((candidate) => !candidate.isCurrent &&
+    (warehouseResearchLevel === undefined || (warehouseResearchLevel !== null && candidate.level <= warehouseResearchLevel)) &&
+    canRecommend(candidate))
   const choices = [{ gear: current, score: baseline }]
   if (motive) choices.push({ gear: { ...current, motiveId: motive.id, motiveRefinement: motive.refinement }, score: motive.score })
-  if (suit) choices.push({ gear: { ...current, suitId: suit.id }, score: suit.score })
-  if (revelation) choices.push({ gear: { ...current, revelationId: revelation.id }, score: revelation.score })
+  const suitPatch = suit && {
+    suitId: suit.id, gearIds: suit.gearIds, gearRefinements: suit.gearRefinements,
+  }
+  if (suit && suitPatch) choices.push({ gear: { ...current, ...suitPatch }, score: suit.score })
+  if (revelation && revelationPatch) choices.push({ gear: { ...current, ...revelationPatch }, score: revelation.score })
+  if (research) choices.push({ gear: { ...current, revelationResearch: research.research }, score: research.score })
   if (choices.length > 2) {
     const gear = {
       ...current, ...(motive && { motiveId: motive.id, motiveRefinement: motive.refinement }),
-      ...(suit && { suitId: suit.id }), ...(revelation && { revelationId: revelation.id }),
+      ...suitPatch, ...revelationPatch,
+      ...(research && { revelationResearch: research.research }),
     }
     const combined = { ...member, ...gear }
-    if (suit) equipGear(combined, getSuitGearMatchingLoadout(suit.id, equipped))
+    if (suit) combined.suitPieceCount = suit.gearIds?.length ?? 0
     const evaluation = score(replaceSlot(team, slot, combined))
     if (canRecommend({ score: evaluation, rotationCheck: check(evaluation) })) choices.push({ gear, score: evaluation })
   }
@@ -318,6 +437,7 @@ export function rankLoadoutForSlot(params: {
     motives,
     suits,
     revelations,
+    researchNotes,
     bestLoadout: {
       ...best.gear,
       combinedDps,
@@ -327,7 +447,7 @@ export function rankLoadoutForSlot(params: {
   }
 }
 
-/** Count copies of five-star characters and motives by their confirmed banners. */
+/** Count copies of five-stars by their own confirmed pool categories. */
 export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
   goldCost: number
   maxConstellation: number
@@ -336,13 +456,15 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
   limitedGold: number
   standardGold: number
   unclassifiedMotiveCount: number
+  unclassifiedMotiveNames: string[]
 } {
   let maxConstellation = 0
   let fiveStarCharCount = 0
   let fiveStarMotiveCount = 0
   let limitedGold = 0
   let standardGold = 0
-  let unclassifiedMotiveCount = 0
+  const waivers = new Set(standardGoldWaivers as readonly string[])
+  const unclassifiedMotiveNames: string[] = []
   for (const m of team) {
     if (!m.characterId) continue
     const ch = CHARACTER_MAP.get(m.characterId)
@@ -352,7 +474,7 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
         fiveStarCharCount += 1
         const characterGold = 1 + Math.max(0, Math.trunc(m.constellation || 0))
         if (ch.banner === 'limited') limitedGold += characterGold
-        if (ch.banner === 'standard') standardGold += characterGold
+        if (ch.banner === 'standard') standardGold += characterGold - Number(waivers.delete(ch.id))
       }
     }
     if (m.motiveId) {
@@ -362,11 +484,11 @@ export function computeTeamInvestmentCost(team: TeamMemberBuild[]): {
         const banner = (motiveBanners as Record<string, string>)[mot.id]
         const motiveGold = Math.max(1, Math.trunc(m.motiveRefinement || 0))
         if (banner === 'limited') limitedGold += motiveGold
-        else if (banner === 'standard') standardGold += motiveGold
-        else if (banner !== 'excluded') unclassifiedMotiveCount++
+        else if (banner === 'standard') standardGold += motiveGold - Number(waivers.delete(mot.id))
+        else if (banner !== 'excluded') unclassifiedMotiveNames.push(mot.name)
       }
     }
   }
   return { goldCost: limitedGold + standardGold, maxConstellation, fiveStarCharCount, fiveStarMotiveCount,
-    limitedGold, standardGold, unclassifiedMotiveCount }
+    limitedGold, standardGold, unclassifiedMotiveCount: unclassifiedMotiveNames.length, unclassifiedMotiveNames }
 }

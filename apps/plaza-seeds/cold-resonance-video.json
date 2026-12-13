@@ -2,7 +2,7 @@
   "id": "seed_cbt2_cold_resonance_video",
   "title": "二测冷凝谐振队 v2.0 · 视频参考轴",
   "description": "视频教学：https://www.taptap.cn/moment/842570250921709045",
-  "notes": "按首场无魂勋爵录像整理。开场法索 Q、蓄力 E，古科 Q、E，边沁 E 接普攻和二段 E 攒资产，长按普攻清空，Q 补满再清空；雾宁补输出，轮流续法索和古科增益。配装页可见的启示和套装按录像录入，未展示的装等、研读、催化剂按参考值配置。录像中的古科为 Lv.20，使用少年的烦恼；作者另推荐苏生的怪物。绝技扫射按解包全命中估算。",
+  "notes": "按首场无魂勋爵录像整理。开场法索 Q、蓄力 E，古科 Q、E，边沁 E 接普攻和二段 E 攒资产，长按普攻清空，Q 补满再清空；侦探补输出，轮流续法索和古科增益。配装页可见的启示和套装按录像录入，未展示的装等、研读、催化剂按参考值配置。录像中的古科为 Lv.20，使用少年的烦恼；作者另推荐苏生的怪物。绝技扫射按解包全命中估算。",
   "authorName": "缥缈群星",
   "tags": [
     "冷凝谐振队",
@@ -27,11 +27,11 @@
       "motiveRefinement": 3,
       "suitId": "2",
       "suitPieceCount": 4,
-      "revelationId": "72805235",
+      "revelationId": "72500023",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [
         "21501016",
@@ -60,11 +60,11 @@
       "motiveRefinement": 1,
       "suitId": "1",
       "suitPieceCount": 3,
-      "revelationId": "72205035",
+      "revelationId": "72500003",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [
         "21501013"
@@ -91,11 +91,11 @@
       "motiveRefinement": 1,
       "suitId": "11",
       "suitPieceCount": 4,
-      "revelationId": "72605095",
+      "revelationId": "72500009",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [],
       "enableTalents": true,
@@ -121,11 +121,11 @@
       "motiveRefinement": 1,
       "suitId": "5",
       "suitPieceCount": 4,
-      "revelationId": "72805295",
+      "revelationId": "72500029",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [],
       "enableTalents": true,
@@ -403,26 +403,25 @@
     "重力",
     "辐射"
   ],
-  "phaseTransition": true,
   "goldCost": 1,
   "maxConstellation": 3,
   "fiveStarCharCount": 1,
   "fiveStarMotiveCount": 1,
   "limitedGold": 0,
   "standardGold": 1,
-  "dps": 12184,
+  "dps": 2427,
   "totalSeconds": 63,
-  "totalDamage": 767564,
-  "directDamage": 204822,
-  "resonanceDamage": 562742,
-  "stunWindowDamage": 152808,
+  "totalDamage": 152895,
+  "directDamage": 39261,
+  "resonanceDamage": 113634,
+  "stunWindowDamage": 23430,
   "stunCount": 1,
-  "resonanceCount": 13,
+  "resonanceCount": 12,
   "slotShare": {
-    "0": 74,
-    "1": 0.4,
-    "2": 22.2,
-    "3": 3.4
+    "0": 89.9,
+    "1": 0.7,
+    "2": 6.2,
+    "3": 3.2
   },
   "likeCount": 0,
   "importCount": 0,

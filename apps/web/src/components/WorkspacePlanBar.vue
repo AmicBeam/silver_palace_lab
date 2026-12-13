@@ -2,6 +2,7 @@
 import { onUnmounted, ref } from 'vue'
 import { useLabStore } from '../composables/useLabStore'
 
+defineProps<{ compact?: boolean }>()
 const store = useLabStore()
 const saving = ref(false)
 const status = ref('')
@@ -26,9 +27,11 @@ async function savePlan() {
 </script>
 
 <template>
-  <section class="card workspace-plan-bar" aria-label="排轴保存与上传">
-    <input v-model="store.planTitle.value" type="text" class="field-input" maxlength="60" aria-label="方案标题" placeholder="方案标题" />
-    <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
+  <section class="workspace-plan-bar" :class="compact ? 'compact' : 'card'" aria-label="排轴保存与上传">
+    <template v-if="!compact">
+      <input v-model="store.planTitle.value" type="text" class="field-input" maxlength="60" aria-label="方案标题" placeholder="方案标题" />
+      <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
+    </template>
     <div class="save-actions">
       <button type="button" class="btn btn-sm" :disabled="saving" @click="savePlan()">保存到本地</button>
     </div>
@@ -50,6 +53,13 @@ async function savePlan() {
 }
 .workspace-plan-bar input {
   min-width: 0;
+}
+.workspace-plan-bar.compact {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
 }
 .save-actions {
   display: flex;

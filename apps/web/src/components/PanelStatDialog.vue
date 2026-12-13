@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import type { ComputedMemberStats, ElementType } from '@sp-lab/engine'
 
-export type PanelMetric = 'atk' | 'hp' | 'crit' | 'amplitude' | 'ult' | 'stun' | 'allDamage' | 'elementDamage' | 'finalDamage'
+export type PanelMetric = 'atk' | 'hp' | 'def' | 'crit' | 'amplitude' | 'ult' | 'stun' | 'allDamage' | 'skillDamage' | 'elementDamage' | 'finalDamage'
 
 const props = defineProps<{
   member: ComputedMemberStats
@@ -14,7 +14,7 @@ const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
 onMounted(() => dialog.value?.showModal())
 
-function formatValue(value: number, percent: boolean, digits = percent ? 1 : 2) {
+function formatValue(value: number, percent: boolean, digits = 2) {
   const text = (percent ? value * 100 : value).toLocaleString('zh-CN', { maximumFractionDigits: digits })
   return percent ? `${text}%` : text
 }
@@ -33,21 +33,23 @@ const detail = computed(() => {
     return { key, title, value, percent, sources: [...sources].map(([label, amount]) => ({ label, amount })) }
   }
 
-  const atk = props.metric === 'atk'
-  if (atk || props.metric === 'hp') {
-    const title = atk ? '攻击力' : '生命值'
-    const base = atk ? stats.baseAtk : stats.baseHp
-    const ratio = atk ? stats.atkPct : stats.hpPct
-    const flat = atk ? stats.flatAtk : stats.flatHp
+  const main = {
+    atk: { title: '攻击力', base: 'baseAtk', ratio: 'atkPct', flat: 'flatAtk' },
+    hp: { title: '生命值', base: 'baseHp', ratio: 'hpPct', flat: 'flatHp' },
+    def: { title: '防御力', base: 'baseDef', ratio: 'defPct', flat: 'flatDef' },
+  } as const
+  const metric = props.metric
+  if (metric === 'atk' || metric === 'hp' || metric === 'def') {
+    const { title, base, ratio, flat } = main[metric]
     return {
       title,
-      total: atk ? displayPanel.atk : displayPanel.hp,
-      exactTotal: atk ? stats.atk : stats.hp,
+      total: displayPanel[metric],
+      exactTotal: stats[metric],
       formula: `基础${title} +（基础${title} × 百分比加成 + 固定加成）`,
       sections: [
-        section(atk ? 'baseAtk' : 'baseHp', `基础${title}`, base, false),
-        section(atk ? 'atkPct' : 'hpPct', '百分比加成', ratio),
-        section(atk ? 'flatAtk' : 'flatHp', '固定加成', flat, false),
+        section(base, `基础${title}`, stats[base], false),
+        section(ratio, '百分比加成', stats[ratio]),
+        section(flat, '固定加成', stats[flat], false),
       ],
     }
   }
@@ -58,19 +60,24 @@ const detail = computed(() => {
       section('critDmg', '暴击伤害', stats.critDmg),
     ],
     amplitude: [
-      section('ampRate', '振幅系数', stats.ampRate),
-      section('ampMult', '振幅倍率', stats.ampMult),
+      section('ampRate', '谐振暴击', stats.ampRate),
+      section('ampMult', '谐振暴击倍率', stats.ampMult),
     ],
     ult: [section('ultChargeEff', '绝技准备效率', stats.ultChargeEff)],
     stun: [
-      section('stunDmgBonus', '晕眩效率伤害加深', stats.stunDmgBonus),
+      section('stunDmgBonus', '破势伤害', stats.stunDmgBonus),
       section('breakBoost', '击破增势', stats.breakBoost, false),
     ],
     allDamage: [section('allDmg', '通用伤害加成', stats.allDmg)],
+    skillDamage: [
+      section('basicDmg', '普攻伤害', stats.basicDmg), section('chargeDmg', '蓄力攻击伤害', stats.chargeDmg),
+      section('skillDmg', '技能伤害', stats.skillDmg), section('ultDmg', '绝技伤害', stats.ultDmg),
+      section('chainDmg', '奇袭技伤害', stats.chainDmg),
+    ],
     elementDamage: [section(`elemDmg_${props.element}`, `${props.element}伤害加成`, stats.elemDmg[props.element])],
     finalDamage: [section('finalDmgPct', '最终伤害加成', stats.finalDmgPct)],
   }
-  const sections = entries[props.metric]
+  const sections = entries[metric]
   return { title: sections.map(({ title }) => title).join(' / '), sections }
 })
 </script>

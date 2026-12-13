@@ -1,31 +1,18 @@
+import releaseMotives from './data/release-motives.json'
 import {
   CHARACTER_MAP,
   ELEMENTS,
   MOTIVE_MAP,
-  PHASE_TRANSITION_FINAL_DMG,
   RESONANCE_SPECS,
   REVELATION_MAP,
   SUIT_MAP,
-  getRevelationAffix,
   getTalentLevel,
 } from './catalog'
+import { formatRevelationResearchRank, getRevelationResearchEffects } from './revelationResearch'
 import { trunc4 } from './fixed'
 import { getEquippedGear } from './gear'
+import { getCharacterGrowth, getTalentNodes } from './talents'
 import type { ElementType, EnemyDef, MotiveDef, StatMap, TeamMemberBuild } from './types'
-
-/**
- * Exact Lv.1~80 growth ratio lookup matching 《白银之城数据机制导论》§1.3.
- */
-const CHAR_GROWTH_ANCHORS: Array<[number, number, number, number]> = [
-  // [level, hpGrowth, atkGrowth, defGrowth]
-  [1, 0.1, 0.1, 0.1],
-  [20, 0.2337, 0.3448, 0.505],
-  [40, 0.4121, 0.6712, 1.1251],
-  [50, 0.5012, 0.8344, 1.4351],
-  [60, 0.5904, 0.9976, 1.7452],
-  [70, 0.6796, 1.1608, 2.0552],
-  [80, 0.7292, 1.25, 2.2053],
-]
 
 const MOTIVE_GROWTH_ANCHORS: Array<[number, number, number]> = [
   // [level, hpGrowth, atkGrowth]
@@ -50,15 +37,46 @@ function interpAnchors(level: number, anchors: number[][]): number[] {
   return anchors[anchors.length - 1].slice(1)
 }
 
-export function getMotiveBaseStats(motive: MotiveDef, level: number): { hp: number; atk: number } {
+const { growth: motiveGrowth } = releaseMotives as unknown as { growth: Record<number, Record<number, [hp: number, atk: number]>> }
+
+function boundedMotiveLevel(level: number): number {
+  return Number.isFinite(level) ? Math.max(1, Math.min(80, Math.trunc(level))) : 1
+}
+
+export function getMotiveBreakOptions(level: number): number[] {
+  return Object.keys(motiveGrowth[boundedMotiveLevel(level)]).map(Number)
+}
+
+export function getMotiveBreakStage(level: number, breakStage?: number): number {
+  const stages = getMotiveBreakOptions(level)
+  return breakStage !== undefined && stages.includes(breakStage) ? breakStage : stages[0]
+}
+
+export function getMotiveBaseStats(motive: MotiveDef, level: number, breakStage?: number): { hp: number; atk: number } {
+  if (motive.substatLevels) {
+    const stage = getMotiveBreakStage(level, breakStage)
+    const [hp, atk] = motiveGrowth[boundedMotiveLevel(level)][stage]
+    return { hp: trunc4(motive.rawBase.hp * hp), atk: trunc4(motive.rawBase.atk * atk) }
+  }
   if (level === 80) return motive.statsLv80
   const [hpGrowth, atkGrowth] = interpAnchors(level, MOTIVE_GROWTH_ANCHORS)
   return { hp: trunc4(motive.rawBase.hp * hpGrowth), atk: trunc4(motive.rawBase.atk * atkGrowth) }
 }
 
+export function getMotiveRefinementCap(motive: MotiveDef): number {
+  return motive.substatLevels?.[0]?.[1].length ?? motive.refinements.length
+}
+
 export function getMotiveRefinement(motive: MotiveDef, level: number) {
-  const index = Math.max(0, Math.min(motive.refinements.length - 1, Math.trunc(level) - 1))
+  const index = Math.max(0, Math.min(getMotiveRefinementCap(motive) - 1, Math.trunc(level) - 1))
   return motive.refinements[index] ?? motive.refinements[0]
+}
+
+export function getMotiveSubstats(motive: MotiveDef, refinement: number) {
+  return (motive.substatLevels ?? []).map(([key, levels]) => {
+    const index = Number.isFinite(refinement) ? Math.max(0, Math.min(levels.length - 1, Math.trunc(refinement) - 1)) : 0
+    return { key, value: levels[index] }
+  })
 }
 
 export function createZeroElemMap(): Record<ElementType, number> {
@@ -83,6 +101,7 @@ export interface ComputedMemberStats {
     def: number
   }
   activeSuitId?: string
+  talentPassive?: NonNullable<ReturnType<typeof getTalentNodes>[number]['passive']>
   suitBonuses: Record<string, number>
   suitThresholdMet: boolean
   suitThresholdDesc: string | null
@@ -102,12 +121,19 @@ function recordStatSource(sources: ComputedMemberStats['statSources'], key: stri
 }
 
 const conditionalSelfSuitBonuses: Record<string, Record<string, number>> = {
-  '2': { ampMult: 0.42 },
+  '2': { ampMult: 0.288 },
+  '6': { stunDmgBonus: 0.084 },
   '11': { atkPct: 0.12 },
 }
 
-function applyStatBonus(stats: StatMap, key: string, value: number, charElement: ElementType): string | undefined {
+export function applyStatBonus(stats: StatMap, key: string, value: number, charElement: ElementType): string | undefined {
   if (!key || !Number.isFinite(value) || value === 0) return
+  if (key.startsWith('elemDeepening_')) {
+    const element = key.slice('elemDeepening_'.length) as ElementType
+    const bonuses = stats.elementDamageDeepening ??= {}
+    bonuses[element] = (bonuses[element] ?? 0) + value
+    return key
+  }
   if (key.startsWith('elemDmg_')) {
     const el = key.slice('elemDmg_'.length) as ElementType
     if (el in stats.elemDmg) {
@@ -165,8 +191,17 @@ function applyStatBonus(stats: StatMap, key: string, value: number, charElement:
     case 'basicDmg':
       stats.basicDmg += value
       break
+    case 'chargeDmg':
+    case 'skillDmg':
+    case 'ultDmg':
+    case 'chainDmg':
+      stats[key] += value
+      break
     case 'healBonus':
       stats.healBonus = (stats.healBonus ?? 0) + value
+      break
+    case 'receivedHealBonus':
+      stats.receivedHealBonus = (stats.receivedHealBonus ?? 0) + value
       break
     case 'elemDmg':
       stats.elemDmg[charElement] += value
@@ -176,6 +211,15 @@ function applyStatBonus(stats: StatMap, key: string, value: number, charElement:
       break
     case 'finalDmgPct':
       stats.finalDmgPct += value
+      break
+    case 'damageDeepening':
+      stats.damageDeepening = (stats.damageDeepening ?? 0) + value
+      break
+    case 'resonancePen':
+      stats.resonancePen = (stats.resonancePen ?? 0) + value
+      break
+    case 'chainMultiplier':
+      stats.chainMultiplier = (stats.chainMultiplier ?? 0) + value
       break
     default:
       return
@@ -194,9 +238,8 @@ export interface TeamElementResonanceInfo {
 
 /**
  * Compute exact 10^-4 aggregated panel stats for a team of up to 4 characters.
- * Automatically checks 3-element Phase Transition (相变: +42.7% final DMG),
- * same-element resonance groupings (同色谐振效应与平均谐振爆发),
- * enemy environment ATK% (e.g. +20% in 假想实验), and 演绎 4-piece threshold auras.
+ * Reports three-element compositions and same-element groupings,
+ * enemy environment ATK% (e.g. +20% in 假想实验), and 行装 4-piece threshold auras.
  */
 export function computeTeamStats(
   team: TeamMemberBuild[],
@@ -205,8 +248,8 @@ export function computeTeamStats(
 ): {
   members: Map<number, ComputedMemberStats>
   distinctElements: ElementType[]
-  phaseTransitionActive: boolean
   elementResonances: TeamElementResonanceInfo[]
+  teamTalentUltCharge: number
 } {
   const validMembers = team.filter((m) => m.characterId && CHARACTER_MAP.has(m.characterId))
   const elemSet = new Set<ElementType>()
@@ -215,19 +258,36 @@ export function computeTeamStats(
     elemSet.add(ch.element)
   }
   const distinctElements = Array.from(elemSet)
-  const phaseTransitionActive = distinctElements.length >= 3
 
   const members = new Map<number, ComputedMemberStats>()
+  const talentTrees = new Map(validMembers.map((member) => [member.slot, getTalentNodes(member)]))
+  const teamTalentSources = validMembers.flatMap((member) => {
+    const passive = talentTrees.get(member.slot)?.find((node) => node.active && node.passive)?.passive
+    if (!passive?.teamUltChargeEff) return []
+    return [{ label: `${CHARACTER_MAP.get(member.characterId!)!.name} · ${passive.name}（全队）`,
+      value: passive.teamUltChargeEff }]
+  })
+  const openingTeamAffixes = validMembers.flatMap((member) => {
+    const character = CHARACTER_MAP.get(member.characterId!)!
+    const motive = member.motiveId ? MOTIVE_MAP.get(member.motiveId) : undefined
+    return [
+      ...character.constellations.filter(({ level }) => level <= member.constellation).map((entry) => ({
+        label: `${character.name} · 本性 ${entry.level}（全队）`, effects: entry.combatAffixes?.team,
+      })),
+      ...(motive ? [{ label: `动机·${motive.name}（全队）`, effects: getMotiveRefinement(motive, member.motiveRefinement)?.combatAffixes?.team }] : []),
+    ].filter(({ effects }) => effects && Object.keys(effects).length)
+  })
 
   for (const member of validMembers) {
     const ch = CHARACTER_MAP.get(member.characterId!)!
-    const [hpG, atkG, defG] = interpAnchors(member.level, CHAR_GROWTH_ANCHORS)
-    const charBaseHp = member.level === 80 ? ch.statsLv80.hp : trunc4(ch.rawBase.hp * hpG)
-    const charBaseAtk = member.level === 80 ? ch.statsLv80.atk : trunc4(ch.rawBase.atk * atkG)
-    const charBaseDef = member.level === 80 ? ch.statsLv80.def : trunc4(ch.rawBase.def * defG)
+    const [hpG, atkG, defG] = getCharacterGrowth(member)
+    const charBaseHp = trunc4(ch.rawBase.hp * hpG)
+    const charBaseAtk = trunc4(ch.rawBase.atk * atkG)
+    const charBaseDef = trunc4(ch.rawBase.def * defG)
 
     const motive = member.motiveId ? MOTIVE_MAP.get(member.motiveId) : null
-    const motiveBase = motive ? getMotiveBaseStats(motive, member.level) : null
+    const motiveLevel = member.motiveLevel ?? member.level
+    const motiveBase = motive ? getMotiveBaseStats(motive, motiveLevel, member.motiveBreakStage) : null
 
     const baseHp = trunc4(charBaseHp + (motiveBase?.hp ?? 0))
     const baseAtk = trunc4(charBaseAtk + (motiveBase?.atk ?? 0))
@@ -281,7 +341,7 @@ export function computeTeamStats(
         stunDmgBonus: stats.stunDmgBonus, ultChargeEff: stats.ultChargeEff, breakBoost: stats.breakBoost,
       })) recordStatSource(statSources, key, characterSource, value)
       if (motive && motiveBase) {
-        const motiveSource = `动机·${motive.name} · Lv.${member.level}`
+        const motiveSource = `动机·${motive.name} · Lv.${motiveLevel}`
         recordStatSource(statSources, 'baseHp', motiveSource, motiveBase.hp)
         recordStatSource(statSources, 'baseAtk', motiveSource, motiveBase.atk)
       }
@@ -291,19 +351,57 @@ export function computeTeamStats(
       if (appliedKey) recordStatSource(statSources, appliedKey, label, value)
     }
 
-    // 1. Character Talent stat nodes
-    for (const [key, values] of Object.entries(ch.talentAttributes)) {
-      const level = getTalentLevel(member, key, values.length)
-      if (level === 0) continue
-      const bonus = values.slice(0, level).reduce((total, value) => total + value, 0)
-      addStat(key, bonus, `天赋属性节点（${level}/${values.length}）`)
-      if (!activeSources.includes('天赋属性节点')) activeSources.push('天赋属性节点')
+    if (ch.id === '1503') {
+      if (member.constellation >= 2 && !ch.constellations[1]?.combatAffixes?.static.resonancePen) addStat('resonancePen', 0.08, '本性 II')
+      if (member.constellation >= 6 && !ch.constellations[5]?.combatAffixes?.static.resonancePen) addStat('resonancePen', 0.15, '本性 VI')
     }
+    if (ch.id === '1505') {
+      if (member.constellation >= 2) addStat('ultChargeEff', 0.30, '本性 II')
+      if (member.constellation >= 4) addStat('ultDmg', 0.30, '本性 IV')
+    }
+    for (const { level, combatAffixes } of ch.constellations) {
+      if (level > member.constellation) continue
+      for (const [key, value] of Object.entries(combatAffixes?.static ?? {})) addStat(key, value, `本性 ${level}`)
+    }
+    for (const { effects, label } of openingTeamAffixes) {
+      for (const [key, value] of Object.entries(effects ?? {})) addStat(key, value, label)
+    }
+
+    // The client gates talent nodes by character level and their actual prerequisite nodes.
+    const talentNodes = talentTrees.get(member.slot) ?? []
+    const talentPassive = talentNodes.find((node) => node.active && node.passive)?.passive
+    if (talentNodes.length) {
+      for (const { active, key, value, id } of talentNodes) {
+        if (active && key) addStat(key, value, `天赋节点 ${id}`)
+      }
+      if (talentNodes.some(({ active, key }) => active && key)) activeSources.push('天赋属性节点')
+    } else {
+      for (const [key, values] of Object.entries(ch.talentAttributes)) {
+        const level = getTalentLevel(member, key, values.length)
+        const bonus = values.slice(0, level).reduce((total, value) => total + value, 0)
+        addStat(key, bonus, '天赋属性节点')
+      }
+    }
+
+    if (talentPassive) {
+      const source = `天赋 · ${talentPassive.name}`
+      for (const key of ['breakBoost', 'resonancePen', 'resonanceEfficiency'] as const) {
+        addStat(key, talentPassive[key] ?? 0, source)
+      }
+      activeSources.push(source)
+    }
+    for (const { label, value } of teamTalentSources) addStat('ultChargeEff', value, label)
 
     // 2. Motive refinement passive
     if (motive) {
+      for (const { key, value } of getMotiveSubstats(motive, member.motiveRefinement)) {
+        addStat(key, value, `动机·${motive.name} · 副词条`)
+      }
       const ref = getMotiveRefinement(motive, member.motiveRefinement)
       if (ref) {
+        for (const [key, value] of Object.entries(ref.combatAffixes?.static ?? {})) {
+          addStat(key, value, `动机·${motive.name}（共感 ${ref.level}）`)
+        }
         const source = `动机·${motive.name}（共感 ${ref.level}）`
         for (const [k, v] of Object.entries(ref.passiveBonuses)) {
           // Older data classified the 40s team-wide opening buff as a permanent self bonus.
@@ -327,32 +425,33 @@ export function computeTeamStats(
     const suit = activeSuitId ? SUIT_MAP.get(activeSuitId) : undefined
     const suitBonuses = { ...suit?.fourPieceBonuses }
     if (suit) {
-      const source = `演绎·${suit.name}（4 件）`
+      const source = `行装·${suit.name}（4 件）`
       for (const [k, v] of Object.entries(suitBonuses)) {
         addStat(k, v, source)
       }
-      activeSources.push(`演绎·${suit.name}(4件)`)
+      activeSources.push(`行装·${suit.name}(4件)`)
     }
 
-    // 5. 启示 (5th slot) main stat + 3 independent study levels (0~5) + passive
+    // 启示 main stat, fixed substats and their refinements, passive and research.
     const rev = member.revelationId ? REVELATION_MAP.get(member.revelationId) : null
     if (rev) {
       const source = `启示·${rev.name}`
       addStat(rev.mainStat.key, rev.mainStat.value, `${source} · 主属性`)
+      if (rev.equipmentAffix) addStat(...rev.equipmentAffix, `${source} · 启示词缀`)
       rev.substats.forEach((sub, idx) => {
         const sLv = Math.max(0, Math.min(sub.levels.length - 1, member.revelationStudyLevels[idx] ?? 0))
-        addStat(sub.key, sub.levels[sLv] ?? 0, `${source} · 研读 ${sLv}`)
+        addStat(sub.key, sub.levels[sLv] ?? 0, `${source} · 精炼 ${sLv}`)
       })
       for (const [k, v] of Object.entries(rev.passiveBonuses)) {
         addStat(k, v, `${source} · 效果`)
       }
       activeSources.push(`启示·${rev.name}`)
-      const affix = getRevelationAffix(member)
-      if (affix) {
-        for (const [key, value] of Object.entries(affix.attributes)) {
-          addStat(key, value, `附记·${affix.description}`)
+      if (member.revelationResearch?.length) {
+        for (const effect of getRevelationResearchEffects(member.revelationResearch)) {
+          if (effect.amount === undefined) continue
+          if (effect.stat) addStat(effect.stat, effect.amount, `附记·${effect.name}（${formatRevelationResearchRank(effect.level)}）`)
+          activeSources.push(`附记·${effect.label}`)
         }
-        activeSources.push(`附记·${affix.description}`)
       }
     }
 
@@ -362,35 +461,26 @@ export function computeTeamStats(
       activeSources.push(`环境增益·全队攻+${Math.round(enemy.envTeamAtkPct * 100)}%`)
     }
 
-    // 8. Phase Transition (相变: >=3 distinct elements => +42.7% final DMG)
-    if (phaseTransitionActive) {
-      addStat('finalDmgPct', PHASE_TRANSITION_FINAL_DMG, `相变共鸣（${distinctElements.join(' / ')}）`)
-      activeSources.push('相变共鸣·最终伤害+42.7%')
-    }
-
     // Check 4-piece suit threshold
     let suitThresholdMet = false
     let suitThresholdDesc: string | null = null
     if (suit?.threshold) {
       suitThresholdDesc = suit.threshold.desc
       const currentVal = (stats as unknown as Record<string, number>)[suit.threshold.stat] ?? 0
-      suitThresholdMet = currentVal > suit.threshold.minValue
+      suitThresholdMet = suit.threshold.inclusive ? currentVal >= suit.threshold.minValue : currentVal > suit.threshold.minValue
       if (suitThresholdMet) {
         for (const [key, value] of Object.entries(conditionalSelfSuitBonuses[suit.id] ?? {})) {
-          addStat(key, value, `演绎·${suit.name}（${suit.threshold.desc}）`)
+          addStat(key, value, `行装·${suit.name}（${suit.threshold.desc}）`)
           suitBonuses[key] = (suitBonuses[key] ?? 0) + value
         }
       }
     }
 
-    if (rev?.id === '72605105') {
-      addStat('allDmg', Math.min(0.30, Math.max(0, stats.breakBoost - 180) * 0.0015), `启示·${rev.name}（击破增势转化）`)
+    if (rev?.affixId === 9021) {
+      addStat('critRate', Math.min(0.096, Math.max(0, stats.breakBoost - 180) * 0.0012), `启示·${rev.name}`)
     }
-    if (rev?.id === '72805175') {
-      addStat('atkPct', Math.max(0, stats.critRate - 1) * 0.8, `启示·${rev.name}（暴击溢出转化）`)
-    }
-    if (rev?.id === '72605095') {
-      addStat('critDmg', Math.min(1.25, Math.max(0, stats.critRate - 0.50) * 2.5), `启示·${rev.name}（暴击率转化）`)
+    if (rev?.affixId === 9061) {
+      addStat('ampMult', Math.min(0.192, Math.max(0, stats.breakBoost - 300) * 0.0024), `启示·${rev.name}`)
     }
 
     // Final exact 10^-4 aggregation matching Guide §1.3 Case 1 & §7.2 Case 2:
@@ -412,6 +502,7 @@ export function computeTeamStats(
         def: Math.floor(stats.def),
       },
       activeSuitId,
+      talentPassive,
       suitBonuses,
       suitThresholdMet,
       suitThresholdDesc,
@@ -420,26 +511,29 @@ export function computeTeamStats(
     })
   }
 
-  // Second pass: team-wide threshold auras (e.g., suit 1 天授君权: if ampMult >= 150%, teammates ampMult +18%)
-  for (const [ownerSlot, info] of members.entries()) {
-    if (!info.suitThresholdMet) continue
-    for (const [targetSlot, targetInfo] of members.entries()) {
-      if (targetSlot === ownerSlot) continue
-      if (info.activeSuitId === '1') {
-        targetInfo.stats.ampMult += 0.18
-        targetInfo.activeSources.push('队友天授君权·振幅倍率+18%')
-        if (targetInfo.statSources) recordStatSource(targetInfo.statSources, 'ampMult', `队友·${CHARACTER_MAP.get(info.characterId)!.name} · 天授君权`, 0.18)
-      } else if (info.activeSuitId === '4') {
-        targetInfo.stats.critDmg += 0.18
-        targetInfo.activeSources.push('队友比银河更早的光·暴击伤害+18%')
-        if (targetInfo.statSources) recordStatSource(targetInfo.statSources, 'critDmg', `队友·${CHARACTER_MAP.get(info.characterId)!.name} · 比银河更早的光`, 0.18)
-      } else if (info.activeSuitId === '5') {
-        const { stats } = targetInfo
-        stats.atkPct += 0.08
-        stats.atk = trunc4(stats.baseAtk + trunc4(stats.baseAtk * stats.atkPct + stats.flatAtk))
-        targetInfo.displayPanel.atk = Math.floor(stats.atk)
-        targetInfo.activeSources.push('队友医者的宣誓·攻击力+8%')
-        if (targetInfo.statSources) recordStatSource(targetInfo.statSources, 'atkPct', `队友·${CHARACTER_MAP.get(info.characterId)!.name} · 医者的宣誓`, 0.08)
+  const radiationCount = validMembers.filter(({ characterId }) => CHARACTER_MAP.get(characterId!)?.element === '辐射').length
+  for (const owner of validMembers) {
+    const rev = REVELATION_MAP.get(owner.revelationId ?? '')
+    if (!rev) continue
+    const element = CHARACTER_MAP.get(owner.characterId!)!.element
+    const source = `启示·${rev.name}`
+    const ownerAtk = members.get(owner.slot)!.stats.atk
+    for (const target of members.values()) {
+      const targetElement = CHARACTER_MAP.get(target.characterId)!.element
+      if (targetElement === element && (rev.affixId === 9031 || rev.affixId === 9071)) {
+        const key = rev.affixId === 9031 ? 'critDmg' : 'ampMult'
+        target.stats[key] += 0.192
+        recordStatSource(target.statSources, key, source, 0.192)
+      }
+      if (targetElement === '重力' && rev.affixId === 9151) {
+        const value = Math.min(0.12, ownerAtk / 10_000)
+        target.stats.elemDmg.重力 += value
+        recordStatSource(target.statSources, 'elemDmg_重力', source, value)
+      }
+      if (targetElement === '辐射' && rev.affixId === 9112) {
+        const value = radiationCount * 0.03
+        target.stats.elemDmg.辐射 += value
+        recordStatSource(target.statSources, 'elemDmg_辐射', source, value)
       }
     }
   }
@@ -468,7 +562,8 @@ export function computeTeamStats(
     })
     .sort((a, b) => b.count - a.count)
 
-  return { members, distinctElements, phaseTransitionActive, elementResonances }
+  return { members, distinctElements, elementResonances,
+    teamTalentUltCharge: teamTalentSources.reduce((total, { value }) => total + value, 0) }
 }
 
 export function getElementList(): ElementType[] {

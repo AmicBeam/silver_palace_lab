@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, SUIT_MAP,
+  CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REACTOR_MAX, SUIT_MAP,
   computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
@@ -27,6 +27,7 @@ type RotationCard = PlazaRotationItem & {
   limitedGold: number
   standardGold: number
   unclassifiedMotiveCount: number
+  unclassifiedMotiveNames: string[]
   maxLevel: number
   plan?: SavedRotationPlan
 }
@@ -56,7 +57,6 @@ const filterElement = ref('')
 const filterMaxGold = ref(TOTAL_GOLD_LIMIT)
 const filterLimitedGold = ref(BANNER_GOLD_LIMIT)
 const filterStandardGold = ref(BANNER_GOLD_LIMIT)
-const filterPhaseOnly = ref(false)
 const filterQuery = ref('')
 const sortBy = ref<'dps' | 'likes' | 'imports' | 'newest'>('dps')
 
@@ -67,9 +67,9 @@ function resolveDisplayChar(charId: string | null) {
 }
 
 function toCard(item: PlazaRotationItem, source: Source, plan?: SavedRotationPlan): RotationCard {
-  const { goldCost, limitedGold, standardGold, unclassifiedMotiveCount } = computeTeamInvestmentCost(item.team)
+  const { goldCost, limitedGold, standardGold, unclassifiedMotiveCount, unclassifiedMotiveNames } = computeTeamInvestmentCost(item.team)
   const maxLevel = Math.max(0, ...item.team.filter(({ characterId }) => characterId).map(({ level }) => level || 0))
-  return { ...item, goldCost, limitedGold, standardGold, unclassifiedMotiveCount, maxLevel, source, plan }
+  return { ...item, goldCost, limitedGold, standardGold, unclassifiedMotiveCount, unclassifiedMotiveNames, maxLevel, source, plan }
 }
 
 const localPlans = computed(() => store.savedPlans.value.map((plan) => {
@@ -80,7 +80,7 @@ const localPlans = computed(() => store.savedPlans.value.map((plan) => {
     id: plan.id, title: plan.title, description: plan.note, authorName: '我的排轴', tags: [],
     enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps: plan.steps, rotationSettings: plan.rotationSettings,
     charIds: plan.team.flatMap((member) => member.characterId ? [member.characterId] : []),
-    elements: sim.distinctElements, phaseTransition: sim.phaseTransitionActive, goldCost, maxConstellation,
+    elements: sim.distinctElements, goldCost, maxConstellation,
     dps: sim.dps, totalDamage: sim.totalDamage, directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage,
     stunWindowDamage: sim.stunWindowDamage, totalSeconds: sim.totalSeconds, stunCount: sim.stunCount,
     resonanceCount: sim.resonanceCount, slotShare: sim.slotShare, likeCount: 0, importCount: 0, publishedAt: plan.updatedAt,
@@ -104,7 +104,6 @@ const items = computed(() => filterAndSortPlazaItems(sourceCards.value, {
   charIds: selectedCharIds.value,
   enemyId: filterEnemyId.value,
   element: filterElement.value,
-  phaseOnly: filterPhaseOnly.value,
   q: filterQuery.value,
   sort: sortBy.value,
 }).filter((item) =>
@@ -122,9 +121,11 @@ const detailPresentation = computed(() => {
   const sim = replayRotation(item.team, item.steps, enemy, config, endTick, item.rotationSettings)
   const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
   const firstStun = sim.snapshots.find((state) => state.enemyStunStartTick >= 0)
-  const firstReactorPip = sim.snapshots.find((state) => state.reactorPips >= 1)
+  const firstReactorFull = sim.snapshots.find(({ slotReactor }) => slotReactor.some((energy) => energy >= REACTOR_MAX))
+  const firstReactorMember = firstReactorFull && item.team.find(({ slot }) => firstReactorFull.slotReactor[slot] >= REACTOR_MAX)
   const firstChain = sim.events.find((event) => event.skillType === 'ChainSkill' && !event.warnings.length)
-  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps), firstStun, firstReactorPip, firstChain }
+  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps), firstStun, firstReactorFull,
+    firstReactorName: firstReactorMember ? resolveDisplayChar(firstReactorMember.characterId)?.name : undefined, firstChain }
 })
 
 let plazaRequest = 0
@@ -159,7 +160,6 @@ function resetFilters() {
   filterMaxGold.value = TOTAL_GOLD_LIMIT
   filterLimitedGold.value = BANNER_GOLD_LIMIT
   filterStandardGold.value = BANNER_GOLD_LIMIT
-  filterPhaseOnly.value = false
   filterQuery.value = ''
   sortBy.value = 'dps'
 }
@@ -375,10 +375,6 @@ onUnmounted(() => {
           <option value="newest">按最新发布</option>
         </select>
 
-        <label class="phase-check">
-          <input v-model="filterPhaseOnly" type="checkbox" />
-          <span>仅看三色相变</span>
-        </label>
       </div>
       <div class="plaza-ranges">
         <label class="plaza-range" title="总金为限定金与常驻金之和，侦探角色不计金">
@@ -419,16 +415,16 @@ onUnmounted(() => {
               <div class="pz-title-line">
                 <strong>{{ item.title }}</strong>
                 <span class="pill pill-gold">{{ item.goldCost }} 总金</span>
-                <span class="pill" title="限定五星角色、本性及动机">{{ item.limitedGold }} 限定</span>
-                <span class="pill" title="常驻五星角色、本性及动机">{{ item.standardGold }} 常驻</span>
-                <span v-if="item.unclassifiedMotiveCount" class="pill" title="当前卡池资料未列出这些五星动机">
-                  {{ item.unclassifiedMotiveCount }} 动机待定
-                </span>
+                <span class="pill" title="限定五星角色、本性及限定五星动机">{{ item.limitedGold }} 限定</span>
+                <span class="pill" title="常驻五星角色、本性及常驻五星动机。馨西亚二世和午间梦之谜各豁免一次。">{{ item.standardGold }} 常驻</span>
+                <button v-if="item.unclassifiedMotiveCount" type="button" class="pill pz-motive-banner"
+                  :title="`${item.unclassifiedMotiveNames.join('、')} · 动机自身的卡池归属待确认，暂不计金`" @click="openDetails(item)">
+                  {{ item.unclassifiedMotiveCount }} 把动机归属待确认
+                </button>
                 <span v-if="item.source === 'local'" class="pill pill-accent">本地</span>
                 <span class="pill">最高本性 {{ item.maxConstellation }} 阶</span>
                 <span v-if="item.maxLevel" class="pill">最高等级 Lv.{{ item.maxLevel }}</span>
-                <span v-if="item.phaseTransition" class="pill pill-accent">三色相变</span>
-                <span v-for="t in item.tags.filter((x) => x !== '三色相变')" :key="t" class="pill">
+                <span v-for="t in item.tags" :key="t" class="pill">
                   {{ t }}
                 </span>
               </div>
@@ -441,7 +437,7 @@ onUnmounted(() => {
 
           <div class="pz-dps-box">
             <div class="pz-dps-num">{{ item.dps.toLocaleString() }}</div>
-            <div class="muted" style="font-size: 11px">期望 DPS</div>
+            <div class="muted" style="font-size: 11px" title="载入后按当前导论重新计算">{{ item.source === 'local' ? '保存时 DPS' : '发布时 DPS' }}</div>
           </div>
         </div>
 
@@ -590,20 +586,25 @@ onUnmounted(() => {
               录像反应釜约 {{ selected.videoTiming.reactor.firstPipSec }} 秒亮起Ⅰ格 · 首轮奇袭
               {{ selected.videoTiming.reactor.firstCycleChains.map((chain) => `${chain.character} ${chain.timeSec} 秒`).join('、') }}
             </div>
-            <div v-if="detailPresentation?.firstReactorPip" class="muted">
-              本轴反应釜 {{ detailPresentation.firstReactorPip.timeSec.toFixed(1) }} 秒满一格
+            <div v-if="detailPresentation?.firstReactorFull || detailPresentation?.firstChain" class="muted">
+              <template v-if="detailPresentation.firstReactorFull">
+                {{ detailPresentation.firstReactorName }}的反应釜在 {{ detailPresentation.firstReactorFull.timeSec.toFixed(1) }} 秒充满
+              </template>
               <template v-if="detailPresentation.firstChain">
-                · 首次奇袭 {{ detailPresentation.firstChain.characterName }} {{ (detailPresentation.firstChain.startTick / 10).toFixed(1) }} 秒
+                {{ detailPresentation.firstReactorFull ? ' · ' : '' }}首次奇袭 {{ detailPresentation.firstChain.characterName }} {{ (detailPresentation.firstChain.startTick / 10).toFixed(1) }} 秒
               </template>
             </div>
           </template>
         </section>
         <dl class="detail-stats">
-          <div><dt>期望 DPS</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
+          <div><dt title="载入后按当前导论重新计算">{{ selected.source === 'local' ? '保存时 DPS' : '发布时 DPS' }}</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
           <div><dt>总伤害</dt><dd>{{ selected.totalDamage.toLocaleString() }}</dd></div>
           <div><dt>晕眩期伤害</dt><dd>{{ selected.stunWindowDamage.toLocaleString() }}</dd></div>
           <div><dt>限定金 / 常驻金</dt><dd>{{ selected.limitedGold }} / {{ selected.standardGold }}</dd></div>
         </dl>
+        <p v-if="selected.unclassifiedMotiveCount" class="muted detail-description">
+          {{ selected.unclassifiedMotiveNames.join('、') }}的卡池归属待确认，暂不计金。
+        </p>
         <RotationPresentation
           v-if="detailPresentation"
           :squad-cards="detailPresentation.cards"
@@ -775,13 +776,6 @@ onUnmounted(() => {
   gap: 8px;
   align-items: center;
 }
-.phase-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  cursor: pointer;
-}
 .plaza-list {
   display: flex;
   flex-direction: column;
@@ -855,6 +849,12 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 6px;
   font-size: 14px;
+}
+.pz-motive-banner {
+  position: relative;
+  z-index: 2;
+  border: 0;
+  cursor: pointer;
 }
 .pz-sub {
   font-size: 11px;

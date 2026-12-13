@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ActiveBuffInfo, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
+import { RESONANCE_DAMAGE_LABELS } from './rotationPresentation'
 
 const props = defineProps<{
   resonance: TimelineResonanceEvent
@@ -17,12 +18,11 @@ const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }
 const stats = computed(() => {
   const { panel, hits } = props.resonance
   const entries: Array<{ label: string; value: string; title?: string }> = [
-    { label: '触发者攻击力', value: numberFormat.format(panel.attack) },
-    { label: '同属性平均谐振爆发', value: multiplier(panel.teamAvgResonanceBurst) },
+    { label: '贡献加权攻击力', value: numberFormat.format(panel.attack) },
     { label: '振幅系数 / 净触发率', value: `${percent(panel.ampRate)} / ${percent(panel.effectiveAmpRate)}` },
     { label: '振幅倍率 / 期望乘数', value: `${percent(panel.ampMult)} / ${multiplier(panel.expectedAmpMult)}` },
-    { label: '通用池 × 元素池', value: `${multiplier(panel.generalDmgMult)} · ${multiplier(panel.elemDmgMult)}` },
-    { label: '属性抗性净区 × 异常抗性', value: `${multiplier(panel.resNetMult)} · ${multiplier(panel.abnormalResMult)}` },
+    { label: '增伤 × 加深', value: `${multiplier(panel.generalDmgMult)} · ${multiplier(panel.elemDmgMult)}` },
+    { label: '元素净抗 × 谐振净抗', value: `${multiplier(panel.resNetMult)} · ${multiplier(panel.abnormalResMult)}` },
     { label: '终伤乘数', value: multiplier(panel.finalDmgMult) },
   ]
   if (panel.finalDmgFlat) entries.push({ label: '固定终伤', value: numberFormat.format(panel.finalDmgFlat) })
@@ -37,8 +37,8 @@ const stats = computed(() => {
   if (panel.unstunnedDamageReduction && hits.some(({ isStunned }) => !isStunned)) {
     entries.push({ label: '非晕眩命中减伤', value: percent(panel.unstunnedDamageReduction) })
   }
-  if (panel.overflowMult > 1) entries.push({
-    label: `溢出 ${numberFormat.format(panel.overflowResonance)} 点`, value: multiplier(panel.overflowMult),
+  if (panel.overflowResonance > 0) entries.push({
+    label: '槽值结转', value: `${numberFormat.format(panel.overflowResonance)} 点`,
   })
   return entries
 })
@@ -53,10 +53,10 @@ function chooseResonance(event: Event) {
 <template>
   <div class="resonance-details">
     <label v-if="alternatives.length > 1" class="resonance-choice">
-      选择谐振
+      <span>{{ alternatives.length }} 次谐振触发</span>
       <select class="field-select" :value="resonance.id" @change="chooseResonance">
         <option v-for="event in alternatives" :key="event.id" :value="event.id">
-          {{ time(event.triggerTick) }} · {{ event.effectName }} · {{ numberFormat.format(event.damage) }}
+          {{ time(event.triggerTick) }} · {{ event.effectName }} · {{ RESONANCE_DAMAGE_LABELS[event.pipeline] }} · {{ event.hits.length }} 段 · {{ numberFormat.format(event.damage) }}
         </option>
       </select>
     </label>
@@ -70,7 +70,7 @@ function chooseResonance(event: Event) {
       <span class="pill" :class="`elem-${resonance.element}`">{{ resonance.element }}</span>
     </div>
     <div class="resonance-total">
-      <span>谐振伤害</span>
+      <span>{{ RESONANCE_DAMAGE_LABELS[resonance.pipeline] }} · {{ resonance.hits.length }} 段</span>
       <strong>{{ numberFormat.format(resonance.damage) }}</strong>
     </div>
     <dl class="resonance-panel">

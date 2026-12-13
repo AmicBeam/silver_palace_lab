@@ -1,10 +1,15 @@
 import type { ActionDef, CursorHudState, EnemyDef } from './types'
-import { clamp, trunc4 } from './fixed'
+import { RATE_BASE, clamp, trunc0, trunc4 } from './fixed'
 
-export function estimateActionStunGain(action: ActionDef, stunGainRate: number, enemy: EnemyDef): number {
-  const rate = Math.max(0, 10_000 + Math.round(10_000 * stunGainRate) - Math.round(10_000 * (enemy.stunResistance ?? 0)))
+export function estimateActionStunGain(action: Pick<ActionDef, 'stunHits' | 'stunGain'>, stunGainRate: number, enemy: EnemyDef): number {
+  const rate = Math.max(0, RATE_BASE + Math.round(RATE_BASE * stunGainRate) - Math.round(RATE_BASE * (enemy.stunResistance ?? 0)))
   const hits = action.stunHits ?? [action.stunGain]
-  return hits.reduce((sum, value) => sum + Math.floor(value * rate / 10_000), 0)
+  // The two base values are integers. Keep each hit in fixed-point units until the sum is complete.
+  return hits.reduce((sum, value) => sum + trunc0(value * rate), 0) / RATE_BASE
+}
+
+export function addStunGain(current: number, gain: number, cap: number): number {
+  return Math.min(cap, Math.round((current + gain) * RATE_BASE) / RATE_BASE)
 }
 
 /** §2.5. Both target modifiers receive the same per-hit pursuit increment. */

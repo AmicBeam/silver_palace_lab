@@ -1,9 +1,17 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
+import { ROTATION_SEARCH_POLICIES, type RotationSearchPolicy } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 
 const store = useLabStore()
+const policy = ref<RotationSearchPolicy>('damage')
+const considerLoadout = ref(false)
+watch(store.strategyModalOpen, (open) => {
+  if (open) considerLoadout.value = false
+})
+watch([policy, considerLoadout], () => { store.strategyResults.value = null })
 </script>
 
 <template>
@@ -27,12 +35,25 @@ const store = useLabStore()
             type="button"
             class="btn btn-sm btn-primary"
             :disabled="store.strategyRunning.value"
-            @click="store.runAllStrategies()"
+            @click="store.runAllStrategies(policy, considerLoadout)"
           >
             {{ store.strategyRunning.value ? '计算中...' : '生成候选排轴' }}
           </button>
           <button type="button" class="btn btn-sm" @click="store.strategyModalOpen.value = false">关闭</button>
         </div>
+      </div>
+
+      <div class="strategy-options">
+        <label class="strategy-option">
+          <span>策略倾向</span>
+          <select v-model="policy" class="field-select" :disabled="store.strategyRunning.value">
+            <option v-for="entry in ROTATION_SEARCH_POLICIES" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
+          </select>
+        </label>
+        <label class="strategy-option" title="试算当前仓库里的动机、行装、启示和催化剂，沿用现有角色练度和装等">
+          <input v-model="considerLoadout" type="checkbox" :disabled="store.strategyRunning.value" />
+          <span>考虑调整配装</span>
+        </label>
       </div>
 
       <div v-if="store.strategyResults.value?.current" class="strat-meta">
@@ -49,7 +70,8 @@ const store = useLabStore()
         <span v-if="store.strategyResults.value.current.timeline.warnings.length">有动作自检问题</span>
       </div>
       <p v-if="store.strategyResults.value && !store.strategyResults.value.candidates.length" class="muted" role="status">
-        {{ store.strategyResults.value.current ? '本次未找到更优候选，已保留当前轴。' : '本次未找到可载入的候选轴。' }}
+        {{ store.strategyResults.value.message ?? (store.strategyResults.value.current
+          ? '本次未找到更优候选，已保留当前轴。' : '本次未找到可载入的候选轴。') }}
       </p>
       <div v-if="store.strategyResults.value?.candidates.length" class="strategy-cards">
         <div
@@ -76,7 +98,7 @@ const store = useLabStore()
             <span>破韧 {{ res.timeline.stunCount }} 次</span>
             <span>谐振 {{ res.timeline.resonanceCount }} 次</span>
           </div>
-          <RotationLoadButtons timeline-only style="margin-top: 10px" @load="store.applyStrategyToManualTimeline(res, $event)" />
+          <RotationLoadButtons :timeline-only="!res.team" style="margin-top: 10px" @load="store.applyStrategyToManualTimeline(res, $event)" />
         </div>
       </div>
 
@@ -98,6 +120,13 @@ const store = useLabStore()
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 10px;
 }
+.strategy-options, .strategy-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.strategy-options { gap: 12px 18px; }
 .strat-card {
   padding: 12px;
   border-radius: 10px;

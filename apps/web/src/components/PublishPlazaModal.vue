@@ -14,7 +14,7 @@ const errorMsg = ref('')
 const successMsg = ref('')
 const updating = ref(false)
 
-const PRESET_TAGS = ['三色相变', '低金推荐', '破韧爆发', '奇袭速切', '谐振振幅', '长轴稳定', '高配冲榜']
+const PRESET_TAGS = ['低金推荐', '破韧爆发', '奇袭速切', '谐振振幅', '长轴稳定', '高配冲榜']
 
 const target = store.publishTarget
 const plan = computed(() => target.value?.plan)
@@ -35,9 +35,10 @@ watch(
     updating.value = Boolean(published)
     title.value = draft.plan.title
     description.value = draft.plan.note
-    authorName.value = published?.authorName ?? '匿名侦探'
-    selectedTags.value = [...(published?.tags ?? (preview.value?.phaseTransitionActive ? ['三色相变'] : []))]
+    authorName.value = store.authorSignature.value || published?.authorName || '匿名侦探'
+    selectedTags.value = published?.tags.filter((tag) => tag !== '三色相变') ?? []
   },
+  { immediate: true },
 )
 
 function toggleTag(t: string) {
@@ -131,11 +132,11 @@ function closePublish() {
       <div class="pub-form">
         <label>
           <span class="field-label">排轴标题 *</span>
-          <input v-model="title" class="field-input" maxlength="60" placeholder="例：【假想实验】三色相变·侦探厄什栗破韧爆发轴" />
+          <input v-model="title" class="field-input" maxlength="60" placeholder="例：【假想实验】侦探厄什栗破韧爆发轴" />
         </label>
 
         <label>
-          <span class="field-label">作者昵称</span>
+          <span class="field-label">作者署名</span>
           <input v-model="authorName" class="field-input" maxlength="24" placeholder="匿名侦探" />
         </label>
 
@@ -232,13 +233,6 @@ function closePublish() {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-.field-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
 }
 .tag-row {
   display: flex;

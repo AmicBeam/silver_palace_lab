@@ -6,11 +6,13 @@ import {
   REACTOR_MAX,
   REACTOR_PIP_COST,
   canAutoScheduleAction,
+  createOpeningReactorEnergy,
+  requiresChainSkillOnSwitch,
 } from './catalog'
 import { clamp } from './fixed'
 import { isMotiveSkillCast } from './motiveBuffs'
 import { computeTeamStats } from './stats'
-import { estimateActionStunGain, getStunRecoveryEndTick } from './stun'
+import { addStunGain, estimateActionStunGain, getStunRecoveryEndTick } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { getEffectiveDurationTicks, simulateTimeline } from './timeline'
 import { createWeaponResources, weaponResourceWarning } from './weaponResources'
@@ -474,9 +476,10 @@ export function simulateStrategy(
     }
   }
 
-  let reactorEnergy = clamp(formulaConfig.initialReactorEnergy ?? 0, 0, REACTOR_MAX)
+  const slotReactor = createOpeningReactorEnergy(team, formulaConfig)
   let enemyStun = 0
   let enemyStunnedUntilTick = -1
+  let executionReadyTick = 0
   let executedInCurrentStun = false
   let activeSlot = team.find((m) => m.characterId)?.slot ?? 0
   let curTick = 0
@@ -517,9 +520,9 @@ export function simulateStrategy(
       case 'enemy_stun_ratio_below':
         return enemyStun / enemy.maxStun < (cond.value ?? 0.9)
       case 'reactor_pips_at_least':
-        return reactorEnergy + 0.2 >= (cond.value ?? 1) * REACTOR_PIP_COST
+        return slotReactor[activeSlot] >= (cond.value ?? 1) * REACTOR_PIP_COST
       case 'ult_ready':
-        return slotUlt[rule.slot] + 0.5 >= slotUltMax[rule.slot] && curTick >= (slotCooldowns[rule.slot].Ultimate ?? 0)
+        return slotUlt[rule.slot] >= slotUltMax[rule.slot] && curTick >= (slotCooldowns[rule.slot].Ultimate ?? 0)
       case 'skill_cd_ready':
         return curTick >= (slotCooldowns[rule.slot].SelfSkill ?? 0)
       case 'time_below':
@@ -550,18 +553,19 @@ export function simulateStrategy(
       const acts = resolveRuleActions(rule)
       if (!acts.length) continue
       const first = acts[0]
+      if (first.skillType !== 'ChainSkill' && requiresChainSkillOnSwitch(activeSlot, rule.slot, slotReactor[activeSlot])) continue
       if (resourceBlocked(first, rule.slot)) continue
 
       // Prevent picking ChainSkill if already on-field with same char (unless only 1 char) or lacking reactor
       if (first.skillType === 'ChainSkill') {
-        if (reactorEnergy + 0.2 < REACTOR_PIP_COST) continue
+        if (slotReactor[activeSlot] < first.reactorCost) continue
         if (activeSlot === rule.slot && team.filter((m) => m.characterId).length > 1) continue
       }
       if (first.skillType === 'Execution') {
         const isStunned = enemyStunnedUntilTick >= 0 && curTick < enemyStunnedUntilTick
-        if (!isStunned || executedInCurrentStun) continue
+        if (!isStunned || executedInCurrentStun || curTick < executionReadyTick) continue
       }
-      if (first.ultCost > 0 && (slotUlt[rule.slot] + 0.5 < slotUltMax[rule.slot] || curTick < (slotCooldowns[rule.slot].Ultimate ?? 0))) {
+      if (first.ultCost > 0 && (slotUlt[rule.slot] < slotUltMax[rule.slot] || curTick < (slotCooldowns[rule.slot].Ultimate ?? 0))) {
         continue
       }
       if (first.skillType === 'SelfSkill' && curTick < (slotCooldowns[rule.slot].SelfSkill ?? 0)) {
@@ -579,9 +583,6 @@ export function simulateStrategy(
     }
 
     ruleHits[pickedRule.id] = (ruleHits[pickedRule.id] ?? 0) + 1
-    activeSlot = pickedRule.slot
-    weapon.setActiveSlot(activeSlot)
-
     for (const act of pickedActions) {
       if (curTick >= targetTicks) break
       weapon.advanceThrough(curTick)
@@ -592,9 +593,11 @@ export function simulateStrategy(
         executedInCurrentStun = false
       }
       const isStunned = curTick < getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)
-      if (act.ultCost > 0 && slotUlt[pickedRule.slot] + 0.5 < slotUltMax[pickedRule.slot]) continue
-      if (act.skillType === 'ChainSkill' && reactorEnergy + 0.2 < REACTOR_PIP_COST) continue
-      if (act.skillType === 'Execution' && (curTick >= enemyStunnedUntilTick || executedInCurrentStun)) continue
+      if (act.ultCost > 0 && slotUlt[pickedRule.slot] < slotUltMax[pickedRule.slot]) continue
+      const reactorPayer = act.skillType === 'ChainSkill' ? activeSlot : pickedRule.slot
+      if (act.reactorCost > slotReactor[reactorPayer]) continue
+      if (act.skillType === 'ChainSkill' && activeSlot === pickedRule.slot && team.filter((m) => m.characterId).length > 1) continue
+      if (act.skillType === 'Execution' && (curTick >= enemyStunnedUntilTick || executedInCurrentStun || curTick < executionReadyTick)) continue
       if (act.cooldownTicks > 0 && curTick < (slotCooldowns[pickedRule.slot][act.skillType] ?? 0)) continue
 
       const dur = getEffectiveDurationTicks(act, formulaConfig)
@@ -613,15 +616,19 @@ export function simulateStrategy(
       })
 
       // Update lightweight scheduler state
+      activeSlot = pickedRule.slot
+      weapon.setActiveSlot(activeSlot)
       weapon.apply(act, pickedRule.slot, curTick, dur)
-      if (act.reactorCost > 0) reactorEnergy = Math.max(0, reactorEnergy - act.reactorCost)
+      if (act.reactorCost > 0) slotReactor[reactorPayer] -= act.reactorCost
       if (act.skillType === 'ChainSkill') {
         const curBuild = team.find((m) => m.slot === pickedRule.slot)
         for (const catId of curBuild?.catalystIds ?? []) {
           const cat = CATALYST_MAP.get(catId)
           if (!cat || (cat.element !== '通用' && !teamElements.has(cat.element))) continue
           if (cat.effects.reactorRefundPct) {
-            reactorEnergy = clamp(reactorEnergy + REACTOR_PIP_COST * cat.effects.reactorRefundPct, 0, REACTOR_MAX)
+            slotReactor[reactorPayer] = clamp(
+              slotReactor[reactorPayer] + REACTOR_PIP_COST * cat.effects.reactorRefundPct, 0, REACTOR_MAX,
+            )
           }
           if (cat.effects.blockStunAndResonance) {
             slotStunBlockUntil[pickedRule.slot] = Math.max(slotStunBlockUntil[pickedRule.slot], curTick + Math.round(cat.durationSec * 10))
@@ -632,11 +639,12 @@ export function simulateStrategy(
       if (act.cooldownTicks > 0) slotCooldowns[pickedRule.slot][act.skillType] = curTick + act.cooldownTicks
       if (act.skillType === 'Execution') {
         executedInCurrentStun = true
+        executionReadyTick = curTick + Math.round((enemy.executionCooldownSec ?? 0) * 10)
         // 处决期间眩晕条完全锁定暂停倒计时（与 timeline.ts 一致）
         enemyStunnedUntilTick += dur
       }
 
-      reactorEnergy = clamp(reactorEnergy + act.reactorGain, 0, REACTOR_MAX)
+      slotReactor[pickedRule.slot] = clamp(slotReactor[pickedRule.slot] + act.reactorGain, 0, REACTOR_MAX)
       const computed = members.get(pickedRule.slot)
       if (isMotiveSkillCast(act)) motiveCharge.onSkill(pickedRule.slot, curTick)
       if (act.ultGain > 0 && computed) {
@@ -660,8 +668,13 @@ export function simulateStrategy(
         }
       }
       if (!isStunned && act.stunGain > 0 && computed && curTick >= slotStunBlockUntil[pickedRule.slot]) {
-        enemyStun = Math.min(enemy.maxStun, enemyStun + estimateActionStunGain(act, computed.stats.stunGainRate ?? 0, enemy))
+        const gain = estimateActionStunGain(act, computed.stats.stunGainRate ?? 0, enemy)
+        enemyStun = addStunGain(enemyStun, gain, enemy.maxStun)
         if (enemyStun >= enemy.maxStun) {
+          const stunStart = curTick + dur
+          if (executionReadyTick > stunStart) {
+            executionReadyTick = Math.max(stunStart, executionReadyTick - Math.round((enemy.executionStunReductionSec ?? 0) * 10))
+          }
           enemyStunnedUntilTick = curTick + dur + Math.round(enemy.stunDurationSec * 10)
           executedInCurrentStun = false
         }

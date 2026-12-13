@@ -1,0 +1,216 @@
+{
+  "enemyId": "boss_cinderella_9001",
+  "team": [
+    {
+      "slot": 0,
+      "characterId": "1001",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12051001",
+      "motiveRefinement": 1,
+      "suitId": "10",
+      "suitPieceCount": 4,
+      "revelationId": "72500009",
+      "revelationStudyLevels": [
+        5,
+        5,
+        5
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603101",
+        "71603102",
+        "71603103",
+        "71603104"
+      ],
+      "revelationResearch": [
+        {
+          "id": "atkPct",
+          "level": 0
+        },
+        {
+          "id": "allSkillLevels",
+          "level": 1
+        },
+        {
+          "id": "critRate",
+          "level": 0
+        },
+        {
+          "id": "ampRate",
+          "level": 1
+        }
+      ],
+      "catalystIds": [
+        "21501028",
+        "21501029",
+        "21501030"
+      ],
+      "breakStage": 4
+    },
+    {
+      "slot": 1,
+      "characterId": "1505",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12056001",
+      "motiveRefinement": 1,
+      "suitId": "15",
+      "suitPieceCount": 4,
+      "revelationId": "72500011",
+      "revelationStudyLevels": [
+        5,
+        0,
+        0
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603151",
+        "71603152",
+        "71603153",
+        "71603154"
+      ],
+      "catalystIds": [],
+      "talentNodeIds": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13
+      ],
+      "revelationResearch": [
+        {
+          "id": "critRate",
+          "level": 0
+        },
+        {
+          "id": "ampRate",
+          "level": 0
+        },
+        {
+          "id": "atkPct",
+          "level": 0
+        },
+        {
+          "id": "flatAtk",
+          "level": 0
+        }
+      ]
+    },
+    {
+      "slot": 2,
+      "characterId": "1009",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12045001",
+      "motiveRefinement": 1,
+      "suitId": "15",
+      "suitPieceCount": 4,
+      "revelationId": "72500011",
+      "revelationStudyLevels": [
+        5,
+        0,
+        0
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603151",
+        "71603152",
+        "71603153",
+        "71603154"
+      ],
+      "catalystIds": [],
+      "revelationResearch": [
+        {
+          "id": "stunDmgBonus",
+          "level": 0
+        },
+        {
+          "id": "atkPct",
+          "level": 0
+        },
+        {
+          "id": "chargeDmg",
+          "level": 0
+        },
+        {
+          "id": "skillDmg",
+          "level": 0
+        }
+      ]
+    },
+    {
+      "slot": 3,
+      "characterId": "1003",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12042005",
+      "motiveRefinement": 1,
+      "suitId": "15",
+      "suitPieceCount": 4,
+      "revelationId": "72500011",
+      "revelationStudyLevels": [
+        5,
+        5,
+        5
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603151",
+        "71603152",
+        "71603153",
+        "71603154"
+      ],
+      "catalystIds": [
+        "21501037",
+        "21501025",
+        "21501026"
+      ],
+      "revelationResearch": [
+        {
+          "id": "skillDmg",
+          "level": 0
+        },
+        {
+          "id": "flatAtk",
+          "level": 0
+        },
+        {
+          "id": "critRate",
+          "level": 0
+        },
+        {
+          "id": "atkPct",
+          "level": 0
+        }
+      ]
+    }
+  ]
+}

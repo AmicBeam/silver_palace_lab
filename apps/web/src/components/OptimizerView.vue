@@ -8,8 +8,12 @@ import {
   GEAR_LEVELS,
   GEAR_PIECES,
   GEAR_RARITIES,
+  GEAR_REFINEMENT_LEVELS,
+  ORDERED_RELEASE_ROSTER,
   ROTATION_SEARCH_POLICIES,
   computeTeamCatalystPower,
+  createBoxRevelation,
+  createStarterPlayerBox,
   ensureDefaultBoxOwnership,
   getBoxCharacterLevelLimit,
   getTeamCatalystPowerLimit,
@@ -17,6 +21,9 @@ import {
   MOTIVES,
   MOTIVE_MAP,
   REVELATIONS,
+  getRevelationDisplayName,
+  formatRevelationResearchRank,
+  REVELATION_MAP,
   SUITS,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
@@ -26,6 +33,13 @@ import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 
 const store = useLabStore()
 const maxLockedCharacters = 4
+const warehouseCharacters = computed(() => {
+  const visibleById = new Map(store.visibleCharacters.value.map((character) => [character.id, character]))
+  return ORDERED_RELEASE_ROSTER.flatMap(({ id }) => {
+    const character = visibleById.get(id)
+    return character ? [character] : []
+  })
+})
 const expandedCandidateKey = ref<string | null>('1:0')
 const rankedEntries = computed(() => {
   const result = store.optimizerResult.value
@@ -34,8 +48,19 @@ const rankedEntries = computed(() => {
     rank: candidate.rank, teams: [candidate], harmonicDps: undefined,
   }))
 })
+const searchProgress = computed<{ label: string; completed?: number; total?: number; unitLabel?: string }>(() => {
+  const progress = store.optimizerProgress.value
+  if (!progress) return { label: '筛选队伍组合' }
+  if (progress.phase === 'ranking') return { ...progress, label: '整理榜单', unitLabel: '项' }
+  return {
+    ...progress,
+    label: progress.phase === 'matching' ? '筛选队伍组合'
+      : progress.phase === 'screening' ? '初筛候选队伍' : '排轴回放与配装',
+    unitLabel: progress.unit === 'teams' ? '队' : '组双队',
+  }
+})
 const motiveProfFilter = ref<string>('全部')
-const motiveRarityFilter = ref<number>(0) // 0=全部(4★/5★), 5=仅5★, 4=仅4★
+const motiveRarityFilter = ref(0)
 const showRevSuitDetails = ref(false)
 const showCatalystInventory = ref(false)
 const importText = ref('')
@@ -73,7 +98,8 @@ function equippedCatalystNames(ids?: string[]): string {
 const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
 
 const gearToAdd = ref<string | null>(null)
-const gearPickerOptions = [...GEAR_PIECES]
+const gearRefinementToAdd = ref(0)
+const gearPickerOptions = GEAR_PIECES.filter(({ level }) => level < 80)
   .sort((a, b) => b.level - a.level || b.rarity - a.rarity)
   .map((piece) => ({
     value: piece.id,
@@ -89,8 +115,9 @@ const inventoryGear = computed(() => store.activeBox.value.exactGears.flatMap((e
 async function addOwnedGear() {
   const gearId = gearToAdd.value
   if (!gearId || !GEAR_MAP.has(gearId)) return
-  store.activeBox.value.exactGears.push({ uid: `gear_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, gearId })
+  store.activeBox.value.exactGears.push({ uid: `gear_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, gearId, refinement: gearRefinementToAdd.value })
   gearToAdd.value = null
+  gearRefinementToAdd.value = 0
   await store.persistActiveBox()
 }
 
@@ -103,12 +130,9 @@ const ownedCharMap = computed(
   () => new Map(store.activeBox.value.characters.map((c) => [c.characterId, c])),
 )
 
-const threeStarMotives = computed(() => MOTIVES.filter((m) => m.rarity <= 3))
-const highRarityMotives = computed(() =>
-  MOTIVES.filter((m) => m.rarity >= 4).sort((a, b) => b.rarity - a.rarity || a.profession.localeCompare(b.profession)),
-)
-const filteredHighMotives = computed(() =>
-  highRarityMotives.value.filter((m) => {
+const sortedMotives = [...MOTIVES].sort((a, b) => b.rarity - a.rarity || a.profession.localeCompare(b.profession))
+const filteredMotives = computed(() =>
+  sortedMotives.filter((m) => {
     if (motiveProfFilter.value !== '全部' && m.profession !== motiveProfFilter.value) return false
     if (motiveRarityFilter.value > 0 && m.rarity !== motiveRarityFilter.value) return false
     return true
@@ -120,25 +144,18 @@ function getOwnedMotiveCopies(motiveId: string) {
   return store.activeBox.value.motives.filter((m) => m.motiveId === motiveId)
 }
 
-async function toggleHighMotive(motiveId: string, defaultRef: number) {
+async function toggleOwnedMotive(motiveId: string) {
   const copies = getOwnedMotiveCopies(motiveId)
-  if (copies.length > 0) {
-    store.activeBox.value.motives = store.activeBox.value.motives.filter((m) => m.motiveId !== motiveId)
-  } else {
-    store.activeBox.value.motives.push({
-      uid: `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-      motiveId,
-      refinement: defaultRef,
-    })
-  }
+  if (!copies.length) return addMotiveCopy(motiveId)
+  store.activeBox.value.motives = store.activeBox.value.motives.filter((m) => m.motiveId !== motiveId)
   await store.persistActiveBox()
 }
 
-async function addExtraMotiveCopy(motiveId: string, defaultRef: number) {
+async function addMotiveCopy(motiveId: string) {
   store.activeBox.value.motives.push({
     uid: `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
     motiveId,
-    refinement: defaultRef,
+    refinement: 1,
   })
   await store.persistActiveBox()
 }
@@ -148,43 +165,79 @@ async function removeMotive(uid: string) {
   await store.persistActiveBox()
 }
 
+function addMissingMotives() {
+  const { motives } = store.activeBox.value
+  const owned = new Set(motives.map(({ motiveId }) => motiveId))
+  motives.push(...MOTIVES.filter(({ id }) => !owned.has(id))
+    .map(({ id }) => ({ uid: `m_default_${id}`, motiveId: id, refinement: 1 })))
+}
+
+async function selectAllMotives() {
+  addMissingMotives()
+  await store.persistActiveBox()
+  statusTip.value = '已全选动机，新增动机为共感 1'
+}
+
+async function fillCombatInventory() {
+  const { characters } = createStarterPlayerBox(store.activeDetectiveId.value)
+  const box = store.activeBox.value
+  const ownedCharacters = new Set(box.characters.map(({ characterId }) => characterId))
+  if (ownedCharacters.has(store.hiddenDetectiveId.value)) ownedCharacters.add(store.activeDetectiveId.value)
+  box.characters.push(...characters.filter(({ characterId }) => !ownedCharacters.has(characterId)))
+  addMissingMotives()
+  await store.persistActiveBox()
+  statusTip.value = '已补齐角色和动机'
+}
+
 async function restoreDefaultOwnership() {
   const box = store.activeBox.value
-  const existingMotiveIds = new Set(box.motives.map((m) => m.motiveId))
-  for (const m of threeStarMotives.value) {
-    if (!existingMotiveIds.has(m.id)) {
-      box.motives.push({ uid: `m_3s_${m.id}`, motiveId: m.id, refinement: 5 })
-    }
-  }
-  const existingRevIds = new Set(box.revelations.map((r) => r.revelationId))
+  const existingRevIds = new Set(box.revelations.filter(({ fixedRarity }) => !fixedRarity)
+    .map(({ revelationId }) => REVELATION_MAP.get(revelationId)?.familyId))
   for (const r of REVELATIONS) {
     if (!existingRevIds.has(r.id)) {
-      box.revelations.push({ uid: `r_all_${r.id}`, revelationId: r.id, studyLevels: [3, 3, 3] })
+      box.revelations.push(createBoxRevelation(r.id, box.quickGearRarity ?? 3, `r_all_${r.id}`))
     }
   }
   box.availableSuitIds = SUITS.map((s) => s.id)
-  box.schemaVersion = 2
   await store.persistActiveBox()
-  statusTip.value = '已恢复全三星动机、全启示、全演绎默认拥有'
+  statusTip.value = '已全选启示和行装套装'
 }
 
-const ownedHighMotiveCount = computed(
-  () => new Set(store.activeBox.value.motives.filter((om) => (MOTIVE_MAP.get(om.motiveId)?.rarity ?? 0) >= 4).map((om) => om.motiveId)).size,
+const ownedMotiveCount = computed(
+  () => new Set(store.activeBox.value.motives.map(({ motiveId }) => motiveId).filter((id) => MOTIVE_MAP.has(id))).size,
 )
 
-const ownedRevIdSet = computed(() => new Set(store.activeBox.value.revelations.map((r) => r.revelationId)))
+function ownedRevelationKey(id: string) {
+  return REVELATION_MAP.get(id)?.familyId ?? id
+}
+const ownedRevIdSet = computed(() => new Set(store.activeBox.value.revelations.filter(({ fixedRarity }) => !fixedRarity)
+  .map(({ revelationId }) => ownedRevelationKey(revelationId))))
+const recordedRevelations = computed(() => store.activeBox.value.revelations.flatMap(({ uid, revelationId, fixedRarity }) => {
+  const book = REVELATION_MAP.get(revelationId)
+  return fixedRarity && book ? [{ uid, book }] : []
+}))
+const ownedStandardRevelations = computed(() => REVELATIONS.filter(({ id }) => ownedRevIdSet.value.has(id)).length)
+async function changeGearRarity(event: Event) {
+  const box = store.activeBox.value
+  box.quickGearRarity = Number((event.target as HTMLSelectElement).value)
+  box.revelations = ensureDefaultBoxOwnership(box).revelations
+  await store.persistActiveBox()
+}
 
 async function toggleRevelation(revId: string) {
-  const idx = store.activeBox.value.revelations.findIndex((r) => r.revelationId === revId)
+  const idx = store.activeBox.value.revelations.findIndex((r) => !r.fixedRarity && ownedRevelationKey(r.revelationId) === revId)
   if (idx >= 0) {
     store.activeBox.value.revelations.splice(idx, 1)
   } else {
-    store.activeBox.value.revelations.push({
-      uid: `r_${Date.now()}_${revId}`,
-      revelationId: revId,
-      studyLevels: [3, 3, 3],
-    })
+    const box = store.activeBox.value
+    box.revelations.push(createBoxRevelation(revId, box.quickGearRarity ?? 3, `r_${Date.now()}_${revId}`))
   }
+  await store.persistActiveBox()
+}
+
+async function removeRecordedRevelation(uid: string) {
+  const box = store.activeBox.value
+  box.revelations = box.revelations.filter((item) => item.uid !== uid)
   await store.persistActiveBox()
 }
 
@@ -251,6 +304,7 @@ async function importBoxJson() {
       <div class="card-title">
         <span>我的本地仓库（IndexedDB 缓存 · 暂不接外部同步）</span>
         <div style="display: flex; gap: 6px">
+          <button type="button" class="btn btn-sm" @click="fillCombatInventory">补齐角色和动机</button>
           <button type="button" class="btn btn-sm" @click="exportBoxJson">导出 JSON</button>
           <button type="button" class="btn btn-sm" @click="showImport = !showImport">导入 JSON</button>
         </div>
@@ -270,8 +324,8 @@ async function importBoxJson() {
         </button>
       </div>
 
-      <div class="box-mode-row">
-        <label style="flex: 1">
+      <div class="box-mode-row box-settings">
+        <label>
           <span class="muted">仓库名称</span>
           <input
             v-model="store.activeBox.value.name"
@@ -286,20 +340,30 @@ async function importBoxJson() {
             <option value="exact">按单件</option>
           </select>
         </label>
-        <label v-if="store.activeBox.value.mode === 'quick'">
-          <span class="muted">演绎品质</span>
-          <select
-            v-model.number="store.activeBox.value.quickGearRarity"
-            class="field-select"
-            @change="store.persistActiveBox()"
-          >
+        <label>
+          <span class="muted">{{ store.activeBox.value.mode === 'quick' ? '启示 / 行装品质' : '启示品质' }}</span>
+          <select :value="store.activeBox.value.quickGearRarity" class="field-select" @change="changeGearRarity">
             <option v-for="rarity in GEAR_RARITIES" :key="rarity" :value="rarity">{{ rarity }} 星</option>
           </select>
         </label>
         <label v-if="store.activeBox.value.mode === 'quick'">
-          <span class="muted">演绎装等</span>
+          <span class="muted">行装等级</span>
           <select v-model.number="store.activeBox.value.quickGearLevel" class="field-select" @change="store.persistActiveBox()">
             <option v-for="level in GEAR_LEVELS" :key="level" :value="level">Lv.{{ level }}</option>
+          </select>
+        </label>
+        <label>
+          <span class="muted">附记强化</span>
+          <select v-model="store.activeBox.value.revelationResearchLevel" class="field-select"
+            @change="store.persistActiveBox()">
+            <option :value="null">无附记</option>
+            <option v-for="level in 5" :key="level" :value="level - 1">{{ formatRevelationResearchRank(level - 1) }}</option>
+          </select>
+        </label>
+        <label v-if="store.activeBox.value.mode === 'quick'">
+          <span class="muted">行装精炼</span>
+          <select v-model.number="store.activeBox.value.quickGearRefinement" class="field-select" @change="store.persistActiveBox()">
+            <option v-for="level in GEAR_REFINEMENT_LEVELS" :key="level" :value="level">{{ level }}</option>
           </select>
         </label>
       </div>
@@ -307,19 +371,22 @@ async function importBoxJson() {
       <div v-if="store.activeBox.value.mode === 'exact'" class="rev-suit-details">
         <div class="box-mode-row">
           <AssetPicker v-model="gearToAdd" :options="gearPickerOptions" placeholder="选择一件已拥有的行装" />
+          <select v-model.number="gearRefinementToAdd" class="field-select" aria-label="行装精炼">
+            <option v-for="level in GEAR_REFINEMENT_LEVELS" :key="level" :value="level">精炼 Lv.{{ level }}</option>
+          </select>
           <button type="button" class="btn btn-sm" :disabled="!gearToAdd" @click="addOwnedGear">加入仓库</button>
         </div>
         <div class="tag-wrap">
           <button v-for="{ uid, piece } in inventoryGear" :key="uid" type="button" class="btn btn-sm"
             :title="`移除 ${piece.name}`" @click="removeOwnedGear(uid)">
-            {{ piece.name }} · Lv.{{ piece.level }} · {{ piece.rarity }}★ ×
+            {{ piece.name }} · Lv.{{ piece.level }} · {{ piece.rarity }}★ · 精炼 {{ piece.refinement }} ×
           </button>
         </div>
       </div>
 
       <!-- Owned Characters -->
       <div class="char-box-heading">
-        <h3 class="sub-h3">1. 已拥有角色（已选 {{ store.activeBox.value.characters.length }} / {{ store.visibleCharacters.value.length }}）</h3>
+        <h3 class="sub-h3">1. 已拥有角色（已选 {{ store.activeBox.value.characters.length }} / {{ warehouseCharacters.length }}）</h3>
         <label class="char-level-cap">
           <span class="muted">最大角色等级</span>
           <input type="number" min="1" max="80" step="1" class="field-input"
@@ -328,7 +395,7 @@ async function importBoxJson() {
       </div>
       <div class="char-box-grid">
         <div
-          v-for="ch in store.visibleCharacters.value"
+          v-for="ch in warehouseCharacters"
           :key="ch.id"
           class="char-box-item"
           :class="{ owned: ownedCharMap.has(ch.id) }"
@@ -379,20 +446,22 @@ async function importBoxJson() {
         </div>
       </div>
 
-      <!-- Owned Motives: 3★ default all owned, 4★/5★ expanded visual selector -->
+      <!-- Owned Motives -->
       <div class="section-head-row">
         <h3 class="sub-h3" style="margin: 0">
-          2. 动机选择（4★/5★ 已选 {{ ownedHighMotiveCount }} / {{ highRarityMotives.length }}）
+          2. 动机选择（已选 {{ ownedMotiveCount }} / {{ MOTIVES.length }}）
         </h3>
-        <span class="pill pill-success">全部 {{ threeStarMotives.length }} 件 3★ 默认满共感拥有</span>
+        <button type="button" class="btn btn-sm" :disabled="ownedMotiveCount === MOTIVES.length"
+          title="补齐未拥有的动机，新增动机为共感 1" @click="selectAllMotives">一键全选</button>
       </div>
 
       <div class="motive-filter-bar">
         <button
           v-for="r in [
-            { val: 0, label: '全部高星' },
+            { val: 0, label: '全部' },
             { val: 5, label: '5★' },
             { val: 4, label: '4★' },
+            { val: 3, label: '3★' },
           ]"
           :key="r.val"
           type="button"
@@ -409,17 +478,17 @@ async function importBoxJson() {
 
       <div class="motive-box-grid">
         <div
-          v-for="m in filteredHighMotives"
+          v-for="m in filteredMotives"
           :key="m.id"
           class="motive-box-card"
           :class="{ owned: getOwnedMotiveCopies(m.id).length > 0 }"
         >
-          <div class="motive-box-top" @click="toggleHighMotive(m.id, m.rarity === 5 ? 1 : 3)">
+          <div class="motive-box-top" @click="toggleOwnedMotive(m.id)">
             <img :src="m.iconUrl" class="motive-icon" alt="" />
             <div style="flex: 1; min-width: 0">
               <div class="motive-name-row">
                 <strong class="motive-title">{{ m.name }}</strong>
-                <span class="motive-stars" :class="m.rarity === 5 ? 'star-5' : 'star-4'">
+                <span class="motive-stars" :class="`star-${m.rarity}`">
                   {{ m.rarity }}★
                 </span>
               </div>
@@ -430,7 +499,7 @@ async function importBoxJson() {
             <input
               type="checkbox"
               :checked="getOwnedMotiveCopies(m.id).length > 0"
-              @click.stop="toggleHighMotive(m.id, m.rarity === 5 ? 1 : 3)"
+              @click.stop="toggleOwnedMotive(m.id)"
             />
           </div>
           <div v-if="getOwnedMotiveCopies(m.id).length > 0" class="motive-copies-list">
@@ -449,7 +518,7 @@ async function importBoxJson() {
                 type="button"
                 class="btn btn-sm"
                 title="如果拥有多件同名动机，点击追加副本"
-                @click="addExtraMotiveCopy(m.id, 1)"
+                @click="addMotiveCopy(m.id)"
               >
                 +副本
               </button>
@@ -467,13 +536,14 @@ async function importBoxJson() {
         </div>
       </div>
 
-      <!-- Default-owned Revelations & 演绎 Suits (collapsible fine-tuning) -->
+      <!-- Default-owned Revelations & 行装 Suits (collapsible fine-tuning) -->
       <div class="default-owned-banner">
         <div>
-          <strong style="font-size: 12px">3. 启示 & 演绎套装（默认全部拥有）</strong>
+          <strong style="font-size: 12px">3. 启示与行装套装（默认全部拥有）</strong>
           <div class="muted" style="font-size: 11px">
-            启示 {{ store.activeBox.value.revelations.length }}/{{ REVELATIONS.length }}
-            <span v-if="store.activeBox.value.mode === 'quick'"> · 演绎套装 {{ store.activeBox.value.availableSuitIds.length }}/{{ SUITS.length }}</span>
+            启示 {{ ownedStandardRevelations }}/{{ REVELATIONS.length }}
+            <span v-if="recordedRevelations.length"> · 单独录入 {{ recordedRevelations.length }} 件</span>
+            <span v-if="store.activeBox.value.mode === 'quick'"> · 行装套装 {{ store.activeBox.value.availableSuitIds.length }}/{{ SUITS.length }}</span>
           </div>
         </div>
         <div style="display: flex; gap: 6px">
@@ -496,10 +566,19 @@ async function importBoxJson() {
             :title="`${r.mainStat.label} · ${r.passiveText}`"
             @click="toggleRevelation(r.id)"
           >
-            {{ r.name }}
+            {{ getRevelationDisplayName(r) }}
           </button>
         </div>
-        <div v-if="store.activeBox.value.mode === 'quick'" class="muted" style="margin-bottom: 6px">演绎套装</div>
+        <template v-if="recordedRevelations.length">
+          <div class="muted" style="margin-bottom: 6px">按实际品质录入的启示</div>
+          <div class="tag-wrap" style="margin-bottom: 10px">
+            <button v-for="{ uid, book } in recordedRevelations" :key="uid" type="button" class="btn btn-sm btn-primary"
+              :title="`移除 ${book.name}`" @click="removeRecordedRevelation(uid)">
+              {{ book.name }} · {{ book.rarity }} 星 ×
+            </button>
+          </div>
+        </template>
+        <div v-if="store.activeBox.value.mode === 'quick'" class="muted" style="margin-bottom: 6px">行装套装</div>
         <div v-if="store.activeBox.value.mode === 'quick'" class="tag-wrap">
           <button
             v-for="s in SUITS"
@@ -568,6 +647,7 @@ async function importBoxJson() {
             max="10"
             class="field-input"
             style="width: 70px"
+            :disabled="store.optimizerRunning.value"
           />
         </label>
         <label style="display: flex; align-items: center; gap: 6px; font-size: 12px">
@@ -584,22 +664,46 @@ async function importBoxJson() {
           :disabled="store.optimizerRunning.value"
           @click="store.runBoxOptimizer()"
         >
-          {{ store.optimizerRunning.value ? '多线程求解中...' : '开始计算最优 DPS 打法' }}
+          {{ store.optimizerRunning.value ? '寻优中…' : '开始计算最优 DPS 打法' }}
         </button>
+      </div>
+      <div v-if="store.optimizerRunning.value" class="optimizer-progress">
+        <div id="optimizer-progress-status" class="optimizer-progress-label" role="status">
+          <span>{{ searchProgress.label }}</span>
+          <span v-if="searchProgress.total" class="muted">
+            已完成 {{ searchProgress.completed?.toLocaleString() }} / {{ searchProgress.total.toLocaleString() }} {{ searchProgress.unitLabel }}
+          </span>
+        </div>
+        <progress
+          :value="searchProgress.completed ?? 0"
+          :max="searchProgress.total || 1"
+          aria-label="寻优进度"
+          aria-describedby="optimizer-progress-status"
+        />
       </div>
       <p v-if="store.optimizerOptions.twoTeams" class="muted pair-note">
         两队各 4 人，角色互不重复，按两队 DPS 的调和平均值排名。必带角色可在任一队。
       </p>
 
-      <div v-if="!store.optimizerResult.value" class="empty-opt">
-        点击「开始计算最优 DPS 打法」，按仓库中的角色、动机、演绎、启示和催化剂模拟并排名。
+      <p v-if="store.optimizerError.value" class="empty-opt" role="alert">{{ store.optimizerError.value }}</p>
+      <div v-else-if="!store.optimizerRunning.value && !store.optimizerResult.value" class="empty-opt">
+        点击「开始计算最优 DPS 打法」，按仓库中的角色、动机、行装、启示和催化剂模拟并排名。
       </div>
 
-      <div v-else>
-        <p v-if="store.optimizerResult.value.message" class="empty-opt" role="status">{{ store.optimizerResult.value.message }}</p>
+      <div v-else-if="store.optimizerResult.value">
+        <div v-if="store.optimizerResult.value.message" class="empty-opt">
+          <p role="status">{{ store.optimizerResult.value.message }}</p>
+          <button
+            v-if="store.optimizerResult.value.canSearchMore"
+            type="button"
+            class="btn btn-primary"
+            title="搜索直伤队和谐振队模板之外的阵容"
+            @click="store.runBoxOptimizer('other')"
+          >更多寻优</button>
+        </div>
         <p class="muted" style="margin: 8px 0 12px">
-          已评估 {{ store.optimizerResult.value.evaluatedTeams }} 套高协同 4 人组合 ×
-          {{ store.optimizerResult.value.evaluatedStrategies }} 次策略模拟 · 耗时
+          已筛查 {{ store.optimizerResult.value.evaluatedTeams }} 套队伍 ·
+          {{ store.optimizerResult.value.evaluatedStrategies }} 个策略结果 · 耗时
           {{ store.optimizerResult.value.elapsedMs }} ms（目标：{{ store.enemy.value.name }}）
         </p>
 
@@ -629,7 +733,6 @@ async function importBoxJson() {
                 <div class="lb-main">
                   <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
                     <strong>{{ cand.gearAssignments.map((g) => g.characterName).join(' / ') }}</strong>
-                    <span v-if="cand.phaseTransitionActive" class="pill pill-gold">三色相变</span>
                     <span class="pill">{{ cand.strategy.name }}</span>
                     <span v-if="cand.timeline.rotationBalance" class="pill">
                       {{ cand.timeline.rotationBalance.sustainable ? '资源闭合' : '资源未闭合' }}
@@ -657,7 +760,7 @@ async function importBoxJson() {
                     <tr>
                       <th>角色</th>
                       <th>分配动机</th>
-                      <th>演绎套装</th>
+                      <th>行装套装</th>
                       <th>分配启示</th>
                       <th>催化剂</th>
                       <th>伤害占比</th>
@@ -700,7 +803,6 @@ async function importBoxJson() {
                           <td>{{ trial.dps.toLocaleString() }}</td>
                           <td>{{ trial.dps === cand.timeline.dps ? '持平' : signedDps.format(trial.dps - cand.timeline.dps) }}</td>
                           <td>
-                            <span v-if="trial.phaseTransitionActive" class="pill pill-gold">三色相变</span>
                             <span v-if="trial.sustainable !== undefined" class="pill">
                               {{ trial.sustainable ? '循环自检通过' : '循环自检未通过' }}
                             </span>
@@ -737,6 +839,12 @@ async function importBoxJson() {
   gap: 10px;
   margin-bottom: 12px;
 }
+.box-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+}
+.box-settings label { min-width: 0; }
+.box-settings select { width: 100%; }
 .sub-h3 {
   font-size: 13px;
   margin: 14px 0 8px;
@@ -943,11 +1051,30 @@ async function importBoxJson() {
   font-size: 12px;
 }
 .pair-note { margin: 8px 0 0; }
+.optimizer-progress {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+}
+.optimizer-progress-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.optimizer-progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
 .empty-opt {
   padding: 32px 16px;
   text-align: center;
   color: var(--text-secondary);
 }
+.empty-opt p { margin: 0; }
+.empty-opt button { margin-top: 12px; }
 .leaderboard-list {
   display: flex;
   flex-direction: column;

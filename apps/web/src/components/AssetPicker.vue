@@ -21,6 +21,7 @@ const props = withDefaults(
     searchable?: boolean
     columns?: 1 | 2
     multilineSublabel?: boolean
+    hideSelectedSublabel?: boolean
   }>(),
   {
     placeholder: '请选择',
@@ -38,6 +39,7 @@ const query = ref('')
 const rootRef = ref<HTMLElement | null>(null)
 
 const selectedOption = computed(() => props.options.find((o) => o.value === props.modelValue) ?? null)
+const selectedSublabel = computed(() => props.hideSelectedSublabel ? undefined : selectedOption.value?.sublabel)
 
 const filteredOptions = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -51,9 +53,19 @@ const filteredOptions = computed(() => {
   )
 })
 
+function openPicker() {
+  query.value = ''
+  open.value = true
+}
+
+defineExpose({ openPicker })
+
 function toggle() {
-  open.value = !open.value
-  if (open.value) query.value = ''
+  if (open.value) {
+    open.value = false
+  } else {
+    openPicker()
+  }
 }
 
 function select(opt: AssetPickerOption) {
@@ -102,7 +114,7 @@ onBeforeUnmount(() => {
           <strong>{{ selectedOption?.label || placeholder }}</strong>
           <span v-if="selectedOption?.rarity" class="ap-stars">{{ '★'.repeat(selectedOption.rarity) }}</span>
         </div>
-        <div v-if="selectedOption?.sublabel || selectedOption?.tag" class="ap-trigger-sub">
+        <div v-if="selectedSublabel || selectedOption?.tag" class="ap-trigger-sub">
           <img
             v-for="(bi, i) in selectedOption?.badgeIcons || []"
             :key="i"
@@ -114,11 +126,11 @@ onBeforeUnmount(() => {
             {{ selectedOption.tag }}
           </span>
           <span
-            v-if="selectedOption?.sublabel"
+            v-if="selectedSublabel"
             class="muted"
             :class="multilineSublabel ? 'ap-sublabel-lines' : 'ap-ellipsis'"
-            :title="multilineSublabel ? selectedOption.sublabel : undefined"
-          >{{ selectedOption.sublabel }}</span>
+            :title="multilineSublabel ? selectedSublabel : undefined"
+          >{{ selectedSublabel }}</span>
         </div>
       </div>
       <span class="ap-caret">▾</span>

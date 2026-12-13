@@ -21,6 +21,10 @@ const copiedText = ref(false)
 
 const invCost = computed(() => computeTeamInvestmentCost(store.team.value))
 const teamCatalystPower = computed(() => computeTeamCatalystPower(store.team.value))
+const teamTalentCharge = computed(() => {
+  const bonus = store.teamStats.value.teamTalentUltCharge
+  return bonus > 0 ? `全队绝技准备效率 +${Number((bonus * 100).toFixed(2))}%` : ''
+})
 const squadCards = computed(() =>
   buildSquadCards(store.team.value, store.teamStats.value.members, store.timelineResult.value.slotShare),
 )
@@ -112,6 +116,16 @@ function drawClippedImg(
   }
 }
 
+function drawFittedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number) {
+  if (ctx.measureText(text).width <= width) {
+    ctx.fillText(text, x, y)
+    return
+  }
+  const characters = Array.from(text)
+  while (characters.length && ctx.measureText(`${characters.join('')}…`).width > width) characters.pop()
+  ctx.fillText(`${characters.join('')}…`, x, y)
+}
+
 async function downloadPng() {
   exporting.value = true
   try {
@@ -178,7 +192,7 @@ async function downloadPng() {
     const rotationContentH = Math.max(44, cy + chipH + 8)
     const headerH = 104
     const cardW = (W - PAD * 2 - 14) / 2
-    const cardH = 310
+    const cardH = 510
     const gridH = cardH * 2 + 14
     const H = PAD + headerH + 14 + gridH + 14 + (64 + rotationContentH) + 34
 
@@ -212,8 +226,9 @@ async function downloadPng() {
       .join(' · ')
     ctx.fillStyle = textMuted
     ctx.font = `600 13px ${fontFamily}`
-    const subMeta = `${store.enemy.value.name} · ${invCost.value.goldCost}金成本 · 反应釜功率 ${teamCatalystPower.value}${store.teamStats.value.phaseTransitionActive ? ' · 三色相变 +42.7%终伤' : ''}${sameGroups ? ` · 同色 ${sameGroups}` : ''}`
-    ctx.fillText(subMeta, PAD + 20, y + 62)
+    const subMeta = `${store.enemy.value.name} · ${invCost.value.goldCost}金成本 · 反应釜功率 ${teamCatalystPower.value}${sameGroups ? ` · 同色 ${sameGroups}` : ''}`
+    drawFittedText(ctx, subMeta, PAD + 20, y + 62, W - PAD * 2 - 498)
+    if (teamTalentCharge.value) ctx.fillText(teamTalentCharge.value, PAD + 20, y + 83)
 
     // Key Combat KPIs on right side of Header
     const kpis = [
@@ -271,7 +286,7 @@ async function downloadPng() {
       ctx.fillStyle = textMuted
       ctx.font = `600 12px ${fontFamily}`
       ctx.fillText(
-        `Lv.${c.member.level} · 本性 ${c.member.constellation} 阶 · ${c.ch.element} · ${c.ch.profession} · 占比 ${c.share}%`,
+        `Lv.${c.member.level} · 突破 ${c.characterBreakStage} 阶 · 本性 ${c.member.constellation} 阶 · ${c.ch.element} · ${c.ch.profession} · 占比 ${c.share}%`,
         cx0 + 82,
         cy0 + 57,
       )
@@ -284,88 +299,158 @@ async function downloadPng() {
         cx0 + 82,
         cy0 + 76,
       )
+      ctx.fillStyle = textMuted
+      ctx.font = `600 11px ${fontFamily}`
+      ctx.fillText(`绝技准备效率 ${(c.stats.stats.ultChargeEff * 100).toFixed(1)}% · 击破增势 ${c.stats.stats.breakBoost}`,
+        cx0 + 82, cy0 + 93)
 
-      // 3 Textured Equipment Slots Row (动机 + 演绎 + 启示)
-      const eqY = cy0 + 92
-      const eqW = (cardW - 28 - 16) / 3
-      const eqItems = [
-        {
-          kind: '动机',
-          name: c.motive?.name ?? '无动机',
-          sub: c.motive ? `Lv.${c.member.level} · 共感${c.member.motiveRefinement}` : '—',
-          url: c.motive?.iconUrl,
-          fb: '#1e293b',
-        },
-        {
-          kind: '演绎',
-          name: c.suit?.name ?? '无套装',
-          sub: c.pieces.length ? `${c.pieces.length} 件` : '—',
-          url: c.suit?.iconUrl,
-          fb: '#0f766e',
-        },
-        {
-          kind: '启示',
-          name: c.rev?.name ?? '无启示',
-          sub: c.rev ? `Lv.${c.rev.level} · 研读 ${c.member.revelationStudyLevels.join('/')}` : '—',
-          url: c.rev?.iconUrl,
-          fb: '#4338ca',
-        },
-      ]
-      eqItems.forEach((eq, ei) => {
-        const ex = cx0 + 14 + ei * (eqW + 8)
-        drawRoundedRect(ctx, ex, eqY, eqW, 64, 9)
+      const innerX = cx0 + 14
+      const innerW = cardW - 28
+      const gap = 8
+      const equipmentY = cy0 + 106
+      const equipmentH = 104
+      const motiveW = 148
+      const gearX = innerX + motiveW + gap
+      const gearW = innerW - motiveW - gap
+
+      const panel = (x: number, y: number, width: number, height: number) => {
+        drawRoundedRect(ctx, x, y, width, height, 9)
         ctx.fillStyle = subtle
         ctx.fill()
         ctx.strokeStyle = border
         ctx.lineWidth = 1
         ctx.stroke()
-
-        drawClippedImg(ctx, eq.url ? imgCache.get(eq.url) ?? null : null, ex + 7, eqY + 8, 46, 46, 8, eq.fb, eq.kind.slice(0, 1))
+      }
+      const tile = (x: number, y: number, width: number, height: number) => {
+        drawRoundedRect(ctx, x, y, width, height, 5)
+        ctx.fillStyle = surface
+        ctx.fill()
+      }
+      const label = (value: string, x: number, y: number) => {
         ctx.fillStyle = textMuted
-        ctx.font = `600 10px ${fontFamily}`
-        ctx.fillText(eq.kind, ex + 59, eqY + 21)
-        ctx.fillStyle = textMain
-        ctx.font = `700 12px ${fontFamily}`
-        const shortName = eq.name.length > 7 ? `${eq.name.slice(0, 6)}…` : eq.name
-        ctx.fillText(shortName, ex + 59, eqY + 38)
-        ctx.fillStyle = textMuted
-        ctx.font = `600 10.5px ${fontFamily}`
-        ctx.fillText(eq.sub, ex + 59, eqY + 54, eqW - 66)
-      })
-
-      // Reactor Catalysts Strip
-      const catY = eqY + 72
-      ctx.fillStyle = textMuted
-      ctx.font = `600 11px ${fontFamily}`
-      const catalystLabel = c.catalysts.length ? '反应釜催化剂' : '反应釜催化剂 · 未装配'
-      ctx.fillText(catalystLabel, cx0 + 16, catY + 15)
-      let catalystX = cx0 + 24 + ctx.measureText(catalystLabel).width
-      for (const catalyst of c.catalysts) {
-        const icon = catalyst.iconUrl ? imgCache.get(catalyst.iconUrl) : null
-        if (icon) {
-          ctx.drawImage(icon, catalystX, catY + 1, 18, 18)
-          catalystX += 22
-        }
-        const name = `${catalyst.name}(${catalyst.element})`
-        ctx.fillText(name, catalystX, catY + 15)
-        catalystX += ctx.measureText(name).width + 14
+        ctx.font = `650 11px ${fontFamily}`
+        ctx.fillText(value, x, y)
+      }
+      const icon = (url: string | undefined, x: number, y: number, size: number, color: string, fallback: string) => {
+        drawClippedImg(ctx, url ? imgCache.get(url) ?? null : null, x, y, size, size, 6, color, fallback)
       }
 
-      c.pieces.forEach((piece, index) => {
-        const x = cx0 + 16
-        const y = catY + 34 + index * 19
-        const title = `${piece.slot}  ${piece.name}  Lv.${piece.level} · ${piece.rarity}★`
+      panel(innerX, equipmentY, motiveW, equipmentH)
+      icon(c.motive?.iconUrl, innerX + 10, equipmentY + 10, 34, '#1e293b', '动')
+      label('动机', innerX + 52, equipmentY + 31)
+      ctx.fillStyle = textMain
+      ctx.font = `700 13px ${fontFamily}`
+      drawFittedText(ctx, c.motive?.name ?? '未装备', innerX + 10, equipmentY + 61, motiveW - 20)
+      if (c.motive) {
+        const stage = c.motiveStage === undefined ? '' : ` · 突破 ${c.motiveStage} 阶`
+        label(`Lv.${c.motiveLevel}${stage}`, innerX + 10, equipmentY + 78)
+        label(`共感 ${c.motiveRefinement}`, innerX + 10, equipmentY + 94)
+      }
+
+      panel(gearX, equipmentY, gearW, equipmentH)
+      if (c.suit) icon(c.suit.iconUrl, gearX + 10, equipmentY + 8, 28, '#0f766e', '行')
+      const suitTitleX = gearX + (c.suit ? 45 : 10)
+      label('行装', suitTitleX, equipmentY + 17)
+      ctx.fillStyle = textMain
+      ctx.font = `700 12px ${fontFamily}`
+      drawFittedText(ctx, c.suitName, suitTitleX, equipmentY + 33, gearX + gearW - 10 - suitTitleX)
+
+      const gearCellW = (gearW - 26) / 2
+      c.gearSlots.forEach((piece, index) => {
+        const x = gearX + 10 + index % 2 * (gearCellW + 6)
+        const y = equipmentY + 41 + Math.floor(index / 2) * 28
+        tile(x, y, gearCellW, 25)
+        const pieceName = c.suit ? undefined : piece.name
+        const baseline = y + (pieceName ? 11 : 16)
         ctx.fillStyle = textMain
         ctx.font = `700 11px ${fontFamily}`
-        ctx.fillText(title, x, y, cardW / 2 - 20)
+        ctx.fillText(piece.slot, x + 7, baseline)
+        const grade = piece.refinement === undefined ? piece.grade : `${piece.grade} · 精炼 ${piece.refinement}`
         ctx.fillStyle = textMuted
-        ctx.font = `600 10px ${fontFamily}`
-        ctx.fillText(piece.attributes.map((stat) => `${stat.label} ${stat.valueText}`).join(' · '), cx0 + cardW * 0.46, y, cardW * 0.54 - 16)
+        ctx.font = `650 11px ${fontFamily}`
+        drawFittedText(ctx, grade, x + 44, baseline, gearCellW - 51)
+        if (pieceName) {
+          ctx.font = `500 10px ${fontFamily}`
+          drawFittedText(ctx, pieceName, x + 7, y + 22, gearCellW - 14)
+        }
       })
-      if (c.affix) {
-        ctx.fillStyle = textMuted
+
+      const trainingY = equipmentY + equipmentH + gap
+      const trainingH = 70
+      panel(innerX, trainingY, innerW, trainingH)
+      label('技能与天赋', innerX + 10, trainingY + 15)
+      const skillWidth = (innerW - 38) / 4
+      c.skillLevels.forEach((level, index) => {
+        const x = innerX + 10 + index * (skillWidth + 6)
+        tile(x, trainingY + 20, skillWidth, 19)
+        ctx.fillStyle = textMain
+        ctx.font = `700 11px ${fontFamily}`
+        drawFittedText(ctx, level, x + 7, trainingY + 33, skillWidth - 14)
+      })
+      if (c.passiveTalent) label(c.passiveTalent, innerX + 10, trainingY + 53)
+      if (c.attributeTalents) label(c.attributeTalents, innerX + 10, trainingY + 66)
+
+      const revelationY = trainingY + trainingH + gap
+      const revelationH = c.rev ? 156 : 50
+      panel(innerX, revelationY, innerW, revelationH)
+      const revelationTitleX = innerX + (c.rev ? 48 : 10)
+      if (c.rev) icon(c.rev.iconUrl, innerX + 10, revelationY + 9, 30, '#4338ca', '启')
+      label('启示', revelationTitleX, revelationY + 18)
+      ctx.fillStyle = textMain
+      ctx.font = `700 13px ${fontFamily}`
+      drawFittedText(ctx, c.revelationName, revelationTitleX, revelationY + 34,
+        innerX + innerW - 10 - revelationTitleX)
+
+      if (c.rev) {
+        if (c.refinements.length) {
+          label('副词条精炼', innerX + 10, revelationY + 64)
+          const refineW = (innerW - 86 - (c.refinements.length - 1) * 5) / c.refinements.length
+          c.refinements.forEach((stat, index) => {
+            const x = innerX + 76 + index * (refineW + 5)
+            tile(x, revelationY + 47, refineW, 23)
+            ctx.fillStyle = textMain
+            ctx.font = `600 11px ${fontFamily}`
+            drawFittedText(ctx, `${stat.label} ${stat.level}`, x + 7, revelationY + 62, refineW - 14)
+          })
+        }
+        label('附记', innerX + 10, revelationY + 89)
+        const affixW = (innerW - 26) / 2
+        c.affixSlots.forEach((affix, index) => {
+          const x = innerX + 10 + index % 2 * (affixW + 6)
+          const y = revelationY + 96 + Math.floor(index / 2) * 26
+          tile(x, y, affixW, 22)
+          if (!affix) {
+            label('未配置', x + 7, y + 15)
+            return
+          }
+          ctx.font = `600 11px ${fontFamily}`
+          const detailWidth = Math.min(ctx.measureText(affix.detail).width, affixW * 0.55)
+          ctx.fillStyle = textMain
+          ctx.font = `700 11px ${fontFamily}`
+          drawFittedText(ctx, affix.name, x + 7, y + 15, affixW - detailWidth - 22)
+          ctx.fillStyle = textMuted
+          ctx.font = `600 11px ${fontFamily}`
+          drawFittedText(ctx, affix.detail, x + affixW - detailWidth - 7, y + 15, detailWidth + 0.5)
+        })
+      }
+
+      const catalystY = revelationY + revelationH + gap
+      label('反应釜催化剂', innerX + 2, catalystY + 21)
+      if (!c.catalysts.length) label('未装配', innerX + 85, catalystY + 21)
+      let catalystX = innerX + 83
+      const catalystMaxW = (innerW - 83 - (c.catalysts.length - 1) * 6) / Math.max(1, c.catalysts.length)
+      for (const catalyst of c.catalysts) {
+        const name = `${catalyst.name} · ${catalyst.element}`
         ctx.font = `600 11px ${fontFamily}`
-        ctx.fillText(`附记 ${c.affix.description}`, cx0 + 16, catY + 34 + c.pieces.length * 19, cardW - 32)
+        const width = Math.min(catalystMaxW, ctx.measureText(name).width + 32)
+        drawRoundedRect(ctx, catalystX, catalystY + 5, width, 25, 6)
+        ctx.fillStyle = subtle
+        ctx.fill()
+        icon(catalyst.iconUrl, catalystX + 5, catalystY + 9, 17, '#866c36', '釜')
+        ctx.fillStyle = textMain
+        ctx.font = `600 11px ${fontFamily}`
+        drawFittedText(ctx, name, catalystX + 26, catalystY + 21, width - 31)
+        catalystX += width + 6
       }
     })
 
@@ -469,7 +554,7 @@ async function downloadPng() {
               <strong style="font-size: 16px">白银之城 · 4 人阵容配装与手法卡</strong>
               <span class="pill">{{ invCost.goldCost }} 金</span>
               <span class="pill pill-accent">反应釜功率 {{ teamCatalystPower }}</span>
-              <span v-if="store.teamStats.value.phaseTransitionActive" class="pill pill-gold">三色相变 +42.7%</span>
+              <span v-if="teamTalentCharge" class="pill">{{ teamTalentCharge }}</span>
               <span
                 v-for="er in store.teamStats.value.elementResonances.filter((x) => x.isSameElementGroup)"
                 :key="er.element"
@@ -503,6 +588,7 @@ async function downloadPng() {
           :groups="compactRotationGroups"
           :total-seconds="store.timelineResult.value.totalSeconds"
           :action-count="store.timelineResult.value.events.length"
+          show-build-details
         />
       </div>
     </div>

@@ -1,56 +1,181 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
-  ACTIONS,
   ACTIONS_BY_CHAR,
+  CATALYSTS,
+  CATALYST_MAP,
+  CATALYST_PREREQUISITES,
   CHARACTER_MAP,
+  ORDERED_RELEASE_ROSTER,
   COMBAT_ROLE_TAGS,
   DATA_META,
+  ELEMENTS,
+  GUIDE_ROSTER,
+  ENEMY_MAP,
   MOTIVES,
+  MOTIVE_MAP,
   REVELATIONS,
   SUITS,
+  createDefaultFormulaConfig,
+  createDefaultMemberBuild,
   getCharacterComboGuides,
+  getCharacterSingleActionGuides,
   getEffectiveDurationTicks,
+  getForegroundReleaseTicks,
+  getRevelationDisplayName,
+  getSkillLevelCap,
+  previewCharacterCombo,
+  formatGearAttribute,
+  isBreakRole,
   type ActionDef,
-  type CombatRoleTag,
+  type CharacterComboGuide,
   type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import CatalogFilterStrip from './CatalogFilterStrip.vue'
+import CatalogCharacterProfile from './CatalogCharacterProfile.vue'
 
 const store = useLabStore()
-const tab = ref<'combos' | 'durations' | 'characters' | 'motives' | 'suits' | 'revelations'>('combos')
-const filterCharId = ref<string>(store.activeDetectiveId.value)
-const filterRoleTag = ref<CombatRoleTag | ''>('')
-const filteredCharacters = computed(() => store.visibleCharacters.value.filter(
-  (character) => !filterRoleTag.value || character.roleTag === filterRoleTag.value,
+const tab = ref<'combos' | 'actions' | 'characters' | 'motives' | 'suits' | 'revelations' | 'catalysts'>('combos')
+const isCharacterTab = computed(() => tab.value === 'combos' || tab.value === 'actions' || tab.value === 'characters')
+const preferredCharacterId = ref(store.activeDetectiveId.value)
+const filterElement = ref('')
+const filterPosition = ref('')
+const filterRoleTag = ref('')
+const filterOptions = (names: readonly string[]) => [{ id: '', name: '全部' }, ...names.map((name) => ({ id: name, name }))]
+const elementOptions = filterOptions(ELEMENTS)
+const positionOptions = filterOptions(['输出', '压制', '支援', '治疗'])
+const roleOptions = filterOptions(COMBAT_ROLE_TAGS)
+const filteredRoster = computed(() => ORDERED_RELEASE_ROSTER.filter(({ element, roleTags }) =>
+  (!filterElement.value || element === filterElement.value) &&
+  (!filterPosition.value || roleTags.some((role) => role.endsWith(filterPosition.value))) &&
+  (!filterRoleTag.value || roleTags.some((role) => role === filterRoleTag.value)),
 ))
-const skillLevel = ref(10)
+const characterOptions = computed(() => filteredRoster.value.map(({ id, name }) => ({ id, name, avatarUrl: CHARACTER_MAP.get(id)?.avatarUrl })))
+const selectedProfile = computed(() => filteredRoster.value.find(({ id }) => id === preferredCharacterId.value) ?? filteredRoster.value[0])
+const selectedCharacterId = computed({
+  get: () => selectedProfile.value?.id ?? '',
+  set: (id) => { preferredCharacterId.value = id },
+})
+const selectedProfileStats = computed(() => {
+  const character = selectedProfile.value
+  const guideName = character?.id === '1001' ? '女侦探' : character?.id === '1002' ? '男侦探' : character?.name
+  return GUIDE_ROSTER.find(({ name }) => name === guideName)
+})
+
+const motiveProfession = ref('')
+const allProfessions = [...new Map(MOTIVES.map((motive) => [motive.profession, motive.professionIconUrl])).entries()]
+const motiveOptions = [{ id: '', name: '全部职业' }, ...allProfessions.map(([name, avatarUrl]) => ({ id: name, name, avatarUrl }))]
+const filteredMotives = computed(() => MOTIVES.filter(({ profession }) => !motiveProfession.value || profession === motiveProfession.value))
+const focusedMotiveId = ref('')
+
+async function openMotive(id: string) {
+  const motive = MOTIVE_MAP.get(id)
+  if (!motive) return
+  motiveProfession.value = motive.profession
+  focusedMotiveId.value = id
+  tab.value = 'motives'
+  await nextTick()
+  const row = document.getElementById(`catalog-motive-${id}`)
+  row?.focus({ preventScroll: true })
+  row?.scrollIntoView({ block: 'center', inline: 'nearest' })
+}
+const catalystElement = ref('')
+const catalystOptions = [{ id: '', name: '全部属性' }, ...[...new Set(CATALYSTS.map(({ element }) => element))]
+  .map((name) => ({ id: name, name }))]
+const filteredCatalysts = computed(() => CATALYSTS.filter(({ element }) => !catalystElement.value || element === catalystElement.value))
+
+const catalogFormula = createDefaultFormulaConfig()
+const catalogEnemy = { ...ENEMY_MAP.get('dummy_zero_def')!, maxStun: 1_000_000, resonanceThreshold: 1_000_000 }
+const maxSkillLevel = getSkillLevelCap({ level: 80 })
 const multiplierFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 watch(
   () => store.activeDetectiveId.value,
   (nextId, prevId) => {
-    if (filterCharId.value === prevId) filterCharId.value = nextId
+    if (preferredCharacterId.value === prevId) preferredCharacterId.value = nextId
   },
 )
 
-const visibleActions = computed(() =>
-  ACTIONS.filter((a) => a.characterId !== store.hiddenDetectiveId.value && a.skillType !== 'Parry' && !a.combatUnavailableReason),
-)
-
-const filteredActions = computed(() =>
-  visibleActions.value.filter((a) => (!filterCharId.value ? true : a.characterId === filterCharId.value)),
-)
-
-const selectedComboChar = computed(
-  () => CHARACTER_MAP.get(filterCharId.value || store.activeDetectiveId.value) ?? store.visibleCharacters.value[0],
-)
+const selectedComboChar = computed(() => CHARACTER_MAP.get(selectedCharacterId.value))
 const selectedCharCombos = computed(() =>
   selectedComboChar.value ? getCharacterComboGuides(selectedComboChar.value.id) : [],
 )
-const selectedCharActions = computed(() =>
-  visibleActions.value.filter((action) => action.characterId === selectedComboChar.value?.id),
+const selectedSingleActions = computed(() =>
+  selectedComboChar.value ? getCharacterSingleActionGuides(selectedComboChar.value.id) : [],
 )
+const expandedCombo = ref<string | null>(null)
+watch(selectedCharacterId, () => { expandedCombo.value = null })
+const comboBuild = computed(() => {
+  const id = selectedComboChar.value?.id
+  if (!id) return
+  return {
+    ...createDefaultMemberBuild(0, id),
+    skillLevels: { basic: maxSkillLevel, skill: maxSkillLevel, ultimate: maxSkillLevel, chain: maxSkillLevel },
+    motiveId: null, suitId: null, suitPieceCount: 0, revelationId: null, enableTalents: false,
+  }
+})
+const comboPreview = computed(() => {
+  const guide = [...selectedCharCombos.value, ...selectedSingleActions.value].find(({ id }) => id === expandedCombo.value)
+  return guide && comboBuild.value
+    ? previewCharacterCombo(guide, comboBuild.value, catalogEnemy, catalogFormula)
+    : undefined
+})
+const comboNumberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
+const comboGroups = computed(() => [
+  { name: '角色连招', guides: selectedCharCombos.value },
+  { name: '绝技、奇袭与其他单动作', guides: selectedSingleActions.value },
+])
+type ComboPrefix = ReturnType<typeof previewCharacterCombo>['prefixes'][number]
+const comboSummaries = computed(() => {
+  const build = comboBuild.value
+  if (!build || tab.value !== 'combos') return new Map<string, ComboPrefix>()
+  return new Map(comboGroups.value.flatMap(({ guides }) => guides.map((guide) => [
+    guide.id, previewCharacterCombo(guide, build, catalogEnemy, catalogFormula, { fullOnly: true }).prefixes[0],
+  ] as const)))
+})
+const comboMetrics = [
+  { key: 'multiplierPerSecond', label: '每秒倍率', unit: '%' },
+  { key: 'stunPerSecond', label: '每秒破韧', unit: '' },
+  { key: 'resonancePerSecond', label: '每秒谐振累积', unit: '' },
+] as const
+type ComboMetric = typeof comboMetrics[number]
+type ComboTiming = ComboPrefix['timing'][number]
+const primaryMetric = computed(() => {
+  const role = selectedComboChar.value?.roleTag
+  return isBreakRole(role) ? comboMetrics[1] : role?.startsWith('谐振') ? comboMetrics[2] : comboMetrics[0]
+})
+function metricNumber(timing: ComboTiming, metric: ComboMetric) {
+  const value = timing[metric.key] * (metric.unit === '%' ? 100 : 1)
+  return timing.seconds > 0 && Number.isFinite(value) ? Math.round(value * 10) / 10 : undefined
+}
+function metricValue(timing: ComboTiming, metric: ComboMetric) {
+  const value = metricNumber(timing, metric)
+  return value === undefined ? '—' : `${comboNumberFormat.format(value)}${metric.unit}`
+}
+function orderedTimings(timing: readonly ComboTiming[] = []) {
+  return [...timing].reverse()
+}
+function toggleCombo(guide: CharacterComboGuide) {
+  expandedCombo.value = expandedCombo.value === guide.id ? null : guide.id
+}
+function comboActionInput(input: string) {
+  return input.replaceAll('LMB', '左键').replaceAll('RMB', '右键')
+}
+
+const basicAttackOrder = ({ shortName }: ActionDef) => Number(/^A(\d+)$/.exec(shortName)?.[1] ?? Number.MAX_SAFE_INTEGER)
+
+const selectedCharActions = computed(() => [...(ACTIONS_BY_CHAR.get(selectedCharacterId.value) ?? [])]
+  .sort((a, b) => basicAttackOrder(a) - basicAttackOrder(b))
+  .map((action) => {
+    const duration = getEffectiveDurationTicks(action, catalogFormula)
+    const release = getForegroundReleaseTicks(action, duration)
+    const levelIndex = maxSkillLevel - 1
+    const scale = action.scalesLv1To20[levelIndex] ?? action.scalesLv1To20.at(-1) ?? 0
+    const resonance = action.resonanceByHitLevel?.reduce((sum, curve) => sum + (curve[levelIndex] ?? curve[0] ?? 0), 0)
+      ?? action.resonanceGain
+    return { action, duration, release, scale, resonance }
+  }))
 
 function resourceName(track: WeaponResourceTrack): string {
   const resource = selectedComboChar.value?.weaponResource
@@ -62,6 +187,7 @@ function resourceName(track: WeaponResourceTrack): string {
 function resourceChanges(action: ActionDef) {
   const resources = new Map<WeaponResourceTrack, { replacement?: string; delta: number; events: string[] }>()
   for (const { track, set, delta, tick } of action.weaponResources ?? []) {
+    if (!resourceName(track)) continue
     if (set === undefined && !delta) continue
     const resource = resources.get(track) ?? { delta: 0, events: [] }
     const change = set === 0 ? '清空' : set !== undefined ? `设为 ${set}` : signedResource(delta ?? 0)
@@ -87,281 +213,161 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
   return skillIds.map((sid) => map.get(sid) ?? sid)
 }
 
-async function setOverride(actionId: string, secStr: string) {
-  const sec = Number(secStr)
-  if (!Number.isFinite(sec) || sec <= 0) {
-    delete store.formulaConfig.value.durationOverrides[actionId]
-  } else {
-    store.formulaConfig.value.durationOverrides[actionId] = Math.max(2, Math.round(sec * 10))
-  }
-  await store.persistFormulaConfig()
-}
 </script>
 
 <template>
   <div class="card">
     <div class="card-title">
-      <span>图鉴、角色连招 & 动作耗时校准表（版本 {{ DATA_META.gameVersion }}）</span>
-      <div style="display: flex; gap: 6px; flex-wrap: wrap">
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'combos' }" @click="tab = 'combos'">
-          角色连招与派生链
-        </button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'durations' }" @click="tab = 'durations'">
-          动作耗时校准（{{ visibleActions.length }}）
-        </button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'characters' }" @click="tab = 'characters'">
-          角色（{{ store.visibleCharacters.value.length }}）
-        </button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'motives' }" @click="tab = 'motives'">
-          动机（{{ MOTIVES.length }}）
-        </button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'suits' }" @click="tab = 'suits'">
-          演绎套装（{{ SUITS.length }}）
-        </button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'revelations' }" @click="tab = 'revelations'">
-          启示（{{ REVELATIONS.length }}）
-        </button>
+      <span>图鉴 · {{ DATA_META.gameVersion }}</span>
+      <div class="catalog-tabs">
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'combos' }" @click="tab = 'combos'">角色连招与派生链</button>
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'actions' }" @click="tab = 'actions'">动作详细信息</button>
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'characters' }" @click="tab = 'characters'">角色信息和天赋</button>
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'motives' }" @click="tab = 'motives'">动机</button>
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'suits' }" @click="tab = 'suits'">行装套装</button>
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'revelations' }" @click="tab = 'revelations'">启示</button>
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'catalysts' }" @click="tab = 'catalysts'">催化剂</button>
       </div>
     </div>
 
-    <!-- Character Combos & Unpacked DT_Command Transition Graph -->
-    <div v-if="tab === 'combos'">
-      <div class="char-strip">
-        <button
-          v-for="c in store.visibleCharacters.value"
-          :key="c.id"
-          type="button"
-          class="char-chip"
-          :class="{ active: selectedComboChar?.id === c.id }"
-          @click="filterCharId = c.id"
-        >
-          <img :src="c.avatarUrl" class="chip-av" alt="" />
-          <span>{{ c.name }}</span>
-        </button>
+    <template v-if="isCharacterTab">
+      <div class="character-catalog-filters">
+        <CatalogFilterStrip v-model="filterElement" label="属性" :options="elementOptions" show-label />
+        <CatalogFilterStrip v-model="filterPosition" label="定位" :options="positionOptions" show-label />
+        <CatalogFilterStrip v-model="filterRoleTag" label="作战标签" :options="roleOptions" show-label />
       </div>
+      <CatalogFilterStrip v-if="characterOptions.length" v-model="selectedCharacterId" label="筛选角色" :options="characterOptions" />
+      <div v-if="tab !== 'characters' && selectedComboChar" class="combo-char-head">
+        <img :src="selectedComboChar.avatarUrl" class="avatar" alt="" />
+        <strong>{{ selectedComboChar.name }}</strong>
+        <span class="pill" :class="`elem-${selectedComboChar.element}`">{{ selectedComboChar.element }}</span>
+        <span class="pill">{{ selectedComboChar.profession }}</span>
+        <span v-if="selectedComboChar.roleTag" class="pill pill-accent">{{ selectedComboChar.roleTag }}</span>
+        <span class="muted">基础技能 Lv.{{ maxSkillLevel }}</span>
+      </div>
+    </template>
 
-      <div v-if="selectedComboChar" class="combo-detail-grid">
-        <div class="combo-panel">
-          <div class="combo-char-head">
-            <img :src="selectedComboChar.avatarUrl" class="avatar" alt="" />
-            <div>
-              <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px">
-                <strong>{{ selectedComboChar.name }}</strong>
-                <img :src="selectedComboChar.elementIconUrl" class="mini-ic" alt="" />
-                <img :src="selectedComboChar.professionIconUrl" class="mini-ic" alt="" />
-                <span class="pill" :class="`elem-${selectedComboChar.element}`">{{ selectedComboChar.element }}</span>
-                <span class="pill">{{ selectedComboChar.profession }}</span>
-                <span v-if="selectedComboChar.roleTag" class="pill pill-accent">{{ selectedComboChar.roleTag }}</span>
-              </div>
-              <div class="muted" style="font-size: 12px; margin-top: 2px">
-                {{ selectedComboChar.weaponResource.name }} {{ selectedComboChar.weaponResource.max }}
-                <template v-if="selectedComboChar.weaponResource.secondaryName">
-                  · {{ selectedComboChar.weaponResource.secondaryName }} {{ selectedComboChar.weaponResource.secondaryMax }}
-                </template>
-                <template v-if="selectedComboChar.weaponResource.auxiliaryName">
-                  · {{ selectedComboChar.weaponResource.auxiliaryName }} {{ selectedComboChar.weaponResource.auxiliaryMax }}
-                </template>
-              </div>
-            </div>
-          </div>
-
-          <h3 style="margin: 12px 0 8px; font-size: 14px">角色连招</h3>
-          <div class="combo-list">
-            <div v-for="cb in selectedCharCombos" :key="cb.name" class="combo-row">
-              <div>
+    <p v-if="isCharacterTab && !selectedProfile" class="muted">当前筛选条件下没有匹配的角色。</p>
+    <p v-else-if="(tab === 'combos' || tab === 'actions') && !selectedComboChar" class="muted">该角色的动作数据待校。</p>
+    <div v-else-if="tab === 'combos' && selectedComboChar" class="combo-detail-grid">
+      <section v-for="group in comboGroups" :key="group.name" class="combo-panel combo-group">
+        <h3>{{ group.name }}</h3>
+        <div class="combo-list">
+          <article v-for="cb in group.guides" :key="cb.id" class="combo-row">
+            <button type="button" class="combo-toggle" :aria-expanded="expandedCombo === cb.id" @click="toggleCombo(cb)">
+              <span class="combo-title">
                 <strong>{{ cb.name }}</strong>
-                <p class="combo-condition">{{ cb.condition }}</p>
-                <div class="muted" style="font-size: 12px">{{ cb.description }}</div>
-              </div>
-              <div class="combo-seq">
-                <template v-for="([input, action], index) in cb.steps" :key="index">
-                  <span v-if="index" class="muted" aria-hidden="true">→</span>
-                  <span class="combo-step"><kbd>{{ input }}</kbd>{{ action }}</span>
-                </template>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="combo-panel">
-          <div class="action-catalog-heading">
-            <h3>动作与派生条件</h3>
-            <label>技能等级
-              <select v-model.number="skillLevel" class="field-select">
-                <option v-for="level in 20" :key="level" :value="level">{{ level }}</option>
-              </select>
-            </label>
-            <a :href="`https://sp-cbt2.csxylic.com/characters/${selectedComboChar.id}/`" target="_blank" rel="noopener">角色 Wiki</a>
-          </div>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>动作</th>
-                <th>按键</th>
-                <th>起手 / 前置连段</th>
-                <th>资源变化</th>
-                <th>命中数</th>
-                <th>倍率合计</th>
-                <th>数据源</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="a in selectedCharActions" :key="a.id">
-                <td style="display: flex; align-items: center; gap: 6px">
-                  <img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" />
-                  <strong>{{ a.name }}</strong>
-                </td>
-                <td><span class="keycap">{{ a.inputKey }}</span></td>
-                <td>
-                  <span v-if="!a.isComboStarter && a.requiredPrevSkillIds.length" class="pill pill-gold">
-                    接在 {{ resolveSkillNames(selectedComboChar.id, a.requiredPrevSkillIds).join(' / ') }} 之后
-                  </span>
-                  <span v-else-if="a.comboSource === 'dt_command' && !a.ashleyMode && !a.stateGate && !a.weaponResources?.some((change) => change.min !== undefined || change.max !== undefined)" class="pill pill-success">可独立起手</span>
-                  <span v-if="a.ashleyMode" class="pill pill-gold">{{ a.ashleyMode === 'flare' ? '淬火状态' : '常态' }}</span>
-                  <span v-if="a.stateGate" class="pill pill-gold">
-                    {{ a.stateGate.active ? a.stateGate.name : `无${a.stateGate.name}` }}
-                  </span>
-                  <template v-for="(change, index) in a.weaponResources" :key="index">
-                    <span v-if="change.min !== undefined || change.max !== undefined" class="pill">
-                      {{ resourceName(change.track) }}
-                      {{ change.min === 0.001 ? '> 0' : change.min !== undefined ? `≥ ${change.min}` : change.max === 29.999 ? '< 30' : `≤ ${change.max}` }}
+                <span v-if="cb.manual" class="pill">{{ cb.actions[0].combatUnavailableReason ? '待模拟' : '手动动作' }}</span>
+                <span v-if="comboSummaries.get(cb.id) && !comboSummaries.get(cb.id)?.warning" class="combo-card-metric">
+                  <small>{{ primaryMetric.label }}</small>
+                  <span class="combo-mode-metrics">
+                    <span v-for="timing in orderedTimings(comboSummaries.get(cb.id)?.timing)" :key="timing.label" class="combo-mode-metric">
+                      <span>{{ timing.label }}</span>
+                      <b class="combo-metric-value">{{ metricValue(timing, primaryMetric) }}</b>
                     </span>
-                  </template>
-                </td>
-                <td>
-                  <template v-if="a.ammoDamage">清空当前备用弹药</template>
-                  <template v-else>
-                    <div v-for="change in resourceChanges(a)" :key="change.track" :title="change.detail">{{ change.summary }}</div>
-                  </template>
-                </td>
-                <td>{{ a.hitCount || '—' }}</td>
-                <td class="action-multiplier" :title="a.ammoDamage ? '射击部分按击发时的备用弹药加成' : undefined">
-                  {{ a.hitCount ? `${multiplierFormat.format((a.scalesLv1To20[skillLevel - 1] ?? a.scalesLv1To20.at(-1) ?? 0) * 100)}%` : '—' }}
-                  <small v-if="a.ammoDamage" class="muted">基础</small>
-                </td>
-                <td class="muted">{{ a.comboSource === 'dt_command' ? '解包指令表' : '待核对' }}</td>
-              </tr>
-            </tbody>
-          </table>
+                  </span>
+                </span>
+                <span class="combo-chevron" aria-hidden="true">{{ expandedCombo === cb.id ? '▾' : '▸' }}</span>
+              </span>
+              <span v-if="cb.condition" class="combo-condition">{{ cb.condition }}</span>
+              <span v-if="cb.buffs?.length" class="combo-effects">{{ cb.buffs.join(' · ') }}</span>
+              <span v-if="cb.actions.length > 1" class="combo-seq">
+                <template v-for="(action, index) in cb.actions" :key="index">
+                  <span v-if="index" class="muted" aria-hidden="true">→</span>
+                  <span class="combo-step" :title="comboActionInput(action.inputKey)">{{ action.shortName }}</span>
+                </template>
+              </span>
+              <span v-else class="combo-seq">
+                <span class="combo-step"><kbd>{{ comboActionInput(cb.actions[0].inputKey) }}</kbd></span>
+              </span>
+            </button>
+            <div v-if="expandedCombo === cb.id && comboPreview" class="combo-preview">
+              <p v-if="comboPreview.description" class="muted">{{ comboPreview.description }}</p>
+              <p class="muted">起手 {{ comboPreview.starting.map(({ name, value }) => name + ' ' + comboNumberFormat.format(value)).join(' · ') }}</p>
+              <section v-for="(prefix, i) in comboPreview.prefixes" :key="i" class="combo-prefix">
+                <strong>{{ cb.actions.length === 1 ? '动作结算' : i + 1 === cb.actions.length ? '完整连招' : '打到 ' + prefix.name }}</strong>
+                <p v-if="prefix.warning" class="combo-condition">{{ prefix.warning }}</p>
+                <template v-else>
+                  <div v-for="timing in orderedTimings(prefix.timing)" :key="timing.label" class="combo-metrics">
+                    <span :title="timing.label === '合轴' ? '用到最后一招最早可切人的时间，脱手后的命中仍计入贡献' : '用到最后一招动作结束的时间'">
+                      {{ timing.label }} <b>{{ comboNumberFormat.format(timing.seconds) }} 秒</b>
+                    </span>
+                    <span v-for="metric in comboMetrics" :key="metric.key"
+                      :class="{ 'combo-primary-metric': primaryMetric.key === metric.key }">
+                      {{ metric.label }} <b class="combo-metric-value">{{ metricValue(timing, metric) }}</b>
+                    </span>
+                  </div>
+                  <p class="muted">资源净变动 {{ prefix.resources.length ? prefix.resources.map(({ name, delta }) => name + ' ' + signedResource(delta)).join(' · ') : '无' }}</p>
+                  <p v-if="prefix.buffs.length" class="combo-effects">{{ prefix.buffs.join(' · ') }}</p>
+                </template>
+              </section>
+            </div>
+          </article>
         </div>
-      </div>
+      </section>
     </div>
 
-    <!-- Action Duration Table -->
-    <div v-else-if="tab === 'durations'">
-      <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap">
-        <label style="display: flex; align-items: center; gap: 6px">
-          <span class="muted">筛选角色</span>
-          <select v-model="filterCharId" class="field-select" style="width: 180px">
-            <option value="">全部 {{ store.visibleCharacters.value.length }} 名角色</option>
-            <option v-for="c in store.visibleCharacters.value" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-        </label>
-        <span class="muted">
-          动作时长按战斗计时填写，可根据实测调整。
-        </span>
-      </div>
-      <div style="overflow-x: auto">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>角色</th>
-              <th>动作</th>
-              <th>Lv.10 倍率</th>
-              <th>解包参考(s)</th>
-              <th>自身顿帧(s)</th>
-              <th>反应釜 / 绝技 / 破韧 / 谐振</th>
-              <th>当前生效(s)</th>
-              <th>战斗计时器实测覆写(s)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="a in filteredActions" :key="a.id">
-              <td>{{ CHARACTER_MAP.get(a.characterId)?.name }}</td>
-              <td style="display: flex; align-items: center; gap: 6px">
-                <img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" />
-                <strong>{{ a.name }}</strong>
-              </td>
-              <td>{{ ((a.scalesLv1To20[9] ?? a.scalesLv1To20[0]) * 100).toFixed(1) }}%</td>
-              <td>{{ a.baseValidHitTimeSec.toFixed(2) }}s</td>
-              <td>{{ a.hitstopSec.toFixed(2) }}s</td>
-              <td class="muted">+{{ a.reactorGain }} / +{{ a.ultGain }} / {{ a.stunGain }} / {{ a.resonanceGain }}</td>
-              <td>
-                <strong>{{ (getEffectiveDurationTicks(a, store.formulaConfig.value) / 10).toFixed(1) }}s</strong>
-                <small v-if="store.formulaConfig.value.durationOverrides[a.id]" class="muted"> · 自定义</small>
-                <small v-else-if="a.durationSource === 'unpacked_clock'" class="muted"> · 解包计时</small>
-              </td>
-              <td>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.2"
-                  max="10"
-                  class="field-input"
-                  style="width: 84px"
-                  :placeholder="(a.durationTicks / 10).toFixed(1)"
-                  :value="
-                    store.formulaConfig.value.durationOverrides[a.id]
-                      ? (store.formulaConfig.value.durationOverrides[a.id] / 10).toFixed(1)
-                      : ''
-                  "
-                  @change="setOverride(a.id, ($event.target as HTMLInputElement).value)"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div v-else-if="tab === 'characters'" style="overflow-x: auto">
-      <div class="character-filters">
-        <label>
-          作战标签
-          <select v-model="filterRoleTag" class="field-select">
-            <option value="">全部</option>
-            <option v-for="tag in COMBAT_ROLE_TAGS" :key="tag" :value="tag">{{ tag }}</option>
-          </select>
-        </label>
-      </div>
+    <div v-else-if="tab === 'actions' && selectedComboChar" class="catalog-table-scroll">
       <table class="data-table">
         <thead>
           <tr>
-            <th>角色</th>
-            <th>属性 / 职业</th>
-            <th>作战标签</th>
-            <th>Lv.80 生命 / 攻击 / 防御</th>
-            <th>绝技上限 / 绝技回釜</th>
-            <th>专属武器弹药仓</th>
+            <th>动作</th>
+            <th>按键</th>
+            <th>起手 / 前置连段</th>
+            <th>专属资源变化</th>
+            <th>命中数</th>
+            <th>倍率合计</th>
+            <th>反应釜 / 绝技 / 破韧 / 谐振</th>
+            <th>记录时长</th>
+            <th>合轴起始点</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="c in filteredCharacters" :key="c.id">
-            <td style="display: flex; align-items: center; gap: 8px">
-              <img :src="c.avatarUrl" class="avatar" alt="" />
-              <strong>{{ c.name }}</strong>
+          <tr v-for="{ action: a, duration, release, scale, resonance } in selectedCharActions" :key="a.id">
+            <td><span class="catalog-item"><img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" /><strong>{{ a.name }}</strong></span></td>
+            <td><span class="keycap">{{ comboActionInput(a.inputKey) }}</span></td>
+            <td>
+              <span v-if="!a.isComboStarter && a.requiredPrevSkillIds.length" class="pill pill-gold">
+                接在 {{ resolveSkillNames(selectedComboChar.id, a.requiredPrevSkillIds).join(' / ') }} 之后
+              </span>
+              <span v-else-if="a.requiresEnemyAttack" class="pill pill-gold">{{ a.inputBranchReason ?? '需要敌人攻击触发' }}</span>
+              <span v-else-if="a.comboSource === 'dt_command' && !a.ashleyMode && !a.stateGate && !a.weaponResources?.some((change) => change.min !== undefined || change.max !== undefined || change.maxExclusive !== undefined)" class="pill pill-success">可独立起手</span>
+              <span v-if="a.ashleyMode" class="pill pill-gold">{{ a.ashleyMode === 'flare' ? '淬火状态' : '常态' }}</span>
+              <span v-if="a.stateGate" class="pill pill-gold">{{ a.stateGate.active ? a.stateGate.name : `无${a.stateGate.name}` }}</span>
+              <template v-for="(change, index) in a.weaponResources" :key="index">
+                <span v-if="change.min !== undefined || change.max !== undefined || change.maxExclusive !== undefined" class="pill">
+                  {{ resourceName(change.track) }}
+                  <template v-if="change.min !== undefined">{{ change.min === 0.001 ? '> 0' : `≥ ${change.min}` }}</template>
+                  <template v-if="change.maxExclusive !== undefined"> &lt; {{ change.maxExclusive }}</template>
+                  <template v-else-if="change.max !== undefined"> ≤ {{ change.max }}</template>
+                </span>
+              </template>
             </td>
             <td>
-              <div style="display: flex; align-items: center; gap: 5px">
-                <img :src="c.elementIconUrl" class="mini-ic" alt="" />
-                <span class="pill" :class="`elem-${c.element}`">{{ c.element }}</span>
-                <img :src="c.professionIconUrl" class="mini-ic" alt="" />
-                <span class="pill">{{ c.profession }}</span>
-              </div>
+              <div v-for="change in resourceChanges(a)" :key="change.track" :title="change.detail">{{ change.summary }}</div>
             </td>
-            <td><span v-if="c.roleTag" class="pill pill-accent">{{ c.roleTag }}</span></td>
-            <td>{{ c.statsLv80.hp }} / {{ c.statsLv80.atk }} / {{ c.statsLv80.def }}</td>
-            <td>{{ c.ultMax }} / +{{ c.ultReactorRefund }}</td>
-            <td class="muted">{{ c.weaponResource.name }}（上限 {{ c.weaponResource.max }}）</td>
-          </tr>
-          <tr v-if="filteredCharacters.length === 0">
-            <td colspan="6" class="muted">当前图鉴暂无此作战标签的角色。</td>
+            <td>{{ a.hitCount || '—' }}</td>
+            <td class="action-multiplier">
+              {{ a.hitCount ? `${multiplierFormat.format(scale * 100)}%` : '—' }}
+            </td>
+            <td class="muted action-multiplier">{{ [a.reactorGain, a.ultGain, a.stunGain, resonance].map((value) => comboNumberFormat.format(value)).join(' / ') }}</td>
+            <td class="action-multiplier">
+              {{ (duration / 10).toFixed(1) }} 秒
+              <small v-if="a.durationSource === 'placeholder'" class="muted">估算</small>
+            </td>
+            <td class="action-multiplier" :title="release < duration ? '动作开始后最早可切人的时刻' : '动作结束后可切人'">
+              {{ release < duration ? `${(release / 10).toFixed(1)} 秒` : '—' }}
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <div v-else-if="tab === 'motives'" style="overflow-x: auto">
+    <CatalogCharacterProfile v-else-if="tab === 'characters' && selectedProfile" :key="selectedProfile.id" :character="selectedProfile"
+      :simulation="selectedComboChar" :guide-stats="selectedProfileStats" @open-motive="openMotive" />
+
+    <div v-else-if="tab === 'motives'" class="catalog-table-scroll">
+      <CatalogFilterStrip v-model="motiveProfession" label="动机职业" :options="motiveOptions" />
       <table class="data-table">
         <thead>
           <tr>
@@ -372,7 +378,8 @@ async function setOverride(actionId: string, secStr: string) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="m in MOTIVES" :key="m.id">
+          <tr v-for="m in filteredMotives" :id="`catalog-motive-${m.id}`" :key="m.id" tabindex="-1"
+            :class="{ 'catalog-motive-focused': focusedMotiveId === m.id }">
             <td style="display: flex; align-items: center; gap: 8px">
               <img :src="m.iconUrl" class="item-ic" alt="" loading="lazy" />
               <strong>{{ m.name }}</strong>
@@ -395,7 +402,7 @@ async function setOverride(actionId: string, secStr: string) {
       <table class="data-table">
         <thead>
           <tr>
-            <th>演绎套装</th>
+            <th>行装套装</th>
             <th>阈值门槛</th>
             <th>2 / 4 件套效果</th>
           </tr>
@@ -416,13 +423,33 @@ async function setOverride(actionId: string, secStr: string) {
       </table>
     </div>
 
+    <div v-else-if="tab === 'catalysts'">
+      <CatalogFilterStrip v-model="catalystElement" label="催化剂属性" :options="catalystOptions" />
+      <div class="catalyst-catalog">
+        <article v-for="catalyst in filteredCatalysts" :key="catalyst.id" class="catalyst-card">
+          <div class="catalog-item">
+            <img v-if="catalyst.iconUrl" :src="catalyst.iconUrl" class="item-ic" alt="" loading="lazy" />
+            <div>
+              <h3>{{ catalyst.name }}</h3>
+              <span class="pill" :class="`elem-${catalyst.element}`">{{ catalyst.element }}</span>
+            </div>
+          </div>
+          <p>{{ catalyst.desc }}</p>
+          <small v-if="CATALYST_PREREQUISITES[catalyst.id]" class="muted">
+            装配前置 {{ CATALYST_MAP.get(CATALYST_PREREQUISITES[catalyst.id])?.name }}
+          </small>
+          <small v-if="catalyst.simulationNote" class="muted">{{ catalyst.simulationNote }}</small>
+        </article>
+      </div>
+    </div>
+
     <div v-else style="overflow-x: auto">
       <table class="data-table">
         <thead>
           <tr>
             <th>启示（5 号位）</th>
             <th>主属性</th>
-            <th>副属性（研读 0 → 5 级）</th>
+            <th>副属性（精炼 Lv.0 → Lv.5）</th>
             <th>专属描述</th>
           </tr>
         </thead>
@@ -430,12 +457,13 @@ async function setOverride(actionId: string, secStr: string) {
           <tr v-for="r in REVELATIONS" :key="r.id">
             <td style="display: flex; align-items: center; gap: 8px">
               <img :src="r.iconUrl" class="item-ic" alt="" loading="lazy" />
-              <strong>{{ r.name }}</strong>
+              <strong>{{ getRevelationDisplayName(r) }}</strong>
             </td>
-            <td>{{ r.mainStat.label }}</td>
+            <td>{{ r.mainStat.label }} {{ formatGearAttribute(r.mainStat).valueText }}</td>
             <td class="muted">
               <div v-for="sub in r.substats" :key="sub.label">
-                {{ sub.label }}: {{ (sub.levels[0] * 100).toFixed(1) }}% → {{ (sub.levels[sub.levels.length - 1] * 100).toFixed(1) }}%
+                {{ sub.label }} {{ formatGearAttribute({ key: sub.key, value: sub.levels[0] }).valueText }}
+                → {{ formatGearAttribute({ key: sub.key, value: sub.levels.at(-1) ?? 0 }).valueText }}
               </div>
             </td>
             <td class="muted">{{ r.passiveText }}</td>
@@ -447,82 +475,27 @@ async function setOverride(actionId: string, secStr: string) {
 </template>
 
 <style scoped>
-.character-filters {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-.character-filters label { display: flex; align-items: center; gap: 8px; }
-.action-catalog-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-bottom: 8px;
-}
-.action-catalog-heading h3 {
-  margin: 0;
-  font-size: 14px;
-}
-.action-catalog-heading label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.action-multiplier {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.char-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-.char-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  font-size: 12px;
-  cursor: pointer;
-}
-.char-chip.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  font-weight: 700;
-}
-.chip-av {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  object-fit: cover;
-}
-.combo-detail-grid {
+.catalog-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.character-catalog-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  gap: 14px;
-}
-@media (max-width: 1080px) {
-  .combo-detail-grid {
-    grid-template-columns: 1fr;
-  }
-}
-.combo-panel {
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--bg-subtle);
+  gap: 6px;
+  padding: 9px 10px;
+  margin-bottom: 12px;
   border: 1px solid var(--border-subtle);
+  border-radius: 8px;
 }
-.combo-char-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
+.catalog-item { display: inline-flex; align-items: center; gap: 7px; }
+.catalog-table-scroll { overflow-x: auto; }
+.catalog-motive-focused td { background: var(--accent-soft); }
+.action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.combo-char-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.combo-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.combo-panel, .catalyst-card { min-width: 0; padding: 12px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
+.catalyst-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.catalyst-card h3 { margin: 0 0 5px; font-size: 14px; }
+.catalyst-card p { margin: 10px 0 0; line-height: 1.6; white-space: pre-line; }
+.catalyst-card small { display: block; margin-top: 4px; }
+@media (max-width: 840px) { .combo-detail-grid { grid-template-columns: 1fr; } }
 .combo-list {
   display: flex;
   flex-direction: column;
@@ -537,6 +510,46 @@ async function setOverride(actionId: string, secStr: string) {
   flex-direction: column;
   gap: 5px;
 }
+.combo-group h3 { margin: 0 0 8px; font-size: 14px; }
+.combo-toggle {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.combo-title { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.combo-card-metric {
+  margin-left: auto;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-primary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.combo-card-metric small { font-size: inherit; }
+.combo-mode-metrics {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 5px;
+  white-space: nowrap;
+}
+.combo-mode-metric { display: contents; }
+.combo-mode-metric .combo-metric-value { text-align: right; }
+.combo-chevron { color: var(--text-secondary); }
+.combo-toggle .combo-condition, .combo-toggle .combo-effects { display: block; }
+.combo-effects { color: var(--accent); font-size: 12px; margin: 4px 0 0; }
+.combo-preview { border-top: 1px solid var(--border-subtle); margin-top: 3px; padding-top: 6px; font-size: 12px; }
+.combo-preview p { margin: 3px 0; overflow-wrap: anywhere; }
+.combo-prefix { padding: 6px 0; }
+.combo-prefix + .combo-prefix { border-top: 1px solid var(--border-subtle); }
+.combo-metrics { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 3px 0; }
+.combo-primary-metric { font-weight: 600; }
 .combo-seq {
   display: flex;
   flex-wrap: wrap;
@@ -559,9 +572,6 @@ async function setOverride(actionId: string, secStr: string) {
   font-size: 11px;
 }
 .combo-step kbd {
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: var(--accent-soft);
   color: var(--accent);
   font: inherit;
   font-weight: 700;

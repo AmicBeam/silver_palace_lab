@@ -8,54 +8,54 @@
     "profession": "英雄",
     "roleTag": "战技输出",
     "rarity": 5,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1001.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_gravity.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1001.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_gravity.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7257.2682,
-      "atk": 423.2,
-      "def": 239.8767
+      "hp": 7056.0,
+      "atk": 428.0,
+      "def": 347.0
     },
     "statsLv80": {
-      "hp": 5292.0,
-      "atk": 529.0,
-      "def": 529.0,
+      "hp": 5145.2352,
+      "atk": 535.0,
+      "def": 765.2391,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "critDmg": [
-        0.075,
-        0.075,
-        0.075,
-        0.075,
-        0.075
-      ],
-      "critRate": [
-        0.06,
-        0.06,
-        0.06,
-        0.06,
-        0.06
+      "atkPct": [
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
       "elemDmg_重力": [
-        0.06,
-        0.06
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "critRate": [
+        0.036,
+        0.036
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 5,
     "normalReactorRefund": 0,
     "weaponResource": {
@@ -100,7 +100,7 @@
         "desc": "被侦探的蓄力技能命中的第1名敌人，受到的伤害提升45%。"
       }
     ],
-    "nonBreakCoefficient": 0.5724
+    "nonBreakCoefficient": 0.6869
   },
   {
     "id": "1002",
@@ -111,54 +111,54 @@
     "profession": "英雄",
     "roleTag": "战技输出",
     "rarity": 5,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1002.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_gravity.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1002.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_gravity.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7257.2682,
-      "atk": 423.2,
-      "def": 239.8767
+      "hp": 7056.0,
+      "atk": 428.0,
+      "def": 347.0
     },
     "statsLv80": {
-      "hp": 5292.0,
-      "atk": 529.0,
-      "def": 529.0,
+      "hp": 5145.2352,
+      "atk": 535.0,
+      "def": 765.2391,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "critDmg": [
-        0.075,
-        0.075,
-        0.075,
-        0.075,
-        0.075
-      ],
-      "critRate": [
-        0.06,
-        0.06,
-        0.06,
-        0.06,
-        0.06
+      "atkPct": [
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
       "elemDmg_重力": [
-        0.06,
-        0.06
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "critRate": [
+        0.036,
+        0.036
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 5,
     "normalReactorRefund": 0,
     "weaponResource": {
@@ -203,7 +203,7 @@
         "desc": "被侦探的蓄力技能命中的第1名敌人，受到的伤害提升45%。"
       }
     ],
-    "nonBreakCoefficient": 0.5724
+    "nonBreakCoefficient": 0.6869
   },
   {
     "id": "1003",
@@ -214,34 +214,41 @@
     "profession": "护卫",
     "roleTag": "生存治疗",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1003.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_radiation.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1003.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_radiation.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Firtho/icon_Skill_Firtho_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 8225.4526,
-      "atk": 352.8,
-      "def": 249.8526
+      "hp": 7560.0,
+      "atk": 220.0,
+      "def": 324.0
     },
     "statsLv80": {
-      "hp": 5998.0,
-      "atk": 441.0,
-      "def": 551.0,
+      "hp": 5512.752,
+      "atk": 275.0,
+      "def": 714.5172,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
+      "atkPct": [
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
+      ],
       "ultChargeEff": [
         0.03,
         0.03,
@@ -249,16 +256,9 @@
         0.03,
         0.03
       ],
-      "hpPct": [
-        0.048,
-        0.048,
-        0.048,
-        0.048,
-        0.048
-      ],
       "healBonus": [
-        0.065,
-        0.065
+        0.024,
+        0.024
       ]
     },
     "ultMax": 100,
@@ -267,8 +267,8 @@
     "weaponResource": {
       "mode": "hit_build",
       "name": "特制针剂",
-      "max": 10,
-      "initial": 10,
+      "max": 18,
+      "initial": 18,
       "regenPerSec": 1
     },
     "constellations": [
@@ -303,7 +303,7 @@
         "desc": "法索的蓄力技能伤害提升15%。 法索的蓄力技能每命中1名敌人，可使下一次的绝技伤害提升9%，最多可提升27%。"
       }
     ],
-    "nonBreakCoefficient": 0.875
+    "nonBreakCoefficient": 1.5272
   },
   {
     "id": "1004",
@@ -314,54 +314,54 @@
     "profession": "英雄",
     "roleTag": "破势压制",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1004.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_fire.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1004.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_fire.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Alf/icon_Skill_Alf_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Alf/icon_skill_Alf_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Alf/icon_Skill_Alf_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Alf/icon_skill_Alf_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Alf/icon_skill_Alf_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Alf/icon_skill_Alf_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 6531.8157,
-      "atk": 437.6,
-      "def": 259.8286
+      "hp": 6912.0,
+      "atk": 349.0,
+      "def": 354.0
     },
     "statsLv80": {
-      "hp": 4763.0,
-      "atk": 547.0,
-      "def": 573.0,
+      "hp": 5040.2304,
+      "atk": 436.25,
+      "def": 780.6762,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 400.0
+      "breakBoost": 100
     },
     "talentAttributes": {
       "atkPct": [
-        0.024,
-        0.024,
-        0.024,
-        0.024,
-        0.024
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
+      ],
+      "elemDmg_燃烧": [
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
       ],
       "critRate": [
-        0.06,
-        0.06,
-        0.06,
-        0.06,
-        0.06
-      ],
-      "stunDmgBonus": [
-        0.125,
-        0.125
+        0.036,
+        0.036
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 10,
     "normalReactorRefund": 0,
     "weaponResource": {
@@ -403,7 +403,7 @@
         "desc": "阿芙的最终伤害提升10%。"
       }
     ],
-    "nonBreakCoefficient": 0.8424
+    "nonBreakCoefficient": 1.0108
   },
   {
     "id": "1005",
@@ -414,51 +414,49 @@
     "profession": "证人",
     "roleTag": "战场支援",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1005.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_thunder.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1005.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_thunder.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Grimm/icon_Skill_Grimm_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7498.6286,
-      "atk": 409.6,
-      "def": 239.8767
+      "hp": 7632.0,
+      "atk": 216.0,
+      "def": 321.0
     },
     "statsLv80": {
-      "hp": 5468.0,
-      "atk": 512.0,
-      "def": 529.0,
+      "hp": 5565.2544,
+      "atk": 270.0,
+      "def": 707.9013,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "elemDmg_电激": [
-        0.018,
-        0.018,
-        0.018,
-        0.018,
-        0.018
-      ],
       "hpPct": [
-        0.048,
-        0.048,
-        0.048,
-        0.048,
-        0.048
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.03,
+        0.03
       ],
-      "atkPct": [
-        0.08,
-        0.08
+      "ultChargeEff": [
+        0.03,
+        0.03,
+        0.03,
+        0.03,
+        0.03
       ]
     },
     "ultMax": 100,
@@ -466,10 +464,13 @@
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "clock_regen",
-      "name": "相机电量",
-      "max": 40,
-      "initial": 0,
-      "regenPerSec": 4.0
+      "name": "一手情报",
+      "max": 60,
+      "initial": 60,
+      "regenPerSec": 1,
+      "secondaryName": "相机电池",
+      "secondaryMax": 3,
+      "secondaryInitial": 0
     },
     "constellations": [
       {
@@ -503,7 +504,7 @@
         "desc": "格林成功化解敌人的攻击时，会在原地留下1个手雷，造成30%的电激属性伤害。普攻命中带有【深入揭发】的敌人时，造成的伤害提升75%。"
       }
     ],
-    "nonBreakCoefficient": 1.3291
+    "nonBreakCoefficient": 2.3333
   },
   {
     "id": "1006",
@@ -514,66 +515,66 @@
     "profession": "护卫",
     "roleTag": "破势压制",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1006.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_thunder.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1006.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_thunder.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Lorin/icon_Skill_Lorin_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7498.6286,
-      "atk": 451.2,
-      "def": 209.9488
+      "hp": 6912.0,
+      "atk": 349.0,
+      "def": 354.0
     },
     "statsLv80": {
-      "hp": 5468.0,
-      "atk": 564.0,
-      "def": 463.0,
+      "hp": 5040.2304,
+      "atk": 436.25,
+      "def": 780.6762,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 400.0
+      "breakBoost": 300
     },
     "talentAttributes": {
       "breakBoost": [
-        12,
-        12,
-        12,
-        12,
-        12
+        50,
+        50,
+        50,
+        50,
+        50
       ],
       "stunDmgBonus": [
-        0.075,
-        0.075,
-        0.075,
-        0.075,
-        0.075
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
       ],
-      "atkPct": [
-        0.08,
-        0.08
+      "elemDmg_电激": [
+        0.03,
+        0.03
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 5,
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "hybrid_state",
       "name": "战斗本能",
-      "max": 6,
+      "max": 2,
       "initial": 0,
       "regenPerSec": 0,
       "secondaryName": "街头经验",
-      "secondaryMax": 80,
-      "secondaryInitial": 80,
-      "secondaryRegenPerSec": 1.0
+      "secondaryMax": 60,
+      "secondaryInitial": 60,
+      "secondaryRegenPerSec": 6
     },
     "constellations": [
       {
@@ -607,7 +608,7 @@
         "desc": "劳伦的绝技伤害提升65%。释放绝技后，每秒恢复60点【街头经验】和6点体力。"
       }
     ],
-    "nonBreakCoefficient": 2.4068
+    "nonBreakCoefficient": 2.5994
   },
   {
     "id": "1007",
@@ -618,51 +619,51 @@
     "profession": "证人",
     "roleTag": "战场支援",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1007.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_ice.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1007.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_ice.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Argos/icon_Skill_Argos_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Argos/icon_Skill_Argos_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Argos/icon_Skill_Argos_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Argos/icon_Skill_Argos_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Argos/icon_Skill_Argos_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Argos/icon_Skill_Argos_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7015.9078,
-      "atk": 395.2,
-      "def": 269.8046
+      "hp": 7488.0,
+      "atk": 223.0,
+      "def": 327.0
     },
     "statsLv80": {
-      "hp": 5116.0,
-      "atk": 494.0,
-      "def": 595.0,
+      "hp": 5460.2496,
+      "atk": 278.75,
+      "def": 721.1331,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "critDmg": [
-        0.075,
-        0.075,
-        0.075,
-        0.075,
-        0.075
-      ],
       "hpPct": [
-        0.048,
-        0.048,
-        0.048,
-        0.048,
-        0.048
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
       "ultChargeEff": [
-        0.1,
-        0.1
+        0.03,
+        0.03,
+        0.03,
+        0.03,
+        0.03
+      ],
+      "defPct": [
+        0.03,
+        0.03
       ]
     },
     "ultMax": 100,
@@ -670,10 +671,10 @@
     "normalReactorRefund": 0,
     "weaponResource": {
       "mode": "state_trigger",
-      "name": "倾诉欲",
-      "max": 12,
-      "initial": 12,
-      "regenPerSec": 1.0
+      "name": "香槟泡沫",
+      "max": 6,
+      "initial": 6,
+      "regenPerSec": 0
     },
     "constellations": [
       {
@@ -707,7 +708,7 @@
         "desc": "尔阁进入【弱点击破】状态后，自身的最终伤害提升10%。"
       }
     ],
-    "nonBreakCoefficient": 0.8668
+    "nonBreakCoefficient": 1.5067
   },
   {
     "id": "1008",
@@ -718,54 +719,54 @@
     "profession": "凶手",
     "roleTag": "谐振输出",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1008.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_ice.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1008.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_ice.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_04.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Bentham/icon_Skill_Bentham_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 6289.0839,
-      "atk": 465.6,
-      "def": 249.8526
+      "hp": 6912.0,
+      "atk": 349.0,
+      "def": 354.0
     },
     "statsLv80": {
-      "hp": 4586.0,
-      "atk": 582.0,
-      "def": 551.0,
+      "hp": 5040.2304,
+      "atk": 436.25,
+      "def": 780.6762,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
       "atkPct": [
-        0.024,
-        0.024,
-        0.024,
-        0.024,
-        0.024
-      ],
-      "ampRate": [
-        0.06,
-        0.06,
-        0.06,
-        0.06,
-        0.06
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
       "elemDmg_凝结": [
-        0.06,
-        0.06
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "ampRate": [
+        0.036,
+        0.036
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 0,
     "normalReactorRefund": 0,
     "weaponResource": {
@@ -811,7 +812,7 @@
         "desc": "边沁的绝技和强化蓄力派生攻击伤害提升22%。"
       }
     ],
-    "nonBreakCoefficient": 0.8424
+    "nonBreakCoefficient": 1.0108
   },
   {
     "id": "1009",
@@ -822,54 +823,54 @@
     "profession": "救星",
     "roleTag": "破势压制",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1009.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_radiation.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1009.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_radiation.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Lisa/icon_Skill_Lisa_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7015.9078,
-      "atk": 437.6,
-      "def": 239.8767
+      "hp": 7056.0,
+      "atk": 342.0,
+      "def": 347.0
     },
     "statsLv80": {
-      "hp": 5116.0,
-      "atk": 547.0,
-      "def": 529.0,
+      "hp": 5145.2352,
+      "atk": 427.5,
+      "def": 765.2391,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 400.0
+      "breakBoost": 300
     },
     "talentAttributes": {
-      "elemDmg_辐射": [
-        0.018,
-        0.018,
-        0.018,
-        0.018,
-        0.018
-      ],
       "breakBoost": [
-        24,
-        24,
-        24,
-        24,
-        24
+        50,
+        50,
+        50,
+        50,
+        50
       ],
-      "atkPct": [
-        0.08,
-        0.08
+      "stunDmgBonus": [
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "elemDmg_辐射": [
+        0.03,
+        0.03
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 0,
     "normalReactorRefund": 0,
     "weaponResource": {
@@ -881,7 +882,7 @@
       "secondaryName": "气泵电量",
       "secondaryMax": 60,
       "secondaryInitial": 60,
-      "secondaryRegenPerSec": 10.0
+      "secondaryRegenPerSec": 3
     },
     "constellations": [
       {
@@ -915,7 +916,7 @@
         "desc": "咯噔队长的蓄力攻击范围扩大，可忽略敌人10%的防御力影响，并对范围内的敌人施加牵引效果。发动终极一击时，额外造成1次10%的辐射属性伤害。"
       }
     ],
-    "nonBreakCoefficient": 1.6374
+    "nonBreakCoefficient": 1.7684
   },
   {
     "id": "1016",
@@ -926,51 +927,49 @@
     "profession": "救星",
     "roleTag": "战场支援",
     "rarity": 4,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1016.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_burst.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1016.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_burst.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Guna/icon_Skill_Guna_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Guna/icon_Skill_Guna_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Guna/icon_Skill_Guna_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Guna/icon_Skill_Guna_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Guna/icon_Skill_Guna_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Guna/icon_Skill_Guna_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7257.2682,
-      "atk": 395.2,
-      "def": 259.8286
+      "hp": 7560.0,
+      "atk": 220.0,
+      "def": 324.0
     },
     "statsLv80": {
-      "hp": 5292.0,
-      "atk": 494.0,
-      "def": 573.0,
+      "hp": 5512.752,
+      "atk": 275.0,
+      "def": 714.5172,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "elemDmg_纯化": [
-        0.018,
-        0.018,
-        0.018,
-        0.018,
-        0.018
-      ],
-      "hpPct": [
-        0.048,
-        0.048,
-        0.048,
-        0.048,
-        0.048
-      ],
       "atkPct": [
-        0.08,
-        0.08
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.03,
+        0.03
+      ],
+      "ultChargeEff": [
+        0.03,
+        0.03,
+        0.03,
+        0.03,
+        0.03
       ]
     },
     "ultMax": 100,
@@ -981,7 +980,13 @@
       "name": "学术热忱",
       "max": 300,
       "initial": 0,
-      "regenPerSec": 0
+      "regenPerSec": 0,
+      "secondaryName": "研究结论",
+      "secondaryMax": 300,
+      "secondaryInitial": 0,
+      "auxiliaryName": "理论构想",
+      "auxiliaryMax": 300,
+      "auxiliaryInitial": 0
     },
     "constellations": [
       {
@@ -1015,7 +1020,7 @@
         "desc": "古科的技能和绝技可忽略敌人10%的纯化属性抗性。"
       }
     ],
-    "nonBreakCoefficient": 1.3125
+    "nonBreakCoefficient": 2.2909
   },
   {
     "id": "1501",
@@ -1026,54 +1031,54 @@
     "profession": "凶手",
     "roleTag": "战技输出",
     "rarity": 5,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1501.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_fire.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_04.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1501.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_fire.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_04.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Passive02.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Passive02.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Ashely/icon_Skill_Ashely_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 7450.6308,
-      "atk": 559.2,
-      "def": 219.9247
+      "hp": 6624.0,
+      "atk": 453.0,
+      "def": 368.0
     },
     "statsLv80": {
-      "hp": 5433.0,
-      "atk": 699.0,
-      "def": 485.0,
+      "hp": 4830.2208,
+      "atk": 566.25,
+      "def": 811.5504,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "critDmg": [
-        0.075,
-        0.075,
-        0.075,
-        0.075,
-        0.075
+      "atkPct": [
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
       "elemDmg_燃烧": [
-        0.036,
-        0.036,
-        0.036,
-        0.036,
-        0.036
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
       ],
       "critRate": [
-        0.1,
-        0.1
+        0.036,
+        0.036
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 5,
     "normalReactorRefund": 0,
     "banner": "limited",
@@ -1089,8 +1094,8 @@
       "auxiliaryName": "复仇之火",
       "auxiliaryMax": 80,
       "auxiliaryInitial": 80,
-      "auxiliaryRegenPerSec": 1,
-      "auxiliaryBackstageRegenPerSec": 4
+      "auxiliaryRegenPerSec": 5,
+      "auxiliaryBackstageRegenPerSec": 5
     },
     "constellations": [
       {
@@ -1124,7 +1129,7 @@
         "desc": "【复仇之火】的累积效率提升100%。进入【淬火状态】后，可忽略敌人30%的防御力影响，并提升进入【淬火状态】后普攻对敌人施加的牵引效果。释放强化蓄力攻击时，可对范围内的敌人施加牵引效果。"
       }
     ],
-    "nonBreakCoefficient": 0.5408
+    "nonBreakCoefficient": 0.649
   },
   {
     "id": "1502",
@@ -1135,51 +1140,49 @@
     "profession": "护卫",
     "roleTag": "生存治疗",
     "rarity": 5,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1502.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_ice.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_01.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1502.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_ice.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_01.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Gratia/icon_Skill_Gratia_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 8514.8108,
-      "atk": 419.2,
-      "def": 274.7925
+      "hp": 6840.0,
+      "atk": 341.0,
+      "def": 358.0
     },
     "statsLv80": {
-      "hp": 6209.0,
-      "atk": 524.0,
-      "def": 606.0,
+      "hp": 4987.728,
+      "atk": 426.25,
+      "def": 789.4974,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "elemDmg_凝结": [
-        0.018,
-        0.018,
-        0.018,
-        0.018,
-        0.018
+      "hpPct": [
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.03,
+        0.03
       ],
       "ultChargeEff": [
-        0.06,
-        0.06,
-        0.06,
-        0.06,
-        0.06
-      ],
-      "hpPct": [
-        0.08,
-        0.08
+        0.03,
+        0.03,
+        0.03,
+        0.03,
+        0.03
       ]
     },
     "ultMax": 100,
@@ -1225,7 +1228,7 @@
         "desc": "库拉蒂的盾牌冲击对敌人造成的伤害提升20%，命中后自身绝技伤害提升24%，持续6秒。"
       }
     ],
-    "nonBreakCoefficient": 0.7936
+    "nonBreakCoefficient": 1.2316
   },
   {
     "id": "1503",
@@ -1236,54 +1239,54 @@
     "profession": "英雄",
     "roleTag": "谐振输出",
     "rarity": 5,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1503.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_thunder.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_05.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1503.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_thunder.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_05.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rex/icon_Skill_Rex_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Rex/icon_Skill_Rex_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Rex/icon_Skill_Rex_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Rex/icon_Skill_Rex_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Rex/icon_Skill_Rex_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Rex/icon_Skill_Rex_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 8248.7658,
-      "atk": 419.2,
-      "def": 286.1289
+      "hp": 6768.0,
+      "atk": 445.0,
+      "def": 361.0
     },
     "statsLv80": {
-      "hp": 6015.0,
-      "atk": 524.0,
-      "def": 631.0,
+      "hp": 4935.2256,
+      "atk": 556.25,
+      "def": 796.1133,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "ampMult": [
-        0.075,
-        0.075,
-        0.075,
-        0.075,
-        0.075
+      "atkPct": [
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
       "elemDmg_电激": [
-        0.036,
-        0.036,
-        0.036,
-        0.036,
-        0.036
+        0.02,
+        0.02,
+        0.02,
+        0.02,
+        0.02
       ],
       "ampRate": [
-        0.1,
-        0.1
+        0.036,
+        0.036
       ]
     },
-    "ultMax": 130,
+    "ultMax": 120,
     "ultReactorRefund": 0,
     "normalReactorRefund": 0,
     "banner": "standard",
@@ -1329,7 +1332,7 @@
         "desc": "雷可司的最终伤害提升6%。释放【技能·双节棍】后，额外造成1次100%的电激属性伤害，并增加100点电激谐振值。"
       }
     ],
-    "nonBreakCoefficient": 0.8258
+    "nonBreakCoefficient": 0.991
   },
   {
     "id": "1504",
@@ -1340,51 +1343,51 @@
     "profession": "救星",
     "roleTag": "战场支援",
     "rarity": 5,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1504.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_fire.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_02.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1504.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_fire.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_02.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Rosy/icon_Skill_Rosy_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 9312.9457,
-      "atk": 465.6,
-      "def": 209.0419
+      "hp": 7344.0,
+      "atk": 312.0,
+      "def": 334.0
     },
     "statsLv80": {
-      "hp": 6791.0,
-      "atk": 582.0,
-      "def": 461.0,
+      "hp": 5355.2448,
+      "atk": 390.0,
+      "def": 736.5702,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "elemDmg_燃烧": [
-        0.018,
-        0.018,
-        0.018,
-        0.018,
-        0.018
-      ],
       "hpPct": [
-        0.048,
-        0.048,
-        0.048,
-        0.048,
-        0.048
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
-      "critDmg": [
-        0.25,
-        0.25
+      "ultChargeEff": [
+        0.03,
+        0.03,
+        0.03,
+        0.03,
+        0.03
+      ],
+      "atkPct": [
+        0.03,
+        0.03
       ]
     },
     "ultMax": 100,
@@ -1397,8 +1400,8 @@
       "max": 6,
       "initial": 6,
       "regenPerSec": 0,
-      "secondaryName": "燃烧能量",
-      "secondaryMax": 8,
+      "secondaryName": "明快节律",
+      "secondaryMax": 10,
       "secondaryInitial": 0,
       "secondaryRegenPerSec": -1
     },
@@ -1434,7 +1437,7 @@
         "desc": "红蔷薇进入【明快节律】状态后，强化连续射击结束时催生的玫瑰花朵增加3株。 红蔷薇的所有攻击都可忽略敌人50%的防御力影响。"
       }
     ],
-    "nonBreakCoefficient": 0.8495
+    "nonBreakCoefficient": 1.3461
   },
   {
     "id": "1505",
@@ -1445,51 +1448,51 @@
     "profession": "证人",
     "roleTag": "战场支援",
     "rarity": 5,
-    "avatarUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterHead/icon_character_head_1505.png",
-    "elementIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterElement/icon_character_element_burst.png",
-    "professionIconUrl": "https://sp-cbt2.csxylic.com/icons/Character/CharacterType/icon_character_charactertype_06.png",
+    "avatarUrl": "/game-icons/Icon/Character/CharacterHead/icon_character_head_1505.webp",
+    "elementIconUrl": "/game-icons/Icon/Character/CharacterElement/icon_character_element_burst.webp",
+    "professionIconUrl": "/game-icons/Icon/Character/CharacterType/icon_character_charactertype_06.webp",
     "skillIcons": {
-      "basic": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.png",
-      "chain": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Entry01.png",
-      "passive": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Passive01.png",
-      "skill": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.png",
-      "ultimate": "https://sp-cbt2.csxylic.com/icons/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Ultimate01.png"
+      "basic": "/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Attack01.webp",
+      "chain": "/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Entry01.webp",
+      "passive": "/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Passive01.webp",
+      "skill": "/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.webp",
+      "ultimate": "/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Ultimate01.webp"
     },
     "rawBase": {
-      "hp": 8514.8108,
-      "atk": 419.2,
-      "def": 274.7925
+      "hp": 7344.0,
+      "atk": 312.0,
+      "def": 334.0
     },
     "statsLv80": {
-      "hp": 6209.0,
-      "atk": 524.0,
-      "def": 606.0,
+      "hp": 5355.2448,
+      "atk": 390.0,
+      "def": 736.5702,
       "critRate": 0.05,
       "critDmg": 0.5,
       "ampRate": 0.05,
       "ampMult": 0.5,
       "stunDmgBonus": 0.3,
       "ultChargeEff": 1.0,
-      "breakBoost": 100.0
+      "breakBoost": 100
     },
     "talentAttributes": {
-      "ampMult": [
-        0.075,
-        0.075,
-        0.075,
-        0.075,
-        0.075
-      ],
       "atkPct": [
-        0.048,
-        0.048,
-        0.048,
-        0.048,
-        0.048
+        0.016,
+        0.016,
+        0.016,
+        0.016,
+        0.016
       ],
-      "ampRate": [
-        0.1,
-        0.1
+      "ultChargeEff": [
+        0.03,
+        0.03,
+        0.03,
+        0.03,
+        0.03
+      ],
+      "hpPct": [
+        0.03,
+        0.03
       ]
     },
     "ultMax": 100,
@@ -1501,7 +1504,10 @@
       "name": "糖分",
       "max": 100,
       "initial": 100,
-      "regenPerSec": 6.0
+      "regenPerSec": 2.5,
+      "secondaryName": "蓬松度",
+      "secondaryMax": 100,
+      "secondaryInitial": 0
     },
     "constellations": [
       {
@@ -1535,6 +1541,6 @@
         "desc": "馨西亚发动蓄力攻击时，自身受到的伤害降低50%，且不会被敌人的攻击打断。蓄力攻击命中带有【甜度过量】的敌人时，额外造成1次100%的纯化属性伤害，并对周围的敌人施加牵引效果。"
       }
     ],
-    "nonBreakCoefficient": 1.2742
+    "nonBreakCoefficient": 2.0192
   }
 ]

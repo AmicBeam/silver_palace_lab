@@ -26,11 +26,11 @@
       "motiveRefinement": 1,
       "suitId": "7",
       "suitPieceCount": 4,
-      "revelationId": "72805195",
+      "revelationId": "72500019",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [
         "21501005",
@@ -60,11 +60,11 @@
       "motiveRefinement": 1,
       "suitId": "13",
       "suitPieceCount": 4,
-      "revelationId": "72805175",
+      "revelationId": "72500017",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [
         "21501015",
@@ -94,11 +94,11 @@
       "motiveRefinement": 1,
       "suitId": "6",
       "suitPieceCount": 4,
-      "revelationId": "72605105",
+      "revelationId": "72500010",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [],
       "enableTalents": true,
@@ -124,11 +124,11 @@
       "motiveRefinement": 1,
       "suitId": "4",
       "suitPieceCount": 4,
-      "revelationId": "72805255",
+      "revelationId": "72500025",
       "revelationStudyLevels": [
         3,
-        3,
-        3
+        0,
+        0
       ],
       "catalystIds": [],
       "enableTalents": true,
@@ -138,7 +138,12 @@
         "71605043",
         "71605044"
       ],
-      "revelationAffixId": "4"
+      "revelationResearch": [
+        {
+          "id": "critDmg",
+          "level": 4
+        }
+      ]
     }
   ],
   "steps": [
@@ -164,28 +169,6 @@
       "timeBasis": "display"
     },
     {
-      "id": "fire_4",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 55,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_5",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 66,
-      "durationTicksOverride": 14,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_5_full_charge",
-      "slot": 2,
-      "actionId": "1004_10042001_full_ChargeAttack",
-      "startTick": 80,
-      "timeBasis": "display"
-    },
-    {
       "id": "fire_6",
       "slot": 3,
       "actionId": "1504_15041005_Ultimate",
@@ -204,28 +187,6 @@
       "slot": 2,
       "actionId": "1004_10044001_SelfSkill",
       "startTick": 120,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_9",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 128,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_10",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 139,
-      "durationTicksOverride": 14,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_10_full_charge",
-      "slot": 2,
-      "actionId": "1004_10042001_full_ChargeAttack",
-      "startTick": 153,
       "timeBasis": "display"
     },
     {
@@ -437,22 +398,21 @@
     "重力",
     "燃烧"
   ],
-  "phaseTransition": false,
   "goldCost": 5,
   "maxConstellation": 0,
-  "dps": 17263,
-  "totalDamage": 818276,
-  "directDamage": 671343,
-  "resonanceDamage": 146933,
-  "stunWindowDamage": 277155,
+  "dps": 5312,
+  "totalDamage": 251779,
+  "directDamage": 205812,
+  "resonanceDamage": 45967,
+  "stunWindowDamage": 36249,
   "totalSeconds": 47.4,
   "stunCount": 1,
-  "resonanceCount": 9,
+  "resonanceCount": 7,
   "slotShare": {
-    "0": 33.7,
-    "1": 57.3,
-    "2": 8.2,
-    "3": 0.7
+    "0": 20.5,
+    "1": 63.7,
+    "2": 14.3,
+    "3": 1.5
   },
   "likeCount": 0,
   "importCount": 0,

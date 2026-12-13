@@ -1,29 +1,40 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ACTION_MAP,
   buildTimelineCardLayout,
+  buildVisualTimeline,
   calculationTickFromVisual,
   CHARACTER_MAP,
+  CHARGE_SEGMENT_MAP,
   ELEMENT_ICON_MAP,
   getActionResonanceGain,
   getRotationInsertableActions,
   getDamageAtVisualTick,
   getFiniteEnemyHp,
   getChargeDurationTicks,
+  getForegroundReleaseMarkTicks,
+  prepareInsertionTick,
+  REACTOR_MAX,
+  RED_SHOES_BUFF_ID,
   visualTickFromCalculation,
 } from '@sp-lab/engine'
 import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
-import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
+import WorkspacePlanBar from './WorkspacePlanBar.vue'
 import ResonanceInspector from './ResonanceInspector.vue'
-import { SKILL_COLORS } from './rotationPresentation'
+import { actionPanelRows, actionTime } from './actionPanel'
+import { RESONANCE_DAMAGE_LABELS, SKILL_COLORS } from './rotationPresentation'
+
+const RotationStatisticsDialog = defineAsyncComponent(() => import('./RotationStatisticsDialog.vue'))
+const ActionCalculationDialog = defineAsyncComponent(() => import('./ActionCalculationDialog.vue'))
 
 const store = useLabStore()
 const defenseLossPct = computed(() => Math.round(store.cursorHud.value?.enemyVulnerabilityPct ?? 100))
+const showsHealth = computed(() => store.timelineResult.value.events.some(({ healthChanges }) => healthChanges?.length))
 const balance = computed(() => store.timelineResult.value.rotationBalance)
 const repeatability = computed(() => balance.value?.repeatability)
 
@@ -33,34 +44,30 @@ function gaugeChange(before: number, after: number, digits: number): string {
   return `${format(before)} → ${format(after)}（${delta > 0 ? '+' : ''}${format(delta === 0 ? 0 : delta)}）`
 }
 
+const cardLayout = computed(() => buildTimelineCardLayout(store.timelineResult.value.events))
+
+function displayDuration(event: TimelineEventResult) {
+  return (event.visualEndTick ?? event.endTick) - (event.visualStartTick ?? event.startTick)
+}
+
 function chargeTicks(event: TimelineEventResult) {
-  return getChargeDurationTicks(ACTION_MAP.get(event.actionId), event.durationTicks)
+  return getChargeDurationTicks(ACTION_MAP.get(event.actionId), displayDuration(event))
 }
-
-function visibleChargeStages(event: TimelineEventResult) {
-  const total = event.durationTicks
-  const stages = ACTION_MAP.get(event.actionId)?.chargeStages?.filter(({ startTick }) => startTick < total) ?? []
-  if (stages.length < 2) return []
-  return stages.map((stage, index) => ({
-    level: stage.level,
-    fraction: ((stages[index + 1]?.startTick ?? total) - stage.startTick) / total,
-  }))
-}
-
-const chargeStagesByStep = computed(() => new Map(store.timelineResult.value.events.flatMap((event) => {
-  const stages = visibleChargeStages(event)
-  return stages.length ? [[event.stepId, stages] as const] : []
-})))
 
 function directDamage(event: TimelineEventResult) {
   return event.damage - (event.triggeredResonance?.damage ?? 0)
 }
 
-const cardLayout = computed(() => buildTimelineCardLayout(store.timelineResult.value.events))
-
 function barWidth(event: TimelineEventResult): number {
   const width = cardLayout.value.cards.get(event.stepId)!.width
   return width * pxPerTick.value - (width > 5 ? 2 : 0)
+}
+
+function barLabel(event: TimelineEventResult): string {
+  const segment = CHARGE_SEGMENT_MAP.get(event.actionId)
+  const width = barWidth(event)
+  if (!segment || width >= 54) return event.shortName
+  return width < 28 ? String(segment.level) : `${segment.level}级`
 }
 
 function weaponGauges(charId: string, slot: number) {
@@ -79,6 +86,7 @@ const showUnavailableActions = ref(false)
 const showShortcutModal = ref(false)
 const exportModalOpen = ref(false)
 const statisticsOpen = ref(false)
+const showReleaseMarkers = ref(true)
 const DEFAULT_PX_PER_TICK = 9 // 0.1s = 9px => 1s = 90px
 const MIN_PX_PER_TICK = 3
 const MAX_PX_PER_TICK = 22
@@ -231,6 +239,42 @@ interface MergedBuffSegment {
 }
 const hoveredBuffSeg = ref<{ seg: MergedBuffSegment; x: number; y: number } | null>(null)
 
+interface SharedBuffRun {
+  slot: number
+  startTick: number
+  endTick: number
+  color: string
+}
+
+const redShoesRuns = computed(() => {
+  const spans = store.timelineResult.value.buffSpans
+    .filter((span) => span.id === RED_SHOES_BUFF_ID && span.endTick > span.startTick)
+    .sort((a, b) => a.startTick - b.startTick)
+  const runs = new Map<number, SharedBuffRun>()
+  let current: SharedBuffRun | undefined
+  for (const span of spans) {
+    if (!current || span.startTick > current.endTick) {
+      current = { slot: span.sourceSlot, startTick: span.startTick, endTick: span.endTick, color: span.color }
+    } else {
+      current.endTick = Math.max(current.endTick, span.endTick)
+    }
+    runs.set(span.startTick, current)
+  }
+  return runs
+})
+
+function sharedBuffRun(buff: TimelineBuffSpan): SharedBuffRun | undefined {
+  return buff.id === RED_SHOES_BUFF_ID ? redShoesRuns.value.get(buff.startTick) : undefined
+}
+
+function describeSharedBuffRun(buff: TimelineBuffSpan): string {
+  const run = sharedBuffRun(buff)
+  if (!run) return ''
+  const member = store.team.value.find(({ slot }) => slot === buff.sourceSlot)
+  const caster = member?.characterId ? CHARACTER_MAP.get(member.characterId)?.name : undefined
+  return `${caster ? `由${caster}触发 · ` : ''}整组持续至 ${(run.endTick / 10).toFixed(1)}s`
+}
+
 function groupBuffLayers<T extends ActiveBuffInfo>(buffs: readonly T[]) {
   const groups = new Map<string, T & { stacks: number }>()
   for (const buff of buffs) {
@@ -244,6 +288,16 @@ function groupBuffLayers<T extends ActiveBuffInfo>(buffs: readonly T[]) {
     }
   }
   return [...groups.values()]
+}
+
+function describeBuffEnd(buff: TimelineBuffSpan, segmentEnd: number): string {
+  const time = (buff.endTick / 10).toFixed(1)
+  const next = store.timelineResult.value.buffSpans.find((span) =>
+    span.id === buff.id && span.startTick === buff.endTick && span.endTick > span.startTick &&
+    (span.sourceSlot === buff.sourceSlot || buff.id === RED_SHOES_BUFF_ID))
+  if (next) return `${time}s 刷新 → ${next.summary}`
+  if (buff.endTick > segmentEnd) return `本段之后继续生效，预计 ${time}s 到期`
+  return `${time}s 到期`
 }
 
 const menuInsertableItems = computed(() =>
@@ -271,30 +325,47 @@ const visibleMenuActions = computed(() => {
 const selectedEvent = computed(() =>
   store.timelineResult.value.events.find((e) => e.stepId === store.selectedStepId.value) ?? null,
 )
-const selectedDirectHits = computed(() => {
-  const groups = new Map<number, { tick: number; visualTick: number; damage: number; count: number }>()
-  for (const hit of selectedEvent.value?.directHits ?? []) {
-    const group = groups.get(hit.visualTick)
-    if (group) {
-      group.damage += hit.damage
-      group.count++
-    } else groups.set(hit.visualTick, { ...hit, count: 1 })
-  }
-  return [...groups.values()]
-})
-const selectedBuildup = computed(() => {
+const actionCalculationEvent = ref<TimelineEventResult | null>(null)
+const selectedActionPanel = computed(() => {
   const event = selectedEvent.value
-  const buildup = event?.resonanceBuildup
-  if (!event || !buildup) return undefined
+  if (!event) return undefined
+  const first = event.directHits?.[0]
+  const stats = first?.calculation?.stats ?? event.calculation?.stats ?? store.teamStats.value.members.get(event.slot)?.stats
+  if (!stats) return undefined
   return {
-    total: getActionResonanceGain(event),
-    before: buildup.before,
-    after: buildup.hits.at(-1)?.after ?? buildup.before,
-    fills: buildup.hits.filter(({ gain, after }) => gain > 0 && after === 0).length,
+    caption: first ? `首段命中 · ${actionTime(first.tick)}` : `起手 · ${actionTime(event.startTick)}`,
+    rows: actionPanelRows(stats, event.element),
   }
+})
+const selectedActionResources = computed(() => {
+  const event = selectedEvent.value
+  if (!event) return []
+  const { reactorPayment, resonanceBuildup: buildup } = event
+  const actorReactor = gaugeChange(event.reactorBefore, event.reactorAfter, 1)
+  const reactor = reactorPayment && reactorPayment.slot !== event.slot
+    ? `${reactorPayment.characterName} ${gaugeChange(reactorPayment.before, reactorPayment.after, 1)} · ${event.characterName} ${actorReactor}`
+    : actorReactor
+  const fills = store.timelineResult.value.resonances.filter(({ stepId }) => stepId === event.stepId).length
+  const resonance = `+${getActionResonanceGain(event).toLocaleString('zh-CN')}` + (buildup
+    ? `（${buildup.before.toLocaleString('zh-CN')} → ${(buildup.hits.at(-1)?.after ?? buildup.before).toLocaleString('zh-CN')}${fills ? `，满槽 ${fills} 次` : ''}）`
+    : '')
+  const stun = gaugeChange(event.stunBefore, event.stunAfter, 0)
+  const stunContribution = Math.round(event.stunApplied)
+  return [
+    { label: '反应釜', value: reactor },
+    { label: '绝技条', value: gaugeChange(event.ultBefore, event.ultAfter, 1) },
+    { label: '敌人破韧', value: stunContribution === event.stunAfter - event.stunBefore
+      ? stun : `${stun} · 本动作 +${stunContribution.toLocaleString('zh-CN')}` },
+    { label: `${event.element}谐振累积`, value: resonance },
+  ]
 })
 const selfCheckEvents = computed(() => store.timelineResult.value.events.filter((event) => event.selfCheckNote))
-const selectedBuffs = computed(() => groupBuffLayers(selectedEvent.value?.activeBuffs ?? []))
+const selfCheckOpen = ref(false)
+const selfCheckLabel = computed(() => {
+  if (!repeatability.value || !store.steps.value.length) return selfCheckEvents.value.length ? '排轴自检' : ''
+  if (balance.value?.sustainable) return '循环自检通过'
+  return repeatability.value.warnings.length ? '循环自检未通过' : '循环自检未确认'
+})
 const selectedStep = computed(() =>
   store.steps.value.find((s) => s.id === store.selectedStepId.value) ?? null,
 )
@@ -325,6 +396,14 @@ const resonanceAlternatives = computed(() => {
   return resonance ? resonanceMarkers.value.get(resonance.slot)?.find(({ events }) =>
     events.some(({ id }) => id === resonance.id))?.events ?? [] : []
 })
+function resonanceMarkerTitle(events: TimelineResonanceEvent[]) {
+  const details = events.map((event) =>
+    `${(event.triggerTick / 10).toFixed(1)}s · ${event.effectName} · ${RESONANCE_DAMAGE_LABELS[event.pipeline]} · ${event.hits.length} 段 · ${event.damage.toLocaleString()}`,
+  )
+  if (events.length > 1) details.unshift(`同轨相邻的 ${events.length} 次谐振触发`)
+  return details.join('\n')
+}
+
 watch(store.selectedStepId, (id) => {
   if (id !== null) {
     selectedResonanceId.value = null
@@ -333,6 +412,28 @@ watch(store.selectedStepId, (id) => {
 })
 watch(selectedResonance, (resonance) => {
   if (!resonance) selectedResonanceId.value = null
+})
+
+const releaseSpans = computed(() => buildVisualTimeline(store.steps.value, store.formulaConfig.value).spans)
+const releaseMarks = computed(() => {
+  const marks = new Map<string, number>()
+  if (!showReleaseMarkers.value) return marks
+  for (const event of store.timelineResult.value.events) {
+    if (event.warnings.length) continue
+    const action = ACTION_MAP.get(event.actionId)
+    if (!action) continue
+    const start = event.visualStartTick ?? event.startTick
+    const end = event.visualEndTick ?? event.endTick
+    const span = event.visualStartTick === undefined ? undefined : releaseSpans.value.get(event.stepId)
+    const markerTicks = getForegroundReleaseMarkTicks(action, span?.duration ?? event.durationTicks)
+    if (markerTicks === undefined) continue
+    const release = (span ? span.endTick - span.duration : start) + markerTicks
+    if (release < start || release >= end) continue
+    const left = cardLayout.value.cards.get(event.stepId)!.start
+    const offset = cardLayout.value.toCanvas(release, -Infinity) - left
+    marks.set(event.stepId, Math.max(0, offset * pxPerTick.value - 1))
+  }
+  return marks
 })
 
 const timeStopIntervals = computed(() => store.timelineResult.value.timeStopIntervals ?? [])
@@ -389,12 +490,11 @@ const bossBarMetrics = computed(() => {
   }
 })
 
-// Compute NTE-style SINGLE merged horizontal buff line per character slot
-// Shows ONLY buffs PROVIDED by this character (sourceSlot === slot), not duplicated across teammates!
+// Team-wide Red Shoes stacks share one uninterrupted line on the first caster's row.
 function getMergedBuffSegmentsForSlot(slot: number): MergedBuffSegment[] {
   const axisEnd = store.timelineResult.value.totalTicks
   const spans = (store.timelineResult.value.buffSpans ?? []).filter(
-    (b) => b.sourceSlot === slot && b.startTick < axisEnd,
+    (buff) => (sharedBuffRun(buff)?.slot ?? buff.sourceSlot) === slot && buff.startTick < axisEnd,
   )
   if (!spans.length) return []
   const points = new Set<number>()
@@ -415,11 +515,34 @@ function getMergedBuffSegmentsForSlot(slot: number): MergedBuffSegment[] {
       startTick: a,
       endTick: b,
       buffs,
-      color: buffs.length > 1 ? '#0ea5e9' : buffs[0].color,
+      color: buffs.length > 1 ? '#0ea5e9' : sharedBuffRun(buffs[0])?.color ?? buffs[0].color,
     })
   }
   return segments
 }
+
+const buffSegmentsBySlot = computed(() => new Map(store.team.value.map(({ slot }) => {
+  const segments = getMergedBuffSegmentsForSlot(slot)
+  let previous: { key: string; color: string; endTick: number } | undefined
+  const line = segments.map((segment, index) => {
+    const key = JSON.stringify(segment.buffs.map((buff) => JSON.stringify([
+      buff.id, buff.sourceSlot, buff.targetSlot, buff.summary, buff.stacks,
+    ])).sort())
+    const firstInLine = previous?.endTick !== segment.startTick
+    const changed = !firstInLine && previous?.key !== key
+    let color = segment.color
+    if (!firstInLine && previous) {
+      if (!changed) color = previous.color
+      else if (color === previous.color) color = color === '#7c3aed' ? '#b45309' : '#7c3aed'
+    }
+    previous = { key, color, endTick: segment.endTick }
+    return {
+      ...segment, color, firstInLine,
+      lastInLine: segments[index + 1]?.startTick !== segment.endTick,
+    }
+  })
+  return [slot, line]
+})))
 
 function clampPopoverPos(clientX: number, clientY: number) {
   const menuW = 320
@@ -431,6 +554,11 @@ function clampPopoverPos(clientX: number, clientY: number) {
 
 function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number) {
   if (!store.team.value[slot]?.characterId) return
+  const previous = [...releaseSpans.value.values()].reverse().find(({ step }) => step.startTick < tick)
+  if (previous && previous.step.slot !== slot && tick < previous.endTick &&
+    ACTION_MAP.get(previous.step.actionId)?.coaxialWindows?.length) {
+    tick = prepareInsertionTick(store.steps.value, store.formulaConfig.value, slot, tick)
+  }
   insertSlot.value = slot
   store.cursorTick.value = Math.max(0, tick)
   const pos = clampPopoverPos(clientX, clientY)
@@ -478,6 +606,21 @@ function selectEvent(stepId: string, startTick: number) {
   selectedResonanceId.value = null
   store.selectedStepId.value = stepId
   store.cursorTick.value = store.steps.value.find((step) => step.id === stepId)?.startTick ?? startTick
+}
+
+function openActionCalculation(event: TimelineEventResult) {
+  selectEvent(event.stepId, event.visualStartTick ?? event.startTick)
+  actionCalculationEvent.value = event
+}
+
+function selectWarningAction(stepId: string, tick: number) {
+  selectEvent(stepId, tick)
+  const card = cardLayout.value.cards.get(stepId)
+  const viewport = tracksScrollRef.value
+  if (card && viewport) {
+    const visibleWidth = Math.max(0, viewport.clientWidth - TRACK_FIXED_WIDTH)
+    viewport.scrollLeft = Math.max(0, card.start * pxPerTick.value - visibleWidth / 2)
+  }
 }
 
 function selectResonance(resonance: TimelineResonanceEvent) {
@@ -669,7 +812,7 @@ function selectAdjacentStep(dir: 'w' | 'a' | 's' | 'd') {
 
 function onKeyDown(ev: KeyboardEvent) {
   if (store.activePage.value !== 'timeline') return
-  if (store.settingsOpen.value || store.strategyModalOpen.value || store.publishModalOpen.value || exportModalOpen.value || statisticsOpen.value) {
+  if (store.settingsOpen.value || store.strategyModalOpen.value || store.publishModalOpen.value || exportModalOpen.value || statisticsOpen.value || actionCalculationEvent.value) {
     return
   }
   if (ev.key === 'Escape') {
@@ -809,47 +952,59 @@ function exportCsv() {
   URL.revokeObjectURL(url)
 }
 
-function openStrategyModal() {
-  store.strategyModalOpen.value = true
-  void store.runAllStrategies()
-}
-
 </script>
 
 <template>
   <div class="timeline-shell">
-    <div class="card rotation-mode-bar">
-      <RotationObjectiveSelect
-        v-model="store.rotationObjective.value"
-        :can-kill="store.canKillEnemy.value"
-      />
-      <template v-if="repeatability && store.steps.value.length">
-        <span v-if="balance?.sustainable" class="cycle-check-passed" role="status">循环自检通过</span>
-        <details v-else class="cycle-check">
-          <summary>{{ repeatability.warnings.length ? '循环自检未通过' : '循环自检未确认' }}</summary>
-          <template v-if="repeatability.warnings.length">
-            <p>第 {{ repeatability.rounds }} 轮自检</p>
-            <ul>
-              <li v-for="(warning, index) in repeatability.warnings" :key="index">
-                {{ (warning.tick / 10).toFixed(1) }}s · {{ warning.message }}
-              </li>
-            </ul>
-          </template>
-          <p v-else>已检查 {{ repeatability.rounds }} 轮，资源尚未稳定。</p>
-        </details>
-      </template>
-    </div>
-    <!-- TOP CENTERED BOSS BAR HUD (Real HP or Cumulative Damage + Break/Stun + Resonance Icons) -->
-    <section class="card hud-combat" v-if="store.cursorHud.value">
+    <section class="card hud-combat">
       <div class="boss-hud-stage">
-        <div class="hud-quick-stats">
-          <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
-          <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
-          <span>DPS <strong style="color: var(--accent)">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
+        <div class="boss-hud-left">
+          <label class="hud-plan-field">
+            <span>轴名称</span>
+            <input v-model="store.planTitle.value" class="field-input" type="text" maxlength="60" />
+          </label>
+          <div class="hud-quick-stats">
+            <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
+            <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
+            <span>DPS <strong class="hud-dps">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
+          </div>
+          <div class="rotation-mode-bar">
+            <RotationObjectiveSelect v-model="store.rotationObjective.value" :can-kill="store.canKillEnemy.value" />
+            <div v-if="selfCheckLabel" class="cycle-check" @mouseenter="selfCheckOpen = true" @mouseleave="selfCheckOpen = false">
+              <button
+                type="button"
+                class="cycle-check-trigger"
+                :class="{ passed: balance?.sustainable, failed: repeatability?.warnings.length }"
+                aria-describedby="timeline-self-check-tooltip"
+                @focus="selfCheckOpen = true"
+                @blur="selfCheckOpen = false"
+                @click="selfCheckOpen = true"
+                @keydown.esc.stop.prevent="selfCheckOpen = false"
+              >{{ selfCheckLabel }}</button>
+              <div v-show="selfCheckOpen" id="timeline-self-check-tooltip" role="tooltip" class="cycle-check-tooltip">
+                <template v-if="repeatability">
+                  <p v-if="balance?.sustainable">已检查 {{ repeatability.rounds }} 轮，资源可循环。</p>
+                  <template v-else-if="repeatability.warnings.length">
+                    <p>第 {{ repeatability.rounds }} 轮自检发现以下问题</p>
+                    <ul>
+                      <li v-for="(warning, index) in repeatability.warnings" :key="index">
+                        {{ (warning.tick / 10).toFixed(1) }}s · {{ warning.message }}
+                      </li>
+                    </ul>
+                  </template>
+                  <p v-else>已检查 {{ repeatability.rounds }} 轮，资源尚未稳定。</p>
+                </template>
+                <ul v-if="selfCheckEvents.length">
+                  <li v-for="event in selfCheckEvents" :key="event.stepId">
+                    {{ (event.startTick / 10).toFixed(1) }}s · {{ event.characterName }} · {{ event.selfCheckNote }}
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <!-- CENTER: Boss Name + Real HP / Cumulative Damage Red Bar + Break/Stun Bar + Resonance Icons -->
-        <div class="boss-bar-center" :class="{ stunned: store.cursorHud.value.enemyStunned }">
+        <div v-if="store.cursorHud.value" class="boss-bar-center" :class="{ stunned: store.cursorHud.value.enemyStunned }">
           <div class="boss-title-row">
             <span class="boss-ornament">◆</span>
             <strong class="boss-name">{{ store.enemy.value.name }}</strong>
@@ -908,13 +1063,12 @@ function openStrategyModal() {
                 <span class="res-val">{{ Math.round(store.cursorHud.value.enemyResonance[el] ?? 0) }}</span>
               </div>
             </div>
-            <div v-if="sameElementResonances.length || store.cursorHud.value.phaseTransitionActive" class="boss-mult-badges">
-              <span v-if="store.cursorHud.value.phaseTransitionActive" class="mult-tag mult-phase">相变 ×142.7%</span>
+            <div v-if="sameElementResonances.length" class="boss-mult-badges">
               <span
                 v-for="er in sameElementResonances"
                 :key="er.element"
                 class="mult-tag mult-same"
-                :title="`${er.element}同色 ×${er.count}：${er.effectName} 均爆发 ${er.avgResonanceBurst.toFixed(2)}×`"
+                :title="`${er.element}同色 ×${er.count}：${er.effectName} 按满槽贡献加权`"
               >
                 {{ er.element }}×{{ er.count }}·{{ er.effectName }}
               </span>
@@ -929,15 +1083,22 @@ function openStrategyModal() {
           </div>
         </div>
 
-        <div class="boss-hud-side boss-hud-right">
-          <button type="button" class="btn btn-sm" @click="statisticsOpen = true">排轴统计</button>
-          <button type="button" class="btn btn-sm btn-primary" @click="openStrategyModal">
-            ⚡ 智能排轴
-          </button>
-          <button type="button" class="btn btn-sm" @click="exportModalOpen = true">
-            🖼️ 导出长图
-          </button>
-          <button type="button" class="btn btn-sm" @click="showShortcutModal = true">? 快捷键</button>
+        <div class="boss-hud-right">
+          <label class="hud-plan-field">
+            <span>轴备注</span>
+            <input v-model="store.planNote.value" class="field-input" type="text" maxlength="280" />
+          </label>
+          <WorkspacePlanBar compact />
+          <div class="boss-hud-actions">
+            <button type="button" class="btn btn-sm" @click="statisticsOpen = true">排轴统计</button>
+            <button type="button" class="btn btn-sm btn-primary" @click="store.openStrategySettings">
+              ⚡ 智能排轴
+            </button>
+            <button type="button" class="btn btn-sm" @click="exportModalOpen = true">
+              🖼️ 导出长图
+            </button>
+            <button type="button" class="btn btn-sm" @click="showShortcutModal = true">? 快捷键</button>
+          </div>
         </div>
       </div>
     </section>
@@ -945,19 +1106,6 @@ function openStrategyModal() {
     <!-- MAIN 2-COLUMN WORKSPACE: Wide Timeline (Unified Frozen Character Column + Tracks + Reactor Bar) + Right Action Inspector -->
     <div class="timeline-workspace-2col">
       <section class="card track-panel">
-        <div class="zoom-controls">
-          <span class="muted">游标时刻 <strong>{{ (cursorClock / 10).toFixed(1) }}s</strong></span>
-          <span class="pill">缩放 {{ zoomPct }}%</span>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :disabled="pxPerTick === DEFAULT_PX_PER_TICK"
-            @click="resetDefaultZoom"
-          >
-            重置缩放
-          </button>
-        </div>
-
         <div class="toolbar">
           <div class="toolbar-group">
             <button type="button" class="btn btn-sm" :disabled="!store.undoStack.value.length" @click="store.undo()">
@@ -993,6 +1141,22 @@ function openStrategyModal() {
             </button>
             <button type="button" class="btn btn-sm" @click="store.clearSteps()">清空轴</button>
           </div>
+          <div class="zoom-controls">
+            <span class="muted">游标时刻 <strong>{{ (cursorClock / 10).toFixed(1) }}s</strong></span>
+            <span class="pill">缩放 {{ zoomPct }}%</span>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :disabled="pxPerTick === DEFAULT_PX_PER_TICK"
+              @click="resetDefaultZoom"
+            >
+              重置缩放
+            </button>
+            <label class="release-marker-toggle">
+              <input v-model="showReleaseMarkers" type="checkbox" />
+              脱手切人点
+            </label>
+          </div>
           <div class="toolbar-group">
             <button type="button" class="btn btn-sm" @click="exportCsv">导出 CSV</button>
           </div>
@@ -1005,6 +1169,9 @@ function openStrategyModal() {
             <div class="ruler-row">
               <div class="track-label ruler-corner muted">
                 <span>角色状态 / 时间尺 (s)</span>
+                <span v-if="store.cursorHud.value" class="stamina-chip">
+                  体力 {{ Math.round(store.cursorHud.value.teamStamina) }}/{{ store.cursorHud.value.teamStaminaMax }}
+                </span>
               </div>
               <div
                 class="ruler-area"
@@ -1051,8 +1218,22 @@ function openStrategyModal() {
                       </div>
                       <div class="cs-sub-row">
                         <span class="muted">占比 {{ store.timelineResult.value.slotShare[m.slot] ?? 0 }}%</span>
+                        <span v-if="showsHealth" class="muted" :title="`${CHARACTER_MAP.get(m.characterId)!.name}当前生命`">
+                          生命 {{ Math.round(100 * (store.cursorHud.value.slotHealthRatio[m.slot] ?? 1)) }}%
+                        </span>
                       </div>
                     </div>
+                    <span
+                      class="cs-reactor"
+                      role="meter"
+                      aria-label="个人反应釜"
+                      :aria-valuemax="REACTOR_MAX"
+                      :aria-valuenow="Math.floor(store.cursorHud.value.slotReactor[m.slot])"
+                      :title="`个人反应釜 ${Math.floor(store.cursorHud.value.slotReactor[m.slot])}/${REACTOR_MAX}`"
+                      :style="{ '--reactor-fill': `${100 * store.cursorHud.value.slotReactor[m.slot] / REACTOR_MAX}%` }"
+                    >
+                      <strong>{{ Math.floor(store.cursorHud.value.slotReactor[m.slot]) }}</strong>
+                    </span>
                     <button
                       type="button"
                       class="btn btn-sm cs-add-btn"
@@ -1072,7 +1253,7 @@ function openStrategyModal() {
                         :style="{
                           width: `${Math.min(100, ((store.cursorHud.value.slotUlt[m.slot] ?? 0) / (store.cursorHud.value.slotUltMax[m.slot] || 100)) * 100)}%`,
                           background:
-                            (store.cursorHud.value.slotUlt[m.slot] ?? 0) + 0.5 >= (store.cursorHud.value.slotUltMax[m.slot] || 100)
+                            (store.cursorHud.value.slotUlt[m.slot] ?? 0) >= (store.cursorHud.value.slotUltMax[m.slot] || 100)
                               ? 'var(--gold)'
                               : 'var(--accent)',
                         }"
@@ -1120,9 +1301,10 @@ function openStrategyModal() {
                 />
                 <!-- NTE-style Single Merged Horizontal Buff Line -->
                 <div
-                  v-for="(seg, sIdx) in getMergedBuffSegmentsForSlot(m.slot)"
+                  v-for="(seg, sIdx) in buffSegmentsBySlot.get(m.slot)"
                   :key="`${m.slot}_seg_${sIdx}_${seg.startTick}`"
                   class="sp-buff-line"
+                  :class="{ 'buff-line-start': seg.firstInLine, 'buff-line-end': seg.lastInLine }"
                   :style="{
                     left: `${toVisualTick(seg.startTick) * pxPerTick}px`,
                     top: '14px',
@@ -1137,7 +1319,7 @@ function openStrategyModal() {
 
                 <!-- Draggable Action Bars (centered cleanly in fixed 108px row) -->
                 <button
-                  v-for="ev in store.timelineResult.value.events.filter((e) => e.slot === m.slot)"
+                  v-for="ev in store.timelineResult.value.events.filter((event) => event.slot === m.slot)"
                   :key="ev.stepId"
                   :data-step-id="ev.stepId"
                   type="button"
@@ -1149,7 +1331,6 @@ function openStrategyModal() {
                       stunnedHit: ev.isStunnedHit,
                       dragging: dragState?.stepId === ev.stepId && dragState?.moved,
                       'narrow-action': barWidth(ev) < 60,
-                      'staged-charge': chargeStagesByStep.has(ev.stepId),
                     },
                   ]"
                   :style="{
@@ -1158,35 +1339,31 @@ function openStrategyModal() {
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
                   :aria-label="ev.actionName"
+                  :data-charge-level="CHARGE_SEGMENT_MAP.get(ev.actionId)?.level"
                   :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · ${ACTION_MAP.get(ev.actionId)?.locksForeground ? '收招后可切人' : '出招后可切人'}` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${directDamage(ev).toLocaleString()}`}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
+                  @dblclick.stop="openActionCalculation(ev)"
+                  @keydown.enter.stop.prevent="openActionCalculation(ev)"
                 >
-                  <div v-if="chargeStagesByStep.has(ev.stepId)" class="bar-charge-stages">
-                    <span
-                      v-for="(stage, i) in chargeStagesByStep.get(ev.stepId)"
-                      :key="stage.level"
-                      class="bar-charge-stage"
-                      :style="{ flexBasis: `${stage.fraction * 100}%` }"
-                    >
-                      <span class="bar-name">{{ stage.level }}级蓄力</span>
-                      <span v-if="i === chargeStagesByStep.get(ev.stepId)!.length - 1" class="bar-dmg">
-                        合计 {{ (directDamage(ev) / 1000).toFixed(1) }}k
-                      </span>
+                  <span
+                    v-if="releaseMarks.has(ev.stepId)"
+                    class="action-release-mark"
+                    :style="{ left: `${releaseMarks.get(ev.stepId)}px` }"
+                    aria-hidden="true"
+                  />
+                  <img
+                    v-if="!CHARGE_SEGMENT_MAP.has(ev.actionId) && ACTION_MAP.get(ev.actionId)?.iconUrl"
+                    :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
+                    class="bar-skill-icon"
+                    alt=""
+                  />
+                  <div class="bar-text-col">
+                    <span class="bar-name">{{ barLabel(ev) }}</span>
+                    <span v-if="ev.skillType !== 'Parry' && !ev.chargePreparation" class="bar-dmg">
+                      {{ (directDamage(ev) / 1000).toFixed(1) }}k
                     </span>
                   </div>
-                  <template v-else>
-                    <img
-                      v-if="ACTION_MAP.get(ev.actionId)?.iconUrl"
-                      :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
-                      class="bar-skill-icon"
-                      alt=""
-                    />
-                    <div class="bar-text-col">
-                      <span class="bar-name">{{ ev.shortName }}</span>
-                      <span v-if="ev.skillType !== 'Parry'" class="bar-dmg">{{ (directDamage(ev) / 1000).toFixed(1) }}k</span>
-                    </div>
-                  </template>
                 </button>
 
                 <button
@@ -1197,13 +1374,13 @@ function openStrategyModal() {
                   :class="`elem-${(marker.events.find(({ id }) => id === selectedResonanceId) ?? marker.events[0]).element}`"
                   :style="{ left: `${marker.left}px` }"
                   :aria-pressed="marker.events.some(({ id }) => id === selectedResonanceId)"
-                  :aria-label="marker.events.length === 1 ? `查看谐振·${marker.events[0].effectName}` : `查看 ${marker.events.length} 次谐振`"
-                  :title="marker.events.map((event) => `${(event.triggerTick / 10).toFixed(1)}s · ${event.effectName} · ${event.damage.toLocaleString()}`).join('\n')"
+                  :aria-label="marker.events.length === 1 ? `查看谐振·${marker.events[0].effectName}` : `查看 ${marker.events.length} 次谐振触发`"
+                  :title="resonanceMarkerTitle(marker.events)"
                   @pointerdown.stop
                   @click.stop="selectResonance(marker.events[0])"
                 >
                   <span aria-hidden="true" class="resonance-marker-triangle" />
-                  <span v-if="marker.events.length > 1" aria-hidden="true" class="resonance-marker-count">{{ marker.events.length }}</span>
+                  <span v-if="marker.events.length > 1" aria-hidden="true" class="resonance-marker-count">×{{ marker.events.length }}</span>
                 </button>
 
                 <div class="cursor-line" :style="{ left: `${cursorCanvasTick * pxPerTick}px` }" />
@@ -1237,61 +1414,24 @@ function openStrategyModal() {
           />
         </div>
 
-        <!-- Team Reactor Status Bar directly underneath the 4 aligned character rows! -->
-        <div v-if="store.cursorHud.value" class="reactor-bar-row">
-          <div class="reactor-pips-box">
-            <span class="reactor-title">全队反应釜</span>
-            <div class="pip-row">
-              <span
-                v-for="(roman, idx) in ['I', 'II', 'III']"
-                :key="roman"
-                class="reactor-pip"
-                :class="{ lit: store.cursorHud.value.reactorPips >= idx + 1 }"
-              >
-                {{ roman }}
-              </span>
-            </div>
-          </div>
-          <div class="reactor-track-wrap">
-            <div class="reactor-track">
-              <div
-                class="reactor-fill"
-                :style="{ width: `${(store.cursorHud.value.reactorEnergy / store.cursorHud.value.reactorMax) * 100}%` }"
-              />
-              <div class="reactor-divider" style="left: 33.33%" />
-              <div class="reactor-divider" style="left: 66.67%" />
-            </div>
-          </div>
-          <div class="reactor-numbers">
-            <strong>{{ store.cursorHud.value.reactorEnergy.toFixed(1) }}</strong>
-            <span class="muted">/ {{ store.cursorHud.value.reactorMax }}</span>
-            <span class="stamina-chip">体力 {{ Math.round(store.cursorHud.value.teamStamina) }}/100</span>
-          </div>
-        </div>
-
         <!-- Warnings -->
         <div v-if="store.timelineResult.value.warnings.length" class="warn-box">
           <strong>排轴校验提醒（{{ store.timelineResult.value.warnings.length }}）</strong>
           <ul>
             <li v-for="(w, i) in store.timelineResult.value.warnings.slice(0, 6)" :key="i">
-              t={{ (w.tick / 10).toFixed(1) }}s · {{ w.message }}
-            </li>
-          </ul>
-        </div>
-        <div v-if="selfCheckEvents.length" class="timeline-self-check">
-          <strong>排轴自检</strong>
-          <ul>
-            <li v-for="event in selfCheckEvents" :key="event.stepId">
-              {{ (event.startTick / 10).toFixed(1) }}s · {{ event.characterName }} · {{ event.selfCheckNote }}
+              <button v-if="w.stepId" class="warning-action" type="button" @click="selectWarningAction(w.stepId, w.tick)">
+                {{ (w.tick / 10).toFixed(1) }}s · {{ w.message }}
+              </button>
+              <template v-else>{{ (w.tick / 10).toFixed(1) }}s · {{ w.message }}</template>
             </li>
           </ul>
         </div>
 
       </section>
 
-      <!-- Right Column: Action Inspector (Real-time 4-layer breakdown + Active Buffs eaten by clicked action!) -->
+      <!-- Action and resonance inspector -->
       <aside class="card inspector-panel">
-        <h2 class="card-title">{{ selectedResonance ? '谐振详情与结算面板' : '动作详情与乘区拆解' }}</h2>
+        <h2 class="card-title">{{ selectedResonance ? '谐振详情与结算面板' : '动作详情' }}</h2>
         <ResonanceInspector
           v-if="selectedResonance"
           :resonance="selectedResonance"
@@ -1300,7 +1440,7 @@ function openStrategyModal() {
           :buffs="resonanceBuffs"
           @select="selectResonance"
         />
-        <div v-else-if="selectedEvent && selectedStep" class="inspector-body">
+        <div v-else-if="selectedEvent" class="inspector-body">
           <div class="ins-head">
             <div style="display: flex; align-items: center; gap: 8px">
               <img
@@ -1316,99 +1456,48 @@ function openStrategyModal() {
 
           <div class="ins-readonly-time">
             <div class="stat-tile">
-              <span>起止时刻</span>
-              <strong>{{ (selectedEvent.startTick / 10).toFixed(1) }}s → {{ (selectedEvent.endTick / 10).toFixed(1) }}s</strong>
+              <span>期望伤害</span>
+              <strong class="ins-damage">{{ directDamage(selectedEvent).toLocaleString() }}</strong>
             </div>
             <div class="stat-tile">
-              <span>动作耗时（只读）</span>
-              <strong>{{ (selectedEvent.durationTicks / 10).toFixed(1) }}s</strong>
+              <span>动作耗时</span>
+              <strong>{{ actionTime(selectedEvent.durationTicks) }}</strong>
+            </div>
+            <div class="stat-tile">
+              <span>开始时刻</span>
+              <strong>{{ actionTime(selectedEvent.startTick) }}</strong>
             </div>
           </div>
 
-          <div v-if="selectedEvent.skillType !== 'Parry'" class="stat-grid">
-            <div class="stat-tile">
-              <span>动作期望伤害</span>
-              <strong style="color: var(--accent)">{{ directDamage(selectedEvent).toLocaleString() }}</strong>
+          <section v-if="selectedActionPanel" class="ins-section">
+            <div class="ins-section-header">
+              <h3>角色面板</h3>
+              <small class="muted">{{ selectedActionPanel.caption }}</small>
             </div>
-            <div class="stat-tile">
-              <span>暴击 / 非暴击</span>
-              <strong>
-                {{ selectedEvent.breakdown.critDamage.toLocaleString() }} /
-                {{ selectedEvent.breakdown.nonCritDamage.toLocaleString() }}
-              </strong>
-            </div>
-            <div class="stat-tile">
-              <span>{{ selectedDirectHits.length ? '首段防御承伤比' : '防御承伤比' }}</span>
-              <strong>{{ (selectedEvent.breakdown.defenseRatio * 100).toFixed(2) }}%</strong>
-            </div>
-            <div class="stat-tile">
-              <span>有效倍率</span>
-              <strong>{{ (selectedEvent.breakdown.effectiveScale * 100).toFixed(1) }}%</strong>
-            </div>
-            <div class="stat-tile">
-              <span>{{ selectedDirectHits.length ? '首段通用池 × 元素池' : '通用池 × 元素池' }}</span>
-              <strong>
-                {{ selectedEvent.breakdown.generalDmgMult.toFixed(2) }}× ·
-                {{ selectedEvent.breakdown.elemDmgMult.toFixed(2) }}×
-              </strong>
-            </div>
-            <div class="stat-tile">
-              <span>{{ selectedDirectHits.length ? '首段抗性净区 × 终伤' : '抗性净区 × 终伤' }}</span>
-              <strong>
-                {{ selectedEvent.breakdown.resNetMult.toFixed(2) }}× ·
-                {{ selectedEvent.breakdown.stage3FinalMult.toFixed(3) }}×
-              </strong>
-            </div>
-          </div>
-
-          <details v-if="selectedDirectHits.length" class="direct-hit-details">
-            <summary>直伤命中时刻（{{ selectedEvent.directHits?.length }} 段）</summary>
-            <ul>
-              <li v-for="hit in selectedDirectHits" :key="hit.visualTick">
-                <button type="button" class="btn btn-sm" @click="store.cursorTick.value = hit.visualTick">
-                  {{ (hit.tick / 10).toFixed(1) }}s
-                </button>
-                <span>{{ hit.damage.toLocaleString() }}<template v-if="hit.count > 1"> · {{ hit.count }} 段</template></span>
-              </li>
-            </ul>
-          </details>
-
-          <div class="ins-meta muted">
-            <div>反应釜：{{ gaugeChange(selectedEvent.reactorBefore, selectedEvent.reactorAfter, 1) }}</div>
-            <div>绝技条：{{ gaugeChange(selectedEvent.ultBefore, selectedEvent.ultAfter, 1) }}</div>
-            <div>敌人破韧：{{ gaugeChange(selectedEvent.stunBefore, selectedEvent.stunAfter, 0) }}</div>
-            <div v-if="selectedEvent.skillType !== 'Parry'">
-              {{ selectedEvent.element }}谐振累积 +{{ (selectedBuildup?.total ?? 0).toLocaleString('zh-CN') }}
-              <template v-if="selectedBuildup">（{{ selectedBuildup.before.toLocaleString('zh-CN') }} → {{ selectedBuildup.after.toLocaleString('zh-CN') }}<template v-if="selectedBuildup.fills">，满槽 {{ selectedBuildup.fills }} 次</template>）</template>
-            </div>
-            <div v-if="selectedEvent.ammoSpent !== undefined">
-              备用弹药：{{ selectedEvent.ammoSpent ? `消耗 ${selectedEvent.ammoSpent} 发，射击伤害 +${selectedEvent.ammoSpent * 40}%` : '空仓，触发头槌并装填 3 发' }}
-            </div>
-            <div v-if="selectedEvent.matchedRuleLabel">策略来源：{{ selectedEvent.matchedRuleLabel }}</div>
-          </div>
-
-          <div v-if="selectedEvent.skillType !== 'Parry'" class="ins-buff-box">
-            <div class="muted" style="font-weight: 600; margin-bottom: 6px">
-              {{ selectedDirectHits.length ? '首段命中时的生效增益' : '该动作吃到的生效增益' }}（{{ selectedBuffs.length }} 项）
-            </div>
-            <div v-if="selectedBuffs.length" class="ins-buff-list">
-              <div
-                v-for="b in selectedBuffs"
-                :key="`${b.id}_${b.sourceSlot}`"
-                class="ins-buff-item"
-              >
-                <div class="ins-buff-head">
-                  <strong>{{ b.name }}<template v-if="b.stacks > 1"> ×{{ b.stacks }}</template></strong>
-                  <span class="muted">{{ b.stacks > 1 ? '下一层剩' : '剩' }} {{ Math.max(0, (b.endTick - selectedEvent.startTick) / 10).toFixed(1) }}s</span>
-                </div>
-                <div class="muted" style="font-size: 11px">{{ b.summary }} · 来源 {{ b.sourceName }}</div>
+            <dl class="ins-panel-grid">
+              <div v-for="row in selectedActionPanel.rows" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
               </div>
-            </div>
-            <div v-else class="muted" style="font-size: 12px">当前动作命中瞬间无额外临时 Buff（仅吃常驻面板与相变）。</div>
-          </div>
+            </dl>
+          </section>
+
+          <section class="ins-section">
+            <h3>资源变化</h3>
+            <dl class="ins-resources">
+              <div v-for="row in selectedActionResources" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <button type="button" class="btn btn-sm ins-calculation-button" aria-haspopup="dialog" @click="openActionCalculation(selectedEvent)">
+            计算详情
+          </button>
         </div>
         <div v-else-if="selectedIds.length > 1" class="muted" role="status">已选中 {{ selectedIds.length }} 个动作</div>
-        <div v-else class="muted">点击动作块查看动作详情，或点击小三角查看谐振结算。</div>
+        <div v-else class="muted">单击动作看摘要，双击查看计算详情。点击小三角查看谐振结算。</div>
       </aside>
     </div>
 
@@ -1468,7 +1557,10 @@ function openStrategyModal() {
                   <span class="pill">{{ (item.durationTicks / 10).toFixed(1) }}s</span>
                 </div>
               </div>
-              <div v-if="item.action.skillType === 'Parry'" class="action-btn-meta muted">
+              <div v-if="item.action.gunaPractice" class="action-btn-meta muted">
+                <span>将学术预演转为学术成果</span>
+              </div>
+              <div v-else-if="item.action.skillType === 'Parry'" class="action-btn-meta muted">
                 <span>反应釜 +{{ store.enemy.value.parryReactorGain ?? 0 }}</span>
               </div>
               <div v-else class="action-btn-meta muted">
@@ -1493,7 +1585,7 @@ function openStrategyModal() {
       :style="{ left: `${hoveredBuffSeg.x + 12}px`, top: `${hoveredBuffSeg.y + 14}px` }"
     >
       <div class="buff-tt-time">
-        生效区间：{{ (hoveredBuffSeg.seg.startTick / 10).toFixed(1) }}s ～ {{ (hoveredBuffSeg.seg.endTick / 10).toFixed(1) }}s
+        增益效果 {{ (hoveredBuffSeg.seg.startTick / 10).toFixed(1) }}s ～ {{ (hoveredBuffSeg.seg.endTick / 10).toFixed(1) }}s
         （共 {{ hoveredBuffSeg.seg.buffs.length }} 项）
       </div>
       <div
@@ -1502,17 +1594,30 @@ function openStrategyModal() {
         class="buff-tt-item"
       >
         <div class="buff-tt-head">
-          <span class="buff-tt-dot" :style="{ background: sp.color }" />
+          <span class="buff-tt-dot" :style="{ background: sharedBuffRun(sp)?.color ?? sp.color }" />
           <strong>{{ sp.name }}<template v-if="sp.stacks > 1"> ×{{ sp.stacks }}</template></strong>
           <span class="muted" style="margin-left: auto; font-size: 10px">{{ sp.targetSlot === 'team' ? '全队' : '自身' }}</span>
         </div>
         <div class="buff-tt-row">{{ sp.summary }}（来源 {{ sp.sourceName }}）</div>
+        <div v-if="sharedBuffRun(sp)" class="buff-tt-row muted">
+          {{ describeSharedBuffRun(sp) }}
+        </div>
+        <div class="buff-tt-row muted">
+          {{ describeBuffEnd(sp, hoveredBuffSeg.seg.endTick) }}
+        </div>
       </div>
     </div>
 
     <!-- Smart Strategy Modal -->
     <StrategyModal />
     <RotationStatisticsDialog v-if="statisticsOpen" mode="timeline" @close="statisticsOpen = false" />
+    <ActionCalculationDialog
+      v-if="actionCalculationEvent"
+      :event="actionCalculationEvent"
+      :resources="selectedActionResources"
+      @jump="store.cursorTick.value = $event"
+      @close="actionCalculationEvent = null"
+    />
 
     <!-- Build + Compact Rotation PNG Export Modal -->
     <BuildExportModal v-model:open="exportModalOpen" :slot-index="insertSlot" />
@@ -1527,6 +1632,7 @@ function openStrategyModal() {
         <table class="data-table">
           <tbody>
             <tr><td><strong>轨道右键 / 点角色「+」</strong></td><td>弹出前台动作插入菜单（点空白处或 Esc 关闭）</td></tr>
+            <tr><td><strong>双击动作块 / Enter</strong></td><td>打开动作计算详情</td></tr>
             <tr><td><strong>鼠标拖拽动作块</strong></td><td>沿时间轴水平移动动作起始时刻（0.1s 对齐）</td></tr>
             <tr><td><strong>← / →</strong>（+ Shift）</td><td>移动时间游标 ±0.1s（按住 Shift ±0.5s）</td></tr>
             <tr><td><strong>Q / E</strong>（+ Shift）</td><td>微调选中动作时刻 ±0.1s（按住 Shift ±0.5s）</td></tr>
@@ -1544,46 +1650,109 @@ function openStrategyModal() {
 </template>
 
 <style scoped>
-.rotation-mode-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 12px; font-size: .85rem; }
-.cycle-check-passed { color: var(--success); font-weight: 600; }
-.cycle-check summary { cursor: pointer; }
-.cycle-check p { margin: 6px 0 0; }
-.cycle-check ul { margin: 3px 0 0; padding-inline-start: 20px; }
-
 .timeline-shell {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-
-/* Top Centered Boss Bar HUD */
 .hud-combat {
   border-top: 3px solid var(--accent);
+  padding: 12px 14px;
 }
 .boss-hud-stage {
   display: grid;
-  grid-template-columns: 1fr minmax(380px, 1.9fr) 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(230px, 1fr) minmax(290px, 1.8fr) minmax(265px, 1fr);
+  grid-template-areas: 'left boss right';
+  gap: 8px 12px;
   align-items: center;
 }
-@media (max-width: 1120px) {
-  .boss-hud-stage {
-    grid-template-columns: 1fr;
-  }
+.boss-hud-left, .boss-hud-right {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.boss-hud-left { grid-area: left; }
+.boss-hud-right { grid-area: right; }
+.hud-plan-field {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.hud-plan-field .field-input {
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: 13px;
 }
 .hud-quick-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 4px 10px;
   font-size: 12px;
 }
-.boss-hud-right {
+.hud-dps { color: var(--accent); }
+.rotation-mode-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.rotation-mode-bar :deep(.rotation-objective > span) { white-space: nowrap; }
+.rotation-mode-bar :deep(.rotation-objective .field-select) { width: auto; padding: 4px 7px; font-size: inherit; }
+.cycle-check { display: flex; align-items: center; align-self: stretch; }
+.cycle-check-trigger {
+  padding: 4px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: help;
+  white-space: nowrap;
+}
+.cycle-check-trigger.passed { color: var(--success); }
+.cycle-check-trigger.failed { color: var(--danger); }
+.cycle-check-tooltip {
+  position: absolute;
+  z-index: 30;
+  inset-inline-start: 0;
+  top: 100%;
+  width: min(370px, calc(100vw - 54px));
+  max-height: min(48vh, 280px);
+  overflow: auto;
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+}
+.cycle-check-tooltip p { margin: 0; }
+.cycle-check-tooltip ul { margin: 4px 0 0; padding-inline-start: 18px; }
+.boss-hud-actions {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 6px;
+}
+@media (max-width: 980px) {
+  .boss-hud-stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'left right' 'boss boss';
+  }
+}
+@media (max-width: 610px) {
+  .boss-hud-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'left' 'right' 'boss';
+  }
 }
 .boss-bar-center {
+  grid-area: boss;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -1759,10 +1928,6 @@ function openStrategyModal() {
   color: #e3b372;
   background: #3c2c1e;
 }
-.mult-phase {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 .mult-same {
   background: rgba(234, 88, 12, 0.14);
   color: #c2410c;
@@ -1777,32 +1942,37 @@ function openStrategyModal() {
 }
 @media (max-width: 1180px) {
   .timeline-workspace-2col {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
+.track-panel { min-width: 0; }
 .toolbar {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.toolbar-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: auto minmax(max-content, 1fr) auto;
   align-items: center;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 1px;
+  margin-bottom: 8px;
 }
+.toolbar-group,
 .zoom-controls {
   display: flex;
-  justify-content: center;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
+  white-space: nowrap;
+  gap: 6px;
+}
+.zoom-controls {
+  justify-content: center;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.release-marker-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 .timeline-scrollbar {
   position: relative;
@@ -1899,7 +2069,7 @@ function openStrategyModal() {
 .cs-top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 .cs-av-wrap {
   position: relative;
@@ -1963,6 +2133,30 @@ function openStrategyModal() {
   font-weight: 800;
   flex-shrink: 0;
 }
+.cs-reactor {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  overflow: hidden;
+  border: 1px solid #cd9b35;
+  border-radius: 50%;
+  background: #fff4d4;
+  color: #4a3008;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-reactor::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--reactor-fill);
+  background: linear-gradient(to top, #e7a72e, #ffda76);
+  content: '';
+}
+.cs-reactor strong {
+  position: relative;
+}
 .cs-gauge-row {
   display: flex;
   align-items: center;
@@ -2015,23 +2209,28 @@ function openStrategyModal() {
   height: 10px;
   border-radius: 999px;
   cursor: help;
+  --buff-start-dot: transparent;
+  --buff-end-dot: transparent;
   background:
-    radial-gradient(circle, var(--buff-color) 0 3px, transparent 3.5px) left 1px center / 8px 8px no-repeat,
-    radial-gradient(circle, var(--buff-color) 0 3px, transparent 3.5px) right 1px center / 8px 8px no-repeat;
+    radial-gradient(circle, var(--buff-start-dot) 0 3px, transparent 3.5px) left 1px center / 8px 8px no-repeat,
+    radial-gradient(circle, var(--buff-end-dot) 0 3px, transparent 3.5px) right 1px center / 8px 8px no-repeat;
   transition: filter 0.12s ease;
 }
+.sp-buff-line.buff-line-start { --buff-start-dot: var(--buff-color); }
+.sp-buff-line.buff-line-end { --buff-end-dot: var(--buff-color); }
 .sp-buff-line::before {
   content: '';
   position: absolute;
-  left: 6px;
-  right: 6px;
+  left: 0;
+  right: 0;
   top: 4px;
   height: 2px;
-  border-radius: 999px;
   background: var(--buff-color);
   opacity: 0.88;
   box-shadow: 0 0 6px var(--buff-color);
 }
+.sp-buff-line.buff-line-start::before { left: 5px; }
+.sp-buff-line.buff-line-end::before { right: 5px; }
 .sp-buff-line:hover {
   z-index: 20;
   filter: brightness(1.2);
@@ -2058,6 +2257,13 @@ function openStrategyModal() {
   z-index: 8;
   user-select: none;
 }
+.action-release-mark {
+  position: absolute;
+  inset-block: 4px;
+  border-left: 1px dashed rgb(255 255 255 / 85%);
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 55%));
+  pointer-events: none;
+}
 .action-bar:active,
 .action-bar.dragging {
   cursor: grabbing;
@@ -2079,28 +2285,6 @@ function openStrategyModal() {
 .narrow-action .bar-skill-icon {
   display: none;
 }
-.action-bar.staged-charge {
-  padding: 0;
-}
-.bar-charge-stages {
-  display: flex;
-  width: 100%;
-  height: 100%;
-}
-.bar-charge-stage {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  min-width: 0;
-  overflow: hidden;
-  padding-inline: 4px;
-  text-align: left;
-}
-.bar-charge-stage + .bar-charge-stage {
-  border-inline-start: 1px solid rgb(255 255 255 / 40%);
-}
 .time-stop-band {
   position: absolute;
   inset-block: 0;
@@ -2108,13 +2292,8 @@ function openStrategyModal() {
   border-inline: 1px dashed color-mix(in srgb, #a855f7 38%, transparent);
   pointer-events: none;
 }
-.timeline-self-check {
-  padding: 8px 12px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.timeline-self-check ul { margin: 4px 0; padding-left: 16px; }
 .bar-skill-icon {
+  position: relative;
   width: 22px;
   height: 22px;
   object-fit: contain;
@@ -2123,6 +2302,7 @@ function openStrategyModal() {
   background: rgba(0, 0, 0, 0.28);
 }
 .bar-text-col {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2148,7 +2328,7 @@ function openStrategyModal() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -2165,11 +2345,11 @@ function openStrategyModal() {
 .resonance-marker-triangle {
   width: 0;
   height: 0;
-  border-inline: 5px solid transparent;
+  border-inline: 4px solid transparent;
   border-top: 7px solid currentColor;
 }
 .resonance-marker-count {
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1;
 }
 .cursor-line {
@@ -2182,84 +2362,8 @@ function openStrategyModal() {
   z-index: 15;
 }
 
-/* Team Reactor Bar directly below the 4 Aligned Character Tracks */
-.reactor-bar-row {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  flex-wrap: wrap;
-}
-.reactor-pips-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.reactor-title {
-  font-size: 12px;
-  font-weight: 700;
-}
-.pip-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.reactor-pip {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  border: 1px solid var(--border-strong);
-  color: var(--text-muted);
-  background: var(--bg-surface);
-}
-.reactor-pip.lit {
-  background: linear-gradient(135deg, #2563eb, #06b6d4);
-  border-color: #0284c7;
-  color: #fff;
-  box-shadow: 0 0 8px rgba(6, 182, 212, 0.45);
-}
-.reactor-track-wrap {
-  flex: 1;
-  min-width: 180px;
-}
-.reactor-track {
-  position: relative;
-  height: 12px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.14);
-  overflow: hidden;
-}
-.reactor-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #2563eb, #06b6d4);
-  transition: width 0.15s ease;
-}
-.reactor-divider {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--bg-surface);
-  opacity: 0.85;
-}
-.reactor-numbers {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
 .stamina-chip {
-  margin-left: 6px;
+  margin-left: auto;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--bg-surface);
@@ -2445,6 +2549,18 @@ function openStrategyModal() {
   margin: 6px 0 0 18px;
   padding: 0;
 }
+.warning-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.warning-action:hover, .warning-action:focus-visible {
+  text-decoration: underline;
+}
 .inspector-body {
   display: flex;
   flex-direction: column;
@@ -2457,36 +2573,25 @@ function openStrategyModal() {
 }
 .ins-readonly-time {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.ins-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-}
-.direct-hit-details summary { cursor: pointer; }
-.direct-hit-details ul { list-style: none; margin: 6px 0 0; padding: 0; }
-.direct-hit-details li { display: flex; gap: 8px; align-items: center; margin-block: 4px; }
-.ins-buff-box {
-  padding-top: 8px;
-  border-top: 1px solid var(--border-subtle);
-}
-.ins-buff-list {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
-.ins-buff-item {
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  border-left: 3px solid var(--success);
+.ins-readonly-time .stat-tile { padding: 6px 8px; }
+.ins-readonly-time .stat-tile strong { font-size: 16px; }
+.ins-damage { color: var(--accent); }
+.ins-section { border-top: 1px solid var(--border-subtle); padding-top: 8px; }
+.ins-section h3 { margin: 0; font-size: 13px; }
+.ins-section-header { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.ins-panel-grid, .ins-resources { margin: 5px 0 0; font-size: 12px; }
+.ins-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
 }
-.ins-buff-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-}
+.ins-panel-grid dt, .ins-resources dt { color: var(--text-secondary); }
+.ins-panel-grid dd, .ins-resources dd { margin: 1px 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ins-resources div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.ins-resources dt { flex-shrink: 0; }
+.ins-resources dd { text-align: right; }
+.ins-calculation-button { align-self: flex-start; }
 </style>

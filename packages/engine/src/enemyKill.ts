@@ -1,4 +1,5 @@
 import type { EnemyDef, TimelineDirectHit, TimelineEventResult, TimelineResonanceEvent, TimelineResonanceHit, TimelineResult } from './types'
+import { getHudStateAtTick } from './timeline'
 
 export function getFiniteEnemyHp(enemy: Pick<EnemyDef, 'maxHp'>): number | undefined {
   const { maxHp } = enemy
@@ -101,6 +102,7 @@ export function clipTimelineToEnemyKill(result: TimelineResult, hp: number): Tim
     const directHits = event.directHits && (credit?.directHits ?? [])
     return {
       ...event, endTick, durationTicks: endTick - event.startTick,
+      ...(event.healthChanges && { healthChanges: event.healthChanges.filter(({ visualTick }) => visualTick <= lastHit.visualTick) }),
       ...(event.visualEndTick !== undefined && { visualEndTick: Math.min(visualEnd, event.visualEndTick) }),
       damage: (credit?.direct ?? 0) + (credit?.resonance ?? 0),
       breakdown: { ...event.breakdown, expectedDamage: credit?.direct ?? 0,
@@ -119,6 +121,12 @@ export function clipTimelineToEnemyKill(result: TimelineResult, hp: number): Tim
   })
   const snapshots = result.snapshots.filter(({ tick, visualTick }) => tick < lastHit.tick ||
     (tick === lastHit.tick && (visualTick ?? tick) <= lastHit.visualTick))
+  const hud = getHudStateAtTick({ snapshots }, lastHit.tick, lastHit.visualTick)
+  if (hud) {
+    const remaining = Math.max(0, hud.executionReadyTick - lastHit.tick - (result.executionKillReductionTicks ?? 0))
+    snapshots.push({ ...hud, visualTick: lastHit.visualTick, enemyDefeated: true, enemyExecutionAvailable: false,
+      executionReadyTick: lastHit.tick + remaining })
+  }
   const resonances = result.resonances.flatMap((resonance) => {
     const hits = resonanceCredits.get(resonance.id) ?? []
     if (resonance.visualTick >= lastHit.visualTick && !hits.length) return []

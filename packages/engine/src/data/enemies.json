@@ -123,6 +123,8 @@
   {
     "id": "boss_cinderella_9001",
     "parryReactorGain": 10,
+    "executionStunReductionSec": 12,
+    "executionKillReductionSec": 12,
     "name": "“灰姑娘”车厢中心（凝结弱点）",
     "category": "机制首领",
     "level": 75,

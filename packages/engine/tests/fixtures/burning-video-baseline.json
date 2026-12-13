@@ -146,28 +146,6 @@
       "timeBasis": "display"
     },
     {
-      "id": "fire_4",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 55,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_5",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 66,
-      "durationTicksOverride": 14,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_5_full_charge",
-      "slot": 2,
-      "actionId": "1004_10042001_full_ChargeAttack",
-      "startTick": 80,
-      "timeBasis": "display"
-    },
-    {
       "id": "fire_6",
       "slot": 3,
       "actionId": "1504_15041005_Ultimate",
@@ -186,28 +164,6 @@
       "slot": 2,
       "actionId": "1004_10044001_SelfSkill",
       "startTick": 136,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_9",
-      "slot": 2,
-      "actionId": "1004_10044004_ChargeAttack",
-      "startTick": 144,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_10",
-      "slot": 2,
-      "actionId": "1004_10042001_ChargeAttack",
-      "startTick": 155,
-      "durationTicksOverride": 14,
-      "timeBasis": "display"
-    },
-    {
-      "id": "fire_10_full_charge",
-      "slot": 2,
-      "actionId": "1004_10042001_full_ChargeAttack",
-      "startTick": 169,
       "timeBasis": "display"
     },
     {
@@ -401,6 +357,6 @@
     "1004",
     "1504"
   ],
-  "dps": 12152,
+  "dps": 11996,
   "totalSeconds": 49.4
 }

@@ -1,0 +1,157 @@
+import { expect, it } from 'vitest'
+import {
+  ENEMY_MAP, canRecommendRotation, computeTeamCatalystPower, createDefaultFormulaConfig,
+  createDefaultMemberBuild, createStarterPlayerBox, ensureDefaultBoxOwnership, equipGear, findRotationImprovements, getEquippedGear,
+  getStandardSuitGear, optimizeFromPlayerBox, optimizeTimeline, searchTeamRotations,
+} from '../src'
+import type { RotationStep, TeamMemberBuild } from '../src'
+import fixture from './fixtures/four-member-overlap.json'
+import fundedOpeningFixture from './fixtures/funded-opening-cycle.json'
+
+it('finds a four-ultimate overlapping cycle with the existing loadout when the initial strategy cannot close', () => {
+  const team = fixture.team as TeamMemberBuild[]
+  const enemy = ENEMY_MAP.get(fixture.enemyId)!
+  const [rotation] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'repeatable', false, 'damage',
+    { retryResourceCycle: true })
+  expect(rotation).toBeDefined()
+  expect(canRecommendRotation(rotation)).toBe(true)
+  expect(rotation.timeline.rotationBalance?.repeatability?.warnings).toEqual([])
+  expect(rotation.steps.every(({ id }) => !id.startsWith('replenish_'))).toBe(true)
+}, 180_000)
+
+it('generates a short four-ultimate cycle directly from an empty timeline', () => {
+  const team = fundedOpeningFixture.team as TeamMemberBuild[]
+  const enemy = ENEMY_MAP.get(fundedOpeningFixture.enemyId)!
+  const result = optimizeTimeline({
+    team, enemy, formulaConfig: createDefaultFormulaConfig(), objective: 'repeatable',
+    steps: [], endTick: 0, preferredPolicy: 'damage',
+  })
+  expect(result.current).toBeNull()
+  const [rotation] = result.candidates
+  expect(rotation).toBeDefined()
+  expect(canRecommendRotation(rotation)).toBe(true)
+  expect(rotation.stunCycleCompleted).toBe(true)
+  expect(rotation.timeline.totalSeconds).toBeLessThan(50)
+  expect(rotation.timeline.dps).toBeGreaterThan(5000)
+  expect(rotation.timeline.rotationBalance?.repeatability?.warnings).toEqual([])
+}, 90_000)
+
+it('keeps recorded five-star revelations in the three-star warehouse and finds the four-character benchmark', () => {
+  const starter = createStarterPlayerBox()
+  const oldBox = { ...starter, schemaVersion: 3, loadoutPresets: undefined,
+    revelations: starter.revelations.filter(({ fixedRarity }) => !fixedRarity) }
+  const box = ensureDefaultBoxOwnership(ensureDefaultBoxOwnership(oldBox))
+  expect(box.quickGearRarity).toBe(3)
+  expect(box.revelations.filter(({ fixedRarity }) => fixedRarity).map(({ revelationId }) => revelationId))
+    .toEqual(['72500009', '72500011', '72500011', '72500011'])
+  expect(box.loadoutPresets).toHaveLength(1)
+  const result = optimizeFromPlayerBox({
+    box, enemyId: fundedOpeningFixture.enemyId, formulaConfig: createDefaultFormulaConfig(),
+    lockedCharacterIds: fundedOpeningFixture.team.map(({ characterId }) => characterId), bannedCharacterIds: [],
+    duration: 'repeatable', rotationPolicy: 'damage', enforceUniqueGear: false, searchScope: 'templates', topK: 1,
+  })
+  const [candidate] = result.candidates
+  expect(result.evaluatedTeams).toBe(1)
+  expect(candidate).toBeDefined()
+  expect(canRecommendRotation({ ...candidate, ruleHits: {} })).toBe(true)
+  expect(candidate.timeline.rotationBalance?.repeatability).toEqual({ rounds: 2, warnings: [] })
+  expect(candidate.timeline.dps).toBeGreaterThanOrEqual(5846)
+}, 120_000)
+
+it('lets smart rotation try owned gear only when requested and keeps the chosen policy', () => {
+  const team = [{ ...createDefaultMemberBuild(0, '1001'), level: 60,
+    motiveId: null, suitId: null, suitPieceCount: 0, gearIds: [], revelationId: null }]
+  const box = createStarterPlayerBox()
+  box.motives = [{ uid: 'test-motive', motiveId: '12051001', refinement: 1 }]
+  box.revelations = []
+  box.availableSuitIds = []
+  const request = {
+    team, enemy: { ...ENEMY_MAP.get('dummy_zero_def')!, maxHp: 8000 },
+    formulaConfig: createDefaultFormulaConfig(), endTick: 0, steps: [],
+    objective: 'kill', preferredPolicy: 'swap',
+  } as const
+  const [fixed] = optimizeTimeline({ ...request, steps: [] }).candidates
+  const [equipped] = optimizeTimeline({
+    ...request, steps: [], loadoutInventory: { box, enforceUniqueGear: true },
+  }).candidates
+  expect(fixed.strategy.id).toBe('search_swap')
+  expect(fixed.team).toBeUndefined()
+  expect(equipped.strategy.id).toBe('search_swap_gear')
+  expect(equipped.team?.[0].motiveId).toBe('12051001')
+  expect(equipped.timeline.enemyKill!.tick).toBeLessThan(fixed.timeline.enemyKill!.tick!)
+  expect(team[0].motiveId).toBeNull()
+}, 120_000)
+
+it('tries owned catalysts with smart rotation gear adjustments and ranks the actual kill tick', () => {
+  const team = ['1001', '1008'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60,
+    motiveId: null, suitId: null, suitPieceCount: 0, gearIds: [], revelationId: null, catalystIds: [] }))
+  const formulaConfig = { ...createDefaultFormulaConfig(), initialReactorEnergy: 100, maxTeamCatalystPower: 3 }
+  const request = { team, formulaConfig, enemy: { ...ENEMY_MAP.get('dummy_zero_def')!, maxHp: 21_000 },
+    endTick: 0, objective: 'kill', preferredPolicy: 'swap', steps: [] as RotationStep[] } as const
+  const box = { ...createStarterPlayerBox(), motives: [], revelations: [], availableSuitIds: [], availableCatalystIds: ['21501037'] }
+  const [fixed] = optimizeTimeline(request).candidates
+  const [empty] = optimizeTimeline({
+    ...request, loadoutInventory: { box: { ...box, availableCatalystIds: [] }, enforceUniqueGear: true },
+  }).candidates
+  const [fitted] = optimizeTimeline({ ...request, loadoutInventory: { box, enforceUniqueGear: true } }).candidates
+  expect(fixed.team).toBeUndefined()
+  expect(empty.team).toBeUndefined()
+  expect(empty.timeline.enemyKill?.tick).toBe(fixed.timeline.enemyKill?.tick)
+  expect(fitted.team?.map(({ catalystIds }) => catalystIds)).toEqual([[], ['21501037']])
+  expect(computeTeamCatalystPower(fitted.team!)).toBeLessThanOrEqual(3)
+  expect(fitted.timeline.buffSpans).toContainEqual(expect.objectContaining({ id: 'catalyst_21501037', sourceSlot: 1 }))
+  expect(fitted.timeline.enemyKill!.tick).toBeLessThan(fixed.timeline.enemyKill!.tick!)
+  expect(team.every(({ catalystIds }) => !catalystIds.length)).toBe(true)
+}, 120_000)
+
+it('preserves character investment and per-slot outfit levels when tuning from either warehouse mode', () => {
+  const member: TeamMemberBuild = {
+    ...createDefaultMemberBuild(0, '1001'), level: 60, constellation: 2, breakStage: 5,
+    skillLevels: { basic: 5, skill: 6, ultimate: 7, chain: 8 }, enableTalents: false,
+    motiveId: null, motiveLevel: 50, motiveBreakStage: 3, revelationId: '72300008',
+  }
+  equipGear(member, getStandardSuitGear('14', 3, 3, 40).map((piece, i) =>
+    i === 0 ? getStandardSuitGear('14', 4, 4, 60)[0] : piece))
+  const original = structuredClone(member)
+  const box = {
+    ...createStarterPlayerBox(), quickGearLevel: 70, quickGearRarity: 5,
+    motives: [{ uid: 'owned-motive', motiveId: '12051001', refinement: 1 }],
+    revelations: [{ uid: 'owned-book', revelationId: '72500009', studyLevels: [5, 0, 0] as [number, number, number] }],
+    availableSuitIds: ['10'], availableCatalystIds: [],
+  }
+  const request = {
+    team: [member], enemy: { ...ENEMY_MAP.get('dummy_zero_def')!, maxHp: 26_000, initialFullUlt: true },
+    formulaConfig: createDefaultFormulaConfig(), steps: [] as RotationStep[], endTick: 0,
+    objective: 'kill', preferredPolicy: 'swap',
+  } as const
+  const [quick] = optimizeTimeline({ ...request, loadoutInventory: { box, enforceUniqueGear: true } }).candidates
+  const exactGears = getStandardSuitGear('10', 3, 5, 70).map(({ id }) => ({ uid: id, gearId: id, refinement: 5 }))
+  const [exact] = optimizeTimeline({
+    ...request, loadoutInventory: { box: { ...box, mode: 'exact', exactGears }, enforceUniqueGear: true },
+  }).candidates
+  expect(quick.team?.[0].revelationId).toBe('72300009')
+  expect(quick.team?.[0].suitId).toBe('10')
+  expect(exact.team?.[0].revelationId).toBe(original.revelationId)
+  expect(exact.team?.[0].gearIds).toEqual(original.gearIds)
+  for (const candidate of [quick, exact]) {
+    const tuned = candidate.team![0]
+    const specs = (build: TeamMemberBuild) => getEquippedGear(build).map(({ slot, rarity, level }) => [slot, rarity, level])
+    expect(specs(tuned).slice(0, 3)).toEqual(specs(original))
+    expect(tuned).toMatchObject({ level: 60, constellation: 2, breakStage: 5,
+      skillLevels: original.skillLevels, enableTalents: false, motiveId: '12051001', motiveLevel: 50, motiveBreakStage: 3 })
+  }
+  expect(member).toEqual(original)
+}, 120_000)
+
+it('returns no repeatable recommendations when fewer than four characters are available', () => {
+  const enemy = ENEMY_MAP.get(fixture.enemyId)!
+  const formulaConfig = createDefaultFormulaConfig()
+  const team = (fixture.team as TeamMemberBuild[]).slice(0, 3)
+  expect(findRotationImprovements({ team, enemy, formulaConfig, objective: 'repeatable', steps: [], endTick: 0 }))
+    .toMatchObject({ candidates: [], message: expect.stringContaining('四人') })
+  const box = createStarterPlayerBox()
+  box.characters = box.characters.filter(({ characterId }) => team.some((member) => member.characterId === characterId))
+  expect(optimizeFromPlayerBox({
+    box, enemyId: enemy.id, lockedCharacterIds: [], bannedCharacterIds: [], enforceUniqueGear: true, formulaConfig, topK: 1,
+  })).toMatchObject({ candidates: [], message: expect.stringContaining('4 名') })
+})

@@ -1,17 +1,74 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { DATA_META } from '@sp-lab/engine'
-import { useLabStore, type NavPage } from './composables/useLabStore'
-import BuildView from './components/BuildView.vue'
-import TimelineView from './components/TimelineView.vue'
-import PlazaView from './components/PlazaView.vue'
-import OptimizerView from './components/OptimizerView.vue'
-import CatalogView from './components/CatalogView.vue'
-import SettingsModal from './components/SettingsModal.vue'
-import PublishPlazaModal from './components/PublishPlazaModal.vue'
-import WorkspacePlanBar from './components/WorkspacePlanBar.vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, type Component } from 'vue'
+import meta from '../../../packages/engine/src/data/meta.json'
+import { createPagePrefetcher } from './composables/pagePrefetch'
+import { activePage, openSharedPage, publishTarget, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
+import PageLoadStatus from './components/PageLoadStatus.vue'
 
-const store = useLabStore()
+const loadWorkspace = () => import('./composables/useLabStore')
+const notesOpen = ref(false)
+type PageModule = { default: Component }
+
+const pageLoaders = {
+  plaza: () => import('./components/PlazaView.vue'),
+  optimizer: () => import('./components/OptimizerView.vue'),
+  build: () => import('./components/BuildWorkspaceView.vue'),
+  timeline: () => import('./components/TimelineView.vue'),
+  catalog: () => import('./components/CatalogView.vue'),
+} satisfies Record<NavPage, () => Promise<PageModule>>
+
+const pageModules = new Map<NavPage, Promise<PageModule>>()
+const loadedPages = new Set<NavPage>()
+const prefetchAttempts = new Set<NavPage>()
+const pagePrefetch = createPagePrefetcher(() => {
+  if (!loadedPages.has(activePage.value)) return
+  const next = navItems.find(({ id }) => !pageModules.has(id) && !prefetchAttempts.has(id))
+  if (!next) return
+
+  prefetchAttempts.add(next.id)
+  return () => getPageModule(next.id)
+})
+
+function getPageModule(page: NavPage): Promise<PageModule> {
+  const cached = pageModules.get(page)
+  if (cached) return cached
+
+  const request = pageLoaders[page]().then((view) => {
+    loadedPages.add(page)
+    return view
+  }, (error) => {
+    pageModules.delete(page)
+    throw error
+  })
+  pageModules.set(page, request)
+  return request
+}
+
+function loadPage(page: NavPage) {
+  return defineAsyncComponent({
+    loader: async () => {
+      const [view, { useLabStore }] = await Promise.all([getPageModule(page), loadWorkspace()])
+      void useLabStore().initFromIndexedDb()
+      pagePrefetch.schedule()
+      return view.default
+    },
+    loadingComponent: PageLoadStatus,
+    errorComponent: PageLoadStatus,
+  })
+}
+
+const pages = {
+  plaza: loadPage('plaza'),
+  optimizer: loadPage('optimizer'),
+  build: loadPage('build'),
+  timeline: loadPage('timeline'),
+  catalog: loadPage('catalog'),
+} satisfies Record<NavPage, Component>
+const currentPage = computed(() => pages[activePage.value])
+
+const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'))
+const PublishPlazaModal = defineAsyncComponent(() => import('./components/PublishPlazaModal.vue'))
+const MechanicsNotesDialog = defineAsyncComponent(() => import('./components/MechanicsNotesDialog.vue'))
 
 const navItems: Array<{ id: NavPage; label: string }> = [
   { id: 'plaza', label: '轴广场' },
@@ -21,8 +78,10 @@ const navItems: Array<{ id: NavPage; label: string }> = [
   { id: 'catalog', label: '图鉴与连招' },
 ]
 
-onMounted(() => {
-  store.initFromIndexedDb()
+onMounted(() => window.addEventListener('hashchange', openSharedPage))
+onUnmounted(() => {
+  pagePrefetch.stop()
+  window.removeEventListener('hashchange', openSharedPage)
 })
 </script>
 
@@ -31,7 +90,7 @@ onMounted(() => {
     <header class="topbar">
       <div class="brand">
         <span>白银之城排轴实验室</span>
-        <span class="brand-badge">{{ DATA_META.gameVersion }} · 假想实验</span>
+        <span class="brand-badge">{{ meta.gameVersion }} · 假想实验</span>
       </div>
 
       <nav class="nav-tabs" aria-label="主导航">
@@ -40,8 +99,9 @@ onMounted(() => {
           :key="item.id"
           type="button"
           class="nav-tab"
-          :class="{ active: store.activePage.value === item.id }"
-          @click="store.activePage.value = item.id"
+          :class="{ active: activePage === item.id }"
+          :aria-current="activePage === item.id ? 'page' : undefined"
+          @click="activePage = item.id"
         >
           <span>{{ item.label }}</span>
         </button>
@@ -51,24 +111,41 @@ onMounted(() => {
         <button
           type="button"
           class="btn btn-sm"
-          @click="store.setTheme(store.theme.value === 'light' ? 'dark' : 'light')"
+          @click="setTheme(theme === 'light' ? 'dark' : 'light')"
         >
-          {{ store.theme.value === 'light' ? '夜间模式' : '浅色模式' }}
+          {{ theme === 'light' ? '夜间模式' : '浅色模式' }}
         </button>
-        <button type="button" class="btn btn-sm" @click="store.settingsOpen.value = true">设置</button>
+        <button type="button" class="btn btn-sm" @click="settingsOpen = true">设置</button>
+        <button type="button" class="btn btn-sm btn-danger" aria-haspopup="dialog" @click="notesOpen = true">待确认机制</button>
       </div>
     </header>
 
     <main class="main-container">
-      <WorkspacePlanBar v-if="store.activePage.value === 'build' || store.activePage.value === 'timeline'" />
-      <BuildView v-if="store.activePage.value === 'build'" />
-      <TimelineView v-else-if="store.activePage.value === 'timeline'" />
-      <PlazaView v-else-if="store.activePage.value === 'plaza'" />
-      <OptimizerView v-else-if="store.activePage.value === 'optimizer'" />
-      <CatalogView v-else />
+      <component :is="currentPage" />
     </main>
 
-    <SettingsModal />
-    <PublishPlazaModal />
+    <SettingsModal v-if="settingsOpen" />
+    <PublishPlazaModal v-if="publishTarget" />
+    <MechanicsNotesDialog v-if="notesOpen" @close="notesOpen = false" />
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 960px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    height: auto;
+    padding: 8px 12px;
+  }
+  .topbar .brand { grid-row: 1; grid-column: 1; min-width: 0; }
+  .topbar-actions { grid-row: 1; grid-column: 2; justify-content: flex-end; }
+  .topbar-actions .btn { white-space: nowrap; }
+  .nav-tabs { grid-row: 2; grid-column: 1 / -1; min-width: 0; }
+}
+
+@media (max-width: 540px) {
+  .topbar .brand { flex-wrap: wrap; gap: 3px; white-space: normal; font-size: 13px; }
+}
+</style>

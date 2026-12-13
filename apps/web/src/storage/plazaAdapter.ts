@@ -6,10 +6,11 @@ import {
   createDefaultMemberBuild,
   evaluateTeamStrategies,
   getDefaultEnemy,
+  REVELATION_MAP,
+  revelationResearchSignature,
 } from '@sp-lab/engine'
 import type { ElementType, RotationSettings, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
-import burningVideoSeed from '../../../plaza-seeds/burning-video.json'
-import coldResonanceVideoSeed from '../../../plaza-seeds/cold-resonance-video.json'
+import retiredSeedIds from '../../../plaza-seeds/retired.json'
 
 export interface PlazaRotationItem {
   id: string
@@ -24,7 +25,6 @@ export interface PlazaRotationItem {
   rotationSettings?: RotationSettings
   charIds: string[]
   elements: ElementType[]
-  phaseTransition: boolean
   goldCost: number
   maxConstellation: number
   dps: number
@@ -61,7 +61,6 @@ export interface PublishPlazaPayload {
   rotationSettings?: RotationSettings
   charIds: string[]
   elements: ElementType[]
-  phaseTransition: boolean
   goldCost: number
   maxConstellation: number
   dps: number
@@ -82,7 +81,6 @@ export interface PlazaQueryFilter {
   tag?: string
   maxGold?: number
   maxConst?: number | null
-  phaseOnly?: boolean
   q?: string
   sort?: 'dps' | 'likes' | 'imports' | 'newest'
 }
@@ -106,90 +104,75 @@ function ownerHeaders(create = false): Record<string, string> {
     return {}
   }
 }
-const videoReferences: PlazaRotationItem[] = [burningVideoSeed, coldResonanceVideoSeed].map((seed) => ({
-  ...seed,
-  steps: seed.steps.map((step) => ({ ...step,
-    timeBasis: step.timeBasis === 'visual' || step.timeBasis === 'display' ? step.timeBasis : undefined,
-  })),
-  elements: seed.elements as ElementType[],
-  team: seed.team.map((member) => ({
-    ...member,
-    suitPieceCount: member.suitPieceCount === 4 ? 4 : member.suitPieceCount === 2 ? 2 : 0,
-    revelationStudyLevels: [
-      member.revelationStudyLevels[0] ?? 0,
-      member.revelationStudyLevels[1] ?? 0,
-      member.revelationStudyLevels[2] ?? 0,
-    ],
-  })),
-}))
+const retiredSeeds = new Set(retiredSeedIds)
+
+const seedSpecs: Array<{
+  id: string
+  title: string
+  authorName: string
+  description: string
+  tags: string[]
+  charIds: [string, string, string, string]
+  constellations?: [number, number, number, number]
+  likes: number
+  imports: number
+}> = [
+  {
+    id: 'seed_phase_ashley_detective',
+    title: '【假想实验】侦探厄什栗破韧爆发轴',
+    authorName: '白银实验室官方',
+    description: '库拉蒂护盾破韧接处决回液滴，厄什栗和侦探在晕眩期间释放绝技。',
+    tags: ['破韧爆发', '低金推荐'],
+    charIds: ['1001', '1501', '1502', '1504'],
+    likes: 42,
+    imports: 118,
+  },
+  {
+    id: 'seed_phase_alf_argos',
+    title: '【假想实验】燃烧凝结电激·阿芙尔阁速切回釜轴',
+    authorName: '白银实验室官方',
+    description: '尔阁和阿芙通过绝技回釜，雷可司提供电激谐振。',
+    tags: ['奇袭速切', '高回转'],
+    charIds: ['1004', '1007', '1503', '1504'],
+    likes: 35,
+    imports: 89,
+  },
+  {
+    id: 'seed_phase_guna_cynthia',
+    title: '【假想实验】纯化重力燃烧·古科振幅谐振爆发轴',
+    authorName: '白银实验室官方',
+    description: '古科绝技全队 +25% 振幅系数放大元素谐振爆发，馨西亚二世高速甜度续航，厄什栗主力直伤与极温双核。',
+    tags: ['谐振振幅', '长轴稳定'],
+    charIds: ['1501', '1016', '1505', '1001'],
+    likes: 28,
+    imports: 67,
+  },
+  {
+    id: 'seed_phase_bentham_lorin',
+    title: '【假想实验】凝结电激辐射·边沁劳伦双核破韧轴',
+    authorName: '白银实验室官方',
+    description: '劳伦和边沁用高频连段累积电激和凝结谐振，咯噔队长补充输出。',
+    tags: ['双核输出'],
+    charIds: ['1008', '1006', '1009', '1007'],
+    likes: 21,
+    imports: 54,
+  },
+  {
+    id: 'seed_high_inv_ashley',
+    title: '【假想实验】高配本性 3 阶·红蔷薇穿防厄什栗轴',
+    authorName: '白银实验室官方',
+    description: '红蔷薇本性 III 绝技提供全队 20% 忽略防御力影响，配合厄什栗、侦探和尔阁输出。',
+    tags: ['高配冲榜', '穿防'],
+    charIds: ['1501', '1504', '1001', '1007'],
+    constellations: [2, 3, 2, 1],
+    likes: 31,
+    imports: 76,
+  },
+]
 
 function buildCuratedSeeds(): PlazaRotationItem[] {
   const enemy = getDefaultEnemy()
   const cfg = createDefaultFormulaConfig()
-  const seedSpecs: Array<{
-    id: string
-    title: string
-    authorName: string
-    description: string
-    tags: string[]
-    charIds: [string, string, string, string]
-    constellations?: [number, number, number, number]
-    likes: number
-    imports: number
-  }> = [
-    {
-      id: 'seed_phase_ashley_detective',
-      title: '【假想实验】三色相变·侦探厄什栗破韧爆发轴',
-      authorName: '白银实验室官方',
-      description: '重力/燃烧/凝结三色触发 +42.7% 相变终伤，库拉蒂护盾破韧接处决回液滴，厄什栗+侦探窗口倾泻绝技。',
-      tags: ['三色相变', '破韧爆发', '低金推荐'],
-      charIds: ['1001', '1501', '1502', '1504'],
-      likes: 42,
-      imports: 118,
-    },
-    {
-      id: 'seed_phase_alf_argos',
-      title: '【假想实验】燃烧凝结电激·阿芙尔阁速切回釜轴',
-      authorName: '白银实验室官方',
-      description: '尔阁绝技 +15 液滴叠加全队攻，阿芙绝技 +10 液滴高频触发奇袭技轮转，雷可司补电激三色相变。',
-      tags: ['三色相变', '奇袭速切', '高回转'],
-      charIds: ['1004', '1007', '1503', '1504'],
-      likes: 35,
-      imports: 89,
-    },
-    {
-      id: 'seed_phase_guna_cynthia',
-      title: '【假想实验】纯化重力燃烧·古科振幅谐振爆发轴',
-      authorName: '白银实验室官方',
-      description: '古科绝技全队 +25% 振幅系数放大元素谐振爆发，馨西亚二世高速甜度续航，厄什栗主力直伤与极温双核。',
-      tags: ['三色相变', '谐振振幅', '长轴稳定'],
-      charIds: ['1501', '1016', '1505', '1001'],
-      likes: 28,
-      imports: 67,
-    },
-    {
-      id: 'seed_phase_bentham_lorin',
-      title: '【假想实验】凝结电激辐射·边沁劳伦双核破韧轴',
-      authorName: '白银实验室官方',
-      description: '劳伦+边沁双高频连段叠加凝结/电激谐振，咯噔队长补齐三色相变与持续压力输出。',
-      tags: ['三色相变', '双核输出'],
-      charIds: ['1008', '1006', '1009', '1007'],
-      likes: 21,
-      imports: 54,
-    },
-    {
-      id: 'seed_high_inv_ashley',
-      title: '【假想实验】高配本性 3 阶·红蔷薇穿防厄什栗轴',
-      authorName: '白银实验室官方',
-      description: '红蔷薇本性 III 绝技全队 20% 忽略防御力影响，配合侦探与尔阁三色相变冲榜。',
-      tags: ['三色相变', '高配冲榜', '穿防'],
-      charIds: ['1501', '1504', '1001', '1007'],
-      constellations: [2, 3, 2, 1],
-      likes: 31,
-      imports: 76,
-    },
-  ]
-
   const out: PlazaRotationItem[] = []
   for (const spec of seedSpecs) {
     const team = spec.charIds.map((cid, idx) => {
@@ -220,7 +203,6 @@ function buildCuratedSeeds(): PlazaRotationItem[] {
       steps: best.steps,
       charIds: [...spec.charIds],
       elements: elems,
-      phaseTransition: best.timeline.phaseTransitionActive,
       goldCost: inv.goldCost,
       maxConstellation: inv.maxConstellation,
       dps: best.timeline.dps,
@@ -238,7 +220,7 @@ function buildCuratedSeeds(): PlazaRotationItem[] {
       isCuratedSeed: true,
     })
   }
-  return [...videoReferences, ...out]
+  return out
 }
 
 function loadLocalItems(): PlazaRotationItem[] {
@@ -247,19 +229,13 @@ function loadLocalItems(): PlazaRotationItem[] {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length > 0) {
-        let added = false
-        for (const reference of videoReferences) {
-          const index = parsed.findIndex((item) => item.id === reference.id)
-          if (index < 0) {
-            parsed.unshift(reference)
-            added = true
-            continue
-          }
-          const { likeCount, importCount } = parsed[index]
-          parsed[index] = { ...reference, likeCount, importCount }
-        }
-        if (added) saveLocalItems(parsed)
-        return parsed
+        const active = (parsed as PlazaRotationItem[]).filter(({ id }) => !retiredSeeds.has(id))
+        if (active.length !== parsed.length) saveLocalItems(active)
+        return active.map((item) => {
+          const seed = seedSpecs.find(({ id }) => item.isCuratedSeed && id === item.id)
+          if (seed) return { ...item, title: seed.title, description: seed.description, tags: seed.tags }
+          return { ...item, tags: item.tags.filter((tag) => tag !== '三色相变') }
+        })
       }
     }
   } catch {
@@ -320,7 +296,6 @@ export function filterAndSortPlazaItems<T extends PlazaRotationItem>(items: T[],
   if (filter.maxConst !== undefined && filter.maxConst !== null) {
     list = list.filter((it) => it.maxConstellation <= filter.maxConst!)
   }
-  if (filter.phaseOnly) list = list.filter((it) => it.phaseTransition)
   if (filter.q?.trim()) {
     const q = filter.q.trim().toLowerCase()
     list = list.filter(
@@ -348,7 +323,6 @@ export async function fetchPlazaRotations(
   if (filter.tag) qs.set('tag', filter.tag)
   if (filter.maxGold) qs.set('maxGold', String(filter.maxGold))
   if (filter.maxConst !== undefined && filter.maxConst !== null) qs.set('maxConst', String(filter.maxConst))
-  if (filter.phaseOnly) qs.set('phaseOnly', '1')
   if (filter.q) qs.set('q', filter.q)
   if (filter.sort) qs.set('sort', filter.sort)
 
@@ -359,7 +333,8 @@ export async function fetchPlazaRotations(
     })
     if (resp.ok) {
       const data = await resp.json()
-      return { items: data.items ?? [], backendMode: 'sqlite' }
+      const items = (data.items ?? []) as PlazaRotationItem[]
+      return { items: items.filter(({ id }) => !retiredSeeds.has(id)), backendMode: 'sqlite' }
     }
   } catch {
     // Fallback cleanly to local browser Plaza when static-only
@@ -375,7 +350,7 @@ export function getLocalPlazaRotations(): PlazaRotationItem[] {
 export async function sharePlazaRotation(item: PlazaRotationItem, sourcePlanId: string): Promise<string> {
   const {
     title, description, authorName, tags, enemyId, enemyName, team, steps, rotationSettings, charIds, elements,
-    phaseTransition, goldCost, maxConstellation, dps, totalDamage, directDamage, resonanceDamage,
+    goldCost, maxConstellation, dps, totalDamage, directDamage, resonanceDamage,
     stunWindowDamage, totalSeconds, stunCount, resonanceCount, slotShare, publishedAt,
   } = item
   const response = await fetch('/api/plaza/shares', {
@@ -383,7 +358,7 @@ export async function sharePlazaRotation(item: PlazaRotationItem, sourcePlanId: 
     headers: { 'Content-Type': 'application/json', ...ownerHeaders(true) },
     body: JSON.stringify({ sourcePlanId, snapshot: {
       title, description, authorName, tags, enemyId, enemyName, team, steps, rotationSettings, charIds, elements,
-      phaseTransition, goldCost, maxConstellation, dps, totalDamage, directDamage, resonanceDamage,
+      goldCost, maxConstellation, dps, totalDamage, directDamage, resonanceDamage,
       stunWindowDamage, totalSeconds, stunCount, resonanceCount, slotShare, publishedAt,
     } }),
     signal: AbortSignal.timeout(7000),
@@ -410,7 +385,14 @@ function localRotationSignature(payload: PublishPlazaPayload) {
   return JSON.stringify({
     enemyId: payload.enemyId,
     team: payload.team.map((m) => [m.characterId, m.level, m.motiveId, m.motiveRefinement, m.suitId, m.revelationId,
-      m.constellation, m.gearIds ? [...m.gearIds].sort() : null, m.revelationAffixId ?? null]),
+      m.constellation, m.gearIds ? [...m.gearIds].sort() : null,
+      revelationResearchSignature(m.revelationResearch),
+      ...(m.revelationId ? (REVELATION_MAP.get(m.revelationId)?.substats ?? [])
+        .map((_, slot) => m.revelationStudyLevels?.[slot] ?? 0) : []),
+      ...([m.gearRefinements, m.motiveLevel, m.motiveBreakStage, m.breakStage, m.talentNodeIds].some((value) => value !== undefined)
+        ? [m.gearRefinements && Object.entries(m.gearRefinements).sort(), m.motiveLevel, m.motiveBreakStage,
+          m.breakStage, m.talentNodeIds && [...m.talentNodeIds].sort((a, b) => a - b)] : []),
+    ]),
     steps: payload.steps.map((step) => [step.slot, step.actionId, step.startTick, step.durationTicksOverride ?? null,
       ...(step.timeBasis === 'visual' || step.timeBasis === 'display' ? [step.timeBasis] : [])]),
   })

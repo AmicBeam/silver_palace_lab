@@ -1,0 +1,129 @@
+{
+  "enemyId": "boss_cinderella_9001",
+  "team": [
+    {
+      "slot": 0,
+      "characterId": "1001",
+      "level": 60,
+      "constellation": 2,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12051001",
+      "motiveRefinement": 1,
+      "suitId": "13",
+      "suitPieceCount": 4,
+      "revelationId": "72300009",
+      "revelationStudyLevels": [
+        5,
+        0,
+        0
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603131",
+        "71603132",
+        "71603133",
+        "71603134"
+      ],
+      "catalystIds": [
+        "21501006",
+        "21501015",
+        "21501005"
+      ]
+    },
+    {
+      "slot": 1,
+      "characterId": "1505",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12046001",
+      "motiveRefinement": 1,
+      "suitId": "3",
+      "suitPieceCount": 4,
+      "revelationId": "72300025",
+      "revelationStudyLevels": [
+        5,
+        0,
+        0
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603031",
+        "71603032",
+        "71603033",
+        "71603034"
+      ],
+      "catalystIds": []
+    },
+    {
+      "slot": 2,
+      "characterId": "1009",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12035001",
+      "motiveRefinement": 5,
+      "suitId": "8",
+      "suitPieceCount": 4,
+      "revelationId": "72300025",
+      "revelationStudyLevels": [
+        5,
+        0,
+        0
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603081",
+        "71603082",
+        "71603083",
+        "71603084"
+      ],
+      "catalystIds": []
+    },
+    {
+      "slot": 3,
+      "characterId": "1003",
+      "level": 60,
+      "constellation": 0,
+      "skillLevels": {
+        "basic": 10,
+        "skill": 10,
+        "ultimate": 10,
+        "chain": 10
+      },
+      "motiveId": "12052002",
+      "motiveRefinement": 1,
+      "suitId": "8",
+      "suitPieceCount": 4,
+      "revelationId": "72300025",
+      "revelationStudyLevels": [
+        5,
+        0,
+        0
+      ],
+      "enableTalents": true,
+      "gearIds": [
+        "71603081",
+        "71603082",
+        "71603083",
+        "71603084"
+      ],
+      "catalystIds": []
+    }
+  ]
+}

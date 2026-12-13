@@ -2,7 +2,7 @@
   {
     "id": "1",
     "name": "天授君权",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201011.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201011.webp",
     "effectText": "使装备角色绝技准备效率提升15%。当角色振幅倍率高于150%时，除自身以外的全队角色的振幅倍率提升18%。",
     "fourPieceBonuses": {
       "ultChargeEff": 0.15
@@ -16,7 +16,7 @@
   {
     "id": "2",
     "name": "服务与保护",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201021.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201021.webp",
     "effectText": "使装备角色振幅倍率提升42%。当角色振幅系数高于50%时，可额外获得【雷霆之怒】效果。【雷霆之怒】可使角色自身的振幅倍率提升42%。",
     "fourPieceBonuses": {
       "ampMult": 0.42
@@ -30,7 +30,7 @@
   {
     "id": "3",
     "name": "侍从的准则",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201031.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201031.webp",
     "effectText": "使装备角色生命值提升12%。当角色绝技准备效率高于150%时，除自身以外的全队角色的伤害提升6%。",
     "fourPieceBonuses": {
       "hpPct": 0.12
@@ -44,7 +44,7 @@
   {
     "id": "4",
     "name": "比银河更早的光",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201041.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201041.webp",
     "effectText": "使装备角色绝技准备效率提升15%。当角色暴击伤害高于150%时，除自身以外的全队角色的暴击伤害提升18%。",
     "fourPieceBonuses": {
       "ultChargeEff": 0.15
@@ -58,7 +58,7 @@
   {
     "id": "5",
     "name": "医者的宣誓",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201051.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201051.webp",
     "effectText": "使装备角色治疗效果加成提升12%。当角色绝技准备效率高于150%时，除自身以外的全队角色的攻击力提升8%。",
     "fourPieceBonuses": {
       "healBonus": 0.12
@@ -72,7 +72,7 @@
   {
     "id": "6",
     "name": "城市的螺丝",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201061.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201061.webp",
     "effectText": "使装备角色击破增势增加60点。当角色击破增势高于200点时，每次释放蓄力攻击均可使自身的晕眩效率伤害加深提升25%，持续14秒。",
     "fourPieceBonuses": {
       "breakBoost": 60
@@ -86,7 +86,7 @@
   {
     "id": "7",
     "name": "生命伪像",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201071.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201071.webp",
     "effectText": "使装备角色振幅系数提升15%。当角色振幅系数高于50%时，每次释放技能均可使自身的攻击力提升8%，持续8秒，最多可叠加2层。",
     "fourPieceBonuses": {
       "ampRate": 0.15
@@ -100,7 +100,7 @@
   {
     "id": "8",
     "name": "精英主义",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201081.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201081.webp",
     "effectText": "使装备角色伤害提升8%。当角色的伤害加成高于30%时，每次释放技能均可获得1层【雷光】。每层【雷光】可使角色自身的晕眩效率伤害加深提升12.5%，持续14秒，最多可叠加2层。",
     "fourPieceBonuses": {
       "allDmg": 0.08
@@ -114,7 +114,7 @@
   {
     "id": "9",
     "name": "百年学术积累",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201091.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201091.webp",
     "effectText": "None",
     "fourPieceBonuses": {},
     "threshold": null
@@ -122,21 +122,20 @@
   {
     "id": "10",
     "name": "嗨，方块杰克",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201101.png",
-    "effectText": "使装备角色晕眩效率伤害加深提升25%。当角色晕眩效率伤害加深高于100%，且普攻命中敌人或进行完美闪避时，可分别获得1层或3层【极限加注】。每层【极限加注】可使角色自身的蓄力伤害提升3%，持续8秒，最多可叠加3层。",
-    "fourPieceBonuses": {
-      "stunDmgBonus": 0.25
-    },
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201101.webp",
+    "effectText": "破势伤害 ≥ 100% 时，普攻命中或完美闪避分别获得 1 层或 3 层【极限加注】。每层破势伤害 +8%，持续 5 秒，最多 3 层。",
+    "fourPieceBonuses": {},
     "threshold": {
       "stat": "stunDmgBonus",
       "minValue": 1.0,
-      "desc": "晕眩效率伤害加深 > 100%"
+      "inclusive": true,
+      "desc": "破势伤害 ≥ 100%"
     }
   },
   {
     "id": "11",
     "name": "狩猎与被猎",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201111.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201111.webp",
     "effectText": "使装备角色攻击力提升12%。当角色绝技准备效率高于150%时，攻击力额外提升12%。",
     "fourPieceBonuses": {
       "atkPct": 0.12
@@ -150,7 +149,7 @@
   {
     "id": "12",
     "name": "降灵的私语",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201121.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201121.webp",
     "effectText": "None",
     "fourPieceBonuses": {},
     "threshold": null
@@ -158,7 +157,7 @@
   {
     "id": "13",
     "name": "火与烬",
-    "iconUrl": "https://sp-cbt2.csxylic.com/icons/Item_L/T_ItemLarge_Equipment_71201131.png",
+    "iconUrl": "/game-icons/Icon/Item_L/T_ItemLarge_Equipment_71201131.webp",
     "effectText": "使装备角色暴击率提升15%。当角色暴击率高于70%时，每次释放绝技均可使自身的普攻伤害提升15%，持续16秒。",
     "fourPieceBonuses": {
       "critRate": 0.15

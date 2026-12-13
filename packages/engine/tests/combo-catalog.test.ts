@@ -1,0 +1,310 @@
+import { expect, it } from 'vitest'
+import {
+  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
+  createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getDefaultEnemy,
+  getCharacterComboGuides, getCharacterSingleActionGuides, previewCharacterCombo, replayRotation, simulateTimeline,
+} from '../src'
+import type { RotationStep, StrategySimulationResult } from '../src'
+import { resolveHitFlat } from '../src/executionDamage'
+
+const enemy = getDefaultEnemy()
+const formula = createDefaultFormulaConfig()
+
+it('uses the current runtime packets, stun state and live panel for execution previews', () => {
+  const member = { ...createDefaultMemberBuild(0, '1001'), level: 60 }
+  const guide = getCharacterSingleActionGuides('1001').find(({ actions }) => actions[0].id === '1001_10015001_Execution')!
+  const [action] = guide.actions
+  expect(action.sourceIds).toEqual(['1593', '1594', '1595'])
+  expect(action.scalesLv1To20[9]).toBeCloseTo(5.4736, 4)
+  expect(resolveHitFlat(action.directHitTimings![0], 9, member.level)).toBeCloseTo(603.460119, 6)
+  const step = { id: 'exec', slot: 0, actionId: action.id, startTick: 0 }
+  const result = simulateTimeline([member], [step], enemy, formula, 0, false, { startInStun: true })
+  expect(result.events[0]).toMatchObject({ isStunnedHit: true, breakdown: { pipeline: 'followup_direct' } })
+  expect(result.events[0].directHits).toHaveLength(3)
+  expect(result.totalDamage).toBeGreaterThan(2_000)
+  const { prefixes: [preview] } = previewCharacterCombo(guide, member, enemy, formula)
+  expect(preview.damage).toBe(result.totalDamage)
+  const hitMultiplier = result.events[0].directHits!.reduce((sum, hit) => sum + hit.effectiveScale, 0)
+  expect(preview.timing[0].multiplierPerSecond).toBeCloseTo(hitMultiplier / result.totalSeconds)
+  expect(simulateTimeline([member], [step], enemy, formula).totalDamage).toBe(0)
+})
+
+it.each([
+  { characterId: '1001', skillId: '10011091', ticks: [3, 5, 8, 9, 10, 12], window: [13, 15], scale: 1.4476 },
+  { characterId: '1002', skillId: '10021091', ticks: [3, 5, 7, 8, 8, 11], window: [12, 20], scale: 1.4113 },
+])('lists the public six-hit flash counter as a manual action for $characterId', ({ characterId, skillId, ticks, window, scale }) => {
+  const id = `${characterId}_${skillId}_BasicAttack`
+  const guide = getCharacterSingleActionGuides(characterId).find((entry) => entry.id === id)!
+  expect(guide.manual).toBe(true)
+  const [flash] = guide.actions
+  expect(canScheduleCatalogAction(flash)).toBe(false)
+  expect(flash.sourceIds).toEqual(['01', '02', '03', '03', '03', '04'].map((suffix) => skillId + suffix))
+  expect(flash.directHitTimings?.map(({ tick }) => tick)).toEqual(ticks)
+  expect(flash.coaxialWindows).toEqual([window])
+  expect(flash.scalesLv1To20[9]).toBeCloseTo(scale, 4)
+})
+
+it('lists one public dash and one manual perfect dodge counter for every playable character', () => {
+  for (const { id, name } of CHARACTERS) {
+    const actions = ACTIONS_BY_CHAR.get(id) ?? []
+    const dash = actions.filter((action) => action.name === '冲刺攻击')
+    const counters = actions.filter((action) => action.name.startsWith('极限闪反'))
+    expect(dash, name).toHaveLength(1)
+    expect(counters, name).toHaveLength(1)
+    expect(dash[0].scalesLv1To20[9], name).toBeGreaterThan(0)
+    expect(counters[0].scalesLv1To20[9], name).toBeGreaterThan(0)
+    expect(counters[0].requiresEnemyAttack, name).toBe(true)
+    expect(canScheduleCatalogAction(counters[0]), name).toBe(false)
+  }
+})
+
+it.each([
+  ['1001_10013001_Ultimate', 4, 9.7703],
+  ['1002_10023001_Ultimate', 4, 8.8057],
+  ['1008_10083001_Ultimate', 28, 3.8388],
+  ['1502_15023001_Ultimate', 17, 2.5067],
+  ['1501_15013002_Ultimate', 10, 2.2295],
+  ['1001_10017001_ChainSkill', 6, 3.1163],
+  ['1002_10027001_ChainSkill', 6, 2.5590],
+  ['1009_10092011_ChainSkill', 4, 2.9136],
+  ['1502_15021051_BasicAttack', 8, 1.2992],
+] as const)('uses the full public hit count and Lv.10 scale for %s', (id, count, scale) => {
+  const action = ACTION_MAP.get(id)!
+  expect(action.hitCount).toBe(count)
+  expect(action.directHitTimings).toHaveLength(count)
+  expect(action.scalesLv1To20[9]).toBeCloseTo(scale, 4)
+})
+
+it.each(['1001', '1002'])('settles %s gravity-field pulses as the battle clock advances', (id) => {
+  const member = createDefaultMemberBuild(0, id)
+  const steps = [{ id: 'q', slot: 0, startTick: 0, actionId: `${id}_${id}3001_Ultimate` }]
+  const target = { ...enemy, initialFullUlt: true }
+  const early = simulateTimeline([member], steps, target, formula, 11)
+  const full = simulateTimeline([member], steps, target, formula, 22)
+  expect(early.events[0].directHits?.map(({ tick }) => tick)).toEqual([0, 0, 11])
+  expect(full.events[0].directHits?.map(({ tick }) => tick)).toEqual([0, 0, 11, 22])
+  expect(full.totalDamage).toBeGreaterThan(early.totalDamage)
+})
+
+it('settles a missing hit offset halfway through the configured action duration', () => {
+  const action = ACTION_MAP.get('1005_10051011_BasicAttack')!
+  const member = { ...createDefaultMemberBuild(0, '1005'), motiveId: null, suitId: null, revelationId: null,
+    enableTalents: false, talentLevels: {} }
+  const step = { id: 'hit', slot: 0, actionId: action.id, startTick: 0, durationTicksOverride: 10 }
+  const result = simulateTimeline([member], [step], { ...enemy, initialFullUlt: false }, formula)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([5])
+  expect(result.snapshots.filter(({ tick }) => tick < 5).every(({ slotReactor }) => slotReactor[0] === 0)).toBe(true)
+  expect(result.snapshots.at(-1)?.slotReactor[0]).toBeCloseTo(action.reactorGain, 4)
+})
+
+it('keeps only the initial hit of a fully stopped ultimate at the opening tick', () => {
+  const member = { ...createDefaultMemberBuild(0, '1504'), motiveId: null, suitId: null, revelationId: null }
+  const step = { id: 'hit', slot: 0, actionId: '1504_15041005_Ultimate', startTick: 0, timeBasis: 'display' as const }
+  const result = simulateTimeline([member], [step], { ...enemy, initialFullUlt: true }, formula)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([0])
+})
+
+it('uses separate public Alf ammunition pools in the guide and in combat', () => {
+  const member = createDefaultMemberBuild(0, '1004')
+  const guides = getCharacterComboGuides('1004')
+  const { prefixes } = previewCharacterCombo(guides[0], member, enemy, formula)
+  expect(prefixes[0].resources).toEqual(expect.arrayContaining([
+    { name: '备用弹药', delta: -1 }, { name: '专属弹药', delta: 1 },
+  ]))
+  expect(prefixes[5].resources).toEqual(expect.arrayContaining([
+    { name: '备用弹药', delta: -6 }, { name: '专属弹药', delta: 6 },
+  ]))
+  expect(prefixes[6].resources.find(({ name }) => name === '专属弹药')).toBeUndefined()
+
+  const [ultimate, charge] = guides.find(({ name }) => name === '绝技接拙稚的一击')!.actions
+  const config = { ...formula, initialRotationResources: { '1004': { primary: 2, ultimate: 120 } } }
+  const result = simulateTimeline([member], [
+    { id: 'ultimate', slot: 0, actionId: ultimate.id, startTick: 0 },
+    { id: 'charge', slot: 0, actionId: charge.id, startTick: getEffectiveDurationTicks(ultimate, config) },
+  ], enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(result.events.map(({ directHits }) => directHits?.length)).toEqual([12, 7])
+  expect(result.snapshots.at(-1)?.slotResource[0]).toBe(2)
+  expect(result.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(0)
+
+  expect(ACTION_MAP.has('1004_10042001_full_ChargeAttack')).toBe(false)
+})
+
+it('reports each rate over both the full action and its earlier switch point', () => {
+  const member = createDefaultMemberBuild(0, '1001')
+  const action = ACTION_MAP.get('1001_10012102_ChargeAttack')!
+  const { prefixes: [preview] } = previewCharacterCombo({ id: action.id, name: action.name, actions: [action] }, member, enemy, formula)
+  const [full, overlap] = preview.timing
+  expect([full.label, overlap.label]).toEqual(['不合轴', '合轴'])
+  expect(full.seconds).toBe(3.2)
+  expect(overlap.seconds).toBe(1.7)
+  expect(full.multiplierPerSecond).toBeGreaterThan(0)
+  expect(overlap.multiplierPerSecond).toBeGreaterThan(full.multiplierPerSecond)
+  expect(overlap.multiplierPerSecond * overlap.seconds).toBeCloseTo(full.multiplierPerSecond * full.seconds)
+  expect(overlap.stunPerSecond * overlap.seconds).toBeCloseTo(full.stunPerSecond * full.seconds)
+  expect(overlap.resonancePerSecond * overlap.seconds).toBeCloseTo(full.resonancePerSecond * full.seconds)
+})
+
+it('checks all character guides and independently previews each playable prefix', () => {
+  for (const character of CHARACTERS) {
+    const team = [createDefaultMemberBuild(0, character.id)]
+    const guides = getCharacterComboGuides(character.id)
+    expect(guides.length).toBeGreaterThan(0)
+    for (const guide of guides) {
+      const { prefixes } = previewCharacterCombo(guide, team[0], enemy, formula)
+      expect(prefixes.every(({ warning }) => !warning), guide.name).toBe(true)
+      const config = { ...formula, initialRotationResources: {
+        [character.id]: { ultimate: character.ultMax, reactor: 100, ...guide.opening },
+      } }
+      const steps: RotationStep[] = []
+      let tick = 0
+      for (const action of guide.actions) {
+        const result = simulateTimeline(team, steps, enemy, config)
+        const item = getAllowedForegroundActionsFromTimeline(team, result, enemy, config, 0, tick)
+          .find(({ action: candidate }) => candidate.id === action.id)
+        expect(item?.allowed, `${character.name} ${guide.name} ${action.name} ${item?.reason ?? ''}`).toBe(true)
+        steps.push({ id: 'guide_' + steps.length, actionId: action.id, slot: 0, startTick: tick })
+        tick += getEffectiveDurationTicks(action, config)
+      }
+    }
+    const singles = getCharacterSingleActionGuides(character.id)
+    expect(singles.some(({ actions }) => actions[0].skillType === 'Ultimate')).toBe(true)
+    expect(singles.some(({ actions }) => actions[0].skillType === 'ChainSkill')).toBe(true)
+    expect(singles.filter(({ manual }) => manual).every(({ actions }) => !canScheduleCatalogAction(actions[0]))).toBe(true)
+  }
+})
+
+it('replays the same complete route for the collapsed card and its expanded prefixes', () => {
+  const guide = getCharacterComboGuides('1001')[0]
+  const member = { ...createDefaultMemberBuild(0, '1001'), motiveId: null, suitId: null,
+    revelationId: null, enableTalents: false }
+  const expanded = previewCharacterCombo(guide, member, enemy, formula)
+  const summary = previewCharacterCombo(guide, member, enemy, formula, { fullOnly: true })
+  expect(expanded.prefixes).toHaveLength(guide.actions.length)
+  expect(summary.prefixes).toEqual(expanded.prefixes.slice(-1))
+})
+
+it('uses the public newcomer hit counts and checks their portraits and rotation entries', () => {
+  for (const id of ['1010', '1011', '1013', '1014', '1507', '1509']) {
+    const character = CHARACTERS.find((entry) => entry.id === id)
+    expect(character?.avatarUrl).toContain(`icon_character_head_${id}.webp`)
+    const singles = getCharacterSingleActionGuides(id)
+    for (const kind of ['Ultimate', 'ChainSkill', 'Execution']) {
+      expect(singles.some(({ actions: [action] }) => action.skillType === kind)).toBe(true)
+    }
+    expect(getCharacterComboGuides(id).length).toBeGreaterThan(1)
+  }
+  expect(ACTION_MAP.get('1010_10102014_SelfSkill')?.hitCount).toBe(6)
+  expect(ACTION_MAP.get('1011_10112011_ChargeAttack')?.hitCount).toBe(46)
+  expect(ACTION_MAP.get('1014_1014400101_burst_SelfSkill')?.hitCount).toBe(20)
+})
+
+it('shows newcomer team buffs on combo cards and single-action cards', () => {
+  const susan = createDefaultMemberBuild(0, '1013')
+  const entry = getCharacterComboGuides('1013').find(({ actions }) => actions[0].skillType === 'ChainSkill')!
+  expect(entry.buffs).toContain('全队伤害加深 +8% · 50秒')
+  expect(entry.buffs).toContain('本性 V 全队重力伤害 +15%，持续 50 秒')
+  const [opener] = previewCharacterCombo(entry, susan, enemy, formula).prefixes
+  expect(opener.warning).toBeUndefined()
+  const ultimate = getCharacterSingleActionGuides('1013').find(({ actions }) => actions[0].skillType === 'Ultimate')!
+  expect(ultimate.buffs).toContain('全队重力伤害 +15% · 50秒')
+  const shield = getCharacterComboGuides('1014').find(({ actions }) => actions.some((action) => action.teamShield))!
+  expect(shield.buffs).toContain('全队获得护盾 · 50秒')
+  expect(shield.buffs).toContain('本性 II 全队攻击力 +10%，持续 50 秒')
+  const heavy = getCharacterComboGuides('1509').find(({ actions }) => actions.some(({ id }) => id === '1509_15094001_heavy_SelfSkill'))!
+  expect(heavy.buffs?.some((buff) => buff.includes('全队纯化伤害 +15%'))).toBe(true)
+})
+
+it('applies Faessy’s shield on the release impact and grants a teammate the C2 attack buff', () => {
+  const release = ACTION_MAP.get('1014_1014400201_release_SelfSkill')!
+  const attack = ACTION_MAP.get('1001_10011011_BasicAttack')!
+  const makeMember = (slot: number, id: string) => ({ ...createDefaultMemberBuild(slot, id),
+    motiveId: null, suitId: null, revelationId: null, catalystIds: [] })
+  const faessy = makeMember(0, '1014')
+  const ally = makeMember(1, '1001')
+  const steps = [
+    { id: 'shield', slot: 0, actionId: release.id, startTick: 0 },
+    { id: 'hit', slot: 1, actionId: attack.id, startTick: 20 },
+  ]
+  const config = { ...formula, initialRotationResources: { '1014': { secondary: 120 } } }
+  const base = simulateTimeline([{ ...faessy, constellation: 0 }, ally], steps, enemy, config)
+  const buffed = simulateTimeline([{ ...faessy, constellation: 2 }, ally], steps, enemy, config)
+  const impact = base.events[0].directHits![0].tick
+  expect(impact).toBeGreaterThan(0)
+  expect(base.warnings).toEqual([])
+  expect(buffed.warnings).toEqual([])
+  expect(base.buffSpans.find(({ name }) => name === '松弛心态')).toMatchObject({
+    startTick: impact, endTick: impact + 500, targetSlot: 'team',
+  })
+  expect(base.buffSpans.some(({ id }) => id.includes('51014102'))).toBe(false)
+  expect(buffed.buffSpans.find(({ id }) => id.includes('51014102'))).toMatchObject({
+    startTick: impact, endTick: impact + 500, targetSlot: 'team',
+  })
+  expect(buffed.events[1].damage).toBeGreaterThan(base.events[1].damage)
+  const geared = simulateTimeline([{ ...faessy, constellation: 0, revelationId: '72500024' }, ally], steps, enemy, config)
+  expect(geared.buffSpans.find(({ id }) => id === 'knight_shield')).toMatchObject({ startTick: impact, targetSlot: 'team' })
+  const unfunded = simulateTimeline([faessy, ally], steps, enemy, formula)
+  expect(unfunded.warnings.length).toBeGreaterThan(0)
+  expect(unfunded.buffSpans.some(({ name }) => name === '松弛心态')).toBe(false)
+})
+
+it('previews all 32 Morgane ultimate hits over the foreground duration and grants the buff at the explosion', () => {
+  const member = createDefaultMemberBuild(0, '1507')
+  const guide = getCharacterSingleActionGuides('1507').find(({ actions: [action] }) => action.ultCost > 0)!
+  const [action] = guide.actions
+  const step = { id: 'flower', slot: 0, actionId: action.id, startTick: 0 }
+  const config = { ...formula, initialRotationResources: { '1507': { ultimate: 100 } } }
+  const clipped = simulateTimeline([member], [step], enemy, config, 150)
+  expect(clipped.buffSpans.some(({ name }) => name === '直面真实')).toBe(false)
+  const result = simulateTimeline([member], [step], enemy, config, 165)
+  expect(result.events[0].directHits).toHaveLength(32)
+  expect(result.buffSpans.find(({ name }) => name === '直面真实')).toMatchObject({ startTick: 155, endTick: 655 })
+  const [preview] = previewCharacterCombo(guide, member, enemy, formula).prefixes
+  expect(preview.damage).toBe(result.totalDamage)
+  expect(preview.timing[0].seconds).toBe(getEffectiveDurationTicks(action, config) / 10)
+})
+
+it('fits the sweet debuff into a release window without moving the next detective attack', () => {
+  const team = ['1001', '1505'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60 }))
+  const steps: RotationStep[] = Array.from({ length: 8 }, (_, index) => ({
+    id: `detective_${index}`, slot: 0, actionId: '1001_10012102_ChargeAttack', startTick: 40 * index, timeBasis: 'display',
+  }))
+  const settings = { mode: 'single' as const }
+  const initial: StrategySimulationResult = {
+    steps, timeline: replayRotation(team, steps, enemy, formula, 320, settings),
+    rotationSettings: settings, ruleHits: {},
+    strategy: { id: 'baseline', name: '', description: '', archetype: 'custom', targetDurationSec: 32, rules: [] },
+  }
+  const result = compareCatalogInsertions(team, initial, enemy, formula)
+  const cast = result.steps.find(({ actionId }) => actionId === '1505_15051101_ChargeAttack')
+  expect(cast?.startTick).toBeGreaterThan(0)
+  expect(cast?.startTick).toBeLessThan(steps[1].startTick)
+  expect(result.steps.filter(({ slot }) => slot === 0)).toEqual(steps)
+  expect(result.timeline.warnings).toEqual([])
+  expect(result.timeline.events.some(({ slot, activeBuffs }) => slot === 0 &&
+    activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)
+  expect(result.timeline.dps).toBeGreaterThan(initial.timeline.dps)
+  expect(result.steps.every(({ actionId }) => canScheduleCatalogAction(ACTION_MAP.get(actionId)!))).toBe(true)
+})
+
+it('drops actions after the earlier kill achieved by filling a gap', () => {
+  const team = ['1001', '1505'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60 }))
+  const steps: RotationStep[] = [0, 32, 64].map((startTick, index) => ({
+    id: `detective_${index}`, slot: 0, actionId: '1001_10012102_ChargeAttack', startTick, timeBasis: 'display',
+  }))
+  const settings = { mode: 'single' as const, stopAtKill: true }
+  const firstAttack = replayRotation(team, steps.slice(0, 1), enemy, formula, steps[1].startTick - 1,
+    { ...settings, stopAtKill: false })
+  const target = { ...enemy, maxHp: Math.floor(firstAttack.totalDamage) + 1 }
+  const timeline = replayRotation(team, steps, target, formula, 96, settings)
+  const initial: StrategySimulationResult = {
+    steps: steps.slice(0, timeline.events.length), timeline, rotationSettings: settings, ruleHits: {},
+    strategy: { id: 'baseline', name: '', description: '', targetDurationSec: timeline.totalSeconds, rules: [], archetype: 'custom' },
+  }
+  const result = compareCatalogInsertions(team, initial, target, formula)
+  expect(result.timeline.enemyKill?.tick).toBeLessThan(initial.timeline.enemyKill?.tick ?? Infinity)
+  expect(result.steps.map(({ id }) => id)).toEqual(result.timeline.events.map(({ stepId }) => stepId))
+  expect(result.steps.some(({ id }) => id === steps[1].id)).toBe(false)
+})

@@ -1,0 +1,94 @@
+import type { ActionDef, WeaponResourceChange } from './types'
+
+const alf = '1004'
+const ref = (id: string) => `${alf}_${id}`
+const leaveShotgun: WeaponResourceChange = { track: 'auxiliary', set: 0 }
+const outsideShotgun: WeaponResourceChange = { track: 'auxiliary', max: 0 }
+const insideShotgun: WeaponResourceChange = { track: 'auxiliary', min: 1 }
+const reserveGain = (amount: number, tick: number): WeaponResourceChange => ({ track: 'primary', delta: amount, tick })
+const fire = (tick: number): WeaponResourceChange[] => [
+  { track: 'primary', min: 1, delta: -1, tick },
+  { track: 'secondary', delta: 1, tick },
+]
+const enter = (tick: number): WeaponResourceChange[] => [outsideShotgun,
+  { track: 'auxiliary', set: 1 }, ...fire(tick)]
+
+type AlfAction = Pick<ActionDef, 'skillId' | 'name' | 'shortName' | 'skillType' | 'inputKey' | 'durationTicks' | 'weaponResources'> &
+  Partial<Pick<ActionDef, 'requiresEnemyAttack' | 'requiredPrevSkillIds' | 'chargeTicks' | 'locksForeground' |
+    'iconUrl' | 'baseValidHitTimeSec' | 'hitstopSec'>>
+
+const shotgun = (skillId: string, inputKey: string, shortName: string, durationTicks: number,
+  weaponResources: WeaponResourceChange[], requiredPrevSkillIds?: string[]): AlfAction => ({
+  skillId, name: `零号霰弹 · ${shortName}`, shortName, durationTicks, inputKey,
+  skillType: 'SelfSkill', weaponResources, requiredPrevSkillIds,
+})
+
+export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
+  const templates = new Map(actions.filter(({ characterId }) => characterId === alf).map((action) => [action.id, action]))
+  const create = (id: string, template: string, data: AlfAction): ActionDef => {
+    const original = templates.get(ref(template))!
+    const prev = data.requiredPrevSkillIds ?? []
+    return {
+      ...original, ...data, id: ref(id), comboSource: 'dt_command', durationSource: 'unpacked_estimate',
+      requiredPrevSkillIds: prev, isComboStarter: prev.length === 0, enforceCombo: prev.length > 0,
+      requiresEnemyAttack: data.requiresEnemyAttack ?? false,
+      cooldownTicks: data.skillId === '10044001' ? original.cooldownTicks : 0,
+      chargeTicks: data.chargeTicks, locksForeground: data.locksForeground,
+      directHitTimings: undefined, estimatedDirectHits: undefined, hitTimingEstimated: true,
+      buildupHitTicks: undefined,
+      teamBuff: undefined, combatUnavailableReason: undefined,
+      foregroundReleaseTicks: undefined, coaxialWindows: undefined,
+    }
+  }
+  const normal = (stage: number, skillId: string, durationTicks: number, hitTick: number, prev?: string) =>
+    create(`${skillId}_BasicAttack`, `${skillId}_BasicAttack`, {
+      skillId, name: `普攻 A${stage}`, shortName: `A${stage}`, skillType: 'BasicAttack', inputKey: 'LMB', durationTicks,
+      requiredPrevSkillIds: prev ? [prev] : [], weaponResources: [outsideShotgun, reserveGain(stage, hitTick)],
+    })
+  const headbutt: AlfAction = {
+    skillId: '10042005', name: '空仓头槌', shortName: '头槌', inputKey: 'E / LMB', durationTicks: 9,
+    baseValidHitTimeSec: 0.4, hitstopSec: 0.25,
+    skillType: 'BasicAttack', weaponResources: [{ track: 'primary', max: 0 }, leaveShotgun],
+  }
+  const charge: AlfAction = {
+    skillId: '10042002', name: '拙稚的一击', shortName: '拙稚的一击', inputKey: '长按 LMB / E', durationTicks: 21,
+    baseValidHitTimeSec: 2.267, hitstopSec: 0.2,
+    skillType: 'ChargeAttack', chargeTicks: 10, locksForeground: true,
+    weaponResources: [leaveShotgun, { track: 'secondary', min: 6, set: 0, tick: 10 }],
+  }
+  const ultimate = templates.get(ref('10044002_Ultimate'))!
+  const updated = [
+    normal(1, '10041011', 4, 2), normal(2, '10041021', 7, 4, '10041011'), normal(3, '10041031', 9, 5, '10041021'),
+    create('10044001_SelfSkill', '10044001_SelfSkill', shotgun('10044001', 'E', '滑铲射击', 8, enter(5))),
+    create('10041041_SelfSkill', '10044001_SelfSkill', shotgun('10041041', 'LMB', 'A3 衔接霰弹', 6, enter(3), ['10041031', '10041002'])),
+    create('10042003_SelfSkill', '10044001_SelfSkill', shotgun('10042003', '长按 LMB', '长按进入霰弹', 8, enter(4))),
+    create('10042001_SelfSkill', '10044001_SelfSkill', shotgun('10042001', 'LMB / E', '连续射击', 5,
+      [insideShotgun, ...fire(3)], ['10044001', '10041041', '10042003', '10042001'])),
+    create('10042005_BasicAttack', '10044001_SelfSkill', headbutt),
+    create('10042002_ChargeAttack', '10041001_BasicAttack', charge),
+    create('10042004_ChargeAttack', '10041001_BasicAttack', {
+      ...charge, skillId: '10042004', name: '空仓蓄力射击', shortName: '蓄力射击', inputKey: '长按 LMB', durationTicks: 17,
+      weaponResources: [{ track: 'primary', max: 0 }, { track: 'secondary', maxExclusive: 6 }, leaveShotgun],
+    }),
+    create('10041001_BasicAttack', '10041001_BasicAttack', {
+      skillId: '10041001', name: '追击', shortName: '追击', inputKey: 'Shift 后 LMB', durationTicks: 13,
+      skillType: 'BasicAttack', weaponResources: [leaveShotgun, reserveGain(1, 6)],
+    }),
+    create('10041002_BasicAttack', '10041001_BasicAttack', {
+      skillId: '10041002', name: '化解反击', shortName: '化解反击', inputKey: '化解后 LMB', durationTicks: 12,
+      skillType: 'BasicAttack', requiresEnemyAttack: true, weaponResources: [leaveShotgun, reserveGain(2, 5)],
+    }),
+    create('perfect_dodge', '10041001_BasicAttack', {
+      skillId: '10041003', name: '闪避反击', shortName: '闪反', inputKey: 'Shift 后 LMB', durationTicks: 13,
+      skillType: 'BasicAttack', requiresEnemyAttack: true, weaponResources: [leaveShotgun, reserveGain(2, 6)],
+    }),
+    create('10042011_ChainSkill', '10042011_ChainSkill', {
+      skillId: '10042011', name: '防尘机匣', shortName: '奇袭', inputKey: '切人', durationTicks: 16,
+      skillType: 'ChainSkill', weaponResources: [leaveShotgun, { track: 'primary', set: 6, tick: 8 }],
+    }),
+    { ...ultimate, skillId: '10043001', name: '启蒙焰火弹', hitTimingEstimated: true, buildupHitTicks: undefined,
+      weaponResources: [leaveShotgun, { track: 'secondary' as const, set: 6, tick: 2 }] },
+  ]
+  const byId = new Map(updated.map((action) => [action.id, action]))
+  return [...actions.map((action) => byId.get(action.id) ?? action), ...updated.filter(({ id }) => !templates.has(id))]
+}

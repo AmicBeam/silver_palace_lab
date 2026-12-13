@@ -1,0 +1,120 @@
+import { expect, it } from 'vitest'
+import {
+  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTER_MAP, ENEMY_MAP, GUIDE_EXPERIMENT_ROOMS, GUIDE_ROSTER,
+  RESONANCE_SPECS, calculateHitDamage, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
+  getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
+} from '../src/index'
+import type { TeamMemberBuild } from '../src/types'
+
+const dummy = ENEMY_MAP.get('dummy_zero_def')!
+
+function bare(slot: number, id: string): TeamMemberBuild {
+  return { ...createDefaultMemberBuild(slot, id), motiveId: null, suitId: null, suitPieceCount: 0,
+    revelationId: null, enableTalents: false }
+}
+
+it('clips Dark Star and Decay at one second from filling the gauge', () => {
+  expect(RESONANCE_SPECS.重力).toMatchObject({ durationSec: 1, hits: [[2, 1.87263], [6, 1.4044725]] })
+  expect(RESONANCE_SPECS.辐射).toMatchObject({ durationSec: 1, hits: [[4, 0.936315], [7, 0.936315], [9, 0.936315]] })
+  expect(RESONANCE_SPECS.重力.hits.reduce((sum, [, scale]) => sum + scale, 0)).toBeCloseTo(3.2771025, 10)
+  expect(RESONANCE_SPECS.辐射.hits.reduce((sum, [, scale]) => sum + scale, 0)).toBeCloseTo(2.808945, 10)
+})
+
+it.each([
+  ['1001', '重力', [2, 6]],
+  ['1003', '辐射', [4, 7, 9]],
+] as const)('settles the one-second resonance for %s on the battle clock', (id, element, offsets) => {
+  const original = ACTIONS_BY_CHAR.get(id)!.find(({ skillType }) => skillType === 'BasicAttack')!
+  const actionId = `guide-v3-${element}`
+  ACTION_MAP.set(actionId, { ...original, id: actionId, durationTicks: 4, resonanceGain: 1000,
+    directHitTimings: undefined, estimatedDirectHits: undefined, resonanceByHitLevel: undefined,
+    buildupHits: [[0, 1000, 1]], weaponResources: undefined })
+  try {
+    const result = simulateTimeline([bare(0, id)], [{ id: actionId, slot: 0, actionId, startTick: 0 }], dummy,
+      createDefaultFormulaConfig(), 50)
+    expect(result.resonances).toHaveLength(1)
+    const [resonance] = result.resonances
+    expect(resonance.element).toBe(element)
+    expect(resonance.hits.map(({ tick }) => tick - resonance.triggerTick)).toEqual(offsets)
+    expect(resonance.hits.every(({ damage }) => damage > 0)).toBe(true)
+  } finally {
+    ACTION_MAP.delete(actionId)
+  }
+})
+
+it('uses the documented resonance resistance and two-dice amplitude', () => {
+  expect(getResonanceResistanceMultiplier(0.50)).toBe(0.75)
+  expect(getResonanceResistanceMultiplier(0.50, 0.08)).toBe(0.79)
+  const outcomes = getAmplitudeOutcomes(0.8, 1.5)
+  expect(outcomes.reduce((sum, [, p]) => sum + p, 0)).toBeCloseTo(1, 10)
+  expect(outcomes.reduce((sum, [scale, p]) => sum + scale * p, 0)).toBeCloseTo(2.199910, 6)
+  const base = computeTeamStats([bare(0, '1004')], dummy).members.get(0)!.stats
+  const hit = calculateHitDamage({
+    pipeline: 'element_abnormal', attackerLevel: 80, sourceStat: 2800, baseScale: 3.9, element: '燃烧',
+    skillType: 'AbnAttack', enemy: { ...dummy, abnormalRes: 0.5 },
+    stats: { ...base, elemDmg: { ...base.elemDmg, 燃烧: 0.30 }, allDmg: 0.45, damageDeepening: 0.15,
+      resonancePen: 0.10, ampRate: 0.8, ampMult: 1.5 },
+  })
+  expect(hit.nonCritDamage).toBe(17582)
+  expect(hit.expectedDamage).toBe(38678)
+})
+
+it('keeps contribution snapshots for overflow and resolves multiple full gauges at one hit', () => {
+  const team = [bare(0, '1004'), bare(1, '1501')]
+  const atk = computeTeamStats(team, dummy).members
+  const steps = [600, 600, 1800].map((gain, index) => {
+    const slot = index === 1 ? 1 : 0
+    const original = ACTIONS_BY_CHAR.get(team[slot].characterId!)!.find(({ skillType }) => skillType === 'BasicAttack')!
+    const actionId = `guide-v3-${index}`
+    ACTION_MAP.set(actionId, { ...original, id: actionId, durationTicks: 4, resonanceGain: gain,
+      directHitTimings: undefined, estimatedDirectHits: undefined, resonanceByHitLevel: undefined,
+      buildupHits: [[0, gain, 1]], weaponResources: undefined })
+    return { id: actionId, slot, actionId, startTick: index * 20 }
+  })
+  try {
+    const result = simulateTimeline(team, steps, dummy, createDefaultFormulaConfig(), 80)
+    expect(result.warnings).toEqual([])
+    expect(result.resonances.map(({ panel }) => panel.contributors)).toEqual([
+      [{ slot: 0, points: 600 }, { slot: 1, points: 400 }],
+      [{ slot: 1, points: 200 }, { slot: 0, points: 800 }],
+      [{ slot: 0, points: 1000 }],
+    ])
+    expect(result.resonances[0].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk * 0.6 + atk.get(1)!.stats.atk * 0.4, 3)
+    expect(result.resonances[1].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk * 0.8 + atk.get(1)!.stats.atk * 0.2, 3)
+    expect(result.resonances[2].panel.attack).toBeCloseTo(atk.get(0)!.stats.atk, 3)
+    expect(result.snapshots.at(-1)?.enemyResonance.燃烧).toBe(0)
+  } finally {
+    for (const { actionId } of steps) ACTION_MAP.delete(actionId)
+  }
+})
+
+it('keeps the actor’s damage unchanged when a third element joins the team', () => {
+  const team = [bare(0, '1004'), bare(1, '1001')]
+  const threeElements = [...team, bare(2, '1502')]
+  const attack = ACTIONS_BY_CHAR.get('1004')!.find(({ skillType }) => skillType === 'BasicAttack')!
+  const steps = [{ id: 'attack', slot: 0, actionId: attack.id, startTick: 0 }]
+  const config = createDefaultFormulaConfig()
+  const two = simulateTimeline(team, steps, dummy, config)
+  const three = simulateTimeline(threeElements, steps, dummy, config)
+  expect(three.distinctElements).toHaveLength(3)
+  expect(three.totalDamage).toBe(two.totalDamage)
+  expect(three.totalDamage).toBeGreaterThan(0)
+})
+
+it('updates active character sheets and requires a full 100-point reactor for an entry attack', () => {
+  const team = [bare(0, '1004'), bare(1, '1001'), bare(2, '1502')]
+  const snapshot = computeTeamStats(team, dummy)
+  expect(CHARACTER_MAP.get('1004')).toMatchObject({ ultMax: 120, nonBreakCoefficient: 1.0108 })
+  expect(CHARACTER_MAP.get('1502')?.statsLv80.atk).toBe(426.25)
+  expect(snapshot.members.get(0)?.stats.finalDmgPct).toBe(0)
+  expect(GUIDE_ROSTER).toHaveLength(21)
+  expect(GUIDE_EXPERIMENT_ROOMS).toHaveLength(44)
+  expect([34, 34.01, 67, 67.01].map(getReactorPips)).toEqual([1, 2, 2, 3])
+  const action = ACTIONS_BY_CHAR.get('1004')!.find(({ skillType }) => skillType === 'ChainSkill')!
+  expect(action.reactorCost).toBe(100)
+  const switchingTeam = [bare(0, '1001'), bare(1, '1004')]
+  const invalid = simulateTimeline(switchingTeam, [{ id: 'entry', slot: 1, actionId: action.id, startTick: 0 }], dummy,
+    { ...createDefaultFormulaConfig(), initialReactorEnergy: 99.98 })
+  expect(invalid.warnings.some(({ message }) => message.includes('反应釜未满'))).toBe(true)
+  expect(invalid.snapshots.at(-1)?.slotReactor[0]).toBe(99.98)
+})

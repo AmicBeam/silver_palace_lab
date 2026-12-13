@@ -27,3 +27,9 @@ npm run dev           # 启动本地开发服务 (http://127.0.0.1:5173)
 ```bash
 npm run sync:data
 ```
+
+项目内的游戏图标来自 `mc-ctrl/SilverPalaceAssets`，以 WebP 存放在 `apps/web/public/game-icons`。用包含 `libwebp` 的 FFmpeg 从同级解包仓库重新生成图标。
+
+```bash
+python3 scripts/sync_game_icons.py ../SilverPalaceAssets
+```

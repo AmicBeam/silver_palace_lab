@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
   CATALYSTS,
   CATALYST_MAP,
   CHARACTER_MAP,
-  ELEMENT_ICON_MAP,
   ENEMIES,
   MAX_CATALYSTS_PER_MEMBER,
   MOTIVES,
@@ -12,7 +11,6 @@ import {
   REACTOR_CATALYST_COSTS,
   REVELATIONS,
   REVELATION_MAP,
-  REVELATION_AFFIXES,
   GEAR_MAP,
   GEAR_LEVELS,
   GEAR_PIECES,
@@ -21,17 +19,24 @@ import {
   equipGear,
   formatGearAttribute,
   getEquippedGear,
+  getRevelationDisplayName,
   getMotiveBaseStats,
+  getMotiveSubstats,
   getMotiveRefinement,
+  getMotiveRefinementCap,
   getStandardSuitGear,
-  getTalentLevel,
+  getStandardRevelation,
+  getBaseSkillLevel,
+  getSkillLevelCap,
+  getTalentNodes,
+  refineGear,
   SUITS,
   computeMemberCatalystPower,
   computeTeamCatalystPower,
   getTeamCatalystPowerLimit,
   pickBestMotiveForProfession,
 } from '@sp-lab/engine'
-import type { CatalystDef, GearSlot } from '@sp-lab/engine'
+import type { CatalystDef, GearSlot, RevelationResearch } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import AssetPicker, { type AssetPickerOption } from './AssetPicker.vue'
 import LoadoutRankPanel from './LoadoutRankPanel.vue'
@@ -39,10 +44,11 @@ import BuildExportModal from './BuildExportModal.vue'
 import ComparisonValue from './ComparisonValue.vue'
 import RotationStatisticsDialog from './RotationStatisticsDialog.vue'
 import PanelStatDialog, { type PanelMetric } from './PanelStatDialog.vue'
-import reactorIcon from '../assets/icon_submodule_jeweled_team_jeweled.png'
+import RevelationResearchEditor from './RevelationResearchEditor.vue'
 
 const store = useLabStore()
 const activeSlot = ref(0)
+const characterPicker = ref<InstanceType<typeof AssetPicker> | null>(null)
 const centerPanelMode = ref<'member' | 'reactor'>('member')
 const reactorTargetSlot = ref(0)
 const reactorElemFilter = ref<string>('全部')
@@ -54,7 +60,15 @@ const exportModalOpen = ref(false)
 const comparisonOpen = ref(false)
 const selectedMetric = ref<PanelMetric | null>(null)
 
-function selectMemberSlot(slot: number) {
+async function selectMemberSlot(slot: number) {
+  if (centerPanelMode.value === 'member' && activeSlot.value === slot) {
+    showLoadoutRank.value = false
+    await nextTick()
+    if (centerPanelMode.value === 'member' && activeSlot.value === slot) {
+      characterPicker.value?.openPicker()
+    }
+    return
+  }
   activeSlot.value = slot
   centerPanelMode.value = 'member'
 }
@@ -86,31 +100,68 @@ const currentMember = computed(() => store.team.value[activeSlot.value])
 const currentChar = computed(() =>
   currentMember.value?.characterId ? CHARACTER_MAP.get(currentMember.value.characterId) ?? null : null,
 )
-const currentTalents = computed(() => {
+const skillFields = [
+  { key: 'basic', label: '普攻' },
+  { key: 'skill', label: '技能' },
+  { key: 'ultimate', label: '绝技' },
+  { key: 'chain', label: '奇袭技' },
+] as const
+const currentTalents = computed(() => currentMember.value ? getTalentNodes(currentMember.value) : [])
+const currentPassive = computed(() => currentTalents.value.find((talent) => talent.passive))
+const activeTalentIds = computed(() => currentTalents.value.filter(({ active }) => active).map(({ id }) => id))
+const attributeTalentGroups = computed(() => {
   const member = currentMember.value
-  return Object.entries(currentChar.value?.talentAttributes ?? {}).map(([key, nodes]) => {
-    const max = nodes.length
-    const level = getTalentLevel(member, key, max)
-    let bonus = 0
-    const options = nodes.map((value, index) => {
-      bonus += value
-      return `${index + 1}/${max} · ${formatGearAttribute({ key, value: bonus }).valueText}`
+  if (!member) return []
+  const groups = new Map<string, ReturnType<typeof getTalentNodes>>()
+  for (const node of currentTalents.value) {
+    if (!node.key) continue
+    const group = groups.get(node.key) ?? []
+    group.push(node)
+    groups.set(node.key, group)
+  }
+  return Array.from(groups, ([key, nodes]) => {
+    const ids = new Set(nodes.map(({ id }) => id))
+    const otherIds = activeTalentIds.value.filter((id) => !ids.has(id))
+    const selected = nodes.filter(({ active }) => active)
+    const additional = getTalentNodes({ ...member, talentNodeIds: [...otherIds, ...ids] })
+      .filter(({ id, active }) => active && ids.has(id) && !activeTalentIds.value.includes(id))
+    const available = [...selected, ...additional]
+    const options = Array.from({ length: nodes.length + 1 }, (_, count) => {
+      const picked = available.slice(0, count)
+      const enabled = picked.length === count
+      const value = picked.reduce((total, node) => total + node.value, 0)
+      const bonus = formatGearAttribute({ key, value }).valueText
+      return {
+        count, enabled, ids: [...otherIds, ...picked.map(({ id }) => id)],
+        label: `${count}/${nodes.length}${enabled ? ` · ${bonus}` : ''}`,
+      }
     })
-    return {
-      key, level, label: formatGearAttribute({ key, value: 0 }).label,
-      options: [`0/${max}`, ...options],
-    }
+    return { key, label: formatGearAttribute({ key, value: 0 }).label, count: selected.length, options }
   })
 })
-function setTalentLevel(key: string, level: number) {
+const incomingHitSeconds = computed(() => (store.formulaConfig.value.incomingHitTicks ?? []).map((tick) => tick / 10).join('、'))
+function setIncomingHitSeconds(value: string) {
+  const times = value.trim() ? value.trim().split(/[\s,，、]+/).map(Number) : []
+  store.formulaConfig.value.incomingHitTicks = [...new Set(times.filter((time) => Number.isFinite(time) && time >= 0)
+    .map((time) => Math.round(time * 10)))].sort((left, right) => left - right)
+}
+function setTalentCount(options: { enabled: boolean; ids: number[] }[], count: number) {
+  const option = options[count]
+  if (option?.enabled) setTalentNodes(option.ids)
+}
+
+function setTalentNodes(ids: number[]) {
   const member = currentMember.value
-  member.talentLevels = { ...member.talentLevels, [key]: level }
+  if (!member) return
+  member.talentNodeIds = getTalentNodes({ ...member, talentNodeIds: ids }).filter((node) => node.active).map((node) => node.id)
 }
 
 const currentComputed = computed(() => store.teamStats.value.members.get(activeSlot.value) ?? null)
 const currentRev = computed(() =>
   currentMember.value?.revelationId ? REVELATION_MAP.get(currentMember.value.revelationId) ?? null : null,
 )
+const currentMotive = computed(() => MOTIVE_MAP.get(currentMember.value?.motiveId ?? ''))
+const currentMotiveMaxRefinement = computed(() => currentMotive.value ? getMotiveRefinementCap(currentMotive.value) : 5)
 const currentMotiveEffect = computed(() => {
   const member = currentMember.value
   const motive = MOTIVE_MAP.get(member?.motiveId ?? '')
@@ -122,9 +173,22 @@ const matchingMotives = computed(() => {
   return MOTIVES.filter((m) => m.profession === currentChar.value!.profession)
 })
 
+function characterIdentity(id: string | null): string | null {
+  return id === '1002' ? '1001' : id
+}
+
+function isCharacterInOtherSlot(slot: number, id: string): boolean {
+  const identity = characterIdentity(id)
+  return store.team.value.some((member) => (
+    member.slot !== slot && characterIdentity(member.characterId) === identity
+  ))
+}
+
 const characterPickerOptions = computed<AssetPickerOption[]>(() => [
   { value: null, label: '（空槽位）', sublabel: '不编入角色' },
-  ...store.visibleCharacters.value.map((c) => ({
+  ...store.visibleCharacters.value.filter((c) => (
+    c.id === currentMember.value?.characterId || !isCharacterInOtherSlot(activeSlot.value, c.id)
+  )).map((c) => ({
     value: c.id,
     label: c.name,
     iconUrl: c.avatarUrl,
@@ -132,7 +196,7 @@ const characterPickerOptions = computed<AssetPickerOption[]>(() => [
     badgeIcons: [c.elementIconUrl, c.professionIconUrl].filter(Boolean),
     tag: c.element,
     tagClass: `elem-${c.element}`,
-    sublabel: [c.profession, c.roleTag, `绝技上限 ${c.ultMax}`].filter(Boolean).join(' · '),
+    sublabel: [c.title, c.profession, c.roleTags?.join('、') ?? c.roleTag, `绝技上限 ${c.ultMax}`].filter(Boolean).join(' · '),
     meta: `Lv.80 攻 ${Math.floor(c.statsLv80.atk)} · 生 ${Math.floor(c.statsLv80.hp)}`,
   })),
 ])
@@ -140,8 +204,13 @@ const characterPickerOptions = computed<AssetPickerOption[]>(() => [
 const motivePickerOptions = computed<AssetPickerOption[]>(() => [
   { value: null, label: '无动机', sublabel: '不装配角色动机' },
   ...matchingMotives.value.map((m) => {
-    const level = currentMember.value?.level ?? 80
-    const { atk, hp } = getMotiveBaseStats(m, level)
+    const build = currentMember.value
+    const level = build?.motiveLevel ?? build?.level ?? 80
+    const { atk, hp } = getMotiveBaseStats(m, level, build?.motiveBreakStage)
+    const substats = getMotiveSubstats(m, build?.motiveRefinement ?? 1).map((stat) => {
+      const { label, valueText } = formatGearAttribute(stat)
+      return `${label} ${valueText}`
+    })
     return {
       value: m.id,
       label: m.name,
@@ -149,21 +218,21 @@ const motivePickerOptions = computed<AssetPickerOption[]>(() => [
       rarity: m.rarity,
       badgeIcons: [m.professionIconUrl].filter(Boolean),
       tag: m.profession,
-      sublabel: `Lv.${level} 攻 ${Math.floor(atk)} · 生 ${Math.floor(hp)}`,
+      sublabel: [`Lv.${level} 攻 ${Math.floor(atk)} · 生 ${Math.floor(hp)}`, ...substats].join(' · '),
       meta: getMotiveRefinement(m, currentMember.value?.motiveRefinement ?? 1)?.desc ?? '',
     }
   }),
 ])
 
 const suitPickerOptions = computed<AssetPickerOption[]>(() => [
-  { value: null, label: '无套装', sublabel: '不装配演绎套装' },
+  { value: null, label: '无套装', sublabel: '逐件选择行装' },
   ...SUITS.map((s) => ({
     value: s.id,
     label: s.name,
     iconUrl: s.iconUrl,
     tag: s.threshold ? s.threshold.desc : '无阈值',
     tagClass: s.threshold ? 'pill-gold' : '',
-    sublabel: s.effectText,
+    sublabel: s.effectText === 'None' ? undefined : s.effectText,
   })),
 ])
 
@@ -171,20 +240,32 @@ const revelationPickerOptions = computed<AssetPickerOption[]>(() => [
   { value: null, label: '无启示', sublabel: '不装配 5 号位启示' },
   ...REVELATIONS.map((r) => ({
     value: r.id,
-    label: r.name,
+    label: getRevelationDisplayName(r),
     iconUrl: r.iconUrl,
-    tag: `Lv.${r.level} · ${r.mainStat.label}`,
+    tag: r.mainStat.label,
     sublabel: r.substats.map((s) => s.label).join(' / '),
     meta: r.passiveText,
   })),
 ])
 
-const revelationAffixOptions = computed<AssetPickerOption[]>(() => [
-  { value: null, label: '未附记' },
-  ...REVELATION_AFFIXES
-    .filter((affix) => !affix.characterId || affix.characterId === currentMember.value?.characterId)
-    .map((affix) => ({ value: affix.id, label: affix.description, rarity: affix.rarity, meta: affix.name })),
-])
+function selectRevelation(id: string | null) {
+  const member = currentMember.value
+  if (!member) return
+  member.revelationId = id === currentRev.value?.id ? id :
+    getStandardRevelation(id, currentRev.value?.rarity ?? 5)?.id ?? id
+}
+
+function changeRevelationRarity(rarity: number) {
+  const member = currentMember.value
+  const variant = getStandardRevelation(member?.revelationId, rarity)
+  if (member && variant) member.revelationId = variant.id
+}
+
+function updateMemberResearch(research: RevelationResearch) {
+  const member = currentMember.value
+  if (!member) return
+  member.revelationResearch = research
+}
 
 function onCharacterChange(slot: number, nextId: string | null) {
   const member = store.team.value[slot]
@@ -193,9 +274,11 @@ function onCharacterChange(slot: number, nextId: string | null) {
     member.characterId = null
     return
   }
+  if (isCharacterInOtherSlot(slot, nextId)) return
   if (member.characterId !== nextId) {
-    member.revelationAffixId = null
     delete member.talentLevels
+    delete member.talentNodeIds
+    delete member.breakStage
   }
   member.characterId = nextId
   const ch = CHARACTER_MAP.get(nextId)
@@ -203,13 +286,40 @@ function onCharacterChange(slot: number, nextId: string | null) {
     const curMotive = member.motiveId ? MOTIVES.find((m) => m.id === member.motiveId) : null
     if (!curMotive || curMotive.profession !== ch.profession) {
       const bestMotive = pickBestMotiveForProfession(ch.profession)
-      member.motiveId = bestMotive ? bestMotive.id : null
+      member.motiveId = bestMotive?.id ?? null
+      delete member.motiveBreakStage
     }
   }
 }
 
+function changeCharacterLevel(level: number) {
+  const member = currentMember.value
+  if (!member || !Number.isFinite(level)) return
+  member.level = Math.max(1, Math.min(80, Math.trunc(level)))
+  delete member.breakStage
+  if (member.motiveLevel === undefined) delete member.motiveBreakStage
+}
+
+function changeMotiveLevel(level: number) {
+  const member = currentMember.value
+  if (!member || !Number.isFinite(level)) return
+  member.motiveLevel = Math.max(1, Math.min(80, Math.trunc(level)))
+  delete member.motiveBreakStage
+}
+
+function changeMotive(id: string | null) {
+  const member = currentMember.value
+  if (!member || member.motiveId === id) return
+  member.motiveId = id
+  delete member.motiveBreakStage
+}
+
 const currentGear = computed(() => currentMember.value ? getEquippedGear(currentMember.value) : [])
 const currentSuitId = computed(() => currentComputed.value?.activeSuitId ?? null)
+const currentSuitEffect = computed(() => currentSuitId.value
+  ? suitPickerOptions.value.find(({ value }) => value === currentSuitId.value)?.sublabel
+  : undefined,
+)
 const currentSuitTotals = computed(() => {
   if (!currentSuitId.value) return []
   const totals = { ...currentComputed.value?.suitBonuses }
@@ -232,9 +342,9 @@ function sharedGearValue(key: 'level' | 'rarity', fallback: number): number {
   const [first, ...rest] = currentGear.value
   return first ? rest.every((piece) => piece[key] === first[key]) ? first[key] : 0 : fallback
 }
-const currentGearLevel = computed(() => sharedGearValue('level', 80))
+const currentGearLevel = computed(() => sharedGearValue('level', GEAR_LEVELS[0]))
 const currentGearRarity = computed(() => sharedGearValue('rarity', 5))
-const gearOptions = new Map(GEAR_SLOTS.map((slot) => [slot, [
+const gearOptions = computed(() => new Map(GEAR_SLOTS.map((slot) => [slot, [
   { value: null, label: '未装备' },
   ...GEAR_PIECES.filter((item) => item.slot === slot)
     .sort((a, b) => b.level - a.level || b.rarity - a.rarity)
@@ -244,16 +354,18 @@ const gearOptions = new Map(GEAR_SLOTS.map((slot) => [slot, [
       sublabel: `Lv.${item.level} · ${item.rarity}★`,
       meta: [...item.main, ...item.sub].map((attribute) => formatGearAttribute(attribute).label).join(' / '),
     })),
-]]))
+]])))
 
-function applyGearSuit(id: string | null, level = currentGearLevel.value || 80, rarity = currentGearRarity.value || 5) {
+function applyGearSuit(id: string | null, level = currentGearLevel.value || GEAR_LEVELS[0], rarity = currentGearRarity.value || 5) {
   const member = currentMember.value
   if (!member) return
   if (!id && !currentSuitId.value) {
     if (!member.gearIds) equipGear(member, currentGear.value)
     return
   }
-  equipGear(member, getStandardSuitGear(id, 4, rarity, level))
+  equipGear(member, getStandardSuitGear(id, 4, rarity, level).map((piece) =>
+    refineGear(piece, currentGear.value.find(({ id }) => id === piece.id)?.refinement),
+  ))
 }
 
 function selectGearPiece(slot: GearSlot, id: string | null) {
@@ -261,6 +373,12 @@ function selectGearPiece(slot: GearSlot, id: string | null) {
   const preserved = currentGear.value.filter((item) => item.slot !== slot)
   const piece = id ? GEAR_MAP.get(id) : undefined
   equipGear(currentMember.value, piece?.slot === slot ? [...preserved, piece] : preserved)
+}
+
+function setGearRefinement(slot: GearSlot, level: number) {
+  const member = currentMember.value
+  if (!member) return
+  equipGear(member, currentGear.value.map((piece) => piece.slot === slot ? refineGear(piece, level) : piece))
 }
 
 const comparisonBaseline = computed(() => store.baselineSnapshot.value?.statistics)
@@ -399,45 +517,7 @@ function clearAllTeamCatalysts() {
       <section class="card">
         <h2 class="card-title">
           <span>4 人小队总览</span>
-          <span v-if="store.teamStats.value.phaseTransitionActive" class="pill pill-gold">
-            相变激活 +42.7% 终伤
-          </span>
-          <span v-else class="pill">
-            {{ store.teamStats.value.distinctElements.length }} 色（需 3 色激活相变）
-          </span>
         </h2>
-
-        <div class="resonance-synergy-box">
-          <div class="res-syn-head">
-            <span class="res-syn-title">队伍谐振</span>
-            <span class="muted" style="font-size: 11px">
-              {{ store.teamStats.value.distinctElements.length }} 属性
-              <template v-if="store.teamStats.value.phaseTransitionActive">· 相变已激活</template>
-            </span>
-          </div>
-          <div class="res-syn-list">
-            <div
-              v-for="er in store.teamStats.value.elementResonances"
-              :key="er.element"
-              class="res-syn-chip"
-              :class="{ 'same-elem': er.isSameElementGroup }"
-              :title="`${er.element}谐振 · ${er.effectName}。 ${er.description} 同属性命中叠加同一个谐振槽。谐振伤害按该属性队员的平均谐振爆发结算。`"
-            >
-              <img :src="ELEMENT_ICON_MAP[er.element]" class="res-syn-icon" alt="" />
-              <div class="res-syn-body">
-                <div class="res-syn-top">
-                  <strong>{{ er.element }} · {{ er.effectName }}</strong>
-                  <span class="pill res-count-pill" :class="er.isSameElementGroup ? 'pill-accent' : ''">
-                    {{ er.isSameElementGroup ? `同色 ×${er.count}` : '×1' }}
-                  </span>
-                </div>
-                <div class="muted" style="font-size: 10.5px">
-                  均爆发 {{ er.avgResonanceBurst.toFixed(2) }}× · 可用{{ er.element }}催化剂
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
 
         <div class="slot-list">
           <button
@@ -498,7 +578,7 @@ function clearAllTeamCatalysts() {
             :class="{ active: centerPanelMode === 'reactor' }"
             @click="openReactorPanel"
           >
-            <img class="reactor-entry-icon" :src="reactorIcon" alt="" />
+            <img class="reactor-entry-icon" src="/game-icons/Sprites/CommonSubModule/Gem/icon_submodule_jeweled_team_jeweled.webp" alt="" />
             <div class="slot-info">
               <div class="slot-head">
                 <strong>反应釜催化剂配置</strong>
@@ -538,18 +618,29 @@ function clearAllTeamCatalysts() {
           </div>
         </div>
         <p class="muted" style="margin: 8px 0 0">{{ store.enemy.value.note }}</p>
+        <label class="field" style="margin-top: 8px">
+          <span class="field-label">前台受击时刻（秒）</span>
+          <input type="text" class="field-input" :value="incomingHitSeconds" placeholder="例如 3.5、8"
+            @change="setIncomingHitSeconds(($event.target as HTMLInputElement).value)" />
+        </label>
+        <label v-if="incomingHitSeconds" class="field" style="margin-top: 8px">
+          <span class="field-label">每次受击扣血（生命上限 %）</span>
+          <input type="number" class="field-input" min="0" max="100" step="0.1"
+            :value="(store.formulaConfig.value.incomingHitHpFraction ?? 0) * 100"
+            @change="store.formulaConfig.value.incomingHitHpFraction = Math.max(0, Math.min(100, Number(($event.target as HTMLInputElement).value))) / 100" />
+        </label>
       </section>
     </aside>
 
     <!-- Center Column: Dedicated 4-Character Reactor Panel OR Active Character Build Editor -->
     <section class="card" v-if="centerPanelMode === 'reactor'">
-      <div class="card-title">
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+      <div class="card-title reactor-header">
+        <div class="reactor-heading">
           <span>全队反应釜催化剂配置</span>
           <span class="pill pill-accent">全队总功率 {{ teamCatalystPower }} / {{ catalystPowerLimit }}</span>
           <span class="pill">单人槽位阶梯功率 1 / 2 / 4</span>
         </div>
-        <div style="display: flex; gap: 6px; align-items: center">
+        <div class="reactor-actions">
           <button
             type="button"
             class="btn btn-sm"
@@ -569,12 +660,9 @@ function clearAllTeamCatalysts() {
             ↷ 重做
           </button>
           <button type="button" class="btn btn-sm" @click="clearAllTeamCatalysts">清空全部</button>
-          <button type="button" class="btn btn-sm"
+          <button type="button" class="btn btn-sm btn-primary"
             :disabled="catalystOptimizerRunning || !store.steps.value.length" @click="optimizeCatalysts">
             {{ catalystOptimizerRunning ? '装配计算中…' : '智能装配' }}
-          </button>
-          <button type="button" class="btn btn-sm btn-primary" @click="centerPanelMode = 'member'">
-            返回角色配装
           </button>
         </div>
       </div>
@@ -702,7 +790,7 @@ function clearAllTeamCatalysts() {
           </div>
           <div class="cat-desc">{{ cat.desc }}</div>
           <div class="cat-foot">
-            <span class="muted">{{ cat.tags.join(' · ') }}</span>
+            <span class="muted">{{ cat.simulationNote ?? cat.tags.join(' · ') }}</span>
             <span
               v-if="(store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id)"
               class="cat-status ok"
@@ -779,6 +867,8 @@ function clearAllTeamCatalysts() {
           <div>
             <span class="field-label">角色（含属性 / 职业贴图）</span>
             <AssetPicker
+              :key="activeSlot"
+              ref="characterPicker"
               :model-value="currentMember.characterId"
               :options="characterPickerOptions"
               placeholder="选择出战角色"
@@ -788,7 +878,8 @@ function clearAllTeamCatalysts() {
           </div>
           <label>
             <span class="field-label">角色等级（1–80）</span>
-            <input v-model.number="currentMember.level" type="number" min="1" max="80" class="field-input" />
+            <input :value="currentMember.level" type="number" min="1" max="80" class="field-input"
+              @change="changeCharacterLevel(($event.target as HTMLInputElement).valueAsNumber)" />
           </label>
           <label>
             <span class="field-label">本性（0–6 阶）</span>
@@ -797,34 +888,39 @@ function clearAllTeamCatalysts() {
         </div>
 
         <template v-if="currentChar">
-          <!-- Skill Levels -->
           <div class="skill-level-row">
-            <label>
-              <span class="field-label">普攻等级</span>
-              <input v-model.number="currentMember.skillLevels.basic" type="number" min="1" max="20" class="field-input" />
-            </label>
-            <label>
-              <span class="field-label">技能等级</span>
-              <input v-model.number="currentMember.skillLevels.skill" type="number" min="1" max="20" class="field-input" />
-            </label>
-            <label>
-              <span class="field-label">绝技等级（上限 {{ currentChar.ultMax }}）</span>
-              <input v-model.number="currentMember.skillLevels.ultimate" type="number" min="1" max="20" class="field-input" />
-            </label>
-            <label>
-              <span class="field-label">奇袭技等级</span>
-              <input v-model.number="currentMember.skillLevels.chain" type="number" min="1" max="20" class="field-input" />
-            </label>
-          </div>
-          <div v-if="currentTalents.length" id="talent-levels" class="talent-levels" role="group" aria-labelledby="talent-level-label">
-            <span id="talent-level-label" class="field-label">天赋树</span>
-            <label v-for="talent in currentTalents" :key="talent.key" class="talent-level">
-              <span>{{ talent.label }}</span>
-              <select :value="talent.level" class="field-select"
-                @change="setTalentLevel(talent.key, Number(($event.target as HTMLSelectElement).value))">
-                <option v-for="(option, level) in talent.options" :key="level" :value="level">{{ option }}</option>
+            <label v-for="skill in skillFields" :key="skill.key">
+              <span class="field-label">{{ skill.label }}基础等级</span>
+              <select class="field-select" :value="getBaseSkillLevel(currentMember, skill.key)"
+                @change="currentMember.skillLevels[skill.key] = Number(($event.target as HTMLSelectElement).value)">
+                <option v-for="level in getSkillLevelCap(currentMember)" :key="level" :value="level">{{ level }}</option>
               </select>
             </label>
+          </div>
+          <div v-if="currentTalents.length" id="talent-levels" class="talent-tree" role="group" aria-labelledby="talent-level-label">
+            <div class="talent-passive-row">
+              <span id="talent-level-label" class="field-label">天赋树</span>
+              <div v-if="currentPassive?.passive" class="talent-passive-info">
+                <span class="talent-level"><strong>{{ currentPassive.passive.name }}</strong> · 被动</span>
+                <span v-if="currentPassive.active && currentPassive.passive.teamUltChargeEff" class="pill">
+                  全队绝技准备效率 {{ formatGearAttribute({ key: 'ultChargeEff', value: currentPassive.passive.teamUltChargeEff }).valueText }}
+                </span>
+                <button class="talent-help" type="button" aria-label="被动效果与解锁条件" aria-describedby="talent-passive-tooltip"
+                  @click="($event.currentTarget as HTMLButtonElement).focus()" @keydown.esc="($event.currentTarget as HTMLButtonElement).blur()">?</button>
+                <div id="talent-passive-tooltip" class="talent-tooltip" role="tooltip">
+                  <p>{{ currentPassive.passive.description }}</p>
+                  <small>角色 Lv.{{ currentPassive.requiredLevel }} 解锁<template v-if="currentPassive.parents.length"> · 需节点 {{ currentPassive.parents.join('、') }}</template></small>
+                </div>
+              </div>
+            </div>
+            <div class="talent-levels">
+              <label v-for="group in attributeTalentGroups" :key="group.key" class="talent-level">
+                <span>{{ group.label }}</span>
+                <select class="field-select" :value="group.count" @change="setTalentCount(group.options, Number(($event.target as HTMLSelectElement).value))">
+                  <option v-for="option in group.options" :key="option.count" :value="option.count" :disabled="!option.enabled">{{ option.label }}</option>
+                </select>
+              </label>
+            </div>
           </div>
 
           <!-- Motive (Strictly profession-locked visual picker!) -->
@@ -834,27 +930,37 @@ function clearAllTeamCatalysts() {
                 动机（严格匹配「{{ currentChar.profession }}」职业 · 可选 {{ matchingMotives.length }} 件）
               </span>
               <AssetPicker
-                v-model="currentMember.motiveId"
+                :model-value="currentMember.motiveId"
                 :options="motivePickerOptions"
                 placeholder="选择同职业动机"
+                @update:model-value="changeMotive"
               />
             </div>
             <label>
-              <span class="field-label">共感等阶（1–5）</span>
-              <input v-model.number="currentMember.motiveRefinement" type="number" min="1" max="5" class="field-input" />
+              <span class="field-label">动机等级</span>
+              <input :value="currentMember.motiveLevel ?? currentMember.level" type="number" min="1" max="80" class="field-input"
+                @change="changeMotiveLevel(($event.target as HTMLInputElement).valueAsNumber)" />
             </label>
-            <p v-if="currentMotiveEffect" class="muted motive-effect">{{ currentMotiveEffect }}</p>
+            <label v-if="currentMotive">
+              <span class="field-label">共感等阶</span>
+              <select class="field-select" :value="getMotiveRefinement(currentMotive, currentMember.motiveRefinement)?.level ?? 1"
+                @change="currentMember.motiveRefinement = Number(($event.target as HTMLSelectElement).value)">
+                <option v-for="level in currentMotiveMaxRefinement" :key="level" :value="level">{{ level }} 阶</option>
+              </select>
+            </label>
+            <p v-if="currentMotiveEffect" class="muted equipment-effect">{{ currentMotiveEffect }}</p>
           </div>
 
           <div class="revelation-box">
             <div class="gear-set-row" :class="{ 'gear-set-row--suit': currentSuitId }">
               <div>
-                <span class="field-label">演绎四件套</span>
+                <span class="field-label">行装四件套</span>
                 <AssetPicker
                   :model-value="currentSuitId"
                   :options="suitPickerOptions"
                   placeholder="选择整套行装"
                   multiline-sublabel
+                  hide-selected-sublabel
                   @update:model-value="applyGearSuit"
                 />
               </div>
@@ -869,18 +975,36 @@ function clearAllTeamCatalysts() {
               <label v-if="currentSuitId">
                 <span class="field-label">整套品质</span>
                 <select class="field-select" :value="currentGearRarity"
-                  @change="applyGearSuit(currentSuitId, currentGearLevel || 80, Number(($event.target as HTMLSelectElement).value))">
+                  @change="applyGearSuit(currentSuitId, currentGearLevel || GEAR_LEVELS[0], Number(($event.target as HTMLSelectElement).value))">
                   <option v-if="!currentGearRarity" :value="0" disabled>混搭</option>
                   <option v-for="rarity in GEAR_RARITIES" :key="rarity" :value="rarity">{{ rarity }} 星</option>
                 </select>
               </label>
             </div>
+            <p v-if="currentSuitEffect || currentComputed?.suitThresholdDesc" class="muted equipment-effect">
+              {{ currentSuitEffect }}
+              <span
+                v-if="currentComputed?.suitThresholdDesc"
+                class="pill suit-threshold-status"
+                :class="currentComputed.suitThresholdMet ? 'pill-success' : 'pill-danger'"
+                :title="currentComputed.suitThresholdDesc"
+              >{{ currentComputed.suitThresholdMet ? '已达标' : '尚未达标' }}</span>
+            </p>
             <div v-if="currentSuitTotals.length" class="gear-set-totals" aria-label="四件套总加成"
               title="四件行装属性与当前生效的常驻套装加成">
               <span class="field-label">四件套总加成</span>
               <span v-for="stat in currentSuitTotals" :key="stat.key" class="pill" :title="`${stat.label} ${stat.preciseValue}`">
                 {{ stat.label }} <strong>{{ stat.valueText }}</strong>
               </span>
+            </div>
+            <div v-if="currentGear.length" class="gear-piece-grid">
+              <label v-for="item in currentGear" :key="item.slot" class="gear-piece">
+                <span class="field-label">{{ item.slot }}精炼</span>
+                <select class="field-select" :value="item.refinement"
+                  @change="setGearRefinement(item.slot, Number(($event.target as HTMLSelectElement).value))">
+                  <option v-for="level in [0, 1, 2, 3, 4, 5]" :key="level" :value="level">Lv.{{ level }}</option>
+                </select>
+              </label>
             </div>
             <div v-if="showIndividualGear" class="gear-piece-grid">
               <div v-for="slot in GEAR_SLOTS" :key="slot" class="gear-piece">
@@ -899,27 +1023,33 @@ function clearAllTeamCatalysts() {
               </div>
             </div>
           </div>
-          <div v-if="currentComputed?.suitThresholdDesc" class="threshold-box">
-            <span>4 件套阈值：{{ currentComputed.suitThresholdDesc }}</span>
-            <span class="pill" :class="currentComputed.suitThresholdMet ? 'pill-success' : 'pill-danger'">
-              {{ currentComputed.suitThresholdMet ? '已达标' : '尚未达标' }}
-            </span>
-          </div>
-
-          <!-- 启示 (5th slot) visual picker + 3 independent study levels -->
           <div class="revelation-box">
-            <div>
-              <span class="field-label">启示（5 号位）</span>
-              <AssetPicker
-                v-model="currentMember.revelationId"
-                :options="revelationPickerOptions"
-                placeholder="选择 5 号位启示"
-              />
+            <div class="revelation-picker-row" :class="{ 'has-quality': currentRev?.rarity }">
+              <div>
+                <span class="field-label">启示（5 号位）</span>
+                <AssetPicker
+                  :model-value="currentRev?.familyId ?? null"
+                  :options="revelationPickerOptions"
+                  placeholder="选择 5 号位启示"
+                  @update:model-value="selectRevelation"
+                />
+              </div>
+              <label v-if="currentRev?.rarity">
+                <span class="field-label">启示品质</span>
+                <select class="field-select" :value="currentRev.rarity"
+                  @change="changeRevelationRarity(Number(($event.target as HTMLSelectElement).value))">
+                  <option v-for="rarity in GEAR_RARITIES" :key="rarity" :value="rarity">{{ rarity }} 星</option>
+                </select>
+              </label>
             </div>
-            <div v-if="currentRev" class="form-row-3" style="margin-top: 10px">
+            <div v-if="currentRev" class="revelation-stats">
+              <span class="field-label">
+                主属性 · {{ currentRev.mainStat.label }} {{ formatGearAttribute(currentRev.mainStat).valueText }}
+              </span>
+              <div class="revelation-refinements">
               <label v-for="(sub, idx) in currentRev.substats" :key="sub.label">
                 <span class="field-label">
-                  {{ sub.label }}：{{ (sub.levels[currentMember.revelationStudyLevels[idx]] * 100).toFixed(1) }}%
+                  {{ sub.label }} {{ formatGearAttribute({ key: sub.key, value: sub.levels[currentMember.revelationStudyLevels[idx] ?? 0] ?? 0 }).valueText }}
                 </span>
                 <input
                   v-model.number="currentMember.revelationStudyLevels[idx]"
@@ -929,20 +1059,20 @@ function clearAllTeamCatalysts() {
                   step="1"
                   style="width: 100%"
                 />
-                <span class="muted">已达研读 Lv.{{ currentMember.revelationStudyLevels[idx] }}</span>
+                <span class="muted">精炼 Lv.{{ currentMember.revelationStudyLevels[idx] }}</span>
               </label>
+              </div>
             </div>
-            <p v-if="currentRev" class="muted" style="margin: 6px 0 0">{{ currentRev.passiveText }}</p>
+            <p v-if="currentRev" class="muted equipment-effect">{{ currentRev.passiveText }}</p>
           </div>
           <div class="revelation-box">
-            <span class="field-label">附记（选择已获得的一条）</span>
-            <AssetPicker
-              :model-value="currentMember.revelationAffixId ?? null"
-              :options="revelationAffixOptions"
-              placeholder="选择附记"
-              @update:model-value="currentMember.revelationAffixId = $event"
+            <RevelationResearchEditor
+              :pools="currentRev?.enchantmentPools"
+              :model-value="currentMember.revelationResearch"
+              @update:model-value="updateMemberResearch"
             />
-            <p v-if="!currentRev && currentMember.revelationAffixId" class="muted" style="margin: 6px 0 0">
+            <p v-if="!currentRev && currentMember.revelationResearch?.some(Boolean)"
+              class="muted" style="margin: 6px 0 0">
               装备启示后，已选附记生效。
             </p>
           </div>
@@ -969,6 +1099,10 @@ function clearAllTeamCatalysts() {
             <span>生命值</span>
             <strong>{{ currentComputed.displayPanel.hp.toLocaleString() }}</strong>
           </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'def'">
+            <span>防御力</span>
+            <strong>{{ currentComputed.displayPanel.def.toLocaleString() }}</strong>
+          </button>
           <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'crit'">
             <span>暴击 / 暴伤</span>
             <strong>
@@ -980,26 +1114,30 @@ function clearAllTeamCatalysts() {
             </span>
           </button>
           <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'amplitude'">
-            <span>振幅系数 / 倍率</span>
+            <span>谐振暴击 / 倍率</span>
             <strong>
               {{ (currentComputed.stats.ampRate * 100).toFixed(1) }}% /
               {{ (currentComputed.stats.ampMult * 100).toFixed(0) }}%
+            </strong>
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'stun'">
+            <span>破势伤害 / 击破增势</span>
+            <strong>
+              {{ (currentComputed.stats.stunDmgBonus * 100).toFixed(0) }}% /
+              {{ Math.round(currentComputed.stats.breakBoost) }}
             </strong>
           </button>
           <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'ult'">
             <span>绝技准备效率</span>
             <strong>{{ (currentComputed.stats.ultChargeEff * 100).toFixed(0) }}%</strong>
           </button>
-          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'stun'">
-            <span>晕眩加深 / 击破增势</span>
-            <strong>
-              {{ (currentComputed.stats.stunDmgBonus * 100).toFixed(0) }}% /
-              {{ Math.round(currentComputed.stats.breakBoost) }}
-            </strong>
-          </button>
           <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'allDamage'">
             <span>通用伤害加成</span>
             <strong>+{{ (currentComputed.stats.allDmg * 100).toFixed(1) }}%</strong>
+          </button>
+          <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'skillDamage'">
+            <span>招式伤害加成</span>
+            <strong>技能 +{{ (currentComputed.stats.skillDmg * 100).toFixed(2) }}%</strong>
           </button>
           <button type="button" class="stat-tile stat-source-button" aria-haspopup="dialog" @click="selectedMetric = 'elementDamage'">
             <span>{{ currentChar.element }}伤害加成</span>
@@ -1085,10 +1223,15 @@ function clearAllTeamCatalysts() {
   flex-wrap: wrap;
   gap: 6px;
 }
-.motive-effect {
-  grid-column: 1 / -1;
+.equipment-effect {
   margin: 0;
   line-height: 1.5;
+}
+.form-row-picker > .equipment-effect {
+  grid-column: 1 / -1;
+}
+.revelation-box > .equipment-effect {
+  margin-top: 6px;
 }
 .stat-source-button {
   position: relative;
@@ -1128,66 +1271,6 @@ function clearAllTeamCatalysts() {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.resonance-synergy-box {
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-}
-.res-syn-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-.res-syn-title {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--text-secondary);
-}
-.res-syn-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.res-syn-chip {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 7px;
-  border-radius: 7px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-}
-.res-syn-chip.same-elem {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--bg-surface));
-}
-.res-syn-icon {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-  border-radius: 4px;
-  background: rgba(15, 23, 42, 0.8);
-  padding: 2px;
-  flex-shrink: 0;
-}
-.res-syn-body {
-  flex: 1;
-  min-width: 0;
-}
-.res-syn-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 11.5px;
-}
-.res-count-pill {
-  font-size: 10px;
-  padding: 1px 6px;
 }
 .slot-card {
   display: flex;
@@ -1266,13 +1349,6 @@ function clearAllTeamCatalysts() {
   flex-direction: column;
   gap: 14px;
 }
-.field-label {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 4px;
-}
 .form-row-char {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) 115px 115px;
@@ -1281,9 +1357,12 @@ function clearAllTeamCatalysts() {
 }
 .form-row-picker {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) 150px;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(78px, 105px));
   gap: 10px;
   align-items: end;
+}
+.form-row-picker:has(> label:only-of-type) {
+  grid-template-columns: minmax(0, 1fr) minmax(78px, 105px);
 }
 .form-row-3 {
   display: grid;
@@ -1296,14 +1375,66 @@ function clearAllTeamCatalysts() {
   gap: 6px 10px;
   align-items: end;
 }
-.talent-levels {
+.talent-tree {
+  display: grid;
+  gap: 8px;
+}
+.talent-levels,
+.talent-passive-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  margin-top: -7px;
 }
-.talent-levels .field-label {
+.talent-passive-row {
+  position: relative;
+}
+.talent-passive-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.talent-help {
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: help;
+  font-size: 12px;
+  font-weight: 650;
+}
+.talent-tooltip {
+  position: absolute;
+  z-index: 12;
+  top: 100%;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: min(32rem, 100%);
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary);
+  font-size: 12px;
+  pointer-events: none;
+  visibility: hidden;
+}
+.talent-passive-info:hover .talent-tooltip,
+.talent-passive-info:focus-within .talent-tooltip {
+  visibility: visible;
+}
+.talent-tooltip p {
+  white-space: pre-line;
+  margin: 0 0 4px;
+}
+.talent-tooltip small {
+  color: var(--text-secondary);
+}
+.talent-passive-row .field-label {
   margin: 0;
 }
 .talent-level {
@@ -1317,22 +1448,33 @@ function clearAllTeamCatalysts() {
 .talent-level .field-select {
   width: auto;
   min-width: 0;
-  padding: 4px 5px;
+  padding: 4px 8px;
   font-size: inherit;
 }
-.threshold-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  font-size: 12px;
+.suit-threshold-status {
+  margin-inline-start: 6px;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 .revelation-box {
   padding: 12px;
   border-radius: 10px;
   background: var(--bg-subtle);
+}
+.revelation-picker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.revelation-picker-row.has-quality {
+  grid-template-columns: minmax(0, 1fr) minmax(68px, .22fr);
+}
+.revelation-stats {
+  margin-top: 9px;
+}
+.revelation-refinements {
+  margin-top: 6px;
 }
 .catalyst-box {
   padding: 12px;
@@ -1385,6 +1527,29 @@ function clearAllTeamCatalysts() {
   height: 38px;
   flex: 0 0 38px;
   object-fit: contain;
+}
+.reactor-header {
+  flex-wrap: wrap;
+}
+.reactor-heading {
+  display: flex;
+  flex: 1 1 180px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reactor-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-left: auto;
+  overflow-x: auto;
+}
+.reactor-actions > .btn {
+  flex: none;
+  padding-inline: 6px;
+  white-space: nowrap;
 }
 .reactor-squad-grid {
   display: grid;

@@ -1,24 +1,13 @@
 import {
-  ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, MOTIVE_MAP, REVELATION_MAP, SUIT_MAP,
-  formatGearAttribute, getEquippedGear, getRevelationAffix,
+  mergeChargeSteps,
+  ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, GEAR_SLOTS, MOTIVE_MAP, REVELATION_MAP, REVELATION_RESEARCH_SLOTS, SUIT_MAP,
+  getBaseSkillLevel, getCharacterBreakStage, getEquippedGear, getMotiveBreakStage, getMotiveRefinement,
+  formatRevelationResearchRank, getRevelationDisplayName, getRevelationResearchEffects, getRevelationResearchSkillBonus,
+  getTalentNodes, normalizeRevelationResearch,
 } from '@sp-lab/engine'
 import type {
-  ComputedMemberStats, RotationStep, TeamMemberBuild, TimelineEventResult,
+  ComputedMemberStats, ResonanceDamagePipeline, RotationStep, TeamMemberBuild, TimelineEventResult,
 } from '@sp-lab/engine'
-import gem002 from '../assets/catalysts/icon_gem_002.png'
-import gem004 from '../assets/catalysts/icon_gem_004.png'
-import gem005 from '../assets/catalysts/icon_gem_005.png'
-import gem009 from '../assets/catalysts/icon_gem_009.png'
-
-// The v0.10.82.1 client itemuitable maps these catalyst IDs to Gem textures.
-const CATALYST_ICONS: Record<string, string> = {
-  '21501001': gem009, '21501002': gem009, '21501003': gem002, '21501004': gem009,
-  '21501005': gem005, '21501006': gem009, '21501007': gem002, '21501008': gem009,
-  '21501009': gem004, '21501010': gem004, '21501011': gem004, '21501012': gem009,
-  '21501013': gem009, '21501014': gem009, '21501015': gem009, '21501016': gem002,
-  '21501017': gem009,
-}
-
 const SLOT_PALETTE = [
   { bg: '#2563eb', soft: 'rgba(37,99,235,0.14)' },
   { bg: '#dc2626', soft: 'rgba(220,38,38,0.14)' },
@@ -37,6 +26,15 @@ export const SKILL_COLORS: Record<string, string> = {
   Parry: '#64748b',
 }
 
+export const RESONANCE_DAMAGE_LABELS: Record<ResonanceDamagePipeline, string> = {
+  element_abnormal: '谐振瞬伤',
+  abnormal_dot: '谐振持续伤害',
+}
+
+const buildSkills = [
+  ['basic', '普攻'], ['skill', '技能'], ['ultimate', '绝技'], ['chain', '奇袭技'],
+] as const
+
 export function buildSquadCards(
   team: TeamMemberBuild[],
   stats: Map<number, ComputedMemberStats>,
@@ -46,19 +44,58 @@ export function buildSquadCards(
   return team.map((member) => {
     const currentStats = stats.get(member.slot) ?? null
     const suitId = currentStats?.activeSuitId
+    const suit = suitId ? SUIT_MAP.get(suitId) : undefined
+    const pieces = getEquippedGear(member)
+    const rev = member.revelationId ? REVELATION_MAP.get(member.revelationId) : undefined
+    const motive = member.motiveId ? MOTIVE_MAP.get(member.motiveId) : undefined
+    const motiveLevel = member.motiveLevel ?? member.level
+    const motiveStage = motive ? getMotiveBreakStage(motiveLevel, member.motiveBreakStage) : undefined
+    const research = normalizeRevelationResearch(member.revelationResearch)
+    const researchById = new Map(getRevelationResearchEffects(research).map((effect) => [effect.id, effect]))
+    const talents = getTalentNodes(member)
+    const passive = talents.find(({ passive }) => passive)
+    const attributeNodes = talents.filter(({ key }) => key)
+    const activeAttributeCount = attributeNodes.filter(({ active }) => active).length
     return {
       member,
       ch: characterFor(member.characterId),
       stats: currentStats,
-      motive: member.motiveId ? MOTIVE_MAP.get(member.motiveId) : undefined,
-      suit: suitId ? SUIT_MAP.get(suitId) : undefined,
-      rev: member.revelationId ? REVELATION_MAP.get(member.revelationId) : undefined,
-      affix: getRevelationAffix(member),
+      characterBreakStage: getCharacterBreakStage(member),
+      skillLevels: buildSkills.map(([key, name]) => {
+        const level = getBaseSkillLevel(member, key)
+        const bonus = rev ? getRevelationResearchSkillBonus(research, key) : 0
+        return `${name} Lv.${level}${bonus ? `+${bonus}` : ''}`
+      }),
+      passiveTalent: passive?.passive ? `${passive.passive.name} · ${passive.active ? '已点亮' : '未点亮'}` : undefined,
+      attributeTalents: attributeNodes.length ? `属性节点 ${activeAttributeCount}/${attributeNodes.length}` : undefined,
+      motive,
+      motiveLevel,
+      motiveStage,
+      motiveRefinement: motive ? getMotiveRefinement(motive, member.motiveRefinement)?.level ?? member.motiveRefinement : undefined,
+      suit,
+      suitName: suit ? `${suit.name} · 4 件套` : pieces.length ? `散件 · ${pieces.length}/4` : '未装备',
+      gearSlots: GEAR_SLOTS.map((slot) => {
+        const piece = pieces.find((item) => item.slot === slot)
+        return { slot, name: piece?.name, grade: piece ? `Lv.${piece.level} · ${piece.rarity}★` : '未装备', refinement: piece?.refinement }
+      }),
+      rev,
+      revelationName: rev ? `${getRevelationDisplayName(rev)} · ${rev.rarity}★` : '未装备',
+      refinements: rev?.substats.map((stat, index) => ({
+        label: stat.key === 'stunDmgBonus' ? '破势伤害' : stat.label,
+        level: `Lv.${member.revelationStudyLevels[index] ?? 0}`,
+      })) ?? [],
+      affixSlots: rev ? Array.from({ length: REVELATION_RESEARCH_SLOTS }, (_, index) => {
+        const entry = research[index]
+        const effect = entry ? researchById.get(entry.id) : undefined
+        if (!effect) return null
+        const contribution = effect.value === undefined ? '基础值待确认' : effect.label.slice(effect.name.length + 1)
+        const detail = effect.skills ? contribution : `${formatRevelationResearchRank(effect.level)} · ${contribution}`
+        return { name: effect.name, detail }
+      }) : [],
       catalysts: (member.catalystIds ?? []).flatMap((id) => {
         const catalyst = CATALYST_MAP.get(id)
-        return catalyst ? [{ ...catalyst, iconUrl: CATALYST_ICONS[id] }] : []
+        return catalyst ? [catalyst] : []
       }),
-      pieces: getEquippedGear(member).map((piece) => ({ ...piece, attributes: piece.sub.map(formatGearAttribute) })),
       share: slotShare[member.slot] ?? 0,
       pal: SLOT_PALETTE[member.slot % SLOT_PALETTE.length],
     }
@@ -84,13 +121,13 @@ export interface CompactGroup {
 export function buildCompactRotationGroups(events: TimelineEventResult[], cards: SquadCard[], steps?: RotationStep[]): CompactGroup[] {
   const eventsByStep = new Map(events.map((event) => [event.stepId, event]))
   const ordered = steps
-    ? [...steps].sort((a, b) => a.startTick - b.startTick).map((step) => ({
+    ? [...mergeChargeSteps(steps)].sort((a, b) => a.startTick - b.startTick).map((step) => ({
       slot: step.slot, event: eventsByStep.get(step.id), actionId: step.actionId,
     }))
     : events.map((event) => ({ slot: event.slot, event, actionId: event.actionId }))
   const groups: CompactGroup[] = []
   for (const { slot, event, actionId } of ordered) {
-    const action = event ? undefined : ACTION_MAP.get(actionId)
+    const action = ACTION_MAP.get(actionId)
     const item = {
       short: event?.shortName ?? action?.shortName ?? '未知解包动作',
       skillType: event?.skillType ?? action?.skillType ?? '',

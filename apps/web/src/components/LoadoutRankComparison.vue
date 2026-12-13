@@ -12,14 +12,7 @@ defineProps<{
 </script>
 
 <template>
-  <div v-if="item.rotationCheck || item.stockIssue" class="comparison-issue">
-    <strong>{{ item.rotationCheck?.label ?? '仓库不可装' }}</strong>
-    <small v-if="item.rotationCheck?.detail">{{ item.rotationCheck.detail }}</small>
-    <small v-if="item.stockIssue" :title="item.stockIssue">
-      {{ item.rotationCheck ? '仓库不可装' : item.stockIssue }}
-    </small>
-  </div>
-  <div v-else class="bar-cell">
+  <div class="bar-cell">
     <div class="progress-track">
       <div class="progress-fill" :style="{ width: `${item.pctOfBest}%`, background: first ? 'var(--gold)' : 'var(--accent)' }" />
     </div>
@@ -27,12 +20,18 @@ defineProps<{
       {{ item.pctOfBaseline.toFixed(1) }}%
     </span>
   </div>
+  <div v-if="item.rotationCheck || item.stockIssue" class="comparison-issue">
+    <strong v-if="item.rotationCheck">{{ item.rotationCheck.label }}</strong>
+    <small v-if="item.rotationCheck?.detail">{{ item.rotationCheck.detail }}</small>
+    <small v-if="item.stockIssue">{{ item.stockIssue }}</small>
+  </div>
 </template>
 
 <style scoped>
 .comparison-issue {
   display: grid;
   gap: 3px;
+  margin-top: 4px;
   color: var(--text-secondary);
   font-size: 12px;
 }

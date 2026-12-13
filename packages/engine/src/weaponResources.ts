@@ -14,16 +14,25 @@ export function weaponResourceWarning(
 
   const definition = CHARACTER_MAP.get(action.characterId)?.weaponResource
   const names = { primary: definition?.name, secondary: definition?.secondaryName, auxiliary: definition?.auxiliaryName }
-  for (const { track, min, max } of action.weaponResources ?? []) {
+  for (const { track, min, max, maxExclusive } of action.weaponResources ?? []) {
     const value = values[track]
+    if (action.characterId === '1004' && track === 'auxiliary') {
+      if (min !== undefined && value < min) return '需处于零号霰弹状态'
+      if (max !== undefined && value > max) return '零号霰弹状态下须使用对应动作'
+    }
     const current = track === 'primary' && definition?.mode === 'ammo' ? Math.floor(value + 1e-8) : value
     const name = names[track] ?? '武器资源'
     if (min !== undefined && current + 1e-8 < min) return `${name}不足（${Number(current.toFixed(1))}/${min}）`
+    if (maxExclusive !== undefined && current >= maxExclusive) {
+      return `起手${name}为 ${Number(current.toFixed(3))}，要求低于 ${maxExclusive}`
+    }
     if (max !== undefined && current > max + 1e-8) return `需${name}降至 ${max}`
   }
 }
 
-export function createWeaponResources(team: TeamMemberBuild[], initial?: RotationStartResources, carried?: RotationResourceState) {
+export function createWeaponResources(team: TeamMemberBuild[], initial?: RotationStartResources, carried?: RotationResourceState,
+  onChange?: (slot: number, track: WeaponResourceTrack, tick: number, before: number, after: number) => void,
+) {
   const values = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
   const maxima = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
   const rates = { primary: [0, 0, 0, 0], secondary: [0, 0, 0, 0], auxiliary: [0, 0, 0, 0] }
@@ -53,6 +62,8 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
   }
 
   let tick = 0
+  const alfSlot = team.find((member) => member.characterId === '1004')?.slot
+  let currentSlot: number | undefined
   const pending: { tick: number; slot: number; change: WeaponResourceChange }[] = []
 
   function advance(toTick: number) {
@@ -70,7 +81,11 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
       const next = pending.shift()!
       advance(next.tick)
       const { track, delta = 0, set } = next.change
-      values[track][next.slot] = clamp(set ?? values[track][next.slot] + delta, 0, maxima[track][next.slot])
+      const before = values[track][next.slot]
+      const after = clamp(set ?? before + delta, 0, maxima[track][next.slot])
+      values[track][next.slot] = after
+      if (next.slot === alfSlot && track === 'primary' && after === 0) clearTrack(next.slot, 'auxiliary')
+      if (before !== after) onChange?.(next.slot, track, next.tick, before, after)
       snapshot?.(next.tick)
     }
     advance(toTick)
@@ -87,6 +102,22 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
     }
     pending.sort((a, b) => a.tick - b.tick)
     advanceThrough(start)
+  }
+
+  function clearTrack(slot: number, track: WeaponResourceTrack) {
+    values[track][slot] = 0
+    for (let index = pending.length - 1; index >= 0; index--) {
+      if (pending[index].slot === slot && pending[index].change.track === track) pending.splice(index, 1)
+    }
+  }
+
+  function expireTrack(slot: number, track: WeaponResourceTrack, at: number) {
+    for (let index = pending.length - 1; index >= 0; index--) {
+      const entry = pending[index]
+      if (entry.slot === slot && entry.change.track === track && entry.change.set === 0) pending.splice(index, 1)
+    }
+    pending.push({ tick: at, slot, change: { track, set: 0 } })
+    pending.sort((a, b) => a.tick - b.tick)
   }
 
   function valueAt(track: WeaponResourceTrack, slot: number, target: number): number {
@@ -113,11 +144,13 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
   }
 
   function setActiveSlot(activeSlot: number) {
+    if (alfSlot !== undefined && currentSlot === alfSlot && activeSlot !== alfSlot) clearTrack(alfSlot, 'auxiliary')
+    currentSlot = activeSlot
     rates.auxiliary = auxiliaryBackstage.map((rate, slot) => slot === activeSlot ? auxiliaryForeground[slot] : rate)
   }
 
   setActiveSlot(team.find((member) => member.characterId)?.slot ?? 0)
-  return { values, maxima, rates, apply, advanceThrough, setActiveSlot, valueAt, ratesAt }
+  return { values, maxima, rates, apply, advanceThrough, setActiveSlot, valueAt, ratesAt, clearTrack, expireTrack }
 }
 
 export function advanceWeaponResource(values: number[], rates: number[], maxima: number[], elapsed: number): number[] {

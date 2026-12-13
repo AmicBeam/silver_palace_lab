@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { MemberContribution, RotationStatistics } from '@sp-lab/engine'
+import { ACTION_MAP, type ActionContribution, type MemberContribution, type RotationStatistics } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import ComparisonValue from './ComparisonValue.vue'
 
@@ -13,6 +13,7 @@ const snapshot = store.baselineSnapshot
 const baseline = computed(() => snapshot.value?.statistics)
 const ignoreStunWindow = store.ignoreStunWindowForEfficiency
 const memberId = ref('')
+const actionMetricMode = ref<'share' | 'rate'>('share')
 
 onMounted(() => dialog.value?.showModal())
 
@@ -45,6 +46,25 @@ const previousResonanceGainTotal = computed(() => {
 })
 const actions = computed(() => comparisonRows(person.value?.current?.actions ?? [], person.value?.previous?.actions)
   .sort((a, b) => (b.current?.directDamage ?? b.previous?.directDamage ?? 0) - (a.current?.directDamage ?? a.previous?.directDamage ?? 0)))
+const actionMetrics = computed(() => [
+  { field: 'directDamage', label: '伤害', share: '伤害占比', rate: '每秒伤害',
+    total: person.value?.current?.damage ?? 0, previous: baseline.value && (person.value?.previous?.damage ?? 0) },
+  { field: 'resonanceGain', label: '谐振累积', share: '累积占比', rate: '每秒谐振累积',
+    total: resonanceGainTotal.value, previous: previousResonanceGainTotal.value,
+    hint: '动作命中注入的谐振值，包含满槽触发前的溢出值' },
+  { field: 'stunApplied', label: '削韧', share: '削韧占比', rate: '每秒削韧',
+    total: person.value?.current?.stunApplied ?? 0, previous: baseline.value && (person.value?.previous?.stunApplied ?? 0) },
+] as const)
+const actionMetricUnit = computed(() => actionMetricMode.value === 'share' ? '%' : '')
+
+function actionMetricValue(action: ActionContribution | undefined, field: 'directDamage' | 'resonanceGain' | 'stunApplied', total: number) {
+  const amount = action?.[field] ?? 0
+  return actionMetricMode.value === 'share' ? percent(amount, total) : rate(amount, action?.fieldSeconds ?? 0)
+}
+
+function actionFieldTime(action: ActionContribution | undefined) {
+  return action ? action.fieldSeconds ?? null : 0
+}
 const title = computed(() => props.mode === 'build' ? '配装对比' : '排轴统计')
 
 const damageParts = [
@@ -130,12 +150,9 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
             <h3 id="team-contribution-heading">角色贡献</h3>
             <label class="stun-option">
               <input v-model="ignoreStunWindow" type="checkbox" />
-              扣除晕眩期站场时间
+              每秒削韧不记眩晕期
             </label>
           </div>
-          <p class="muted contribution-note">
-            {{ ignoreStunWindow ? '每秒削韧 = 实际削韧 ÷ 非晕眩站场时间。回韧计入晕眩期。' : '每秒削韧 = 实际削韧 ÷ 全部站场时间。' }}
-          </p>
           <div class="table-scroll">
             <table aria-label="角色贡献">
               <thead>
@@ -164,40 +181,54 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
         </section>
 
         <section v-else aria-labelledby="action-contribution-heading">
-          <div class="contribution-heading"><h3 id="action-contribution-heading">动作贡献</h3></div>
+          <div class="contribution-heading">
+            <h3 id="action-contribution-heading">动作贡献</h3>
+            <div class="stats-controls" role="group" aria-label="动作贡献显示方式">
+              <button type="button" class="btn btn-sm" :aria-pressed="actionMetricMode === 'share'"
+                :class="{ 'btn-primary': actionMetricMode === 'share' }" @click="actionMetricMode = 'share'">占比</button>
+              <button type="button" class="btn btn-sm" :aria-pressed="actionMetricMode === 'rate'"
+                :class="{ 'btn-primary': actionMetricMode === 'rate' }" @click="actionMetricMode = 'rate'">效率</button>
+            </div>
+          </div>
           <div class="table-scroll">
             <table aria-label="动作贡献">
               <thead>
                 <tr>
                   <th scope="col">动作</th>
                   <th scope="col">次数</th>
-                  <th scope="col">伤害</th>
-                  <th scope="col">伤害占比</th>
-                  <th scope="col" title="动作命中注入的谐振值，包含满槽触发前的溢出值">谐振累积</th>
-                  <th scope="col" title="该动作的谐振累积值占角色总累积值的比例">累积占比</th>
-                  <th scope="col">削韧</th>
-                  <th scope="col">削韧占比</th>
+                  <th scope="col" title="该动作实际占用前台的总时间，以战斗计时为准">前台时长</th>
+                  <template v-for="metric in actionMetrics" :key="metric.field">
+                    <th scope="col" :title="'hint' in metric ? metric.hint : undefined">{{ metric.label }}</th>
+                    <th scope="col" :title="actionMetricMode === 'rate' ? '贡献值 ÷ 该动作的前台总时长' : undefined">
+                      {{ metric[actionMetricMode] }}
+                    </th>
+                  </template>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="entry in actions" :key="entry.id">
-                  <th scope="row">{{ entry.name }}</th>
+                  <th scope="row">{{ ACTION_MAP.get(entry.id)?.name ?? entry.name }}</th>
                   <td><ComparisonValue :value="entry.current?.count ?? 0" :baseline="baseline && (entry.previous?.count ?? 0)" /></td>
-                  <td><ComparisonValue :value="entry.current?.directDamage ?? 0" :baseline="baseline && (entry.previous?.directDamage ?? 0)" /></td>
-                  <td><ComparisonValue :value="percent(entry.current?.directDamage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(entry.previous?.directDamage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
-                  <td><ComparisonValue :value="entry.current?.resonanceGain ?? 0" :baseline="previousResonanceGainTotal === undefined ? undefined : entry.previous?.resonanceGain ?? 0" /></td>
-                  <td><ComparisonValue :value="percent(entry.current?.resonanceGain ?? 0, resonanceGainTotal)" :baseline="previousResonanceGainTotal === undefined ? undefined : percent(entry.previous?.resonanceGain ?? 0, previousResonanceGainTotal)" :digits="1" unit="%" /></td>
-                  <td><ComparisonValue :value="entry.current?.stunApplied ?? 0" :baseline="baseline && (entry.previous?.stunApplied ?? 0)" /></td>
-                  <td><ComparisonValue :value="percent(entry.current?.stunApplied ?? 0, person.current?.stunApplied ?? 0)" :baseline="baseline && percent(entry.previous?.stunApplied ?? 0, person.previous?.stunApplied ?? 0)" :digits="1" unit="%" /></td>
+                  <td><ComparisonValue :value="actionFieldTime(entry.current)" :baseline="baseline && actionFieldTime(entry.previous)" :digits="1" unit=" 秒" /></td>
+                  <template v-for="metric in actionMetrics" :key="metric.field">
+                    <td><ComparisonValue :value="entry.current?.[metric.field] ?? 0" :baseline="metric.previous === undefined ? undefined : entry.previous?.[metric.field] ?? 0" /></td>
+                    <td><ComparisonValue
+                      :value="actionMetricValue(entry.current, metric.field, metric.total)"
+                      :baseline="metric.previous === undefined ? undefined : actionMetricValue(entry.previous, metric.field, metric.previous)"
+                      :digits="1" :unit="actionMetricUnit"
+                    /></td>
+                  </template>
                 </tr>
-                <tr v-if="!actions.length"><td colspan="8" class="muted">此角色没有动作记录</td></tr>
+                <tr v-if="!actions.length"><td colspan="9" class="muted">此角色没有动作记录</td></tr>
               </tbody>
               <tfoot v-if="person.current?.resonanceCount || person.current?.resonanceDamage || person.previous?.resonanceCount || person.previous?.resonanceDamage">
                 <tr>
                   <th scope="row">谐振伤害</th>
                   <td title="谐振槽填满的次数"><ComparisonValue :value="person.current?.resonanceCount ?? 0" :baseline="person.previous?.resonanceCount" /></td>
+                  <td class="muted">—</td>
                   <td><ComparisonValue :value="person.current?.resonanceDamage ?? 0" :baseline="baseline && (person.previous?.resonanceDamage ?? 0)" /></td>
-                  <td><ComparisonValue :value="percent(person.current?.resonanceDamage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(person.previous?.resonanceDamage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
+                  <td v-if="actionMetricMode === 'share'"><ComparisonValue :value="percent(person.current?.resonanceDamage ?? 0, person.current?.damage ?? 0)" :baseline="baseline && percent(person.previous?.resonanceDamage ?? 0, person.previous?.damage ?? 0)" :digits="1" unit="%" /></td>
+                  <td v-else class="muted">—</td>
                   <td colspan="4" class="muted">—</td>
                 </tr>
               </tfoot>
@@ -230,7 +261,6 @@ h2, h3 { margin: 0; font-size: 1rem; }
 .stat-tile :deep(.comparison-value > span) { color: var(--text-primary); font-size: 1rem; font-weight: 650; }
 .contribution-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .stun-option { display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; }
-.contribution-note { margin: 6px 0 0; font-size: 0.77rem; }
 .table-scroll { overflow-x: auto; margin-top: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 th, td { padding: 8px; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }

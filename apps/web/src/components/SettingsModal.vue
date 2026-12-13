@@ -1,26 +1,20 @@
 <script setup lang="ts">
-import { CHARACTER_MAP, MAX_TEAM_CATALYST_POWER, getTeamCatalystPowerLimit } from '@sp-lab/engine'
+import { computed } from 'vue'
+import { CHARACTER_MAP, MAX_TEAM_CATALYST_POWER, MIN_TEAM_CATALYST_POWER, getTeamCatalystPowerLimit } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const store = useLabStore()
 const femaleDetective = CHARACTER_MAP.get('1001')
 const maleDetective = CHARACTER_MAP.get('1002')
+const catalystPower = computed(() => getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower))
 
 async function onConfigChange() {
   await store.persistFormulaConfig()
 }
 
-async function setCatalystPower(event: Event) {
+function setCatalystPower(event: Event) {
   const input = event.target as HTMLInputElement
-  const power = getTeamCatalystPowerLimit(input.valueAsNumber)
-  input.value = String(power)
-  store.formulaConfig.value.maxTeamCatalystPower = power
-  await onConfigChange()
-}
-
-async function resetOverrides() {
-  store.formulaConfig.value.durationOverrides = {}
-  await store.persistFormulaConfig()
+  store.formulaConfig.value.maxTeamCatalystPower = getTeamCatalystPowerLimit(input.valueAsNumber)
 }
 </script>
 
@@ -30,6 +24,21 @@ async function resetOverrides() {
       <div class="card-title">
         <span>站点设置</span>
         <button type="button" class="btn btn-sm" @click="store.settingsOpen.value = false">关闭</button>
+      </div>
+
+      <div class="setting-block">
+        <label class="author-signature-setting">
+          <strong>作者署名</strong>
+          <input
+            v-model.trim="store.authorSignature.value"
+            type="text"
+            class="field-input"
+            maxlength="24"
+            placeholder="匿名侦探"
+            aria-describedby="author-signature-help"
+          />
+        </label>
+        <p id="author-signature-help" class="muted">上传排轴时自动填入作者署名。</p>
       </div>
 
       <div class="setting-block">
@@ -67,7 +76,7 @@ async function resetOverrides() {
             @click="store.setDetectiveGender('female')"
           >
             <img v-if="femaleDetective" :src="femaleDetective.avatarUrl" class="detective-av" alt="" />
-            <span>侦探（女）</span>
+            <span>女侦探</span>
           </button>
           <button
             type="button"
@@ -76,7 +85,7 @@ async function resetOverrides() {
             @click="store.setDetectiveGender('male')"
           >
             <img v-if="maleDetective" :src="maleDetective.avatarUrl" class="detective-av" alt="" />
-            <span>侦探（男）</span>
+            <span>男侦探</span>
           </button>
         </div>
       </div>
@@ -84,30 +93,18 @@ async function resetOverrides() {
       <div class="setting-block">
         <strong>战斗设置</strong>
         <p class="muted" style="margin: 6px 0 0; font-size: 12px">
-          绝技充能按 2026/12/06 导论 §4.2 计算。前台按自身「绝技准备效率」获得充能，每名存活后台队友固定获得基础充能的 50%。战场物理液滴汇入反应釜，开局默认 0 / 200。
+          绝技按自身准备效率充能，后台各得原始命中充能的 50%。常规玩法中，每名角色的反应釜独立累计，奇袭消耗该角色的 100 点。谐振振幅按振幅系数与倍率计算。
         </p>
 
-        <label class="setting-check">
-          <input
-            v-model="store.formulaConfig.value.useEnhancedAmplitude"
-            type="checkbox"
-            @change="onConfigChange"
-          />
-          <span>谐振振幅使用「强化振幅档（期望 3.0 段）」（关闭时为常规振幅 2.0 段）</span>
-        </label>
-
-        <label class="setting-row">
-          <span>队伍反应釜催化剂最大总功率</span>
-          <input type="number" min="0" :max="MAX_TEAM_CATALYST_POWER" step="1"
-            :value="getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower)"
-            @change="setCatalystPower" />
-        </label>
-
-        <div style="margin-top: 10px">
-          <button type="button" class="btn btn-sm" @click="resetOverrides">
-            重置全部自定义动作耗时覆写（当前 {{ Object.keys(store.formulaConfig.value.durationOverrides).length }} 项）
-          </button>
+        <div class="setting-row">
+          <div class="setting-range-heading">
+            <label for="catalyst-power-limit">队伍反应釜催化剂最大总功率</label>
+            <output for="catalyst-power-limit">{{ catalystPower }}</output>
+          </div>
+          <input id="catalyst-power-limit" type="range" :min="MIN_TEAM_CATALYST_POWER" :max="MAX_TEAM_CATALYST_POWER" step="1"
+            :value="catalystPower" @input="setCatalystPower" @change="onConfigChange" />
         </div>
+
       </div>
 
     </div>
@@ -118,6 +115,19 @@ async function resetOverrides() {
 .setting-block {
   padding: 12px 0;
   border-top: 1px solid var(--border-subtle);
+}
+.author-signature-setting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.author-signature-setting input {
+  max-width: 240px;
+}
+#author-signature-help {
+  margin: 6px 0 0;
+  font-size: 12px;
 }
 .detective-choice {
   display: inline-flex;
@@ -137,6 +147,16 @@ async function resetOverrides() {
   gap: 6px;
   margin-top: 10px;
   font-size: 13px;
+}
+.setting-range-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.setting-range-heading output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 .setting-check {
   display: flex;

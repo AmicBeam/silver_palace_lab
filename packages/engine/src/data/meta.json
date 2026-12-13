@@ -1,18 +1,21 @@
 {
-  "gameVersion": "v0.10.82.1",
-  "guideRevision": "2026-12-06",
+  "gameVersion": "1.0.0.17",
+  "guideRevision": "v3.0",
   "syncedAt": "2026-12-06T01:20:00+08:00",
   "counts": {
     "characters": 15,
-    "motives": 40,
-    "suits": 13,
-    "revelations": 30,
-    "actions": 247,
-    "enemies": 6
+    "motives": 72,
+    "suits": 16,
+    "revelations": 59,
+    "actions": 216,
+    "enemies": 6,
+    "catalysts": 21,
+    "releaseRoster": 21
   },
   "sources": [
     "https://sp-cbt2.csxylic.com/",
     "https://github.com/mc-ctrl/SilverPalaceAssets",
-    "白银之城数据机制导论 (2026/12/06，击破增势与晕眩效率伤害加深深度实证修订版)"
+    "《白银之城数据机制导论》v3.0（公测 1.0.0.17）",
+    "https://github.com/mc-ctrl/SilverPalaceAssets/tree/f164abebcc3d9ffc311f4da05f8e5cbe313076c6"
   ]
 }

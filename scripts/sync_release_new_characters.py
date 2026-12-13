@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""Import public-release newcomers. Timing assumptions are documented alongside the generated actions."""
+
+import argparse
+import json
+import math
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from sync_game_icons import unpacked_icon_url
+from sync_release_loadouts import OUTPUT, Release, read_json
+
+
+PUBLIC_CODES = {
+    1010: 'Skink', 1011: 'Cordelia', 1013: 'Susan', 1014: 'Faessy', 1507: 'Morgane', 1509: 'Tinsley',
+}
+DAMAGE_PIPELINE = {'Normal': 'normal_direct', 'Pursue_Damage': 'followup_direct'}
+DAMAGE_SOURCE = {'Causer_ATK': 'attack', 'Causer_DEF': 'defense', 'Causer_MAXHP': 'maxHp',
+                 'Target_MAXHP': 'targetMaxHp'}
+SKILL_ICON = {
+    'BasicAttack': 'basic', 'ChargeAttack': 'basic', 'SelfSkill': 'skill',
+    'Ultimate': 'ultimate', 'ChainSkill': 'chain', 'Execution': 'basic',
+}
+DEFAULT_INPUT = {'BasicAttack': 'LMB', 'ChargeAttack': '长按 LMB', 'SelfSkill': 'E', 'Ultimate': 'Q',
+                 'ChainSkill': '切人', 'Execution': '处决'}
+RECORDED_MINIMUM = {
+    'BasicAttack': 6, 'ChargeAttack': 13, 'SelfSkill': 9, 'Ultimate': 15, 'ChainSkill': 12, 'Execution': 19,
+}
+DOC = OUTPUT.parents[3] / 'docs/MISSING_ACTION_DETAILS.md'
+
+
+def depot(name, maximum, initial, rate=0, **tracks):
+    return {'mode': 'release', 'name': name, 'max': maximum, 'initial': initial, 'regenPerSec': rate, **tracks}
+
+
+def change(delta=None, track='primary', **conditions):
+    return {'track': track, **({'delta': delta} if delta is not None else {}), **conditions}
+
+
+def team_buff(name, seconds, effects, summary, *, last_hit=False):
+    return {'name': name, 'durationTicks': seconds * 10, 'effects': effects, 'summary': summary,
+            **({'afterLastHit': True} if last_hit else {})}
+
+
+def repeated(row, count):
+    return [row] * count
+
+
+def verify_details(details, rows):
+    """Published skill UI strings specify multiplicity, including repeated scans using the same damage row."""
+    for level in (0, 9):
+        for rendered, packets in details:
+            display = rendered[level].split('$')[0]
+            expected = sum(float(value) * int(count or 1) for value, count in
+                           re.findall(r'([\d.]+)%\s*(?:\*\s*(\d+))?', display)) / 100
+            actual = sum(Release.curve(rows[packet]['Lev_DamageScales'])[level] for packet in packets)
+            assert math.isclose(expected, actual, rel_tol=0, abs_tol=max(1, len(packets)) / 10_000), (display, packets, expected, actual)
+
+
+class Builder:
+    def __init__(self, release, cid, character, weapon):
+        self.release = release
+        self.cid = cid
+        self.character = character
+        self.weapon = weapon
+        code = PUBLIC_CODES[cid]
+        data = release.root / 'LogicRes/Configs'
+        directory = data / f'SPCharacterDataDriven/InstanceCharacterData/{code}'
+        command = directory / f'CommandData/DT_Command_{code}.json'
+        self.commands = defaultdict(list)
+        for name, row in read_json(command)[0]['Rows'].items():
+            if 'rogue' not in name.lower() and '肉鸽' not in name:
+                self.commands[str(row.get('MatchedSkillID', ''))].append(row)
+        self.attacks = read_json(next((data / 'Data/AttackInfo').glob(f'*Hero*{code}*{cid}.json')))[0]['Rows']
+        self.attack_effects = read_json(data / f'Data/AttackEffect/DT_AttackEffect_{code}.json')[0]['Rows']
+        skill_table = next((data / 'Data/PawnUniqueSkillDTs').glob(f'*{code}*{cid}.json'))
+        self.skills = read_json(skill_table)[0]['Rows']
+        self.damage = release.index('c', 'damageinfo')
+        self.details = release.index('c', 'skilldetailstable')
+        self.recovery = {row['RowName']: row for row in release.table('c', 'skillrecoverenergy')}
+        client = release.index('c', 'characterclienttable')[cid]
+        self.avatar = f"/game-icons/Icon/Character/CharacterHead/{client['HeadIcon']}.webp"
+        growth = release.index('c', 'skillgrowthuitable')
+        self.icons = {name: unpacked_icon_url(growth[cid * 10 + slot]['IconPath'])
+                      for slot, name in enumerate(('basic', 'skill', 'ultimate', 'chain', 'passive'), 1)}
+        self.actions = []
+        self.guides = []
+
+    def action(self, sid, kind, short, damage_ids, detail=None, *, name=None, seconds=None, suffix='', input_key=None,
+               resource=(), parents=None, manual=False, charge=0, offsets=None, suppress=False, buff=None, shield=None):
+        skill = str(sid)
+        assert skill in self.skills, skill
+        assert all(str(packet) in self.attacks for packet in damage_ids), (skill, damage_ids)
+        rows = [self.damage[packet] for packet in damage_ids]
+        if detail is not None:
+            verify_details([(self.details[detail]['Values'], damage_ids)], self.damage)
+        if parents is None:
+            parents = []
+            command = self.commands[skill]
+            if command:
+                requirements = [[str(entry['ID']) for entry in row.get('PreSkills', [])]
+                                + ([str(row['PreSkill'])] if row.get('PreSkill') else []) for row in command]
+                if all(requirements):
+                    parents = sorted({value for row in requirements for value in row})
+        duration = round(seconds * 10) if seconds is not None else (
+            RECORDED_MINIMUM[kind] + min(8, max(0, len(rows) - 1)))
+        gains = [(round(row.get('LightBleed_EnergyAmount', 0), 4), round(row.get('HitPermanentLiquid', 0), 4),
+                  row.get('Stun_Hit', 0) + row.get('Stun_Ailments', 0)) for row in rows]
+        recovery = self.recovery.get(self.skills[skill].get('SkillRecoverEnergyID'), {})
+        assert not any(recovery.get(key) for key in ('ChainSkillEnergy_Recover_Rate', 'UltimateEnergy_Recover_Rate',
+                                                     'UltimateEnergy_Recover_Value')), skill
+        packets = []
+        buildup = []
+        for packet_id, row, (reactor, ultimate, stun) in zip(damage_ids, rows, gains):
+            scale = Release.curve(row.get('Lev_DamageScales')) or [0]
+            flat = Release.curve(row.get('Lev_DamageAdds'))
+            packets.append({
+                'damageId': packet_id, 'scales': scale, 'pipeline': DAMAGE_PIPELINE[row['DamageCalType']],
+                'source': DAMAGE_SOURCE[row['SourceAttribute']], 'reactorGain': reactor, 'ultGain': ultimate,
+                'stunGain': stun, **({'flat': flat} if any(flat) else {}),
+            })
+            buildup.append([row.get('Purse_Rate', 0), (Release.curve(row.get('BloodDamageElement')) or [0])[0], scale[0]])
+        scales = [round(sum(packet['scales'][min(level, len(packet['scales']) - 1)] for packet in packets), 6)
+                  for level in range(20)]
+        hitstop = max((self.attack_effects.get(str(self.attacks[str(packet)]['AttackEffectKey']), {})
+                       .get('HitFrozenFrameDuration_Self', 0) for packet in damage_ids), default=0)
+        action = {
+            'id': f'{self.cid}_{sid}{suffix}_{kind}', 'skillId': skill, 'characterId': str(self.cid),
+            'name': name or (f'普攻 {short}' if short.startswith('A') else short), 'shortName': short,
+            'skillType': kind, 'pipeline': packets[0]['pipeline'] if packets else 'normal_direct',
+            'element': self.character['element'], 'isAssistantAttack': False, 'hitCount': len(rows),
+            'scalesLv1To20': scales, 'durationTicks': duration,
+            'baseValidHitTimeSec': round(sum(row.get('ValidHitTime', 0) for row in rows), 4),
+            'hitstopSec': hitstop, 'durationSource': 'placeholder', 'hitTimingEstimated': bool(packets),
+            'reactorCost': 100 if kind == 'ChainSkill' else 0,
+            'ultCost': self.character['ultMax'] if kind == 'Ultimate' else 0,
+            'staminaCost': 0, 'cooldownTicks': 0,
+            'reactorGain': round(sum(gain[0] for gain in gains) + recovery.get('ChainSkillEnergy_Recover_Value', 0), 4),
+            'ultGain': round(sum(gain[1] for gain in gains), 4), 'stunGain': sum(gain[2] for gain in gains),
+            'resonanceGain': sum(hit[1] for hit in buildup),
+            'resonanceByHitLevel': [Release.curve(row.get('BloodDamageElement')) or [0] for row in rows],
+            'buildupHits': buildup,
+            'requiresStunned': kind == 'Execution', **({'requiresEnemyAttack': True} if manual else {}),
+            'isComboStarter': not parents, 'requiredPrevSkillIds': list(map(str, parents)),
+            **({'enforceCombo': True} if parents and not manual else {}),
+            'inputKey': input_key or DEFAULT_INPUT[kind], 'comboSource': 'dt_command',
+            'iconUrl': self.icons[SKILL_ICON[kind]], 'sourceIds': list(map(str, damage_ids)),
+            **({'weaponResources': list(resource)} if resource else {}),
+            **({'suppressRegenTrack': 'primary'} if suppress else {}),
+            **({'chargeTicks': charge, 'locksForeground': True} if charge else {}),
+            **({'teamBuff': buff} if buff else {}),
+            **({'teamShield': shield} if shield else {}),
+        }
+        if offsets is not None:
+            assert len(offsets) == len(packets) and offsets == sorted(offsets)
+            action.update(directHitTimings=[{'tick': tick, **packet} for tick, packet in zip(offsets, packets)],
+                          hitTimingClock='battle', hitsContinueAfterAction=offsets[-1] > duration)
+        elif packets:
+            action['estimatedDirectHits'] = packets
+        self.actions.append(action)
+        return action['id']
+
+    def basics(self, groups, *, resource=(), suppress=False):
+        return [self.action(sid, 'BasicAttack', f'A{index}', packets, detail,
+                            resource=resource[index - 1] if resource else (), suppress=suppress)
+                for index, (sid, packets, detail) in enumerate(groups, 1)]
+
+    def route(self, name, actions, **details):
+        self.guides.append({'name': name, 'actions': actions, **details})
+
+    def result(self, guide, raw_stun, in_standard_pool):
+        return {
+            'character': {'id': str(self.cid), 'name': self.character['name'], 'element': self.character['element'],
+                          'profession': self.character['profession'], 'numericId': self.cid, 'code': PUBLIC_CODES[self.cid],
+                          'avatarUrl': self.avatar, 'skillIcons': self.icons, 'roleTag': self.character['roleTags'][0],
+                          'statsLv80': {**self.character['rawBase'], **self.character['baseCombatStats'], 'stunDmgBonus': raw_stun},
+                          'talentAttributes': {}, 'weaponResource': self.weapon,
+                          'nonBreakCoefficient': guide['coefficient'] / 100, 'ultReactorRefund': 0,
+                          'normalReactorRefund': 0, **({'banner': 'standard'} if in_standard_pool else {})},
+            'actions': self.actions, 'combos': self.guides,
+        }
+
+
+def skink(b):
+    a = b.basics([(10101011,[1898],1010001),(10101021,[1900],1010002),(10101031,[1904,1905,1906],1010004),
+                  (10101041,[1911],1010005)], resource=[(change(1),)] * 4)
+    z = b.action(10102001,'ChargeAttack','蓄力匿形',[1908,1909],1010003,charge=7)
+    e = [b.action(sid,'SelfSkill',f'短镖 E{i}',[packet], 1010009 + i,resource=(change(-1,min=1),))
+         for i, (sid, packet) in enumerate([(10102011,1937),(10102012,1939),(10102013,1941)],1)]
+    hold = b.action(10102014,'SelfSkill','蓄力六镖',[1943,1945,1947,1949,1951,5009],1010013,seconds=1.9,
+                    input_key='长按 E',charge=5,resource=(change(min=6,set=0),))
+    b.action(10101001,'BasicAttack','冲刺攻击',[1918,1919],1010006,input_key='Shift 后 LMB',resource=(change(1),))
+    b.action(10102021,'BasicAttack','化解反击',[1916],1010007,manual=True,resource=(change(1),))
+    b.action(10102022,'BasicAttack','极限闪反',[1931,1932,1933],1010008,input_key='极限闪避后 LMB',manual=True,resource=(change(2),))
+    b.action(10103001,'Ultimate','Q',[5003],1010014,name='深渊涌现而出',
+             buff=team_buff('深渊涌现而出',50,{'elemDmg': {'辐射':0.15}},'全队辐射伤害 +15% · 50秒'))
+    b.action(10102033,'ChainSkill','奇袭',[1914,5004,5005],1010009,resource=(change(2),))
+    b.action(10105001,'Execution','处决',[*repeated(1921,4),5326],1010015,name='处决技')
+    b.route('普攻四连',a)
+    b.route('三段后接蓄力匿形',[*a[:3],z])
+    b.route('短镖三连',e,opening={'primary':3})
+    b.route('满短镖长按 E',[hold],opening={'primary':6})
+
+
+def cordelia(b):
+    a = b.basics([(10111011,[862],1011001),(10111021,[867,869,868],1011002),
+                  (10111031,[873,874,875,875],1011003),(10111041,[877,878,879],1011004)],
+                  resource=[(change(10),)] * 4,suppress=True)
+    z = b.action(10112012,'ChargeAttack','蓄力一级',repeated(4807,8),1011007,charge=7,seconds=1.8,
+                 parents=[10111041],resource=(change(-40,min=40,maxExclusive=80),),suppress=True)
+    full = b.action(10112011,'ChargeAttack','蓄力二级',[*repeated(912,20),*repeated(913,2),*repeated(880,24)],
+                    charge=10,seconds=4.2,parents=[10111041],resource=(change(-80,min=80),),suppress=True)
+    verify_details([(b.details[1011008]['Values'],[*repeated(912,20),*repeated(913,2)]),
+                    (b.details[1011009]['Values'],repeated(880,24))],b.damage)
+    e = b.action(10114001,'SelfSkill','骑乘接收尾',[900,901],seconds=1.6,
+                 resource=(change(16),),suppress=True)
+    b.actions[-1]['staminaCost'] = 24
+    b.actions[-1]['locksForeground'] = True
+    b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',resource=(change(10),),suppress=True)
+    b.action(10114011,'BasicAttack','特殊化解',[903],1011006,manual=True,input_key='RMB',
+             resource=(change(40),),suppress=True)
+    b.action(10111032,'BasicAttack','化解接三段',repeated(873,4),1011010,manual=True,
+             resource=(change(10),),suppress=True)
+    b.action(10111042,'BasicAttack','极限闪反',[890,891,892],1011011,input_key='极限闪避后 LMB',manual=True,suppress=True)
+    q = b.action(10113001,'Ultimate','Q',[909,*repeated(910,4)],1011018,name='恶作剧大作战',
+                 resource=(change(80),),suppress=True)
+    b.action(10112001,'ChainSkill','奇袭',[882,883,883],1011017,suppress=True)
+    b.action(10115001,'Execution','处决',[885,886],1011013,name='处决技',suppress=True)
+    b.route('普攻四连',a)
+    b.route('普攻四连接一级蓄力',[*a,z])
+    b.route('绝技接四段和二级蓄力',[q,a[3],full])
+    b.route('骑乘收尾接三、四段',[e,*a[2:]])
+
+
+def susan(b):
+    a = b.basics([(10131011,[1972],1013001),(10131021,[1974,1976],1013002),(10131031,[1978,1956],1013003),
+                  (10131041,[1980,1982],1013004),(10131051,[1984],1013005)])
+    e = b.action(10133002,'SelfSkill','素白信笺',[1999,2001,2003],1013011,
+                 resource=(change(min=6,set=0),change(1,'secondary')))
+    free = b.action(10133003,'SelfSkill','特约专送',[1999,2001,2003],1013011,
+                    input_key='松开 E', parents=[10131041],resource=(change(1,'secondary'),))
+    hold = b.action(10133001,'SelfSkill','蓄力暗纹信件',[*repeated(1992,5),1995],1013012,charge=6,input_key='长按 E',
+                    resource=(change(track='secondary',min=2,set=0),change(1,'auxiliary')))
+    z = b.action(10132001,'ChargeAttack','蓄力镀银信函',[1997],1013009,charge=7,
+                 resource=(change(track='auxiliary',min=1,set=0),))
+    b.action(10131001,'BasicAttack','冲刺攻击',[2005],1013006,input_key='Shift 后 LMB')
+    b.action(10132003,'BasicAttack','化解反击',[1968],1013007,manual=True)
+    b.action(10132004,'BasicAttack','极限闪反',[1970],1013008,input_key='极限闪避后 LMB',manual=True)
+    b.action(10134001,'Ultimate','Q',[2007,4550],1013013,name='死亡信件已送达',
+             buff=team_buff('死亡信件已送达',50,{'elemDmg':{'重力':0.15}},'全队重力伤害 +15% · 50秒'))
+    entry = b.action(10132101,'ChainSkill','奇袭',[1954,1986,1988,1990],1013010,resource=(change(1,'secondary'),),
+                     buff=team_buff('加急特派',50,{'damageDeepening':0.08},'全队伤害加深 +8% · 50秒'))
+    b.action(10135001,'Execution','处决',[1958,1959,1960,1961,1962],1013014,name='处决技')
+    b.route('普攻五连',a)
+    b.route('特约专送接普攻五段',[*a[:4],free,a[4]])
+    b.route('奇袭接信笺、暗纹信件与镀银信函',[entry,e,hold,z])
+
+
+def faessy(b):
+    normal = change(track='auxiliary',max=0)
+    aim = change(track='auxiliary',min=1)
+    a = b.basics([(1014101101,[1042],1014001),(1014101102,[1045,1045,1046],1014002),
+                  (1014101103,[1049,1051],1014003),(1014101104,repeated(1056,5),1014004)],
+                  resource=[(normal,change(points)) for points in (15,30,30,45)])
+    e = b.action(1014400101,'SelfSkill','手雷',[1040],1014019,resource=(normal,change(track='auxiliary',set=1)))
+    shot = b.action(1014400101,'SelfSkill','点按射击',repeated(1038,5),1014011,suffix='_shot',input_key='LMB',
+                    resource=(aim,change(-10,min=10),change(20,'secondary')))
+    burst = b.action(1014400101,'SelfSkill','蓄力持续射击',repeated(1039,20),1014012,suffix='_burst',input_key='长按 LMB',
+                      seconds=1.2,charge=2,resource=(aim,change(min=6)))
+    exit_aim = b.action(1014400101,'SelfSkill','射击派生',[1065],1014013,suffix='_exit',
+                        resource=(change(track='auxiliary',min=1,set=0),))
+    release = b.action(1014400201,'SelfSkill','释放压力',[1066],1014015,suffix='_release',input_key='派生',
+                       resource=(change(track='secondary',min=120,set=0),),
+                       shield={'name':'松弛心态','durationTicks':500,'summary':'全队获得护盾 · 50秒'})
+    b.action(1014400201,'SelfSkill','推开烦扰',repeated(1063,4),1014014,input_key='RMB',manual=True,
+             resource=(aim,change(-60,min=60)))
+    b.action(1014100101,'BasicAttack','冲刺攻击',[5303],1014007,input_key='Shift 后 LMB',resource=(normal,change(15)))
+    b.action(1014200201,'BasicAttack','化解反击',[1050,1052],1014005,manual=True,resource=(normal,change(30)))
+    b.action(1014200101,'BasicAttack','极限闪反',[*repeated(1069,3),1060,1060],1014006,input_key='极限闪避后 LMB',manual=True,
+             resource=(normal,change(30)))
+    b.action(1014800101,'Ultimate','Q',[1067],1014017,name='我要认真了')
+    b.action(1014700103,'ChainSkill','奇袭',[1035,1036,1037],1014018,resource=(change(set=120),))
+    b.action(1014500101,'Execution','处决',[1075,1057,*repeated(1072,6)],1014008,name='处决技')
+    b.route('普攻四连',a)
+    b.route('手雷接点按射击与派生',[e,shot,exit_aim])
+    b.route('手雷接满仓持续射击',[e,burst,release,exit_aim],opening={'primary':120})
+
+
+def morgane(b):
+    a = b.basics([(15071011,[1527],1507001),(15071021,[1530,1531],1507002),(15071031,[1533,1534,1534],1507003),
+                  (15071041,[1536,1537,1538,1539,1540],1507004),(15071051,[1542,1543,1544],1507005)],
+                  resource=[(),(),(),(change(5,'secondary'),),(change(3,'secondary'),)])
+    z = b.action(15071071,'ChargeAttack','蓄力攻击',repeated(1525,3),1507006,charge=7,
+                 resource=(change(track='secondary',maxExclusive=10),))
+    pain = b.action(15071071,'ChargeAttack','蓄力引爆苦痛',[*repeated(1525,3),*repeated(1508,10)],suffix='_pain',
+                    charge=7,seconds=1.8,resource=(change(track='secondary',min=10,set=0),))
+    verify_details([(b.details[1507007]['Values'],repeated(1508,10))],b.damage)
+    e = b.action(15074001,'SelfSkill','触碰真实', [*repeated(1513,3),*repeated(1514,2)],suffix='_short',
+                 seconds=1.3,offsets=[3,5,7,9,11],resource=(change(-50,min=50,maxExclusive=150),change(5,'secondary')))
+    full = b.action(15074001,'SelfSkill','触碰真实·满思绪', [*repeated(1513,3),*repeated(1514,13)],1507013,
+                    seconds=3.6,offsets=list(range(3,34,2)),resource=(change(min=150,set=0),change(10,'secondary')))
+    b.action(15071001,'BasicAttack','冲刺攻击',[1546],1507010,input_key='Shift 后 LMB')
+    b.action(15071061,'BasicAttack','极限闪反',[1528],1507009,input_key='极限闪避后 LMB',manual=True,resource=(change(3,'secondary'),))
+    b.action(15071081,'BasicAttack','化解反击',[1533,1534,1534],1507008,manual=True)
+    b.action(15073001,'Ultimate','Q',[1552,*repeated(1554,30),1556],1507015,name='终末降临于此',
+             seconds=1.5,offsets=[5,*range(10,156,5),155],
+             buff=team_buff('直面真实',50,{'damageDeepening':0.12},'全队伤害加深 +12% · 50秒',last_hit=True))
+    b.action(15072012,'ChainSkill','奇袭',[1516,1517,*repeated(1518,8)],1507014,seconds=1.8,resource=(change(50),))
+    b.action(15075001,'Execution','处决',[1520,1521,1522,1523],1507011,name='处决技')
+    b.route('普攻五连',a)
+    b.route('普攻蓄力',[z])
+    b.route('短时引导',[e],opening={'primary':50})
+    b.route('满思绪引导接苦痛引爆',[full,pain])
+
+
+def tinsley(b):
+    axe = change(track='auxiliary',max=0)
+    a = b.basics([(15091013,[2017,2018],1509001),(15091022,[2022,2023,2024,2025],1509002),
+                  (15091032,[2030,2031,2032],1509003)],resource=[(axe,),(axe,),(axe,change(1))])
+    z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=7,resource=(axe,))
+    z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=7,resource=(axe,))
+    z3 = b.action(15091031,'ChargeAttack','蓄力三段',[2036],1509009,charge=7,resource=(axe,change(1)))
+    e = b.action(15094001,'SelfSkill','切换枪炮',[],seconds=0.6,resource=(axe,change(min=1),change(track='auxiliary',set=1)))
+    cut = b.action(15094011,'SelfSkill','派生斩击',[5110],1509019,
+                   resource=(axe,change(track='auxiliary',set=1)))
+    bullet = b.action(15094001,'SelfSkill','发射三发钢弹',[2041,2043,2043],1509017,suffix='_shot',input_key='LMB',
+                      resource=(change(track='auxiliary',min=1,set=0),change(-1,min=1,maxExclusive=3),change(3,'secondary')))
+    heavy = b.action(15094001,'SelfSkill','发射多合金重弹',[2042],1509018,suffix='_heavy',input_key='LMB',
+                     resource=(change(track='auxiliary',min=1,set=0),change(min=3,set=0),change(3,'secondary')))
+    b.action(15091101,'BasicAttack','冲刺攻击',[5025],1509006,input_key='Shift 后 LMB',resource=(axe,))
+    b.action(15091201,'BasicAttack','化解反击',[5022,5023],1509004,manual=True,resource=(axe,))
+    b.action(15096301,'BasicAttack','极限闪反',[2052],1509005,input_key='极限闪避后 LMB',manual=True,resource=(axe,change(1)))
+    for layers in range(0,13,3):
+        b.action(15093001,'Ultimate','Q' if not layers else f'Q·{layers}层',[2011,*repeated(2012,layers)],
+                 1509020 if not layers else None,seconds=1.6,
+                 name='调试实验' if not layers else f'调试实验 · {layers} 层弱点击破',
+                 suffix=f'_{layers}' if layers else '',
+                 resource=(change(track='secondary',min=layers,max=layers,set=0),))
+    b.action(15097001,'ChainSkill','奇袭',[2038,2039],1509022,resource=(change(1),))
+    b.action(15095001,'Execution','处决',[*repeated(2045,2),2046],1509013,name='处决技')
+    b.route('普攻三连',a)
+    b.route('普攻一段接二段蓄力',[a[0],z2])
+    b.route('两段普攻接三段蓄力',[*a[:2],z3])
+    b.route('蓄力一段',[z1])
+    b.route('普攻装弹接钢弹',[*a,e,bullet])
+    b.route('满弹派生斩击接重弹',[a[0],cut,heavy],opening={'primary':3})
+
+
+def update_doc(results):
+    intro = '<!-- public-newcomer-actions:start -->'
+    end = '<!-- public-newcomer-actions:end -->'
+    rows = [
+        intro, '## 公测新增角色的估算', '',
+        '公测 1.0.0.17 有这六位角色的指令表、攻击行和技能面板。各技能的运行时序导出缺失，'
+        '当前时长均为经验值。倍率和段数优先逐项与技能面板对照。普通命中按本文开头的规则折算，'
+        '合轴窗口、时停和时缓暂缺，使用动作结束作为切人点。自身顿帧暂取该动作对应伤害行的最大单次配置，'
+        '已合入表中默认记录时长。引导、弹仓和持续状态另见表后。', '',
+        '| 角色 | 动作 | 动作 ID | 记录时长（秒） | 命中段数 | 待核信息 |',
+        '| --- | --- | --- | ---: | ---: | --- |',
+    ]
+    for result in results:
+        for a in result['actions']:
+            pending = '走表时间、命中帧、合轴起点'
+            if a.get('chargeTicks'):
+                pending += f'、蓄力门槛（暂用 {a["chargeTicks"]/10:g} 秒）'
+            if not a['hitCount']:
+                pending = '走表时间、形态切换时点'
+            recorded = (a['durationTicks'] + math.floor(a['hitstopSec'] * 10 + 0.5)) / 10
+            rows.append(f'| {result["character"]["name"]} | {a["name"]} | `{a["id"]}` | '
+                        f'{recorded:g} | {a["hitCount"]} | {pending} |')
+    rows += ['', '### 尚待核对的角色分支', '',
+             '- 蓝舌。普攻、追击、奇袭按文案补短镖。影中刃爪·匿形成功闪避回镖、绝技减抗和本性 VI 叠层需要触发帧。普通长按 E 按表的四轻两重六段。',
+             '- 考狄莱。骑乘每 0.1 秒消耗 4 点战术耐力并恢复 1 点转速，命中以后翻倍，收尾固定获得 10 点转速。首次接触暂按骑乘后 0.3 秒，收尾暂按 1 秒。实际接触次数、翻倍有效区间及锯片驻留仍待核。',
+             '- 梭闪。特约专送暂用与普通素白信笺相同的三段。A4 后免耗窗口、技能牵引目标数量、联动命中帧待核。',
+             '- 菲斯。持续射击按当前慵懒感和动作时长结算，每 0.05 秒消耗 6 点慵懒感并回复 6 点小憩时间。松弛心态按释放压力的估算命中时点触发护盾及相关增益。摸鱼状态、形态切人、护盾吸收、本性 I 治疗和松手时最后一发的有效判定待核。',
+             '- 摩戈。E 收录 50 点和 150 点思绪两档，逐 0.2 秒结算。绝技接续切到下一位队友，回场或到期引爆，结算独立爆炸伤害及增益。周期伤害暂按原设半秒间隔，和回场同刻时先结算该跳。实际节奏和余下思绪区间待核。',
+             '- 汀思黎。单目标暂将 3 颗钢弹折算为可用重弹，先切枪炮再开火。两类弹各附 3 层弱点击破。绝技按 0、3、6、9、12 层消耗并结算。受击触发蓄力派生、特殊处决与枪炮形态切换细节待核。',
+             '- 六位角色的位移、聚怪、多目标计数、未解析的天赋及条件本性仍需运行时状态。', '', end]
+    content = DOC.read_text()
+    if intro in content:
+        begin = content.index(intro)
+        finish = content.index(end, begin) + len(end)
+        content = content[:begin] + '\n'.join(rows) + content[finish:]
+    else:
+        content = content.rstrip() + '\n\n' + '\n'.join(rows) + '\n'
+    DOC.write_text(content)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('assets', type=Path, nargs='?', default=OUTPUT.parents[4] / 'SilverPalaceAssets')
+    args = parser.parse_args()
+    release = Release(args.assets, tables_only=True)
+    roster = {int(character['id']): character for character in read_json(OUTPUT / 'release-roster.json')}
+    guide_roster = {character['name']: character for character in read_json(OUTPUT / 'guide-v3-roster.json')}
+    attributes = release.index('p','developattributetable')
+    char_data = release.index('p','charactertable')
+    standard_pool = set(release.index('c', 'gachatable')[1001]['SSRCharacters'])
+
+    setups = [
+        (1010, skink, depot('短镖',6,6)),
+        (1011, cordelia, depot('链锯转速',120,0,-5)),
+        (1013, susan, depot('单点送递',6,6,1,secondaryName='多线送递',secondaryMax=2,auxiliaryName='联合送递',auxiliaryMax=1)),
+        (1014, faessy, depot('慵懒感',120,120,secondaryName='小憩时间',secondaryMax=120,auxiliaryName='射击状态',auxiliaryMax=1)),
+        (1507, morgane, depot('思绪',150,150,3,secondaryName='苦痛',secondaryMax=10)),
+        (1509, tinsley, depot('三发钢弹',3,0,secondaryName='弱点击破',secondaryMax=12,auxiliaryName='枪炮形态',auxiliaryMax=1)),
+    ]
+    results = []
+    for cid, build, weapon in setups:
+        character = roster[cid]
+        builder = Builder(release,cid,character,weapon)
+        build(builder)
+        assert len({a['id'] for a in builder.actions}) == len(builder.actions)
+        raw_stun = attributes[char_data[cid]['Develop_Attribute_Id']]['ATK_NonBreakDamage'] / 10_000
+        results.append(builder.result(guide_roster[character['name']],raw_stun,cid in standard_pool))
+    def compact(value):
+        return json.dumps(value,ensure_ascii=False,separators=(',',':'))
+    def format_result(entry):
+        actions = ',\n'.join('      ' + compact(action) for action in entry['actions'])
+        combos = ',\n'.join('      ' + compact(combo) for combo in entry['combos'])
+        return ('  {\n    "character": ' + compact(entry['character']) + ',\n    "actions": [\n' + actions
+                + '\n    ],\n    "combos": [\n' + combos + '\n    ]\n  }')
+    entries = ',\n'.join(map(format_result, results))
+    (OUTPUT / 'release-new-characters.json').write_text(f'[\n{entries}\n]\n')
+    update_doc(results)
+    print(f'Generated {len(results)} characters and {sum(len(entry["actions"]) for entry in results)} actions.')
+
+
+if __name__ == '__main__':
+    main()

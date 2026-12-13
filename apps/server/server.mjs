@@ -19,23 +19,30 @@ const DATA_DIR = path.join(__dirname, 'data')
 fs.mkdirSync(DATA_DIR, { recursive: true })
 const DB_PATH = process.env.PLAZA_DB_PATH || path.join(DATA_DIR, 'plaza.db')
 const PORT = Number(process.env.PORT || 8787)
-const characterGoldBanners = new Map(JSON.parse(fs.readFileSync(
-  new URL('../../packages/engine/src/data/characters.json', import.meta.url), 'utf8',
-)).filter(({ rarity, banner }) => rarity >= 5 && (banner === 'limited' || banner === 'standard'))
-  .map(({ id, banner }) => [id, banner]))
+const characterGoldBanners = JSON.parse(fs.readFileSync(
+  new URL('../../packages/engine/src/data/characterBanners.json', import.meta.url), 'utf8',
+))
 const motiveGoldBanners = JSON.parse(fs.readFileSync(
   new URL('../../packages/engine/src/data/motiveBanners.json', import.meta.url), 'utf8',
+))
+const standardGoldWaivers = JSON.parse(fs.readFileSync(
+  new URL('../../packages/engine/src/data/standardGoldWaivers.json', import.meta.url), 'utf8',
 ))
 
 function countPlazaGold(team) {
   const gold = { limited: 0, standard: 0 }
+  const waivers = new Set(standardGoldWaivers)
   for (const member of team) {
     if (!member.characterId) continue
-    const characterBanner = characterGoldBanners.get(member.characterId)
-    if (characterBanner) gold[characterBanner] += 1 + Math.max(0, Math.trunc(Number(member.constellation) || 0))
+    const characterBanner = characterGoldBanners[member.characterId]
+    if (characterBanner === 'limited' || characterBanner === 'standard') {
+      gold[characterBanner] += 1 + Math.max(0, Math.trunc(Number(member.constellation) || 0))
+        - Number(characterBanner === 'standard' && waivers.delete(member.characterId))
+    }
     const motiveBanner = motiveGoldBanners[member.motiveId]
     if (motiveBanner === 'limited' || motiveBanner === 'standard') {
       gold[motiveBanner] += Math.max(1, Math.trunc(Number(member.motiveRefinement) || 0))
+        - Number(motiveBanner === 'standard' && waivers.delete(member.motiveId))
     }
   }
   return { goldCost: gold.limited + gold.standard, limitedGold: gold.limited, standardGold: gold.standard }
@@ -96,7 +103,16 @@ function requestOwnerHash(req) {
   return token ? crypto.createHash('sha256').update(token).digest('hex') : null
 }
 
-function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHash = null, sourcePlanId = null) {
+function researchSignature(research) {
+  const seen = new Set()
+  return research.slice(0, 4).flatMap((entry) => {
+    if (!entry || typeof entry.id !== 'string' || !Number.isInteger(entry.level) || seen.has(entry.id)) return []
+    seen.add(entry.id)
+    return [[entry.id, entry.level]]
+  }).sort(([a], [b]) => a.localeCompare(b))
+}
+
+function insertPlazaRotation(body, id, publishedAt, ownerHash, sourcePlanId) {
   const mode = body.rotationSettings?.mode
   const resources = body.rotationSettings?.startResources
   const stopAtKill = body.rotationSettings?.stopAtKill === true
@@ -106,7 +122,7 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
     ...(mode === 'cycle' && resources && { startResources: Object.fromEntries(
       [...new Set(body.team.map(({ characterId }) => characterId).filter((id) => typeof id === 'string'))].sort()
         .flatMap((id) => {
-          const values = ['ultimate', 'primary', 'secondary', 'auxiliary'].flatMap((resource) => {
+          const values = ['ultimate', 'reactor', 'primary', 'secondary', 'auxiliary'].flatMap((resource) => {
             const value = resources[id]?.[resource]
             return Number.isFinite(value) && value >= 0 ? [[resource, value]] : []
           })
@@ -124,8 +140,17 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
       mr: m.motiveRefinement,
       su: m.suitId,
       rv: m.revelationId,
+      ...(/^72[1-5]000\d{2}$/.test(m.revelationId ?? '') && { rf: m.revelationStudyLevels?.[0] ?? 0 }),
+      ...(/^72[24678]05\d{3}$/.test(m.revelationId ?? '') && {
+        rf: [0, 1, 2].map((slot) => m.revelationStudyLevels?.[slot] ?? 0),
+      }),
       ...(Array.isArray(m.gearIds) ? { ge: [...m.gearIds].sort() } : {}),
-      ...(m.revelationAffixId ? { ra: m.revelationAffixId } : {}),
+      ...(Array.isArray(m.revelationResearch) && { rr: researchSignature(m.revelationResearch) }),
+      ...(m.gearRefinements && { gr: Object.entries(m.gearRefinements).sort() }),
+      ...(m.motiveLevel !== undefined && { ml: m.motiveLevel }),
+      ...(m.motiveBreakStage !== undefined && { mb: m.motiveBreakStage }),
+      ...(m.breakStage !== undefined && { cb: m.breakStage }),
+      ...(Array.isArray(m.talentNodeIds) && { tn: [...m.talentNodeIds].sort((a, b) => a - b) }),
     })),
     steps: body.steps.map((s) => [s.slot, s.actionId, s.startTick, s.durationTicksOverride ?? null,
       ...(s.timeBasis === 'visual' || s.timeBasis === 'display' ? [s.timeBasis] : [])]),
@@ -138,8 +163,7 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
     'dps', 'total_damage', 'direct_damage', 'resonance_damage', 'stun_window_damage',
     'total_seconds', 'stun_count', 'resonance_count', 'slot_share_json', 'published_at', 'rotation_settings_json', 'dedupe_hash',
   ]
-  if (!ownerHash) columns.pop()
-  if (ownerHash && db.prepare('SELECT id FROM plaza_rotations WHERE dedupe_hash = ? AND id <> ?').get(dedupeHash, id)) {
+  if (db.prepare('SELECT id FROM plaza_rotations WHERE dedupe_hash = ? AND id <> ?').get(dedupeHash, id)) {
     return false
   }
   const stmt = db.prepare(`
@@ -150,23 +174,21 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
       resonance_damage, stun_window_damage, total_seconds, stun_count,
       resonance_count, slot_share_json, dedupe_hash, like_count, import_count, published_at, owner_hash, source_plan_id, rotation_settings_json
     ) VALUES (${Array(24).fill('?').join(', ')}, 0, 0, ?, ?, ?, ?)
-    ${refreshSeed || ownerHash ? `ON CONFLICT(id) DO UPDATE SET
-      ${columns.map((column) => `${column} = excluded.${column}`).join(', ')}`
-      : 'ON CONFLICT DO NOTHING'}
+    ON CONFLICT(id) DO UPDATE SET ${columns.map((column) => `${column} = excluded.${column}`).join(', ')}
   `)
   const { changes } = stmt.run(
     id,
     String(body.title || '').trim().slice(0, 60),
     String(body.description || '').trim().slice(0, 280),
     String(body.authorName || '匿名侦探').trim().slice(0, 24) || '匿名侦探',
-    JSON.stringify(Array.isArray(body.tags) ? body.tags.slice(0, 6) : []),
+    JSON.stringify(activePlazaTags(body.tags).slice(0, 6)),
     String(body.enemyId || 'thought_exp_max'),
     String(body.enemyName || '假想实验'),
     JSON.stringify(body.team),
     JSON.stringify(body.steps),
     JSON.stringify(body.charIds || []),
     JSON.stringify(body.elements || []),
-    body.phaseTransition ? 1 : 0,
+    0,
     countPlazaGold(body.team).goldCost,
     Number(body.maxConstellation || 0),
     Math.round(Number(body.dps || 0)),
@@ -187,23 +209,27 @@ function insertPlazaRotation(body, id, publishedAt, refreshSeed = false, ownerHa
   return changes > 0
 }
 
-const burningVideo = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/burning-video.json', import.meta.url), 'utf8'))
-const coldResonanceVideo = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/cold-resonance-video.json', import.meta.url), 'utf8'))
-const videoReferences = new Map([burningVideo, coldResonanceVideo].map((item) => [item.id, item]))
-for (const reference of videoReferences.values()) {
-  insertPlazaRotation(reference, reference.id, reference.publishedAt, true)
+const retiredSeeds = JSON.parse(fs.readFileSync(new URL('../plaza-seeds/retired.json', import.meta.url), 'utf8'))
+db.prepare(`DELETE FROM plaza_rotations WHERE owner_hash IS NULL AND id IN (${retiredSeeds.map(() => '?').join(', ')})`)
+  .run(...retiredSeeds)
+
+function activePlazaTags(tags) {
+  return Array.isArray(tags) ? tags.filter((tag) => tag !== '三色相变') : []
+}
+
+function shareSnapshot({ phaseTransition: _phase, sourcePlanId: _plan, ...snapshot }) {
+  return { ...snapshot, ...countPlazaGold(snapshot.team ?? []), tags: activePlazaTags(snapshot.tags) }
 }
 
 function rowToDto(row, ownerHash = null) {
   const isOwner = Boolean(ownerHash && row.owner_hash === ownerHash && row.source_plan_id)
-  const reference = videoReferences.get(row.id)
   const team = JSON.parse(row.team_json)
   return {
     id: row.id,
     title: row.title,
     description: row.description,
     authorName: row.author_name,
-    tags: JSON.parse(row.tags_json || '[]'),
+    tags: activePlazaTags(JSON.parse(row.tags_json || '[]')),
     enemyId: row.enemy_id,
     enemyName: row.enemy_name,
     team,
@@ -211,7 +237,6 @@ function rowToDto(row, ownerHash = null) {
     ...(row.rotation_settings_json && { rotationSettings: JSON.parse(row.rotation_settings_json) }),
     charIds: JSON.parse(row.char_ids_json),
     elements: JSON.parse(row.elements_json),
-    phaseTransition: Boolean(row.phase_transition),
     ...countPlazaGold(team),
     maxConstellation: row.max_constellation,
     dps: row.dps,
@@ -229,8 +254,6 @@ function rowToDto(row, ownerHash = null) {
     isCuratedSeed: row.id.startsWith('seed_'),
     isOwner,
     ...(isOwner ? { sourcePlanId: row.source_plan_id } : {}),
-    ...(reference?.videoTiming ? { videoTiming: reference.videoTiming } : {}),
-    ...(reference?.notes ? { notes: reference.notes } : {}),
   }
 }
 
@@ -306,7 +329,7 @@ const server = http.createServer(async (req, res) => {
       const saved = db.prepare(`INSERT INTO rotation_shares (token, owner_hash, source_plan_id, snapshot_json)
         VALUES (?, ?, ?, ?) ON CONFLICT (owner_hash, source_plan_id) DO UPDATE
         SET snapshot_json = excluded.snapshot_json RETURNING token`)
-        .get(token, owner, sourcePlanId, JSON.stringify(snapshot))
+        .get(token, owner, sourcePlanId, JSON.stringify(shareSnapshot(snapshot)))
       return sendJson(res, 200, { token: saved.token })
     }
 
@@ -315,7 +338,7 @@ const server = http.createServer(async (req, res) => {
       const token = shareMatch[1]
       const saved = db.prepare('SELECT snapshot_json FROM rotation_shares WHERE token = ?').get(token)
       if (!saved) return sendJson(res, 404, { error: '分享链接无效。' })
-      const { sourcePlanId: _plan, ...snapshot } = JSON.parse(saved.snapshot_json)
+      const snapshot = shareSnapshot(JSON.parse(saved.snapshot_json))
       return sendJson(res, 200, {
         item: { ...snapshot, id: `share_${token}`, isOwner: false, likeCount: 0, importCount: 0 },
       })
@@ -323,15 +346,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/api/plaza/rotations') {
       const ownerHash = requestOwnerHash(req)
-      const reference = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(burningVideo.id)
       const rows = db.prepare('SELECT * FROM plaza_rotations ORDER BY dps DESC, published_at DESC LIMIT 300').all()
-        .filter((row) => !reference || row.id !== burningVideo.sourcePublicationId || row.owner_hash === ownerHash ||
-          row.enemy_id !== reference.enemy_id || row.team_json !== reference.team_json || row.steps_json !== reference.steps_json)
-      for (const id of videoReferences.keys()) {
-        if (rows.some((row) => row.id === id)) continue
-        const seeded = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)
-        if (seeded) rows.push(seeded)
-      }
       if (ownerHash) {
         const listedIds = new Set(rows.map((row) => row.id))
         const owned = db.prepare('SELECT * FROM plaza_rotations WHERE owner_hash = ?').all(ownerHash)
@@ -346,7 +361,6 @@ const server = http.createServer(async (req, res) => {
       const q = (url.searchParams.get('q') || '').trim().toLowerCase()
       const maxGold = Number(url.searchParams.get('maxGold') || '0')
       const maxConst = url.searchParams.get('maxConst')
-      const phaseOnly = url.searchParams.get('phaseOnly') === '1'
       const sort = url.searchParams.get('sort') || 'dps'
 
       if (charIdsParam.length) {
@@ -363,7 +377,6 @@ const server = http.createServer(async (req, res) => {
       if (maxConst !== null && maxConst !== '' && Number.isFinite(Number(maxConst))) {
         items = items.filter((it) => it.maxConstellation <= Number(maxConst))
       }
-      if (phaseOnly) items = items.filter((it) => it.phaseTransition)
       if (q) {
         items = items.filter(
           (it) =>
@@ -399,7 +412,7 @@ const server = http.createServer(async (req, res) => {
       const existing = db.prepare('SELECT id FROM plaza_rotations WHERE owner_hash = ? AND source_plan_id = ?')
         .get(ownerHash, sourcePlanId)
       const id = existing?.id ?? `plaza_${crypto.randomUUID()}`
-      if (!insertPlazaRotation(body, id, new Date().toISOString(), false, ownerHash, sourcePlanId)) {
+      if (!insertPlazaRotation(body, id, new Date().toISOString(), ownerHash, sourcePlanId)) {
         return sendJson(res, 409, { error: '广场中已存在相同配装与动作轴的公开快照，请修改后再发布。' })
       }
       const created = db.prepare('SELECT * FROM plaza_rotations WHERE id = ?').get(id)

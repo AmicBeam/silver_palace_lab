@@ -1,195 +1,148 @@
 import { MOTIVE_MAP } from './catalog'
+import { trunc4 } from './fixed'
+import { getMotiveRefinement } from './stats'
 import type { RuntimeBuff } from './timeline'
-import type { ActionDef, TeamMemberBuild } from './types'
-import type { MotiveChargeSource } from './ultimate'
-
-type BuffEffect = keyof Pick<RuntimeBuff['effects'],
-  'atkPct' | 'critRate' | 'critDmg' | 'allDmg' | 'ultChargeEff' | 'stunDmgBonus' | 'ampRate' | 'skillDmg'>
-
-interface MotiveBuffRule {
-  trigger: 'skill' | 'chain' | 'ultimate' | 'ultimateAfter' | 'ultimateHit'
-  name?: string
-  effect: BuffEffect
-  amount: RegExp
-  duration: number
-  team?: boolean
-  stacks?: number
-}
-
-const chainAttack: MotiveBuffRule = {
-  trigger: 'chain', effect: 'atkPct', amount: /自身攻击力提升([\d.]+)%/, duration: 160,
-}
-
-const timedRules: Record<string, MotiveBuffRule[]> = {
-  '12051001': [
-    { ...chainAttack, name: '奇袭增攻' },
-    { trigger: 'skill', name: '技能暴击', effect: 'critRate', amount: /自身暴击率提升([\d.]+)%/, duration: 40 },
-  ],
-  '12035002': [
-    { trigger: 'skill', effect: 'ultChargeEff', amount: /绝技准备效率提升([\d.]+)%/, duration: 160 },
-  ],
-  '12034001': [
-    { trigger: 'ultimateAfter', effect: 'atkPct', amount: /全队角色的攻击力提升([\d.]+)%/, duration: 400, team: true },
-  ],
-  '12034002': [chainAttack],
-  '12041002': [chainAttack],
-  '12041003': [chainAttack],
-  '12045002': [{ ...chainAttack, duration: 150 }],
-  '12042002': [
-    { trigger: 'chain', effect: 'stunDmgBonus', amount: /晕眩效率伤害加深提升([\d.]+)%/, duration: 150 },
-  ],
-  '12043001': [
-    { trigger: 'skill', effect: 'ampRate', amount: /自身振幅系数提升([\d.]+)%/, duration: 120, stacks: 2 },
-  ],
-  '12046001': [
-    { trigger: 'ultimateHit', effect: 'atkPct', amount: /全队角色的攻击力提升([\d.]+)%/, duration: 400, team: true, stacks: 2 },
-  ],
-  '12046002': [
-    { trigger: 'ultimate', effect: 'ampRate', amount: /全队角色的振幅系数提升([\d.]+)%/, duration: 400, team: true },
-  ],
-}
-const effectLabels: Record<BuffEffect, string> = {
-  atkPct: '攻击力', critRate: '暴击率', critDmg: '暴击伤害', allDmg: '通用伤害',
-  ultChargeEff: '绝技准备效率', stunDmgBonus: '晕眩效率伤害加深', ampRate: '振幅系数', skillDmg: '技能伤害',
-}
-
-function getPercent(description: string, amount: RegExp): number {
-  return Number(description.match(amount)?.[1] ?? 0) / 100
-}
-
-function displayPercent(value: number): number {
-  return Math.round(value * 10_000) / 100
-}
+import type { ActionDef, StatMap, TeamMemberBuild } from './types'
 
 export function isMotiveSkillCast(action: ActionDef): boolean {
   return action.inputKey === 'E' || action.inputKey === '长按 E' ||
     (action.skillType === 'SelfSkill' && action.isComboStarter)
 }
 
-export function createMotiveBuffTracker(team: TeamMemberBuild[], register: (buff: RuntimeBuff, tick: number) => void) {
-  const motives = new Map(team.flatMap((build) => {
-    const motive = build.characterId && build.motiveId ? MOTIVE_MAP.get(build.motiveId) : undefined
-    if (!motive) return []
-    const index = Math.max(0, Math.min(motive.refinements.length - 1, build.motiveRefinement - 1))
-    return [[build.slot, { motive, description: motive.refinements[index]?.desc ?? '' }] as const]
+export function createMotiveBuffTracker(
+  team: TeamMemberBuild[],
+  register: (buff: RuntimeBuff, tick: number) => void,
+  buffs: readonly RuntimeBuff[],
+) {
+  const motives = new Map(team.flatMap((member) => {
+    const motive = member.characterId ? MOTIVE_MAP.get(member.motiveId ?? '') : undefined
+    const refinement = motive && getMotiveRefinement(motive, member.motiveRefinement)
+    return motive && refinement?.params ? [[member.slot, { motive, params: refinement.params }] as const] : []
   }))
-  const expirations = new Map<string, number[]>()
-  const dreams = new Map<number, { count: number; tick: number }>()
+  const offFieldSince = new Map<number, number>()
 
-  function emit(slot: number, key: string, name: string, tick: number, duration: number,
-    effects: RuntimeBuff['effects'], label: string, teamBuff = false, stacks = 1, fill = false) {
+  function find(slot: number, key: string, tick: number) {
+    return buffs.find((buff) => buff.id === `motive_special_${key}` && buff.sourceSlot === slot &&
+      buff.startTick <= tick && tick < buff.endTick)
+  }
+
+  function add(slot: number, key: string, tick: number, seconds: number, statBonuses: Record<string, number> = {},
+    { targetSlot = slot, stackCount, hidden }: { targetSlot?: number; stackCount?: number; hidden?: boolean } = {}) {
     const source = motives.get(slot)
     if (!source) return
-    const id = `motive_${source.motive.id}_${key}`
-    const stackKey = `${slot}:${id}`
-    const endTick = tick + duration
-    const expiry = expirations.get(stackKey) ?? Array<number>(stacks).fill(0)
-    const earliest = expiry.indexOf(Math.min(...expiry))
-    const layers = fill ? expiry.map((_, index) => index) : [earliest]
-    for (const layer of layers) {
-      expiry[layer] = endTick
-      register({
-        id: stacks > 1 ? `${id}_${layer + 1}` : id,
-        name, sourceSlot: slot, sourceName: source.motive.name, targetSlot: teamBuff ? 'team' : slot,
-        startTick: tick, endTick, effects,
-        summary: `${stacks > 1 ? '每层' : ''}${teamBuff ? '全队' : '自身'}${label} · ${duration / 10}秒`,
-      }, tick)
-    }
-    expirations.set(stackKey, expiry)
+    register({
+      id: `motive_special_${key}`, name: source.motive.name, sourceName: source.motive.name,
+      sourceSlot: slot, targetSlot, startTick: tick, endTick: tick + seconds * 10, stackCount, hidden,
+      effects: { statBonuses }, summary: `${Number(seconds.toFixed(1))}秒`,
+    }, tick)
   }
 
-  function runRules(slot: number, tick: number, triggers: MotiveBuffRule['trigger'][]) {
+  function onSwitch(outgoing: number, tick: number) {
+    offFieldSince.set(outgoing, tick)
+  }
+
+  function onCast(slot: number, action: ActionDef, tick: number) {
     const source = motives.get(slot)
-    if (!source || !triggers.length) return
-    for (const rule of timedRules[source.motive.id] ?? []) {
-      if (!triggers.includes(rule.trigger)) continue
-      const bonus = getPercent(source.description, rule.amount)
-      if (!bonus) continue
-      const label = effectLabels[rule.effect]
-      emit(slot, rule.trigger, rule.name ?? label, tick, rule.duration,
-        { [rule.effect]: bonus }, `${label}+${displayPercent(bonus)}%`, rule.team, rule.stacks)
+    const chain = action.skillType === 'ChainSkill'
+    if (chain) {
+      for (const [owner, { motive, params: p }] of motives) {
+        if (motive.id === '12045004') {
+          const stored = find(owner, 'armor', tick)
+          const charges = stored?.stackCount ?? 0
+          if (charges >= p[2]) {
+            stored!.stackCount = charges - p[2]
+            add(owner, `armor_atk_${slot}`, tick, p[4], { atkPct: p[3] / 100 }, { targetSlot: slot })
+          }
+          if (owner === slot) add(owner, 'armor', tick, Infinity, {}, { stackCount: (stored?.stackCount ?? 0) + p[1], hidden: true })
+        }
+        if (motive.id === '12046005' && owner !== slot) {
+          add(owner, `hollow_${slot}`, tick, p[4], {}, { targetSlot: slot })
+        }
+      }
+    }
+    if (!source) return
+    const p = source.params
+    switch (source.motive.id) {
+      case '12042008':
+        if (chain && tick - (offFieldSince.get(slot) ?? 0) > p[1] * 10) {
+          add(slot, 'off_field', tick, p[3], { skillDmg: p[2] / 100 })
+        }
+        break
+      case '12053002':
+        if (action.skillType === 'Ultimate' && action.ultCost > 0) {
+          add(slot, 'red_hood', tick, p[1], {}, { stackCount: 0, hidden: true })
+        }
+        break
+      case '12051003':
+        if (chain) add(slot, 'innocence', tick, p[3], {}, { stackCount: p[1] })
+        break
+      case '12053001': {
+        const burning = buffs.find((buff) => buff.id === `motive_12053001_707101_${slot}` &&
+          buff.sourceSlot === slot && buff.startTick === tick && (buff.stackCount ?? 0) >= p[5])
+        if (burning) add(slot, 'stone_crit', tick, (burning.endTick - tick) / 10, { critDmg: p[6] / 100 })
+        break
+      }
     }
   }
 
-  function stone(slot: number, description: string, tick: number, fill: boolean) {
-    const bonus = getPercent(description, /自身暴击伤害提升([\d.]+)%/)
-    if (bonus) emit(slot, 'crit_damage', '普攻暴伤', tick, 50, { critDmg: bonus },
-      `暴击伤害+${displayPercent(bonus)}%`, false, 10, fill)
+  function onHit(slot: number, action: ActionDef, tick: number, hitCount = 1) {
+    const source = motives.get(slot)
+    if (!source) return
+    const p = source.params
+    if (source.motive.id === '12053002') {
+      const window = find(slot, 'red_hood', tick)
+      if (window) window.stackCount = Math.min(p[3], (window.stackCount ?? 0) + hitCount)
+    }
+    if (source.motive.id === '12044005' && action.skillType === 'SelfSkill') {
+      const counter = find(slot, 'tower_hits', tick)
+      const hits = (counter?.stackCount ?? 0) + hitCount
+      if (hits >= p[1]) add(slot, 'tower_charge', tick, p[3], { chargeDmg: p[2] / 100 })
+      add(slot, 'tower_hits', tick, Infinity, {}, { stackCount: hits % p[1], hidden: true })
+    }
   }
 
-  return {
-    onBattleStart(opening: MotiveChargeSource | undefined) {
-      if (opening) {
-        emit(opening.slot, 'opening_charge', '开场充能', 0, 400, { ultChargeEff: opening.bonus },
-          `绝技准备效率+${displayPercent(opening.bonus)}%`, true)
+  function hitStats(slot: number, tick: number, base: StatMap, frontSlot: number, health: number): StatMap {
+    const source = motives.get(slot)
+    let atkPct = 0
+    let allDmg = 0
+    let ampMult = 0
+    let skillDmg = 0
+    if (source) {
+      const p = source.params
+      switch (source.motive.id) {
+        case '12041002':
+        case '12041003':
+          if (slot === frontSlot) atkPct += p[1] / 100
+          break
+        case '12035002':
+          if (health >= 1) allDmg += p[1] / 100
+          break
+        case '12051002':
+          if (slot === frontSlot && buffs.some((buff) => buff.id === `motive_12051002_705601_${slot}` &&
+            buff.sourceSlot === slot && buff.startTick <= tick && tick < buff.endTick)) ampMult += p[3] / 100
+          break
+        case '12053002':
+          atkPct += (find(slot, 'red_hood', tick)?.stackCount ?? 0) * p[2] / 100
+          break
+        case '12051003': {
+          const state = find(slot, 'innocence', tick)
+          if (state) skillDmg += Math.max(0, p[1] - Math.floor((tick - state.startTick) / (p[4] * 10)) * p[5]) * p[2] / 100
+          break
+        }
       }
-      for (const [slot, source] of motives) {
-        if (source.motive.id !== '12032001') continue
-        const critRate = getPercent(source.description, /暴击率提升([\d.]+)%/)
-        const ampRate = getPercent(source.description, /振幅系数提升([\d.]+)%/)
-        if (critRate && ampRate) emit(slot, 'opening', '开场增益', 0, 150, { critRate, ampRate },
-          `暴击率+${displayPercent(critRate)}%、振幅系数+${displayPercent(ampRate)}%`)
-      }
-    },
-    onCast(slot: number, action: ActionDef, tick: number) {
-      const source = motives.get(slot)
-      if (!source) return
-      const isSkill = isMotiveSkillCast(action)
-      const ultimate = action.skillType === 'Ultimate' && action.ultCost > 0
-      const chain = action.skillType === 'ChainSkill'
-      const triggers: MotiveBuffRule['trigger'][] = []
-      if (isSkill) triggers.push('skill')
-      if (chain) triggers.push('chain')
-      if (ultimate) triggers.push('ultimate')
-      runRules(slot, tick, triggers)
-
-      if (source.motive.id === '12053001' && ultimate) stone(slot, source.description, tick, true)
-      if (source.motive.id === '12045001' && (chain || isSkill)) {
-        const bonus = getPercent(source.description, /振幅系数提升([\d.]+)%/)
-        if (bonus) emit(slot, 'focus', '专注力', tick, 400, { ampRate: bonus },
-          `振幅系数+${displayPercent(bonus)}%`, true, 2)
-      }
-    },
-    afterCast(slot: number, action: ActionDef, tick: number) {
-      const source = motives.get(slot)
-      if (!source) return
-      if (action.skillType === 'Ultimate' && action.ultCost > 0) runRules(slot, tick, ['ultimateAfter'])
-      if (source.motive.id === '12055001' && isMotiveSkillCast(action)) {
-        const bonus = getPercent(source.description, /燃烧属性伤害提升([\d.]+)%/)
-        if (bonus) emit(slot, 'burning', '技能燃烧增伤', tick, 400, { elemDmg: { 燃烧: bonus } },
-          `燃烧伤害+${displayPercent(bonus)}%`, true, 2)
-      }
-    },
-    onHit(slot: number, action: ActionDef, tick: number) {
-      const source = motives.get(slot)
-      if (!source) return
-      if (action.skillType === 'Ultimate') runRules(slot, tick, ['ultimateHit'])
-      if (source.motive.id === '12053001' && action.skillType === 'BasicAttack') stone(slot, source.description, tick, false)
-
-      const kind = isMotiveSkillCast(action) ? 'SelfSkill' : action.skillType
-      if (source.motive.id === '12041001' && ['BasicAttack', 'ChargeAttack', 'SelfSkill', 'ChainSkill', 'Ultimate'].includes(kind)) {
-        const bonus = getPercent(source.description, /晕眩效率伤害加深提升([\d.]+)%/)
-        if (bonus) emit(slot, `pursuit_${kind}`, '不同攻击类型叠层', tick, 160, { stunDmgBonus: bonus },
-          `晕眩效率伤害加深+${displayPercent(bonus)}%`)
-      }
-    },
-    onResonance(slot: number, tick: number) {
-      const source = motives.get(slot)
-      if (source?.motive.id === '12041005') {
-        const bonus = getPercent(source.description, /自身伤害提升([\d.]+)%/)
-        if (bonus) emit(slot, 'resonance', '谐振增伤', tick, 100, { allDmg: bonus },
-          `通用伤害+${displayPercent(bonus)}%`)
-      }
-      if (source?.motive.id === '12056001') {
-        const previous = dreams.get(slot)
-        if (previous && tick - previous.tick < 20) return
-        const count = (previous?.count ?? 0) + 1
-        dreams.set(slot, { count: count % 2, tick })
-        if (count < 2) return
-        const bonus = getPercent(source.description, /全队角色的技能伤害提升([\d.]+)%/)
-        if (bonus) emit(slot, 'dream', '幻梦', tick, 400, { skillDmg: bonus },
-          `技能伤害+${displayPercent(bonus)}%`, true)
-      }
-    },
+    }
+    for (const [owner, { motive, params: p }] of motives) {
+      if (motive.id !== '12046005') continue
+      const ramp = find(owner, `hollow_${slot}`, tick)
+      if (ramp) atkPct += Math.min(p[3], p[1] + Math.floor((tick - ramp.startTick) / 10) * p[2]) / 100
+    }
+    if (!atkPct && !allDmg && !ampMult && !skillDmg) return base
+    return {
+      ...base, atkPct: base.atkPct + atkPct, allDmg: base.allDmg + allDmg,
+      atk: atkPct ? trunc4(base.baseAtk + trunc4(base.baseAtk * (base.atkPct + atkPct) + base.flatAtk)) : base.atk,
+      ampMult: base.ampMult + ampMult, skillDmg: base.skillDmg + skillDmg,
+    }
   }
+
+  return { onSwitch, onCast, onHit, hitStats }
 }

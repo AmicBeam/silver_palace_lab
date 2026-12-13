@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { equipGear, getEquippedGear, getSuitGearMatchingLoadout, type CharacterLoadoutRankingResult } from '@sp-lab/engine'
+import { getRevelationResearchEffects } from '@sp-lab/engine'
+import type { CharacterLoadoutRankingResult, RevelationRankItem, RevelationResearchRankItem } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import LoadoutRankComparison from './LoadoutRankComparison.vue'
 
@@ -9,14 +10,19 @@ const props = defineProps<{
 }>()
 
 const store = useLabStore()
-const rankTab = ref<'motives' | 'suits' | 'revelations'>('motives')
+const rankTab = ref<'motives' | 'suits' | 'revelations' | 'researchNotes'>('motives')
 const loading = ref(false)
 const result = ref<CharacterLoadoutRankingResult | null>(null)
 const dpsHeading = computed(() => store.rotationSettings.value.mode === 'repeatable' ? '全队首轮 DPS' : '全队期望 DPS')
 const noImprovementLabel = computed(() => {
   const ranks = result.value
   if (ranks) {
-    const gains = [...ranks.motives, ...ranks.suits, ...ranks.revelations].filter((item) => item.deltaDps > 0)
+    const gains = [
+      ...ranks.motives.filter(({ stockIssue }) => !stockIssue),
+      ...ranks.suits.filter(({ stockIssue }) => !stockIssue),
+      ...ranks.revelations.filter(({ stockIssue }) => !stockIssue),
+      ...ranks.researchNotes,
+    ].filter((item) => item.deltaDps > 0)
     if (gains.length && gains.every((item) => item.rotationCheck?.label === '循环自检未通过')) {
       return '暂无可循环的提升'
     }
@@ -44,14 +50,28 @@ function equipMotive(id: string, refinement: number) {
 function equipSuit(id: string) {
   const m = store.team.value[props.slotIndex]
   if (!m) return
-  equipGear(m, getSuitGearMatchingLoadout(id, getEquippedGear(m)))
+  const candidate = result.value?.suits.find((suit) => suit.id === id)
+  if (!candidate?.gearIds) return
+  m.gearIds = [...candidate.gearIds]
+  m.gearRefinements = candidate.gearRefinements && { ...candidate.gearRefinements }
+  m.suitId = id
+  m.suitPieceCount = candidate.gearIds.length
   refreshRanking()
 }
 
-function equipRevelation(id: string) {
+function equipRevelation(item: RevelationRankItem) {
   const m = store.team.value[props.slotIndex]
   if (!m) return
-  m.revelationId = id
+  m.revelationId = item.id
+  m.revelationStudyLevels = [...item.studyLevels]
+  m.revelationResearch = item.research?.map((entry) => entry && { ...entry })
+  refreshRanking()
+}
+
+function equipResearch(item: RevelationResearchRankItem) {
+  const member = store.team.value[props.slotIndex]
+  if (!member) return
+  member.revelationResearch = item.research.map((entry) => entry && { ...entry })
   refreshRanking()
 }
 
@@ -64,9 +84,16 @@ function applyBestAll() {
     m.motiveRefinement = best.motiveRefinement
   }
   if (best.suitId && (best.suitId !== m.suitId || m.suitPieceCount !== 4)) {
-    equipGear(m, getSuitGearMatchingLoadout(best.suitId, getEquippedGear(m)))
+    if (best.gearIds) {
+      m.gearIds = [...best.gearIds]
+      m.gearRefinements = best.gearRefinements && { ...best.gearRefinements }
+      m.suitId = best.suitId
+      m.suitPieceCount = best.gearIds.length
+    }
   }
-  if (best.revelationId) m.revelationId = best.revelationId
+  m.revelationId = best.revelationId
+  m.revelationStudyLevels = [...best.revelationStudyLevels]
+  m.revelationResearch = best.revelationResearch?.map((entry) => entry && { ...entry })
   refreshRanking()
 }
 
@@ -97,7 +124,7 @@ watch(
           :class="{ 'btn-primary': rankTab === 'suits' }"
           @click="rankTab = 'suits'"
         >
-          演绎套装排行（{{ result?.suits.length ?? 0 }}）
+          行装套装排行（{{ result?.suits.length ?? 0 }}）
         </button>
         <button
           type="button"
@@ -106,6 +133,10 @@ watch(
           @click="rankTab = 'revelations'"
         >
           启示排行（{{ result?.revelations.length ?? 0 }}）
+        </button>
+        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': rankTab === 'researchNotes' }"
+          @click="rankTab = 'researchNotes'">
+          附记排行（{{ result?.researchNotes.length ?? 0 }}）
         </button>
       </div>
 
@@ -129,7 +160,7 @@ watch(
     </div>
 
     <p v-if="result" class="muted rank-note">
-      当前排轴基准 {{ result.baselineDps.toLocaleString() }} DPS。动机按标出的共感试算，演绎沿用各部位的装等和品质。
+      当前排轴基准 {{ result.baselineDps.toLocaleString() }} DPS。动机按所列共感试算，行装沿用各部位等级和品质，启示沿用当前星级，附记沿用各槽当前强化等级。
     </p>
 
     <div v-if="loading && !result" class="muted" style="padding: 20px; text-align: center">
@@ -182,13 +213,13 @@ watch(
       </table>
     </div>
 
-    <!-- 2. 演绎 Suits Ranking -->
+    <!-- 2. 行装 Suits Ranking -->
     <div v-else-if="result && rankTab === 'suits'" class="rank-table-wrap">
       <table class="data-table">
         <thead>
           <tr>
             <th>#</th>
-            <th>演绎 4 件套</th>
+            <th>行装 4 件套</th>
             <th>阈值门槛</th>
             <th>{{ dpsHeading }}</th>
             <th>相对当前 / 校验</th>
@@ -217,7 +248,7 @@ watch(
               </span>
               <span v-else class="muted">无阈值</span>
             </td>
-            <td class="rank-dps" :class="{ muted: item.rotationCheck || item.stockIssue }">
+            <td class="rank-dps" :class="{ muted: item.rotationCheck }">
               <strong>{{ item.dps.toLocaleString() }}</strong>
             </td>
             <td class="rank-comparison">
@@ -226,7 +257,7 @@ watch(
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
               <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipSuit(item.id)">
-                {{ item.rotationCheck || item.stockIssue ? '试配' : '装配' }}
+                {{ item.rotationCheck ? '试配' : '装配' }}
               </button>
             </td>
           </tr>
@@ -241,7 +272,7 @@ watch(
           <tr>
             <th>#</th>
             <th>启示（5 号位）</th>
-            <th>主属性 / 研读副词条</th>
+            <th>主属性 / 精炼 / 附记</th>
             <th>{{ dpsHeading }}</th>
             <th>相对当前 / 校验</th>
             <th>操作</th>
@@ -255,6 +286,7 @@ watch(
                 <img :src="item.iconUrl" class="rank-ic" alt="" loading="lazy" />
                 <div>
                   <strong>{{ item.name }}</strong>
+                  <span class="muted"> · {{ item.rarity }}★</span>
                   <div class="muted rank-desc" :title="item.passiveText">{{ item.passiveText }}</div>
                 </div>
               </div>
@@ -262,6 +294,10 @@ watch(
             <td style="font-size: 11px">
               <div><strong>{{ item.mainStatLabel }}</strong></div>
               <div class="muted">{{ item.substatLabels.join(' / ') }}</div>
+              <div class="muted">
+                精炼 {{ item.studyLevels.slice(0, item.substatLabels.length).map((level) => `Lv.${level}`).join(' / ') }}
+                <template v-if="item.research">{{ getRevelationResearchEffects(item.research).map(({ label }) => label).join(' · ') }}</template>
+              </div>
             </td>
             <td class="rank-dps" :class="{ muted: item.rotationCheck }">
               <strong>{{ item.dps.toLocaleString() }}</strong>
@@ -271,7 +307,44 @@ watch(
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
-              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipRevelation(item.id)">
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipRevelation(item)">
+                {{ item.rotationCheck ? '试配' : '装配' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-else-if="result && rankTab === 'researchNotes'" class="rank-table-wrap">
+      <p v-if="!result.researchNotes.length" class="muted rank-note">
+        {{ store.team.value[props.slotIndex]?.revelationId ? '选择至少一条附记后可查看同等级替换排行。' : '装配启示后可查看附记排行。' }}
+      </p>
+      <table v-else class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>附记与强化等级</th>
+            <th>附记槽</th>
+            <th>{{ dpsHeading }}</th>
+            <th>相对当前 / 校验</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, idx) in result.researchNotes" :key="item.id" :class="{ 'row-current': item.isCurrent }">
+            <td><strong>#{{ idx + 1 }}</strong></td>
+            <td><strong>{{ item.label }}</strong> <span v-if="!item.label.endsWith(` ${item.rankLabel}`)" class="muted">· {{ item.rankLabel }}</span></td>
+            <td>{{ item.slot + 1 }}</td>
+            <td class="rank-dps" :class="{ muted: item.rotationCheck }">
+              <strong>{{ item.dps.toLocaleString() }}</strong>
+            </td>
+            <td class="rank-comparison">
+              <LoadoutRankComparison :item="item" :first="idx === 0" />
+            </td>
+            <td>
+              <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipResearch(item)">
                 {{ item.rotationCheck ? '试配' : '装配' }}
               </button>
             </td>

@@ -1,9 +1,9 @@
 import {
   ENEMY_MAP,
-  findRotationImprovements,
   getDefaultEnemy,
   optimizeFromPlayerBox,
   optimizeTeamCatalysts,
+  optimizeTimeline,
   rankLoadoutForSlot,
 } from '@sp-lab/engine'
 import type {
@@ -11,18 +11,19 @@ import type {
   FormulaConfig,
   OptimizerRequest,
   OwnedMotiveItem,
-  RotationImprovementRequest,
+  OwnedRevelationItem,
   RotationSettings,
   RotationStep,
   SuitRankingInventory,
   TeamMemberBuild,
+  TimelineOptimizationRequest,
 } from '@sp-lab/engine'
 
 export type WorkerRequest =
   | {
       id: number
       type: 'evaluate_strategies'
-      payload: RotationImprovementRequest
+      payload: TimelineOptimizationRequest
     }
   | {
       id: number
@@ -46,6 +47,8 @@ export type WorkerRequest =
         enemyId: string
         formulaConfig: FormulaConfig
         ownedMotives?: OwnedMotiveItem[]
+        ownedRevelations?: OwnedRevelationItem[]
+        warehouseResearchLevel?: number | null
         suitInventory?: SuitRankingInventory
       }
     }
@@ -54,12 +57,12 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const req = event.data
   try {
     if (req.type === 'evaluate_strategies') {
-      const result = findRotationImprovements(req.payload)
+      const result = optimizeTimeline(req.payload)
       self.postMessage({ id: req.id, ok: true, result })
       return
     }
     if (req.type === 'optimize_box') {
-      const result = optimizeFromPlayerBox(req.payload)
+      const result = optimizeFromPlayerBox(req.payload, (progress) => self.postMessage({ id: req.id, progress }))
       self.postMessage({ id: req.id, ok: true, result })
       return
     }

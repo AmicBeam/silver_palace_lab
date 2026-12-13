@@ -5,6 +5,7 @@ import type {
   DamagePipeline,
   ElementType,
   EnemyDef,
+  ResonanceDamagePipeline,
   SkillType,
   StatMap,
 } from './types'
@@ -31,6 +32,7 @@ export interface HitDamageInput {
   blockReducePct?: number
   extraGeneralDmgPct?: number
   extraElemDmgPct?: number
+  criticalElementBonus?: number
   extraFinalDmgPct?: number
   extraDefIgnorePct?: number
   extraResPenPct?: number
@@ -40,6 +42,7 @@ export interface HitDamageInput {
   targetStunVulnerability?: number
   targetDamageTakenPct?: number
   unStunnedDmgReducePct?: number
+  captureNonBreakDamage?: boolean
 }
 
 function getSkillTypeDmgBonus(stats: StatMap, skillType: HitDamageInput['skillType'], isAssistant: boolean): number {
@@ -62,8 +65,34 @@ function getSkillTypeDmgBonus(stats: StatMap, skillType: HitDamageInput['skillTy
   }
 }
 
+export const getResonanceResistanceMultiplier = (resistance: number, penetration = 0): number =>
+  Math.max(0, 1 + Math.round((penetration - resistance) * 5_000) / 10_000)
+
+export const getRollProbability = (rate: number): number =>
+  (Math.round(clamp(rate, 0, 1) * 10_000) + 1) / 10_001
+
+/** Guide v3.0 §3.3. The two dice both cover integers 0 through 10,000. */
+export function getAmplitudeOutcomes(rate: number, multiplier: number): Array<[scale: number, probability: number]> {
+  const t = Math.max(0, multiplier)
+  const offset = t >= 2 ? Math.floor(t - 1) : 0
+  const p = getRollProbability(rate)
+  const first = t <= 1 ? [10000, 0, 0, 0, 0] : [2000, 6500, 1000, 500, 0]
+  const second = t <= 1 ? [2000, 6500, 1000, 500, 0] : [0, 2000, 6500, 1000, 500]
+  const u = t <= 1 ? t : t % 1
+  let boundary = 0
+  let consumed = 0
+  const outcomes: Array<[number, number]> = [[1, 1 - p]]
+  for (let k = 0; k < first.length; k++) {
+    boundary += Math.round((1 - u) * first[k] + u * second[k])
+    const covered = k === first.length - 1 ? 10001 : Math.min(10001, boundary + 1)
+    if (covered > consumed) outcomes.push([1 + offset + k, p * (covered - consumed) / 10001])
+    consumed = covered
+  }
+  return outcomes
+}
+
 /**
- * Seven damage pipelines. Stun modifiers follow the revised guide §1.7.
+ * Seven damage pipelines, using the v3.0 order of operations.
  */
 export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   const {
@@ -81,13 +110,13 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     enemy,
     isStunned = false,
     isCrit = 'expected',
-    useEnhancedAmplitude = false,
     modeMultiplier = 1.0,
     modeFlatAdd = 0,
     parryReducePct = 0,
     blockReducePct = 0,
     extraGeneralDmgPct = 0,
     extraElemDmgPct = 0,
+    criticalElementBonus = 0,
     extraFinalDmgPct = 0,
     extraDefIgnorePct = 0,
     extraResPenPct = 0,
@@ -98,9 +127,6 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     targetDamageTakenPct = 0,
     unStunnedDmgReducePct = enemy.unstunnedDamageReduction ?? 0,
   } = input
-  const applyTargetDamageTaken = (value: number) =>
-    targetDamageTakenPct ? trunc4(value * rateMultiplier(targetDamageTakenPct)) : value
-
   // True Damage pipeline (Guide §1.1 2026/11/29 errata):
   // Skips multiplier bonus, general/elem dmg, res, defense, crit, zero-invalid, stage 2 & stage 3.
   if (pipeline === 'true_damage') {
@@ -124,51 +150,31 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     }
   }
 
-  // Normal DoT pipeline: skips multiplier bonus, general/elem dmg, res, defense, crit, stage 2; stage 3 only mode mult/add.
-  if (pipeline === 'normal_dot') {
-    const effScale = trunc4(baseScale + scaleFlatAdd)
-    const raw = trunc4((trunc4(sourceStat * effScale) + flatSkillDamage) * modeMultiplier + modeFlatAdd)
-    const dmg = finalizeDamage(applyTargetDamageTaken(raw), false)
-    return {
-      pipeline,
-      sourceStat,
-      defenseRatio: 1,
-      postDefBase: sourceStat,
-      effectiveScale: effScale,
-      generalDmgMult: 1,
-      elemDmgMult: 1,
-      resNetMult: 1,
-      critOrAmpMult: 1,
-      stage2Mult: 1,
-      stage3FinalMult: modeMultiplier,
-      expectedDamage: dmg,
-      nonCritDamage: dmg,
-      critDamage: dmg,
-    }
-  }
-
   // Stage 1.1: Rational Defense Curve (only normal_direct & followup_direct)
   const usesDefense = pipeline === 'normal_direct' || pipeline === 'followup_direct'
   const defIgnoreTotal = clamp(stats.defIgnore + extraDefIgnorePct, 0, 1)
   const defenseRatio = usesDefense
     ? computeDefenseRatio(attackerLevel, enemy.def, defIgnoreTotal).ratio
     : 1.0
-  const postDefBase = trunc4(sourceStat * defenseRatio)
+  const postDefBase = pipeline === 'followup_direct' && !isStunned ? 0 : trunc4(sourceStat * defenseRatio)
 
   // Stage 1.2: Nested Skill Effective Multiplier (Assistant Attack is excluded from multiplierBonus pool!)
-  const multPool = isAssistantAttack ? 0 : Math.max(stats.multiplierBonus + scaleBonusPct, -1.0)
+  const isAbnormal = pipeline === 'element_abnormal' || pipeline === 'abnormal_dot'
+  const isContinuous = pipeline === 'normal_dot' || pipeline === 'abnormal_dot'
+  const masteryMultiplier = skillType === 'ChainSkill' ? stats.chainMultiplier ?? 0 : 0
+  const multPool = isAssistantAttack || isAbnormal ? 0 : Math.max(stats.multiplierBonus + masteryMultiplier + scaleBonusPct, -1.0)
   const effectiveScale = trunc4(baseScale * rateMultiplier(multPool) + scaleFlatAdd)
   const stage1Base = trunc4(trunc4(postDefBase * effectiveScale) + flatSkillDamage)
 
-  // Stage 1.3: General + Skill-Type Damage Pool
-  const skillTypeBonus = getSkillTypeDmgBonus(stats, skillType, isAssistantAttack)
-  const generalDmgMult = Math.max(0, rateMultiplier(stats.allDmg + skillTypeBonus + extraGeneralDmgPct))
+  // Stage 1.3: General, element and skill-type bonuses share the same pool.
+  const skillTypeBonus = isAbnormal ? 0 : getSkillTypeDmgBonus(stats, skillType, isAssistantAttack)
+  const elemBonus = element === '无属性' ? 0 : (stats.elemDmg[element] ?? 0) + extraElemDmgPct
+  const generalDmgPool = stats.allDmg + skillTypeBonus + elemBonus + extraGeneralDmgPct + targetDamageTakenPct
+  const generalDmgMult = Math.max(0, rateMultiplier(generalDmgPool))
   let cur = trunc4(stage1Base * generalDmgMult)
-
-  // Stage 1.4: Element Damage Pool (Independent multiplier! Assistant Attack is excluded!)
-  const elemBonus =
-    isAssistantAttack || element === '无属性' ? 0 : (stats.elemDmg[element] ?? 0) + extraElemDmgPct
-  const elemDmgMult = Math.max(0, rateMultiplier(elemBonus))
+  // Kept in the breakdown for older callers. It now represents the separate damage-deepening pool.
+  const elementalDeepening = element === '无属性' ? 0 : stats.elementDamageDeepening?.[element] ?? 0
+  const elemDmgMult = Math.max(0, rateMultiplier((stats.damageDeepening ?? 0) + elementalDeepening))
   cur = trunc4(cur * elemDmgMult)
 
   // Stage 1.5: Resistance Penetration vs Target Element Resistance (floor -100% -> 0x)
@@ -177,45 +183,45 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   const resNetMult = 1 + Math.max(pen - targetRes, -1.0)
   cur = trunc4(cur * resNetMult)
 
-  // Stage 1.7: Abnormal universal 50% damage reduction (element_abnormal & abnormal_dot)
-  const isAbnormal = pipeline === 'element_abnormal' || pipeline === 'abnormal_dot'
-  if (isAbnormal) {
-    cur = trunc4(cur * Math.max(0, 1 - enemy.abnormalRes))
-  }
+  const resonanceRes = getResonanceResistanceMultiplier(enemy.abnormalRes, stats.resonancePen)
+  if (pipeline === 'abnormal_dot') cur = trunc4(cur * resonanceRes)
 
   // Stage 1.8: Dual-track Crit vs Amplitude
   let nonCritVal = cur
   let critVal = cur
   let expectedVal = cur
+  let nonBreakBonus = 0
+  let expectedWithoutNonBreak = cur
   let critOrAmpMult = 1.0
+  const amplitude = isAbnormal ? getAmplitudeOutcomes(stats.ampRate, stats.ampMult) : undefined
 
   if (usesDefense) {
-    const cr = clamp(stats.critRate, 0, 1)
+    const cr = getRollProbability(stats.critRate)
     const netCritDmg = Math.max(0, stats.critDmg - enemy.critRes)
     const critFactor = rateMultiplier(netCritDmg)
-    const nonBreakBonus = isStunned ? 0 :
+    nonBreakBonus = isStunned ? 0 :
       trunc4(cur * trunc4(nonBreakCoefficient * stats.stunDmgBonus + nonBreakExtraDmgPct))
     nonCritVal = cur + nonBreakBonus
-    critVal = trunc4(cur * critFactor) + nonBreakBonus
-    critOrAmpMult =
-      isCrit === true ? critFactor : isCrit === false ? 1.0 : 1 + cr * netCritDmg
-    expectedVal = isCrit === true ? critVal : isCrit === false ? nonCritVal :
-      trunc4(cur * critOrAmpMult) + nonBreakBonus
-  } else if (isAbnormal) {
-    // Resonance Amplitude Track (Guide §2.4): p = clamp(ampRate - enemy.critRes, 0, 1)
-    // Standard tier E[N]=2.0, Enhanced tier E[N]=3.0
-    const p = clamp(stats.ampRate - enemy.critRes, 0, 1)
-    const expectedSegments = useEnhancedAmplitude ? 3.0 : 2.0
-    const singleSegMult = 1 + stats.ampMult
-    critOrAmpMult = (1 - p) + expectedSegments * p * singleSegMult
-    nonCritVal = cur
-    critVal = trunc4(cur * expectedSegments * singleSegMult)
+    const critBase = criticalElementBonus
+      ? trunc4(trunc4(trunc4(stage1Base * Math.max(0, rateMultiplier(generalDmgPool + criticalElementBonus))) * elemDmgMult) * resNetMult)
+      : cur
+    const critBeforeNonBreak = trunc4(critBase * critFactor)
+    critVal = critBeforeNonBreak + nonBreakBonus
+    const weightedCritDamage = cur * (1 - cr) + critBase * critFactor * cr
+    critOrAmpMult = isCrit === true ? (cur ? critBase * critFactor / cur : critFactor)
+      : isCrit === false ? 1.0 : criticalElementBonus && cur ? weightedCritDamage / cur : 1 + cr * netCritDmg
+    expectedWithoutNonBreak = isCrit === true ? critBeforeNonBreak : isCrit === false ? cur :
+      trunc4(criticalElementBonus ? weightedCritDamage : cur * critOrAmpMult)
+    expectedVal = expectedWithoutNonBreak + nonBreakBonus
+  } else if (amplitude) {
+    critOrAmpMult = amplitude.reduce((total, [scale, weight]) => total + scale * weight, 0)
+    critVal = trunc4(cur * Math.max(...amplitude.map(([scale]) => scale)))
     expectedVal = trunc4(cur * critOrAmpMult)
   }
 
   // Stage 2: Stunned state switch & Parry (skipped by abnormal_dot)
   let stage2Mult = 1.0
-  if (pipeline !== 'abnormal_dot') {
+  if (!isContinuous) {
     if (isStunned) {
       stage2Mult = (1 + targetStunVulnerability) * (usesDefense ? targetDefenseLoss : 1)
     } else if (unStunnedDmgReducePct > 0) {
@@ -231,20 +237,21 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
 
   // Stage 3: Final Damage & Block (skipped by abnormal_dot)
   let stage3FinalMult = 1.0
-  if (pipeline !== 'abnormal_dot') {
+  const applyStage3 = (amount: number) => {
+    const v = pipeline === 'element_abnormal' ? trunc4(amount * resonanceRes) : amount
+    if (isContinuous) return trunc4(v * modeMultiplier)
+    let out = trunc4(v * stage3FinalMult) + stats.finalDmgFlat + modeFlatAdd
+    if (blockReducePct > 0) out = trunc4(out * Math.max(0, 1 - blockReducePct))
+    return out
+  }
+  if (!isContinuous) {
     const finalPct = stats.finalDmgPct + extraFinalDmgPct
     stage3FinalMult = Math.max(0, rateMultiplier(finalPct)) * modeMultiplier
-    const applyStage3 = (v: number) => {
-      let out = trunc4(v * stage3FinalMult) + stats.finalDmgFlat + modeFlatAdd
-      if (blockReducePct > 0) {
-        out = trunc4(out * Math.max(0, 1 - blockReducePct))
-      }
-      return out
-    }
-    nonCritVal = applyStage3(nonCritVal)
-    critVal = applyStage3(critVal)
-    expectedVal = applyStage3(expectedVal)
   }
+  const expectedDamage = amplitude
+    ? Math.round(amplitude.reduce((sum, [scale, probability]) =>
+      sum + probability * finalizeDamage(applyStage3(trunc4(trunc4(cur * scale) * stage2Mult))), 0))
+    : finalizeDamage(applyStage3(expectedVal))
 
   return {
     pipeline,
@@ -258,47 +265,41 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
     critOrAmpMult,
     stage2Mult,
     stage3FinalMult,
-    expectedDamage: finalizeDamage(applyTargetDamageTaken(expectedVal)),
-    nonCritDamage: finalizeDamage(applyTargetDamageTaken(nonCritVal)),
-    critDamage: finalizeDamage(applyTargetDamageTaken(critVal)),
+    expectedDamage,
+    nonCritDamage: finalizeDamage(applyStage3(nonCritVal)),
+    critDamage: finalizeDamage(applyStage3(critVal)),
+    ...(input.captureNonBreakDamage && {
+      nonBreakDamage: nonBreakBonus ? expectedDamage - finalizeDamage(applyStage3(trunc4(expectedWithoutNonBreak * stage2Mult))) : 0,
+    }),
   }
 }
 
 type ResonanceDamageInput = {
   element: ElementType
+  pipeline?: ResonanceDamagePipeline
   triggerLevel: number
   triggerStats: StatMap
-  teamAvgResonanceBurst: number
   enemy: EnemyDef
   isStunned: boolean
-  overflowResonance: number
   targetDamageTakenPct?: number
-  useEnhancedAmplitude?: boolean
-}
-
-export function getResonanceOverflowMultiplier(element: ElementType, overflowResonance: number): number {
-  const spec = RESONANCE_SPECS[element]
-  return spec.supportsOverflowBonus && overflowResonance > 0
-    ? 1 + Math.floor(overflowResonance / 200) * 0.01 : 1
 }
 
 export function calculateResonanceHit(params: ResonanceDamageInput, scale: number): DamageBreakdown {
   return calculateHitDamage({
-    pipeline: 'element_abnormal',
+    pipeline: params.pipeline ?? 'element_abnormal',
     attackerLevel: params.triggerLevel,
     sourceStat: params.triggerStats.atk,
-    baseScale: scale * params.teamAvgResonanceBurst * getResonanceOverflowMultiplier(params.element, params.overflowResonance),
+    baseScale: scale,
     element: params.element,
     skillType: 'AbnAttack',
     stats: params.triggerStats,
     enemy: params.enemy,
     isStunned: params.isStunned,
     targetDamageTakenPct: params.targetDamageTakenPct,
-    useEnhancedAmplitude: params.useEnhancedAmplitude,
   })
 }
 
-/** Full Level-5 resonance damage with all hits landed (Guide §2.2–§2.4). */
+/** Full resonance damage with all hits landed. */
 export function calculateResonanceBurst(params: ResonanceDamageInput & { zeroDegreeHitCount?: number }): {
   effectName: string; breakdown: DamageBreakdown
 } {
