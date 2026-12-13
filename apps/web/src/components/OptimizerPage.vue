@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, ref } from 'vue'
 import { usePlayerBoxStore } from '../composables/usePlayerBoxStore'
+import { warmOptimizerWorker } from '../workers/engineClient'
 import WarehouseView from './WarehouseView.vue'
 import SolverLoadStatus from './SolverLoadStatus.vue'
 
@@ -28,6 +29,7 @@ const Solver = defineAsyncComponent({
 onMounted(async () => {
   await initializePlayerBoxes()
   ready.value = true
+  warmOptimizerWorker()
 })
 </script>
 

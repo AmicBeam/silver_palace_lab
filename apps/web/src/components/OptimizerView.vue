@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { CATALYST_MAP, CHARACTER_MAP, ROTATION_SEARCH_POLICIES, computeTeamCatalystPower, getTeamCatalystPowerLimit, teamActionCoverage } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import { engineWorkerReady } from '../workers/engineClient'
 import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 
@@ -35,7 +36,7 @@ const openCandidateKey = computed(() => {
 })
 const searchProgress = computed<{ label: string; completed?: number; total?: number; unitLabel?: string }>(() => {
   const progress = store.optimizerProgress.value
-  if (!progress) return { label: '准备寻优' }
+  if (!progress) return { label: engineWorkerReady.value ? '等待计算开始' : '正在加载计算引擎' }
   if (progress.phase === 'ranking') return { ...progress, label: '整理榜单', unitLabel: '项' }
   return {
     ...progress,

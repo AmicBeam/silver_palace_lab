@@ -4,7 +4,7 @@ import {
   createDefaultMemberBuild, createStarterPlayerBox, ensureDefaultBoxOwnership, equipGear, findRotationImprovements, getEquippedGear,
   getStandardSuitGear, optimizeFromPlayerBox, optimizeTimeline, retryRepeatableRotations, searchTeamRotations,
 } from '../src'
-import type { RotationStep, TeamMemberBuild } from '../src'
+import type { OptimizerProgress, RotationStep, TeamMemberBuild } from '../src'
 import fixture from './fixtures/four-member-overlap.json'
 import fundedOpeningFixture from './fixtures/funded-opening-cycle.json'
 
@@ -56,13 +56,18 @@ it('keeps recorded five-star revelations in the three-star warehouse and finds t
   expect(box.revelations.filter(({ fixedRarity }) => fixedRarity).map(({ revelationId }) => revelationId))
     .toEqual(['72500009', '72500011', '72500011', '72500011'])
   expect(box.loadoutPresets).toHaveLength(1)
+  const lockedCharacterIds = fundedOpeningFixture.team.map(({ characterId }) => characterId)
+  const progress: OptimizerProgress[] = []
   const result = optimizeFromPlayerBox({
     box, enemyId: fundedOpeningFixture.enemyId, formulaConfig: createDefaultFormulaConfig(),
-    lockedCharacterIds: fundedOpeningFixture.team.map(({ characterId }) => characterId), bannedCharacterIds: [],
+    lockedCharacterIds, bannedCharacterIds: [],
     duration: 'repeatable', rotationPolicy: 'damage', enforceUniqueGear: false, searchScope: 'templates', topK: 1,
-  })
+  }, (update) => progress.push(update))
   const [candidate] = result.candidates
   expect(result.evaluatedTeams).toBe(1)
+  expect(progress[0]).toEqual({ phase: 'matching', unit: 'teams', completed: 0, total: 1 })
+  expect(progress.some(({ phase }) => phase === 'screening')).toBe(false)
+  expect(candidate?.team.map(({ characterId }) => characterId).sort()).toEqual([...lockedCharacterIds].sort())
   expect(candidate).toBeDefined()
   expect(canRecommendRotation({ ...candidate, ruleHits: {} })).toBe(true)
   expect(candidate.timeline.rotationBalance?.repeatability).toEqual({ rounds: 2, warnings: [] })

@@ -50,6 +50,7 @@ import type {
   TimelineResult,
 } from '@sp-lab/engine'
 import { storage, type SavedRotationPlan } from '../storage/storageAdapter'
+import { callWorker } from '../workers/engineClient'
 import {
   publishToPlaza,
   recordPlazaImport,
@@ -61,73 +62,6 @@ import { usePlayerBoxStore } from './usePlayerBoxStore'
 import { activePage, publishTarget, setTheme, settingsOpen, theme, workspaceStorageKey, type NavPage } from './workspaceNavigation'
 
 const publishModalOpen = computed(() => publishTarget.value !== null)
-
-let workerInstance: Worker | null = null
-let workerSeq = 1
-interface WorkerUpdates {
-  onProgress?: (progress: OptimizerProgress) => void
-  onStandings?: (standings: OptimizerStandings) => void
-}
-const pendingCalls = new Map<number, WorkerUpdates & {
-  resolve: (v: any) => void
-  reject: (e: any) => void
-}>()
-
-function getWorker(): Worker | null {
-  if (typeof Worker === 'undefined') return null
-  if (!workerInstance) {
-    try {
-      const worker = new Worker(new URL('../workers/engine.worker.ts', import.meta.url), {
-        type: 'module',
-      })
-      workerInstance = worker
-      worker.onmessage = (ev) => {
-        const { id, ok, result, error, progress, standings } = ev.data
-        const entry = pendingCalls.get(id)
-        if (!entry) return
-        if (progress) {
-          entry.onProgress?.(progress)
-          return
-        }
-        if (standings) {
-          entry.onStandings?.(standings)
-          return
-        }
-        pendingCalls.delete(id)
-        if (ok) entry.resolve(result)
-        else entry.reject(new Error(error))
-      }
-      worker.onerror = (event) => {
-        const error = new Error(event.message || '计算进程异常结束')
-        worker.terminate()
-        workerInstance = null
-        for (const entry of pendingCalls.values()) entry.reject(error)
-        pendingCalls.clear()
-      }
-    } catch {
-      return null
-    }
-  }
-  return workerInstance
-}
-
-async function callWorker<T>(
-  type: string, payload: unknown, fallback: () => T | Promise<T>, updates?: WorkerUpdates,
-): Promise<T> {
-  const w = getWorker()
-  if (!w) return fallback()
-  const id = workerSeq++
-  const request = JSON.parse(JSON.stringify(payload))
-  return new Promise<T>((resolve, reject) => {
-    pendingCalls.set(id, { resolve, reject, ...updates })
-    try {
-      w.postMessage({ id, type, payload: request })
-    } catch (error) {
-      pendingCalls.delete(id)
-      reject(error)
-    }
-  })
-}
 
 const {
   activeBox, activeBoxId, boxes, detectiveGender, hiddenDetectiveId, formulaConfig, optimizerOptions, optimizerRunning,

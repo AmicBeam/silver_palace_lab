@@ -94,3 +94,5 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
     })
   }
 }
+
+self.postMessage({ ready: true })
