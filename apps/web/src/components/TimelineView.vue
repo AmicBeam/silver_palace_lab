@@ -34,7 +34,6 @@ const ActionCalculationDialog = defineAsyncComponent(() => import('./ActionCalcu
 
 const store = useLabStore()
 const defenseLossPct = computed(() => Math.round(store.cursorHud.value?.enemyVulnerabilityPct ?? 100))
-const showsHealth = computed(() => store.timelineResult.value.events.some(({ healthChanges }) => healthChanges?.length))
 const balance = computed(() => store.timelineResult.value.rotationBalance)
 const repeatability = computed(() => balance.value?.repeatability)
 
@@ -1216,12 +1215,7 @@ function exportCsv() {
                         <img :src="CHARACTER_MAP.get(m.characterId)!.elementIconUrl" class="cs-mini-ic" alt="" />
                         <img :src="CHARACTER_MAP.get(m.characterId)!.professionIconUrl" class="cs-mini-ic" alt="" />
                       </div>
-                      <div class="cs-sub-row">
-                        <span class="muted">占比 {{ store.timelineResult.value.slotShare[m.slot] ?? 0 }}%</span>
-                        <span v-if="showsHealth" class="muted" :title="`${CHARACTER_MAP.get(m.characterId)!.name}当前生命`">
-                          生命 {{ Math.round(100 * (store.cursorHud.value.slotHealthRatio[m.slot] ?? 1)) }}%
-                        </span>
-                      </div>
+                      <span class="muted cs-share">占比 {{ store.timelineResult.value.slotShare[m.slot] ?? 0 }}%</span>
                     </div>
                     <span
                       class="cs-reactor"
@@ -2055,7 +2049,7 @@ function exportCsv() {
 }
 .char-status-cell {
   height: 108px;
-  padding: 8px 10px;
+  padding: 4px 10px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -2121,12 +2115,11 @@ function exportCsv() {
   padding: 1px;
   flex-shrink: 0;
 }
-.cs-sub-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.cs-share {
+  display: block;
   font-size: 10.5px;
   margin-top: 2px;
+  white-space: nowrap;
 }
 .cs-add-btn {
   padding: 2px 8px;
@@ -2162,6 +2155,7 @@ function exportCsv() {
   align-items: center;
   gap: 6px;
   font-size: 10.5px;
+  line-height: 13px;
 }
 .cs-gauge-lbl {
   width: 55px;
