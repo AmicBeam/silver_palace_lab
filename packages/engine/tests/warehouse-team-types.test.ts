@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest'
 import {
-  ENEMY_MAP, createDefaultFormulaConfig, createStarterPlayerBox, findRotationImprovements, getDefaultEnemy,
-  optimizeFromPlayerBox,
+  CHARACTER_MAP, ENEMY_MAP, MOTIVES, createDefaultFormulaConfig, createStarterPlayerBox, findRotationImprovements,
+  getDefaultEnemy, isBreakRole, optimizeFromPlayerBox,
 } from '../src'
-import type { OptimizerProgress } from '../src'
+import type { OptimizerProgress, OptimizerStandings } from '../src'
 import * as rotationSearch from '../src/rotationSearch'
 
 it('screens eligible lower-scoring characters within the same warehouse budget', () => {
@@ -56,7 +56,8 @@ it('uses the shared rotation search for preferred warehouse teams and falls back
     expect(preferred.evaluatedTeams).toBe(1)
     expect(preferred.canSearchMore).toBeUndefined()
     expect(progress).toEqual([
-      ...Array.from({ length: 5 }, (_, completed) => ({ phase: 'matching', unit: 'teams', completed, total: 4 })),
+      { phase: 'matching', unit: 'teams', completed: 0, total: 1 },
+      { phase: 'matching', unit: 'teams', completed: 1, total: 1 },
       { phase: 'screening', unit: 'teams', completed: 0, total: 1 },
       { phase: 'screening', unit: 'teams', completed: 1, total: 1 },
       { phase: 'refining', unit: 'teams', completed: 0, total: 1 },
@@ -90,29 +91,168 @@ it('uses the shared rotation search for preferred warehouse teams and falls back
     expect(roster).toEqual(expect.arrayContaining(['1004', '1008', '1505']))
     expect(roster.filter((id) => id === '1003' || id === '1014')).toHaveLength(1)
 
+    const pairStandings: OptimizerStandings[] = []
     const pair = optimizeFromPlayerBox({
       ...request, lockedCharacterIds: [], twoTeams: true, searchScope: 'templates',
+      requireSurvivalSlot: true,
       box: { ...box, characters: [...direct, '1004', '1008', '1507', '1014'].map((characterId) =>
         ({ characterId, level: 60, constellation: 0, skillLevel: 10 })) },
-    }).pairs?.[0]
+    }, undefined, (standings) => pairStandings.push(standings)).pairs?.[0]
     const teamed = pair?.teams.map(({ team }) => team.map(({ characterId }) => characterId)) ?? []
     expect(teamed).toHaveLength(2)
     expect(teamed.find((members) => members.includes('1001'))).toContain('1009')
     expect(teamed.find((members) => !members.includes('1001'))).toEqual(expect.arrayContaining(['1004', '1008']))
+    expect(teamed.every((members) => members.filter((id) => id === '1003' || id === '1014').length === 1)).toBe(true)
+    const displayedPair = pairStandings.at(-1)?.pairs?.[0]
+    expect(displayedPair?.harmonicDps).toBe(pair?.harmonicDps)
+    expect(displayedPair?.teams.map(({ steps }) => steps)).toEqual(pair?.teams.map(({ steps }) => steps))
 
     const twoTeamRequest = {
       ...request, lockedCharacterIds: [], twoTeams: true,
-      box: { ...box, characters: [...outsideTemplate, '1004', '1008', '1507', '1014'].map((characterId) =>
+      box: { ...box, characters: [...outsideTemplate, '1004', '1008', '1502', '1014'].map((characterId) =>
         ({ characterId, level: 60, constellation: 0, skillLevel: 10 })) },
+      requireSurvivalSlot: true,
     }
     expect(optimizeFromPlayerBox({ ...twoTeamRequest, searchScope: 'templates' }))
       .toMatchObject({ pairs: [], evaluatedTeams: 0, canSearchMore: true })
     const pairProgress: OptimizerProgress[] = []
     const morePairs = optimizeFromPlayerBox({ ...twoTeamRequest, searchScope: 'other' }, (event) => pairProgress.push(event))
     expect(morePairs.pairs).toHaveLength(1)
+    expect(morePairs.pairs![0].teams.every(({ team }) =>
+      team.filter(({ characterId }) => characterId === '1502' || characterId === '1014').length === 1)).toBe(true)
     expect(morePairs.canSearchMore).toBeUndefined()
     expect(pairProgress).toContainEqual(expect.objectContaining({ phase: 'refining', unit: 'pairs', completed: 1 }))
   } finally {
     ENEMY_MAP.delete(enemy.id)
   }
 }, 30_000)
+
+it('enforces the survival slot in template teams, alternative teams, and idle replacements', () => {
+  const enemy = { ...getDefaultEnemy(), id: 'warehouse-survival-slot', maxHp: 1 }
+  const makeBox = (ids: string[]) => ({
+    ...createStarterPlayerBox(), motives: [], revelations: [], availableSuitIds: [], availableCatalystIds: [],
+    characters: ids.map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 10 })),
+  })
+  const healers = new Set(['1003', '1014', '1502'])
+  const request = {
+    box: makeBox(['1001', '1009', '1505', '1005', '1003', '1014']),
+    enemyId: enemy.id, formulaConfig: createDefaultFormulaConfig(), duration: 'kill' as const,
+    enforceUniqueGear: false, topK: 3, bannedCharacterIds: [], lockedCharacterIds: ['1001', '1009', '1505'],
+    requireSurvivalSlot: true, searchScope: 'templates' as const,
+  }
+  ENEMY_MAP.set(enemy.id, enemy)
+  try {
+    const updates: OptimizerStandings[] = []
+    const phases: string[] = []
+    const preferred = optimizeFromPlayerBox(request, ({ phase }) => phases.push(phase), (standings) => {
+      expect(phases.at(-1)).toBe('refining')
+      updates.push(standings)
+    })
+    expect(preferred.evaluatedTeams).toBe(2)
+    expect(preferred.candidates).toHaveLength(2)
+    expect(updates.map(({ candidates }) => candidates.length)).toEqual([1, 2])
+    const displayed = updates.at(-1)!.candidates
+    expect(displayed.map(({ rank, steps }) => ({ rank, steps }))).toEqual(
+      preferred.candidates.map(({ rank, steps }) => ({ rank, steps })),
+    )
+    expect(displayed.every(({ upgradeHints, idleReplacements }) => !upgradeHints.length && !idleReplacements)).toBe(true)
+    for (const candidate of preferred.candidates) {
+      expect(candidate.team.filter(({ characterId }) => healers.has(characterId!))).toHaveLength(1)
+      for (const { member } of candidate.idleReplacements ?? []) {
+        expect(healers.has(member.characterId!)).toBe(true)
+      }
+    }
+    expect(optimizeFromPlayerBox({ ...request, requireSurvivalSlot: false }).evaluatedTeams).toBe(3)
+
+    const otherRequest = { ...request, box: makeBox(['1001', '1501', '1009', '1505', '1003', '1014']),
+      lockedCharacterIds: ['1001', '1501', '1009'] }
+    expect(optimizeFromPlayerBox(otherRequest)).toMatchObject({ candidates: [], canSearchMore: true })
+    const other = optimizeFromPlayerBox({ ...otherRequest, searchScope: 'other' })
+    expect(other.evaluatedTeams).toBe(2)
+    expect(other.candidates).toHaveLength(2)
+    expect(other.candidates.every(({ team }) => team.filter(({ characterId }) => healers.has(characterId!)).length === 1)).toBe(true)
+
+    const noHealer = { ...request, bannedCharacterIds: ['1003', '1014'] }
+    expect(optimizeFromPlayerBox(noHealer)).toMatchObject({ candidates: [], evaluatedTeams: 0 })
+    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: ['1001', '1009', '1003', '1014'] }))
+      .toMatchObject({ candidates: [], evaluatedTeams: 0 })
+  } finally {
+    ENEMY_MAP.delete(enemy.id)
+  }
+}, 30_000)
+
+it('deduplicates motive types without reserving other gear, including across a two-team result', () => {
+  const enemy = { ...getDefaultEnemy(), id: 'warehouse-distinct-motives', maxHp: 1 }
+  const motiveId = MOTIVES.find(({ profession }) => profession === '护卫')!.id
+  const starter = createStarterPlayerBox()
+  const pairedIds = ['1001', '1009', '1505', '1003', '1004', '1008', '1507', '1014']
+  const box = {
+    ...starter,
+    characters: [...pairedIds, '1006'].map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 10 })),
+    motives: [{ uid: 'copy-a', motiveId, refinement: 1 }, { uid: 'copy-b', motiveId, refinement: 2 }],
+    revelations: [{ ...starter.revelations[0], fixedRarity: true }],
+    availableSuitIds: [], availableCatalystIds: [],
+  }
+  const req = {
+    box, enemyId: enemy.id, formulaConfig: createDefaultFormulaConfig(), duration: 'kill' as const,
+    enforceUniqueGear: false, topK: 1, bannedCharacterIds: [], searchScope: 'templates' as const,
+    lockedCharacterIds: ['1001', '1003', '1006', '1505'], requireSurvivalSlot: true, disallowDuplicateMotives: true,
+  }
+  ENEMY_MAP.set(enemy.id, enemy)
+  try {
+    const [single] = optimizeFromPlayerBox(req).candidates
+    expect(single.team.filter((member) => member.motiveId === motiveId)).toHaveLength(1)
+    expect(single.team.filter(({ revelationId }) => revelationId === single.team[0].revelationId)).toHaveLength(4)
+    expect(single.team[0].revelationId).toBeTruthy()
+    const [unrestricted] = optimizeFromPlayerBox({ ...req, disallowDuplicateMotives: false }).candidates
+    expect(unrestricted.team.filter((member) => member.motiveId === motiveId)).toHaveLength(2)
+
+    const [pair] = optimizeFromPlayerBox({
+      ...req, twoTeams: true, lockedCharacterIds: [], bannedCharacterIds: ['1006'],
+    }).pairs!
+    const members = pair.teams.flatMap(({ team }) => team)
+    expect(members.filter((member) => member.motiveId === motiveId)).toHaveLength(1)
+    expect(members.filter(({ revelationId }) => revelationId === single.team[0].revelationId)).toHaveLength(8)
+  } finally {
+    ENEMY_MAP.delete(enemy.id)
+  }
+}, 30_000)
+
+it('counts only template teams before screening, with locks, bans, and distinct Detectives', () => {
+  const box = createStarterPlayerBox()
+  box.characters.push({ ...box.characters.find(({ characterId }) => characterId === '1001')!, characterId: '1002' })
+  const bannedCharacterIds = ['1014']
+  const lockedCharacterIds = ['1505']
+  const available = box.characters.map(({ characterId }) => characterId).filter((id) => !bannedCharacterIds.includes(id))
+  let expected = 0
+  for (const [a, first] of available.entries()) for (const [b, second] of available.entries()) {
+    if (b <= a) continue
+    for (const [c, third] of available.entries()) {
+      if (c <= b) continue
+      for (const fourth of available.slice(c + 1)) {
+        const squad = [first, second, third, fourth]
+        if (!squad.includes('1505') || (squad.includes('1001') && squad.includes('1002'))) continue
+        const roles = squad.map((id) => CHARACTER_MAP.get(id)?.roleTag)
+        const direct = roles.filter((role) => role === '战技输出').length
+        const resonance = roles.filter((role) => role === '谐振输出').length
+        const breakers = roles.filter(isBreakRole).length
+        const survival = roles.filter((role) => role?.endsWith('治疗')).length
+        const support = roles.filter((role) => role?.endsWith('支援')).length
+        if (survival <= 1 && direct + resonance + breakers + survival + support === 4 &&
+          ((direct === 1 && resonance === 0 && breakers > 0) || (direct === 0 && resonance >= 1 && resonance <= 2))) expected++
+      }
+    }
+  }
+  const progress: OptimizerProgress[] = []
+  const stop = new Error('Finished enumerating')
+  expect(() => optimizeFromPlayerBox({
+    box, lockedCharacterIds, bannedCharacterIds, enemyId: getDefaultEnemy().id, duration: 'repeatable',
+    searchScope: 'templates', topK: 3, enforceUniqueGear: false, formulaConfig: createDefaultFormulaConfig(),
+  }, (event) => {
+    if (event.phase !== 'matching') throw stop
+    progress.push(event)
+  })).toThrow(stop)
+  expect(expected).toBeGreaterThan(0)
+  expect(progress[0]).toEqual({ phase: 'matching', unit: 'teams', completed: 0, total: expected })
+  expect(progress.at(-1)).toEqual({ phase: 'matching', unit: 'teams', completed: expected, total: expected })
+})

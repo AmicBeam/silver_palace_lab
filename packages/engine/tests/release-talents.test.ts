@@ -21,9 +21,10 @@ const step = (slot: number, actionId: string, startTick = 0): RotationStep => ({
 describe('public talent trees', () => {
   it('lists four skills, the named passive and twelve attribute nodes for all 21 characters', () => {
     expect(RELEASE_ROSTER).toHaveLength(21)
-    for (const { id } of RELEASE_ROSTER) {
+    for (const { id, skills: fallbackSkills } of RELEASE_ROSTER) {
       const { skills, nodes } = getCharacterTalentTree(id)
       expect(skills.map(({ nodeId }) => nodeId)).toEqual([1, 2, 3, 4])
+      expect(fallbackSkills).toBeUndefined()
       expect(nodes).toHaveLength(13)
       expect(nodes[0].passive?.description).toContain('被动')
       expect(nodes.filter(({ key }) => key)).toHaveLength(12)

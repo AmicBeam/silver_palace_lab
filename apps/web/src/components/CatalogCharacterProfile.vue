@@ -72,7 +72,7 @@ const skillCategories = ['普攻', '技能', '绝技', '奇袭技']
             </table>
           </div>
         </details>
-        <details v-for="skill in tree.skills.length ? [] : character.skills" :key="skill.category" class="wiki-entry">
+        <details v-for="skill in tree.skills.length ? [] : (character.skills ?? [])" :key="skill.category" class="wiki-entry">
           <summary><span class="pill">{{ skill.category }}</span> {{ skill.name }}</summary>
           <p>{{ skill.description }}</p>
         </details>

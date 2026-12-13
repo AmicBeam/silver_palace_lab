@@ -392,7 +392,7 @@ class Release:
             })
         return suits
 
-    def roster(self):
+    def roster(self, talent_skills):
         chars = self.index('c', 'characterclienttable')
         growth = self.index('p', 'developattributetable')
         fixed = self.index('c', 'fixedattributetable')
@@ -425,7 +425,7 @@ class Release:
                 constellations.append({'level': level, 'name': self.locale[effect['Name']],
                                        'desc': self.description(effect, 'EffectDescription', 'EffectDescriptionParams'),
                                        'combatAffixes': self.combat_affixes(public_moves[effect['ID']]['AffixID'])})
-            characters.append({
+            character = {
                 'id': str(cid), 'name': name, 'title': self.locale[client['Title']], 'roleTags': role_tags,
                 'rarity': row['Rare_Type'], 'element': elements_by_id[row['Element_Type']],
                 'profession': professions[row['Identity_Type'] - 1],
@@ -437,26 +437,14 @@ class Release:
                 },
                 'ultMax': fixed[row['Fixed_Attribute_Id']]['PERMANENT_LIQUID_MAX'],
                 'constellations': constellations,
-                'skills': [{
+            }
+            if not talent_skills.get(str(cid)):
+                character['skills'] = [{
                     'category': category, 'name': self.locale[skills[cid * 10 + index]['Name']],
                     'description': re.sub(r'<[^>]*>', '', self.description(skills[cid * 10 + index], 'Intro', 'IntroValues')),
-                } for index, category in enumerate(('普攻', '技能', '绝技', '奇袭技'), 1)],
-
-                **self.runtime_inventory(client['NameIcon']),
-
-            })
+                } for index, category in enumerate(('普攻', '技能', '绝技', '奇袭技'), 1)]
+            characters.append(character)
         return characters
-
-    def runtime_inventory(self, code):
-        assets = self.root / 'LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData' / code
-        skills = assets / f'CDA_Skill_{code}.json'
-        if not skills.is_file():
-            return {}
-        component = read_json(skills)[0]['Properties']
-        return {
-            'defaultSkillCount': len(component.get('DefaultSkills', [])),
-            'runtimeExports': len(list((self.root / 'SPSkill' / code).glob('*_Runtime.json'))),
-        }
 
     def catalysts(self):
         tags = self.index('c', 'gemtag')
@@ -711,12 +699,13 @@ def main():
     args = parser.parse_args()
     release = Release(args.assets)
     release_motives = release.motives()
-    roster = release.roster()
+    talents = release.talents()
+    roster = release.roster(talents['skillGroups'])
     character_banners, motive_banners = release.gold_banners()
     order_path = OUTPUT / 'limitedCharacterReleaseOrder.json'
     previous_limited_order = read_json(order_path) if order_path.exists() else []
     datasets = {
-        'release-equipment': release.equipment(), 'release-talents': release.talents(),
+        'release-equipment': release.equipment(), 'release-talents': talents,
         'release-motives': release_motives, 'release-suits': release.suits(),
         'release-catalysts': release.catalysts(), 'release-roster': roster,
         'release-character-motives': release.character_motives(roster, release_motives['items']),

@@ -872,7 +872,11 @@ export interface OptimizerRequest {
   /** Fixed duration used by existing callers that omit duration. */
   targetDurationSec?: number
   enforceUniqueGear: boolean
+  /** Reserve each motive type across the recommended lineup or pair of lineups. */
+  disallowDuplicateMotives?: boolean
   twoTeams?: boolean
+  /** Each team must contain exactly one character with a healing combat tag. */
+  requireSurvivalSlot?: boolean
   /** Existing callers that omit the scope retain automatic fallback. */
   searchScope?: 'templates' | 'other'
   rotationPolicy?: RotationSearchPolicy
@@ -918,12 +922,15 @@ export interface OptimizerCandidate {
   idleReplacements?: OptimizerIdleReplacement[]
 }
 
-export interface OptimizerResult {
+export interface OptimizerStandings {
+  candidates: OptimizerCandidate[]
+  pairs?: Array<{ rank: number; harmonicDps: number; teams: [OptimizerCandidate, OptimizerCandidate] }>
+}
+
+export interface OptimizerResult extends OptimizerStandings {
   evaluatedTeams: number
   evaluatedStrategies: number
   elapsedMs: number
-  candidates: OptimizerCandidate[]
-  pairs?: Array<{ rank: number; harmonicDps: number; teams: [OptimizerCandidate, OptimizerCandidate] }>
   canSearchMore?: boolean
   message?: string
 }

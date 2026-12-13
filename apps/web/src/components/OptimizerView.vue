@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   CATALYSTS,
   CATALYST_MAP,
@@ -13,7 +13,6 @@ import {
   ROTATION_SEARCH_POLICIES,
   computeTeamCatalystPower,
   createBoxRevelation,
-  createStarterPlayerBox,
   ensureDefaultBoxOwnership,
   getBoxCharacterLevelLimit,
   getTeamCatalystPowerLimit,
@@ -40,21 +39,29 @@ const warehouseCharacters = computed(() => {
     return character ? [character] : []
   })
 })
-const expandedCandidateKey = ref<string | null>('1:0')
+const expandedCandidateKey = ref<string | null>()
+watch(store.optimizerRunning, (running) => {
+  if (running) expandedCandidateKey.value = undefined
+})
 const rankedEntries = computed(() => {
-  const result = store.optimizerResult.value
+  const result = store.optimizerResult.value ?? store.optimizerStandings.value
   if (!result) return []
-  return result.pairs ?? result.candidates.map((candidate) => ({
+  const entries = result.pairs ?? result.candidates.map((candidate) => ({
     rank: candidate.rank, teams: [candidate], harmonicDps: undefined,
   }))
+  return entries.map((entry) => ({
+    ...entry, key: entry.teams.map(({ team }) => team.map(({ characterId }) => characterId).join(',')).join('/'),
+  }))
 })
+const openCandidateKey = computed(() => expandedCandidateKey.value === undefined && rankedEntries.value.length
+  ? `${rankedEntries.value[0].key}:0` : expandedCandidateKey.value)
 const searchProgress = computed<{ label: string; completed?: number; total?: number; unitLabel?: string }>(() => {
   const progress = store.optimizerProgress.value
-  if (!progress) return { label: '筛选队伍组合' }
+  if (!progress) return { label: '准备寻优' }
   if (progress.phase === 'ranking') return { ...progress, label: '整理榜单', unitLabel: '项' }
   return {
     ...progress,
-    label: progress.phase === 'matching' ? '筛选队伍组合'
+    label: progress.phase === 'matching' ? (progress.unit === 'teams' ? '枚举四人阵容' : '枚举双队配对')
       : progress.phase === 'screening' ? '初筛候选队伍' : '排轴回放与配装',
     unitLabel: progress.unit === 'teams' ? '队' : '组双队',
   }
@@ -178,17 +185,6 @@ async function selectAllMotives() {
   statusTip.value = '已全选动机，新增动机为共感 1'
 }
 
-async function fillCombatInventory() {
-  const { characters } = createStarterPlayerBox(store.activeDetectiveId.value)
-  const box = store.activeBox.value
-  const ownedCharacters = new Set(box.characters.map(({ characterId }) => characterId))
-  if (ownedCharacters.has(store.hiddenDetectiveId.value)) ownedCharacters.add(store.activeDetectiveId.value)
-  box.characters.push(...characters.filter(({ characterId }) => !ownedCharacters.has(characterId)))
-  addMissingMotives()
-  await store.persistActiveBox()
-  statusTip.value = '已补齐角色和动机'
-}
-
 async function restoreDefaultOwnership() {
   const box = store.activeBox.value
   const existingRevIds = new Set(box.revelations.filter(({ fixedRarity }) => !fixedRarity)
@@ -304,7 +300,6 @@ async function importBoxJson() {
       <div class="card-title">
         <span>我的本地仓库（IndexedDB 缓存 · 暂不接外部同步）</span>
         <div style="display: flex; gap: 6px">
-          <button type="button" class="btn btn-sm" @click="fillCombatInventory">补齐角色和动机</button>
           <button type="button" class="btn btn-sm" @click="exportBoxJson">导出 JSON</button>
           <button type="button" class="btn btn-sm" @click="showImport = !showImport">导入 JSON</button>
         </div>
@@ -650,13 +645,17 @@ async function importBoxJson() {
             :disabled="store.optimizerRunning.value"
           />
         </label>
-        <label style="display: flex; align-items: center; gap: 6px; font-size: 12px">
-          <input v-model="store.optimizerOptions.enforceUniqueGear" type="checkbox" :disabled="store.optimizerRunning.value" />
-          <span>严格独占装备（不重复穿戴）</span>
+        <label class="two-team-toggle" title="同一种动机只装备一次，双队共用此限制">
+          <input v-model="store.optimizerOptions.disallowDuplicateMotives" type="checkbox" :disabled="store.optimizerRunning.value" />
+          <span>不装备重复动机</span>
         </label>
         <label class="two-team-toggle">
           <input v-model="store.optimizerOptions.twoTeams" type="checkbox" :disabled="store.optimizerRunning.value" />
           <span>同时寻优两队</span>
+        </label>
+        <label class="two-team-toggle" title="每支队伍各带一名具有治疗标签的角色">
+          <input v-model="store.optimizerOptions.requireSurvivalSlot" type="checkbox" :disabled="store.optimizerRunning.value" />
+          <span>必带一名生存位</span>
         </label>
         <button
           type="button"
@@ -670,7 +669,7 @@ async function importBoxJson() {
       <div v-if="store.optimizerRunning.value" class="optimizer-progress">
         <div id="optimizer-progress-status" class="optimizer-progress-label" role="status">
           <span>{{ searchProgress.label }}</span>
-          <span v-if="searchProgress.total" class="muted">
+          <span v-if="searchProgress.total !== undefined" class="muted">
             已完成 {{ searchProgress.completed?.toLocaleString() }} / {{ searchProgress.total.toLocaleString() }} {{ searchProgress.unitLabel }}
           </span>
         </div>
@@ -686,12 +685,12 @@ async function importBoxJson() {
       </p>
 
       <p v-if="store.optimizerError.value" class="empty-opt" role="alert">{{ store.optimizerError.value }}</p>
-      <div v-else-if="!store.optimizerRunning.value && !store.optimizerResult.value" class="empty-opt">
+      <div v-if="!store.optimizerRunning.value && !store.optimizerResult.value && !store.optimizerError.value" class="empty-opt">
         点击「开始计算最优 DPS 打法」，按仓库中的角色、动机、行装、启示和催化剂模拟并排名。
       </div>
 
-      <div v-else-if="store.optimizerResult.value">
-        <div v-if="store.optimizerResult.value.message" class="empty-opt">
+      <div v-else-if="store.optimizerResult.value || rankedEntries.length">
+        <div v-if="store.optimizerResult.value?.message" class="empty-opt">
           <p role="status">{{ store.optimizerResult.value.message }}</p>
           <button
             v-if="store.optimizerResult.value.canSearchMore"
@@ -701,24 +700,27 @@ async function importBoxJson() {
             @click="store.runBoxOptimizer('other')"
           >更多寻优</button>
         </div>
-        <p class="muted" style="margin: 8px 0 12px">
+        <p v-if="store.optimizerResult.value" class="muted" style="margin: 8px 0 12px">
           已筛查 {{ store.optimizerResult.value.evaluatedTeams }} 套队伍 ·
           {{ store.optimizerResult.value.evaluatedStrategies }} 个策略结果 · 耗时
           {{ store.optimizerResult.value.elapsedMs }} ms（目标：{{ store.enemy.value.name }}）
         </p>
+        <p v-else class="muted" style="margin: 8px 0 12px">
+          {{ store.optimizerRunning.value ? '当前榜单 · 按已完成方案排序' : '已完成的方案' }}
+        </p>
 
         <div class="leaderboard-list">
-          <section v-for="entry in rankedEntries" :key="entry.rank" :class="{ 'lb-pair': entry.harmonicDps !== undefined }">
+          <section v-for="entry in rankedEntries" :key="entry.key" :class="{ 'lb-pair': entry.harmonicDps !== undefined }">
             <header v-if="entry.harmonicDps !== undefined" class="pair-heading">
               <strong>#{{ entry.rank }} · 双队组合</strong>
               <span>调和平均 DPS <strong>{{ entry.harmonicDps.toLocaleString('zh-CN', { maximumFractionDigits: 1 }) }}</strong></span>
             </header>
             <div
               v-for="(cand, idx) in entry.teams"
-              :key="`${entry.rank}:${idx}`"
+              :key="`${entry.key}:${idx}`"
               class="lb-card"
             >
-              <div class="lb-head" @click="expandedCandidateKey = expandedCandidateKey === `${entry.rank}:${idx}` ? null : `${entry.rank}:${idx}`">
+              <div class="lb-head" @click="expandedCandidateKey = openCandidateKey === `${entry.key}:${idx}` ? null : `${entry.key}:${idx}`">
                 <div class="lb-rank">{{ entry.harmonicDps === undefined ? `#${cand.rank}` : `队 ${idx + 1}` }}</div>
                 <div class="lb-avatars">
                   <img
@@ -754,7 +756,7 @@ async function importBoxJson() {
                 </div>
               </div>
 
-              <div v-if="expandedCandidateKey === `${entry.rank}:${idx}`" class="lb-detail">
+              <div v-if="openCandidateKey === `${entry.key}:${idx}`" class="lb-detail">
                 <table class="data-table">
                   <thead>
                     <tr>
@@ -1064,9 +1066,23 @@ async function importBoxJson() {
   font-size: 13px;
 }
 .optimizer-progress progress {
+  display: block;
   width: 100%;
   height: 10px;
-  accent-color: var(--accent);
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+.optimizer-progress progress::-webkit-progress-bar {
+  background: var(--bg-subtle);
+}
+.optimizer-progress progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.optimizer-progress progress::-moz-progress-bar {
+  background: var(--accent);
 }
 .empty-opt {
   padding: 32px 16px;

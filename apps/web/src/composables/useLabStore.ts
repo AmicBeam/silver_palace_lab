@@ -1,4 +1,4 @@
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import {
   ACTIONS_BY_CHAR,
   ACTION_MAP,
@@ -46,6 +46,7 @@ import type {
   OptimizerIdleReplacement,
   OptimizerProgress,
   OptimizerResult,
+  OptimizerStandings,
   PlayerBoxSnapshot,
   RotationStep,
   RotationImprovementCandidate,
@@ -71,10 +72,13 @@ const publishModalOpen = computed(() => publishTarget.value !== null)
 
 let workerInstance: Worker | null = null
 let workerSeq = 1
-const pendingCalls = new Map<number, {
+interface WorkerUpdates {
+  onProgress?: (progress: OptimizerProgress) => void
+  onStandings?: (standings: OptimizerStandings) => void
+}
+const pendingCalls = new Map<number, WorkerUpdates & {
   resolve: (v: any) => void
   reject: (e: any) => void
-  onProgress?: (progress: OptimizerProgress) => void
 }>()
 
 function getWorker(): Worker | null {
@@ -86,11 +90,15 @@ function getWorker(): Worker | null {
       })
       workerInstance = worker
       worker.onmessage = (ev) => {
-        const { id, ok, result, error, progress } = ev.data
+        const { id, ok, result, error, progress, standings } = ev.data
         const entry = pendingCalls.get(id)
         if (!entry) return
         if (progress) {
           entry.onProgress?.(progress)
+          return
+        }
+        if (standings) {
+          entry.onStandings?.(standings)
           return
         }
         pendingCalls.delete(id)
@@ -112,14 +120,14 @@ function getWorker(): Worker | null {
 }
 
 async function callWorker<T>(
-  type: string, payload: unknown, fallback: () => T, onProgress?: (progress: OptimizerProgress) => void,
+  type: string, payload: unknown, fallback: () => T, updates?: WorkerUpdates,
 ): Promise<T> {
   const w = getWorker()
   if (!w) return fallback()
   const id = workerSeq++
   const request = JSON.parse(JSON.stringify(payload))
   return new Promise<T>((resolve, reject) => {
-    pendingCalls.set(id, { resolve, reject, onProgress })
+    pendingCalls.set(id, { resolve, reject, ...updates })
     try {
       w.postMessage({ id, type, payload: request })
     } catch (error) {
@@ -320,11 +328,13 @@ const optimizerRunning = ref<boolean>(false)
 const optimizerProgress = ref<OptimizerProgress | null>(null)
 const optimizerError = ref('')
 const optimizerResult = ref<OptimizerResult | null>(null)
+const optimizerStandings = shallowRef<OptimizerStandings | null>(null)
 const optimizerOptions = reactive({
   lockedCharacterIds: [] as string[],
   bannedCharacterIds: [] as string[],
-  enforceUniqueGear: false,
+  disallowDuplicateMotives: true,
   twoTeams: false,
+  requireSurvivalSlot: true,
   rotationPolicy: 'damage' as RotationSearchPolicy,
   topK: DEFAULT_OPTIMIZER_TOP_K,
 })
@@ -332,6 +342,7 @@ const optimizerOptions = reactive({
 let simulationVersion = 0
 watch([enemyId, rotationObjective, formulaConfig, activeBox, optimizerOptions], () => {
   optimizerResult.value = null
+  optimizerStandings.value = null
   optimizerError.value = ''
   simulationVersion += 1
 }, { deep: true, flush: 'sync' })
@@ -807,7 +818,7 @@ export function useLabStore() {
       objective: rotationObjective.value, steps: steps.value, endTick: rotationEndTick.value,
       preferredPolicy,
       loadoutInventory: considerLoadout
-        ? { box: activeBox.value, enforceUniqueGear: optimizerOptions.enforceUniqueGear }
+        ? { box: activeBox.value, enforceUniqueGear: false }
         : undefined,
     }
     try {
@@ -842,11 +853,15 @@ export function useLabStore() {
     if (optimizerRunning.value || (searchScope === 'other' && !optimizerResult.value?.canSearchMore)) return
     optimizerRunning.value = true
     optimizerResult.value = null
+    optimizerStandings.value = null
     optimizerError.value = ''
     optimizerProgress.value = null
     const version = simulationVersion
     const updateProgress = (progress: OptimizerProgress) => {
-      if (version === simulationVersion) optimizerProgress.value = progress
+      optimizerProgress.value = progress
+    }
+    const updateStandings = (standings: OptimizerStandings) => {
+      if (version === simulationVersion) optimizerStandings.value = standings
     }
     try {
       const req: OptimizerRequest = {
@@ -855,16 +870,22 @@ export function useLabStore() {
         lockedCharacterIds: optimizerOptions.lockedCharacterIds,
         bannedCharacterIds: optimizerOptions.bannedCharacterIds,
         duration: rotationObjective.value,
-        enforceUniqueGear: optimizerOptions.enforceUniqueGear,
+        enforceUniqueGear: false,
+        disallowDuplicateMotives: optimizerOptions.disallowDuplicateMotives,
         twoTeams: optimizerOptions.twoTeams,
+        requireSurvivalSlot: optimizerOptions.requireSurvivalSlot,
         searchScope,
         rotationPolicy: optimizerOptions.rotationPolicy,
         topK: optimizerOptions.topK,
         formulaConfig: formulaConfig.value,
       }
       const result = await callWorker<OptimizerResult>('optimize_box', req,
-        () => optimizeFromPlayerBox(req, updateProgress), updateProgress)
-      if (version === simulationVersion) optimizerResult.value = result
+        () => optimizeFromPlayerBox(req, updateProgress, updateStandings),
+        { onProgress: updateProgress, onStandings: updateStandings })
+      if (version === simulationVersion) {
+        optimizerResult.value = result
+        optimizerStandings.value = null
+      }
     } catch {
       if (version === simulationVersion) optimizerError.value = '寻优计算中断，请重新开始寻优。'
     } finally {
@@ -1091,6 +1112,7 @@ export function useLabStore() {
     optimizerProgress,
     optimizerError,
     optimizerResult,
+    optimizerStandings,
     runBoxOptimizer,
     loadCandidateIntoWorkspace,
     persistFormulaConfig,

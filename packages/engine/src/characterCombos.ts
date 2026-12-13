@@ -173,27 +173,52 @@ const characterActionBuffs: Record<string, readonly string[]> = {
   '1007_10073001_Ultimate': ['填满香槟泡沫并进入醉意 10 秒', '本性 III 全队攻击力 +10%，本性 V 全队凝结伤害 +15%，均持续 50 秒'],
   '1016_10163001_Ultimate': ['全队伤害加深 +8%，持续 50 秒', '本性 I 全队谐振暴击倍率 +24%，本性 V 全队攻击力 +10%，均持续 50 秒'],
   '1016_10167001_ChainSkill': ['本性 II 全队伤害 +10%，持续 50 秒'],
-  '1010_10103001_Ultimate': ['本性 III 全队绝技准备效率 +15%，持续 50 秒', '本性 V 降低敌人 15% 辐射抗性（待模拟）'],
-  '1011_10112001_ChainSkill': ['本性 V 全队燃烧伤害 +15%，持续 50 秒'],
-  '1013_10132001_ChargeAttack': ['本性 I 命中降低敌人 10% 重力抗性，持续 50 秒（待模拟）'],
-  '1013_10133001_SelfSkill': ['本性 V 全队重力伤害 +15%，持续 50 秒'],
-  '1014_1014400201_release_SelfSkill': ['本性 I 全队持续治疗 10 秒（待模拟）', '本性 II 全队攻击力 +10%，持续 50 秒'],
-  '1014_1014800101_Ultimate': ['本性 V 全队重力伤害 +10%，持续 50 秒'],
+  '1010_10102014_SelfSkill': ['长按技能触发天赋，全队伤害加深 +8%，持续 50 秒（待模拟）', '本性 IV 自身长按技能伤害 +15%'],
+  '1010_10103001_Ultimate': ['本性 II 自身绝技伤害 +15%', '本性 III 全队绝技准备效率 +15%，持续 50 秒', '本性 V 降低敌人 15% 辐射抗性（待模拟）'],
+  '1011_10111041_BasicAttack': ['转速至少 40 时，普攻命中可触发天赋追加攻击（待模拟）'],
+  '1011_10112012_ChargeAttack': ['本性 II 自身蓄力攻击最终伤害 +30%'],
+  '1011_10112011_ChargeAttack': ['本性 II 自身蓄力攻击最终伤害 +30%'],
+  '1011_10114001_SelfSkill': ['骑乘命中后转速恢复翻倍，收尾再回 10 点', '本性 IV 自身技能最终伤害 +20%'],
+  '1011_10113001_Ultimate': ['绝技获得 80 点链锯转速，结束后可直接 A4', '本性 VI 自身绝技最终伤害 +50%'],
+  '1011_10112001_ChainSkill': ['本性 III 自身破势伤害 +3%，持续 16 秒', '本性 V 全队燃烧伤害 +15%，持续 50 秒'],
+  '1013_10132001_ChargeAttack': ['牵引触发天赋，自身伤害 +12%，持续 5 秒（待模拟）', '本性 I 命中降低敌人 10% 重力抗性，持续 50 秒（待模拟）', '本性 IV 自身蓄力攻击最终伤害 +25%'],
+  '1013_10133001_SelfSkill': ['本性 V 全队重力伤害 +15%，持续 50 秒', '本性 VI 自身攻击力 +15%，持续 16 秒'],
+  '1013_10134001_Ultimate': ['牵引触发天赋，自身伤害 +12%，持续 5 秒（待模拟）', '本性 II 自身绝技最终伤害 +15%'],
+  '1013_10132101_ChainSkill': ['牵引触发天赋，自身伤害 +12%，持续 5 秒（待模拟）'],
+  '1014_1014400201_release_SelfSkill': ['释放压力触发天赋，全队攻击力 +8%，持续 50 秒（待模拟）', '本性 I 全队持续治疗 10 秒（待模拟）', '本性 II 全队攻击力 +10%，持续 50 秒', '本性 III 自身释放压力最终伤害 +40%'],
+  '1014_1014800101_Ultimate': ['本性 V 全队重力伤害 +10%，持续 50 秒', '本性 VI 自身绝技伤害 +200%'],
+  '1014_1014700103_ChainSkill': ['奇袭补满 120 点慵懒感', '本性 IV 自身重力伤害 +10%，持续 20 秒'],
   '1504_15041005_Ultimate': ['全队暴击伤害 +40%，每 100 点自身攻击力额外 +1%，额外上限 20%，持续 50 秒', '本性 II 全队忽略防御 +10%，持续 50 秒'],
   '1505_15053001_Ultimate': ['本性 III 全队攻击力 +15%，持续 50 秒'],
   '1507_15071071_ChargeAttack': ['本性 V 全队谐振暴击倍率 +36%，持续 50 秒'],
-  '1507_15071071_pain_ChargeAttack': ['本性 I 引爆苦痛时全队谐振暴击倍率 +36%，持续 50 秒（待模拟）', '本性 V 全队谐振暴击倍率 +36%，持续 50 秒'],
+  '1507_15071071_pain_ChargeAttack': ['引爆苦痛触发天赋，全队谐振暴击 +18%，持续 50 秒（待模拟）', '本性 I 引爆苦痛时全队谐振暴击倍率 +36%，持续 50 秒（待模拟）', '本性 III 自身苦痛引爆最终伤害 +42%（待模拟）', '本性 V 全队谐振暴击倍率 +36%，持续 50 秒'],
+  '1507_15074001_short_SelfSkill': ['本性 IV 自身技能最终伤害 +42%'],
+  '1507_15074001_SelfSkill': ['本性 IV 自身技能最终伤害 +42%'],
   '1507_15072012_ChainSkill': ['本性 II 全队谐振抗性穿透 +7.5%，持续 50 秒'],
-  '1507_15073001_Ultimate': ['本性 III 绝技起手即生效'],
-  '1509_15094001_heavy_SelfSkill': ['本性 V 全队纯化伤害 +15%，持续 50 秒（待模拟）'],
+  '1507_15073001_Ultimate': ['绝技切至下一位队友，巨花到期或摩戈回场时引爆', '本性 III 直面真实改为施放绝技时立即生效', '本性 VI 自身绝技最终伤害 +47%'],
+  '1509_15094001_SelfSkill': ['进入枪炮形态触发天赋，自身破势伤害 +12%，持续 20 秒（待模拟）', '本性 III 自身伤害 +15%，持续 15 秒'],
+  '1509_15094011_SelfSkill': ['进入枪炮形态触发天赋，自身破势伤害 +12%，持续 20 秒（待模拟）', '本性 III 自身伤害 +15%，持续 15 秒'],
+  '1509_15094001_shot_SelfSkill': ['本性 I 施加弱点击破使自身伤害 +8%，最多 2 层，持续 20 秒'],
+  '1509_15094001_heavy_SelfSkill': ['本性 I 施加弱点击破使自身伤害 +8%，最多 2 层，持续 20 秒', '本性 V 全队纯化伤害 +15%，持续 50 秒（待模拟）'],
+  '1509_15097001_ChainSkill': ['奇袭获得 1 颗钢弹，可直接 A3 或三段蓄力', '本性 IV 自身攻击力 +15%，持续 20 秒'],
+  '1509_15093001_Ultimate': ['本性 VI 自身绝技最终伤害 +20%'],
 }
 
 function actionBuffs(actions: readonly ActionDef[]): string[] {
   return [...new Set(actions.flatMap((action) => [
     ...(action.teamBuff ? [action.teamBuff.summary] : []),
     ...(action.teamShield ? [action.teamShield.summary] : []),
-    ...(characterActionBuffs[action.id] ?? []),
+    ...(characterActionBuffs[action.skillId === '15093001' ? '1509_15093001_Ultimate' : action.id] ?? []),
   ]))]
+}
+
+function singleActionCondition(action: ActionDef): string | undefined {
+  if (action.combatUnavailableReason) return action.combatUnavailableReason
+  if (action.skillId === '15093001') {
+    const layers = action.weaponResources?.find(({ track }) => track === 'secondary')?.min ?? 0
+    return layers ? `目标有 ${layers} 层弱点击破时发动，命中引爆全部弱点击破` : '目标无弱点击破时的基础绝技'
+  }
+  if (action.id === '1011_10114011_BasicAttack') return 'A3 时短按化解，积攒 40 点链锯转速，收招后可直接 A4'
 }
 
 const unresolvedReactiveActions: Readonly<Record<string, string>> = {
@@ -210,8 +235,8 @@ const starts = new Set<string>()
 const followers = new Map<string, Set<string>>()
 
 for (const { characterId, combos } of RELEASE_CHARACTER_COMBOS) {
-  routes[characterId] = combos.map(({ name, actions, opening }) => {
-    const guide = guideFromActions(name, actions, { opening })
+  routes[characterId] = combos.map(({ name, actions, condition, opening }) => {
+    const guide = guideFromActions(name, actions, { condition, opening })
     return { ...guide, buffs: actionBuffs(guide.actions) }
   })
 }
@@ -223,7 +248,7 @@ for (const [characterId, guides] of Object.entries(routes)) {
         action.skillType === 'Execution' || !canAutoScheduleAction(action))))
     .map((action): CharacterComboGuide => ({
       id: action.id, name: unresolvedReactiveActions[action.id] ?? action.name, actions: [action],
-      buffs: actionBuffs([action]), condition: action.combatUnavailableReason,
+      buffs: actionBuffs([action]), condition: singleActionCondition(action),
       ...(canAutoScheduleAction(action) ? {} : { manual: true }),
     }))
   singleActions.set(characterId, singles)

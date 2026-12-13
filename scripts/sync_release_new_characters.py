@@ -197,10 +197,10 @@ def skink(b):
              buff=team_buff('深渊涌现而出',50,{'elemDmg': {'辐射':0.15}},'全队辐射伤害 +15% · 50秒'))
     b.action(10102033,'ChainSkill','奇袭',[1914,5004,5005],1010009,resource=(change(2),))
     b.action(10105001,'Execution','处决',[*repeated(1921,4),5326],1010015,name='处决技')
-    b.route('普攻四连',a)
-    b.route('三段后接蓄力匿形',[*a[:3],z])
-    b.route('短镖三连',e,opening={'primary':3})
-    b.route('满短镖长按 E',[hold],opening={'primary':6})
+    b.route('普攻四连',a,condition='普攻每段命中回 1 点短镖，上限 6 点')
+    b.route('三段后接蓄力匿形',[*a[:3],z],condition='普攻第 3 或第 4 段后长按普攻，匿形中成功闪避额外回 2 点短镖（待模拟）')
+    b.route('短镖三连',e,opening={'primary':3},condition='每次短按 E 消耗 1 点短镖，三连至少需要 3 点')
+    b.route('满短镖长按 E',[hold],opening={'primary':6},condition='短镖满 6 点时长按 E，消耗全部短镖')
 
 
 def cordelia(b):
@@ -227,10 +227,10 @@ def cordelia(b):
                  resource=(change(80),),suppress=True)
     b.action(10112001,'ChainSkill','奇袭',[882,883,883],1011017,suppress=True)
     b.action(10115001,'Execution','处决',[885,886],1011013,name='处决技',suppress=True)
-    b.route('普攻四连',a)
-    b.route('普攻四连接一级蓄力',[*a,z])
-    b.route('绝技接四段和二级蓄力',[q,a[3],full])
-    b.route('骑乘收尾接三、四段',[e,*a[2:]])
+    b.route('普攻四连',a,condition='每段普攻获得 10 点链锯转速')
+    b.route('普攻四连接一级蓄力',[*a,z],condition='A4 后长按普攻，链锯转速至少 40 且低于 80，消耗 40 点')
+    b.route('绝技接四段和二级蓄力',[q,a[3],full],condition='绝技获得 80 点链锯转速并直接 A4，随后长按普攻消耗 80 点')
+    b.route('骑乘收尾接三、四段',[e,*a[2:]],condition='短按 E 骑乘，体力耗尽或再按普攻／E 收尾，之后可直接 A3')
 
 
 def susan(b):
@@ -253,8 +253,8 @@ def susan(b):
                      buff=team_buff('加急特派',50,{'damageDeepening':0.08},'全队伤害加深 +8% · 50秒'))
     b.action(10135001,'Execution','处决',[1958,1959,1960,1961,1962],1013014,name='处决技')
     b.route('普攻五连',a)
-    b.route('特约专送接普攻五段',[*a[:4],free,a[4]])
-    b.route('奇袭接信笺、暗纹信件与镀银信函',[entry,e,hold,z])
+    b.route('特约专送接普攻五段',[*a[:4],free,a[4]],condition='A4 后在特约专送窗口短按 E，免耗单点送递，随后直接 A5')
+    b.route('奇袭接信笺、暗纹信件与镀银信函',[entry,e,hold,z],condition='奇袭先给 1 点多线送递，满 6 点单点送递短按 E 再得 1 点，满 2 点后长按 E 解锁镀银信函')
 
 
 def faessy(b):
@@ -282,9 +282,9 @@ def faessy(b):
     b.action(1014800101,'Ultimate','Q',[1067],1014017,name='我要认真了')
     b.action(1014700103,'ChainSkill','奇袭',[1035,1036,1037],1014018,resource=(change(set=120),))
     b.action(1014500101,'Execution','处决',[1075,1057,*repeated(1072,6)],1014008,name='处决技')
-    b.route('普攻四连',a)
-    b.route('手雷接点按射击与派生',[e,shot,exit_aim])
-    b.route('手雷接满仓持续射击',[e,burst,release,exit_aim],opening={'primary':120})
+    b.route('普攻四连',a,condition='四段普攻分别回 15／30／30／45 点慵懒感')
+    b.route('手雷接点按射击与派生',[e,shot,exit_aim],condition='短按 E 进入射击状态，点按普攻耗 10 点慵懒感并回 20 点小憩时间，再按 E 退出射击')
+    b.route('手雷接满仓持续射击',[e,burst,release,exit_aim],opening={'primary':120},condition='以 120 点慵懒感起手，射击中长按普攻转为小憩时间，满 120 点触发释放压力')
 
 
 def morgane(b):
@@ -308,10 +308,10 @@ def morgane(b):
              buff=team_buff('直面真实',50,{'damageDeepening':0.12},'全队伤害加深 +12% · 50秒',last_hit=True))
     b.action(15072012,'ChainSkill','奇袭',[1516,1517,*repeated(1518,8)],1507014,seconds=1.8,resource=(change(50),))
     b.action(15075001,'Execution','处决',[1520,1521,1522,1523],1507011,name='处决技')
-    b.route('普攻五连',a)
-    b.route('普攻蓄力',[z])
-    b.route('短时引导',[e],opening={'primary':50})
-    b.route('满思绪引导接苦痛引爆',[full,pain])
+    b.route('普攻五连',a,condition='A4 和 A5 每次命中叠 1 层苦痛，上限 10 层')
+    b.route('普攻蓄力',[z],condition='目标苦痛低于 10 层时，长按普攻打出普通蓄力')
+    b.route('短时引导',[e],opening={'primary':50},condition='至少 50 点思绪可短按 E，预览按 50 点起手，命中叠加苦痛')
+    b.route('满思绪引导接苦痛引爆',[full,pain],condition='满 150 点思绪开 E，目标叠满 10 层苦痛后长按普攻引爆并清空层数')
 
 
 def tinsley(b):
@@ -339,12 +339,12 @@ def tinsley(b):
                  resource=(change(track='secondary',min=layers,max=layers,set=0),))
     b.action(15097001,'ChainSkill','奇袭',[2038,2039],1509022,resource=(change(1),))
     b.action(15095001,'Execution','处决',[*repeated(2045,2),2046],1509013,name='处决技')
-    b.route('普攻三连',a)
-    b.route('普攻一段接二段蓄力',[a[0],z2])
-    b.route('两段普攻接三段蓄力',[*a[:2],z3])
-    b.route('蓄力一段',[z1])
-    b.route('普攻装弹接钢弹',[*a,e,bullet])
-    b.route('满弹派生斩击接重弹',[a[0],cut,heavy],opening={'primary':3})
+    b.route('普攻三连',a,condition='A3 命中获得 1 颗钢弹')
+    b.route('普攻一段接二段蓄力',[a[0],z2],condition='A1 后长按普攻，进入二段蓄力')
+    b.route('两段普攻接三段蓄力',[*a[:2],z3],condition='A2 后长按普攻，三段蓄力命中获得 1 颗钢弹')
+    b.route('蓄力一段',[z1],condition='斧形态下长按普攻起手')
+    b.route('普攻装弹接钢弹',[*a,e,bullet],condition='A3 装弹后按 E 切枪炮，点按普攻发射钢弹并附加 3 层弱点击破')
+    b.route('满弹派生斩击接重弹',[a[0],cut,heavy],opening={'primary':3},condition='备满 3 颗钢弹时在普攻中按 E 派生斩击，切枪炮后点按普攻发射重弹并附加 3 层弱点击破')
 
 
 def update_doc(results):

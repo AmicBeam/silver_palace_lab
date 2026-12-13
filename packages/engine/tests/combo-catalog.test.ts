@@ -10,6 +10,17 @@ import { resolveHitFlat } from '../src/executionDamage'
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
 
+it('carries release combo conditions and distinguishes self effects from effects awaiting simulation', () => {
+  const cordelia = getCharacterComboGuides('1011').find(({ name }) => name === '绝技接四段和二级蓄力')!
+  expect(cordelia.condition).toContain('消耗 80 点')
+  expect(cordelia.buffs).toContain('本性 II 自身蓄力攻击最终伤害 +30%')
+  expect(cordelia.buffs).toContain('转速至少 40 时，普攻命中可触发天赋追加攻击（待模拟）')
+
+  const tinsley = getCharacterSingleActionGuides('1509').find(({ id }) => id === '1509_15093001_12_Ultimate')!
+  expect(tinsley.condition).toContain('12 层弱点击破')
+  expect(tinsley.buffs).toContain('本性 VI 自身绝技最终伤害 +20%')
+})
+
 it('uses the current runtime packets, stun state and live panel for execution previews', () => {
   const member = { ...createDefaultMemberBuild(0, '1001'), level: 60 }
   const guide = getCharacterSingleActionGuides('1001').find(({ actions }) => actions[0].id === '1001_10015001_Execution')!

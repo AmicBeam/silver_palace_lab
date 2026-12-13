@@ -62,9 +62,7 @@ export interface ReleaseCharacterInfo {
   id: string
   name: string
   title: string
-  defaultSkillCount?: number
-  runtimeExports?: number
-  skills: { category: string; name: string; description: string }[]
+  skills?: { category: string; name: string; description: string }[]
   rarity: number
   element: ElementType
   profession: CharacterDef['profession']
@@ -101,7 +99,7 @@ const releaseCharacterById = new Map(RELEASE_ROSTER.map((character) => [characte
 const newReleases = newReleaseCharacters as unknown as Array<{
   character: CharacterDef
   actions: ActionDef[]
-  combos: { name: string; actions: string[]; opening?: Partial<Record<RotationResource, number>> }[]
+  combos: { name: string; actions: string[]; condition?: string; opening?: Partial<Record<RotationResource, number>> }[]
 }>
 export const RELEASE_CHARACTER_COMBOS = newReleases.map(({ character, combos }) => ({ characterId: character.id, combos }))
 const newCharacters = newReleases.map(({ character }) => ({ ...character,

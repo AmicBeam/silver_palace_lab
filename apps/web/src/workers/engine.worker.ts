@@ -62,7 +62,16 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
       return
     }
     if (req.type === 'optimize_box') {
-      const result = optimizeFromPlayerBox(req.payload, (progress) => self.postMessage({ id: req.id, progress }))
+      let lastEnumerationUpdate = -Infinity
+      const result = optimizeFromPlayerBox(req.payload, (progress) => {
+        if (progress.phase === 'matching') {
+          const now = performance.now()
+          const intermediate = progress.completed > 0 && progress.completed < progress.total
+          if (intermediate && now - lastEnumerationUpdate < 75) return
+          lastEnumerationUpdate = now
+        }
+        self.postMessage({ id: req.id, progress })
+      }, (standings) => self.postMessage({ id: req.id, standings }))
       self.postMessage({ id: req.id, ok: true, result })
       return
     }

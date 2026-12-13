@@ -44,6 +44,7 @@ import type {
   OptimizerProgress,
   OptimizerRequest,
   OptimizerResult,
+  OptimizerStandings,
   OptimizerUpgradeHint,
   OwnedCharacterItem,
   OwnedRevelationItem,
@@ -149,6 +150,7 @@ export function ensureDefaultBoxOwnership(box: PlayerBoxSnapshot): PlayerBoxSnap
 }
 
 function combinationCount(n: number, k: number): number {
+  if (k < 0 || k > n) return 0
   let total = 1
   for (let i = 1; i <= Math.min(k, n - k); i++) total = total * (n - i + 1) / i
   return Math.round(total)
@@ -188,17 +190,109 @@ function scoreTeamHeuristic(chars: OwnedCharacterItem[]): number {
   return score
 }
 
-function warehouseTeamType(squad: OwnedCharacterItem[]): 'direct' | 'resonance' | undefined {
-  if (squad.length !== 4) return
-  const roles = squad.map(({ characterId }) => CHARACTER_MAP.get(characterId)?.roleTag)
-  const direct = roles.filter((role) => role === '战技输出').length
-  const resonance = roles.filter((role) => role === '谐振输出').length
-  const breakers = roles.filter(isBreakRole).length
-  const survival = roles.filter((role) => role?.endsWith('治疗')).length
-  const support = roles.filter((role) => role?.endsWith('支援')).length
-  if (survival > 1 || direct + resonance + breakers + survival + support !== squad.length) return
+const warehouseRoles = ['direct', 'resonance', 'breaker', 'survival', 'support'] as const
+type WarehouseRole = typeof warehouseRoles[number]
+type WarehouseTeamType = 'direct' | 'resonance'
+
+function warehouseRole(characterId: string): WarehouseRole | undefined {
+  const role = CHARACTER_MAP.get(characterId)?.roleTag
+  if (role === '战技输出') return 'direct'
+  if (role === '谐振输出') return 'resonance'
+  if (isBreakRole(role)) return 'breaker'
+  if (role?.endsWith('治疗')) return 'survival'
+  if (role?.endsWith('支援')) return 'support'
+}
+
+function isWarehouseSurvival(characterId: string): boolean {
+  return warehouseRole(characterId) === 'survival'
+}
+
+function warehouseTeamType({ direct, resonance, breaker: breakers, survival, support }: Record<WarehouseRole, number>): WarehouseTeamType | undefined {
+  if (survival > 1 || direct + resonance + breakers + survival + support !== 4) return
   if (direct === 1 && resonance === 0 && breakers >= 1) return 'direct'
   if (direct === 0 && resonance >= 1 && resonance <= 2) return 'resonance'
+}
+
+function countWarehouseRoles(squad: OwnedCharacterItem[]): Record<WarehouseRole, number> {
+  const counts = { direct: 0, resonance: 0, breaker: 0, survival: 0, support: 0 }
+  for (const member of squad) {
+    const role = warehouseRole(member.characterId)
+    if (role) counts[role]++
+  }
+  return counts
+}
+
+function templateWarehouseSquads(
+  free: OwnedCharacterItem[], locked: OwnedCharacterItem[], valid: (squad: OwnedCharacterItem[]) => boolean, requireSurvival: boolean,
+) {
+  const fixed = countWarehouseRoles(locked)
+  if (warehouseRoles.reduce((total, role) => total + fixed[role], 0) !== locked.length) return []
+  const buckets: Record<WarehouseRole, number[]> = { direct: [], resonance: [], breaker: [], survival: [], support: [] }
+  for (const [index, member] of free.entries()) {
+    const role = warehouseRole(member.characterId)
+    if (role) buckets[role].push(index)
+  }
+  const teams: Array<{ sq: OwnedCharacterItem[]; teamType: WarehouseTeamType; indices: number[] }> = []
+  function addTeams(counts: Record<WarehouseRole, number>, teamType: WarehouseTeamType) {
+    const remaining = warehouseRoles.map((role) => counts[role] - fixed[role])
+    if (remaining.some((count, index) => !combinationCount(buckets[warehouseRoles[index]].length, count))) return
+    const choices = warehouseRoles.map((role, index) => combinations(buckets[role], remaining[index], (indices) => indices))
+    const picked: number[] = []
+    function combine(depth: number) {
+      if (depth === choices.length) {
+        const indices = [...picked].sort((a, b) => a - b)
+        const sq = [...locked, ...indices.map((index) => free[index])]
+        if (valid(sq)) teams.push({ sq, teamType, indices })
+        return
+      }
+      for (const choice of choices[depth]) {
+        picked.push(...choice)
+        combine(depth + 1)
+        picked.length -= choice.length
+      }
+    }
+    combine(0)
+  }
+  for (const [direct, resonance] of [[1, 0], [0, 1], [0, 2]]) {
+    for (let survival = Number(requireSurvival); survival <= 1; survival++) {
+      for (let breaker = 0; breaker <= 4 - direct - resonance - survival; breaker++) {
+        const support = 4 - direct - resonance - survival - breaker
+        const counts = { direct, resonance, breaker, survival, support }
+        const teamType = warehouseTeamType(counts)
+        if (teamType) addTeams(counts, teamType)
+      }
+    }
+  }
+  // Keep the inventory traversal order for equal heuristic scores.
+  return teams.sort((a, b) => {
+    for (const [i, index] of a.indices.entries()) {
+      if (index !== b.indices[i]) return index - b.indices[i]
+    }
+    return 0
+  })
+}
+
+function countValidWarehouseSquads(
+  free: OwnedCharacterItem[], locked: OwnedCharacterItem[], needFree: number, requireSurvival: boolean,
+): number {
+  if (requireSurvival) {
+    const lockedSurvival = locked.filter(({ characterId }) => isWarehouseSurvival(characterId)).length
+    if (lockedSurvival > 1) return 0
+    const others = free.filter(({ characterId }) => !isWarehouseSurvival(characterId))
+    if (lockedSurvival === 1) return countValidWarehouseSquads(others, locked, needFree, false)
+    return free.filter(({ characterId }) => isWarehouseSurvival(characterId)).reduce((total, survival) =>
+      total + countValidWarehouseSquads(others, [...locked, survival], needFree - 1, false), 0)
+  }
+  const men = free.filter(({ characterId }) => characterId === '1002').length
+  const women = free.filter(({ characterId }) => characterId === '1001').length
+  const maleLocked = locked.some(({ characterId }) => characterId === '1002')
+  const femaleLocked = locked.some(({ characterId }) => characterId === '1001')
+  if (maleLocked && femaleLocked) return 0
+  if (maleLocked) return combinationCount(free.length - women, needFree)
+  if (femaleLocked) return combinationCount(free.length - men, needFree)
+  // Count teams without one or both versions of the Detective.
+  return combinationCount(free.length - men, needFree) + combinationCount(free.length - women, needFree) -
+    combinationCount(free.length - men - women, needFree)
 }
 
 interface AssignedLoadout {
@@ -207,6 +301,8 @@ interface AssignedLoadout {
   revelationUid?: string
   suitUids: string[]
 }
+
+type GearExclusivity = Pick<OptimizerRequest, 'enforceUniqueGear' | 'disallowDuplicateMotives'>
 
 function trackOwnedLoadout(
   team: TeamMemberBuild[], box: PlayerBoxSnapshot,
@@ -240,9 +336,10 @@ function trackOwnedLoadout(
 function assignBestGearFromBox(
   squad: OwnedCharacterItem[],
   box: PlayerBoxSnapshot,
-  enforceUniqueGear: boolean,
+  { enforceUniqueGear, disallowDuplicateMotives }: GearExclusivity,
 ): AssignedLoadout[] {
   const usedMotiveUids = new Set<string>()
+  const usedMotiveIds = new Set<string>()
   const usedRevUids = new Set<string>()
   const usedGearUids = new Set<string>()
 
@@ -262,6 +359,7 @@ function assignBestGearFromBox(
     const candidateMotives = box.motives
       .filter((om) => {
         if (enforceUniqueGear && usedMotiveUids.has(om.uid)) return false
+        if (disallowDuplicateMotives && usedMotiveIds.has(om.motiveId)) return false
         const mdef = MOTIVE_MAP.get(om.motiveId)
         return mdef?.profession === ch.profession
       })
@@ -271,7 +369,10 @@ function assignBestGearFromBox(
         return mb.rarity * 100 + mb.statsLv80.atk + b.refinement * 15 - (ma.rarity * 100 + ma.statsLv80.atk + a.refinement * 15)
       })
     const chosenMotive = candidateMotives[0] ?? null
-    if (chosenMotive) usedMotiveUids.add(chosenMotive.uid)
+    if (chosenMotive) {
+      usedMotiveUids.add(chosenMotive.uid)
+      usedMotiveIds.add(chosenMotive.motiveId)
+    }
 
     // 2. Pick best revelation
     const candidateRevs = box.revelations
@@ -365,7 +466,8 @@ function exactSuitOptions(inventory: ExactGear[]): ExactGear[][] {
 }
 
 function assignWarehousePreset(
-  assigned: AssignedLoadout[], box: PlayerBoxSnapshot, enforceUniqueGear: boolean, config: FormulaConfig,
+  assigned: AssignedLoadout[], box: PlayerBoxSnapshot,
+  { enforceUniqueGear, disallowDuplicateMotives }: GearExclusivity, config: FormulaConfig,
 ): AssignedLoadout[] | undefined {
   const builds = new Map(assigned.map(({ build }) => [build.characterId, build]))
   const catalysts = new Set(box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id))
@@ -380,6 +482,7 @@ function assignWarehousePreset(
     const usedPieces = new Set<string>()
     for (const choice of preset) {
       const base = builds.get(choice.characterId)
+      if (disallowDuplicateMotives && gear.some(({ build }) => build.motiveId === choice.motiveId)) break
       const motive = box.motives.find((item) => item.motiveId === choice.motiveId &&
         (!enforceUniqueGear || !usedMotives.has(item.uid)))
       const revelation = box.revelations.find((item) => item.uid === choice.revelationUid &&
@@ -458,7 +561,7 @@ function replayWithLoadout(
 }
 
 type OfferLoadout = (patch: Partial<TeamMemberBuild>, ownership: Partial<Omit<AssignedLoadout, 'build'>>) => void
-type GearSearchOptions = Pick<OptimizerRequest, 'box' | 'enforceUniqueGear' | 'formulaConfig'> & {
+type GearSearchOptions = Pick<OptimizerRequest, 'box' | 'formulaConfig'> & GearExclusivity & {
   preserveEquipmentLevels?: boolean
 }
 
@@ -471,15 +574,18 @@ function revelationForBuild(build: TeamMemberBuild, item: OwnedRevelationItem, b
 }
 
 function visitOwnedMotiveAlternatives(
-  equipped: AssignedLoadout[], index: number, box: PlayerBoxSnapshot, enforceUniqueGear: boolean,
+  equipped: AssignedLoadout[], index: number, { box, enforceUniqueGear, disallowDuplicateMotives }: GearSearchOptions,
   offer: OfferLoadout,
 ) {
   const { build, motiveUid } = equipped[index]
   const profession = CHARACTER_MAP.get(build.characterId ?? '')?.profession
-  const reserved = new Set(equipped.filter((_, otherIndex) => otherIndex !== index).map((entry) => entry.motiveUid))
+  const others = equipped.filter((_, otherIndex) => otherIndex !== index)
+  const reserved = new Set(others.map((entry) => entry.motiveUid))
+  const reservedMotiveIds = new Set(others.map(({ build }) => build.motiveId))
   for (const motive of box.motives) {
     if (motive.uid === motiveUid || MOTIVE_MAP.get(motive.motiveId)?.profession !== profession) continue
     if (enforceUniqueGear && reserved.has(motive.uid)) continue
+    if (disallowDuplicateMotives && reservedMotiveIds.has(motive.motiveId)) continue
     offer({ motiveId: motive.motiveId, motiveRefinement: motive.refinement }, { motiveUid: motive.uid })
   }
 }
@@ -491,7 +597,7 @@ function visitOwnedGearAlternatives(
   const { box, enforceUniqueGear, preserveEquipmentLevels } = options
   const current = equipped[index].build
   if (!current.characterId) return
-  visitOwnedMotiveAlternatives(equipped, index, box, enforceUniqueGear, offer)
+  visitOwnedMotiveAlternatives(equipped, index, options, offer)
   const others = equipped.filter((_, otherIndex) => otherIndex !== index)
   const reservedRevelations = new Set(others.map((entry) => entry.revelationUid))
   const currentNotes = normalizeRevelationResearch(current.revelationResearch)
@@ -831,21 +937,33 @@ function harmonicMean(a: number, b: number): number {
   return a > 0 && b > 0 ? 2 / (1 / a + 1 / b) : 0
 }
 
-function remainingInventory(box: PlayerBoxSnapshot, squad: Pick<RankedSquad, 'team' | 'equipped'>): PlayerBoxSnapshot {
+function remainingInventory(
+  box: PlayerBoxSnapshot, squad: Pick<RankedSquad, 'team' | 'equipped'>,
+  { enforceUniqueGear, disallowDuplicateMotives }: GearExclusivity,
+): PlayerBoxSnapshot {
+  if (!enforceUniqueGear && !disallowDuplicateMotives) return box
+  const motiveIds = new Set(squad.team.map(({ motiveId }) => motiveId))
   const motives = new Set(squad.equipped.map(({ motiveUid }) => motiveUid))
   const revelations = new Set(squad.equipped.map(({ revelationUid }) => revelationUid))
   const pieces = new Set(squad.equipped.flatMap(({ suitUids }) => suitUids))
   const catalysts = new Set(squad.team.flatMap(({ catalystIds }) => catalystIds ?? []))
   return {
     ...box,
-    motives: box.motives.filter(({ uid }) => !motives.has(uid)),
-    revelations: box.revelations.filter(({ uid }) => !revelations.has(uid)),
-    exactGears: box.exactGears.filter(({ uid }) => !pieces.has(uid)),
-    availableCatalystIds: (box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)).filter((id) => !catalysts.has(id)),
+    motives: box.motives.filter(({ uid, motiveId }) =>
+      (!enforceUniqueGear || !motives.has(uid)) && (!disallowDuplicateMotives || !motiveIds.has(motiveId))),
+    revelations: enforceUniqueGear ? box.revelations.filter(({ uid }) => !revelations.has(uid)) : box.revelations,
+    exactGears: enforceUniqueGear ? box.exactGears.filter(({ uid }) => !pieces.has(uid)) : box.exactGears,
+    availableCatalystIds: enforceUniqueGear
+      ? (box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)).filter((id) => !catalysts.has(id)) : box.availableCatalystIds,
   }
 }
 
-function hasInventoryConflict(a: RankedSquad, b: RankedSquad): boolean {
+function hasInventoryConflict(a: RankedSquad, b: RankedSquad, { enforceUniqueGear, disallowDuplicateMotives }: GearExclusivity): boolean {
+  if (disallowDuplicateMotives) {
+    const motiveIds = new Set(a.team.map(({ motiveId }) => motiveId))
+    if (b.team.some(({ motiveId }) => motiveId && motiveIds.has(motiveId))) return true
+  }
+  if (!enforceUniqueGear) return false
   const used = new Set(a.equipped.flatMap(({ motiveUid, revelationUid, suitUids }, index) => [
     motiveUid ? `m:${motiveUid}` : '',
     revelationUid ? `r:${revelationUid}` : '',
@@ -857,7 +975,10 @@ function hasInventoryConflict(a: RankedSquad, b: RankedSquad): boolean {
     (b.team[index].catalystIds ?? []).some((id) => used.has(`c:${id}`)))
 }
 
-export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progress: OptimizerProgress) => void): OptimizerResult {
+export function optimizeFromPlayerBox(
+  req: OptimizerRequest, onProgress?: (progress: OptimizerProgress) => void,
+  onStandings?: (standings: OptimizerStandings) => void,
+): OptimizerResult {
   function trackMatching(total: number, unit: 'teams' | 'pairs') {
     let completed = 0
     const interval = Math.max(1, Math.ceil(total / 100))
@@ -884,31 +1005,46 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
   const settings = duration === 'repeatable' || duration === 'kill'
     ? rotationSettingsForObjective(duration) : req.rotationSettings
   const requireRepeatable = settings?.mode === 'repeatable'
+  const requireSurvival = req.requireSurvivalSlot === true
   const searchConfig = configForRotation(req.formulaConfig, settings)
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
   const lockedKeys = new Set(req.lockedCharacterIds.map(characterKey))
   const topK = Math.max(1, Math.min(12, req.topK || DEFAULT_OPTIMIZER_TOP_K))
+  function standingsPublisher<T>(compare: (a: T, b: T) => number, format: (entries: T[]) => OptimizerStandings) {
+    let published: T[] = []
+    return (entries: T[]) => {
+      if (!onStandings) return
+      const next = [...entries].sort(compare).slice(0, topK)
+      if (next.length === published.length && next.every((entry, index) => entry === published[index])) return
+      published = next
+      onStandings(format(next))
+    }
+  }
   const levelLimit = getBoxCharacterLevelLimit(req.box.maxCharacterLevel)
   const pool = req.box.characters
     .filter((c) => CHARACTER_MAP.has(c.characterId) && !banned.has(c.characterId))
     .map((c) => ({ ...c, level: Math.min(c.level, levelLimit) }))
   const validTeam = (sq: OwnedCharacterItem[]) =>
     !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002'))
+  const validSurvival = (sq: OwnedCharacterItem[]) =>
+    !requireSurvival || sq.filter(({ characterId }) => isWarehouseSurvival(characterId)).length === 1
   let evaluatedStrategies = 0
   let retryDraft: RankedSquad | undefined
 
   function preview(sq: OwnedCharacterItem[], box = req.box) {
-    const equipped = assignBestGearFromBox(sq, box, req.enforceUniqueGear)
+    const equipped = assignBestGearFromBox(sq, box, req)
     const team = equipped.map((entry) => entry.build)
     const sims = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy, { screenOnly: true })
     evaluatedStrategies += sims.length
     return { equipped, sim: sims[0] }
   }
 
-  function refine(equipped: AssignedLoadout[], box = req.box): RankedSquad | undefined {
+  function refine(
+    { equipped }: { equipped: AssignedLoadout[] }, box = req.box,
+  ): RankedSquad | undefined {
     if (!req.twoTeams && (duration === 'repeatable' || duration === 'kill')) {
-      const presetGear = assignWarehousePreset(equipped, box, req.enforceUniqueGear, searchConfig)
+      const presetGear = assignWarehousePreset(equipped, box, req, searchConfig)
       if (presetGear) {
         const team = presetGear.map(({ build }) => build)
         const presets = searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage')
@@ -1060,16 +1196,17 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
     const occupied = new Set([...team, ...(other?.team ?? [])].map(({ characterId }) => characterKey(characterId ?? '')))
     const substitutes = pool.filter(({ characterId }) => !occupied.has(characterKey(characterId)))
     if (!substitutes.length) return []
-    const inventory = req.enforceUniqueGear && other ? remainingInventory(req.box, other) : req.box
+    const inventory = other ? remainingInventory(req.box, other, req) : req.box
     return team.flatMap((idle): OptimizerIdleReplacement[] => {
       const { slot, characterId } = idle
       if (activeSlots.has(slot) || !characterId || lockedKeys.has(characterKey(characterId))) return []
-      const available = req.enforceUniqueGear ? remainingInventory(inventory, {
+      const available = remainingInventory(inventory, {
         team: team.filter((member) => member.slot !== slot),
         equipped: equipped.filter(({ build }) => build.slot !== slot),
-      }) : inventory
+      }, req)
       return substitutes.flatMap((owned): OptimizerIdleReplacement[] => {
-        const [{ build }] = assignBestGearFromBox([owned], available, req.enforceUniqueGear)
+        if (requireSurvival && isWarehouseSurvival(owned.characterId) !== isWarehouseSurvival(characterId)) return []
+        const [{ build }] = assignBestGearFromBox([owned], available, req)
         const profession = CHARACTER_MAP.get(owned.characterId)?.profession
         const canKeepMotive = MOTIVE_MAP.get(idle.motiveId ?? '')?.profession === profession
         const [best] = [
@@ -1098,7 +1235,7 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
     })
   }
 
-  function toCandidate(entry: RankedSquad, rank: number, includeHints: boolean, other?: RankedSquad): OptimizerCandidate {
+  function toCandidate(entry: RankedSquad, rank: number, details?: { includeHints?: boolean; other?: RankedSquad }): OptimizerCandidate {
     return {
       rank,
       team: entry.team,
@@ -1115,8 +1252,8 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
         suitName: SUIT_MAP.get(m.suitId ?? '')?.name ?? '无套装',
         revelationName: REVELATION_MAP.get(m.revelationId ?? '')?.name ?? '无启示',
       })),
-      upgradeHints: includeHints ? generateUpgradeHints(entry.team, entry.sim, enemy, req.formulaConfig, duration) : [],
-      idleReplacements: idleReplacements(entry, other),
+      upgradeHints: details?.includeHints ? generateUpgradeHints(entry.team, entry.sim, enemy, req.formulaConfig, duration) : [],
+      ...(details && { idleReplacements: idleReplacements(entry, details.other) }),
     }
   }
 
@@ -1127,18 +1264,29 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
       return { candidates: [], pairs: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
         message: '双队寻优需要至少 8 名不同的可用角色，并包含所有必带角色。' }
     }
+    if (requireSurvival && (characters.filter(({ characterId }) => isWarehouseSurvival(characterId)).length < 2 ||
+        characters.filter(({ characterId }) => lockedKeys.has(characterKey(characterId)) && isWarehouseSurvival(characterId)).length > 2)) {
+      return { candidates: [], pairs: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
+        message: '双队各需一名生存位，请确认至少有两名可用生存位，并最多锁定两名。' }
+    }
     const bitByCharacter = new Map(characters.map(({ characterId }, i) => [characterKey(characterId), 1 << i]))
     const lockedMask = [...locked].reduce((mask, id) => mask | bitByCharacter.get(characterKey(id))!, 0)
-    const matchedGroup = trackMatching(combinationCount(characters.length, 4), 'teams')
-    const groups = combinations(characters, 4, (squad) => {
-      const group = { squad, teamType: warehouseTeamType(squad),
-        mask: squad.reduce((mask, { characterId }) => mask | bitByCharacter.get(characterKey(characterId))!, 0),
-        score: scoreTeamHeuristic(squad) }
-      matchedGroup()
-      return group
-    })
+    type Group = { squad: OwnedCharacterItem[]; teamType?: WarehouseTeamType; mask: number; score: number }
+    function makeGroups(preferred: boolean, reportProgress = true): Group[] {
+      const entries = preferred ? templateWarehouseSquads(characters, [], validTeam, requireSurvival) :
+        combinations(characters, 4, (sq) => validSurvival(sq) ? { sq, teamType: warehouseTeamType(countWarehouseRoles(sq)) } : undefined)
+          .filter((entry) => entry !== undefined)
+      const matchedGroup = reportProgress ? trackMatching(entries.length, 'teams') : undefined
+      return entries.map(({ sq: squad, teamType }) => {
+        const group = { squad, teamType,
+          mask: squad.reduce((mask, { characterId }) => mask | bitByCharacter.get(characterKey(characterId))!, 0),
+          score: reportProgress ? scoreTeamHeuristic(squad) : 0 }
+        matchedGroup?.()
+        return group
+      })
+    }
     const pairLimit = characters.length === 8 ? Infinity : Math.max(18, topK * 3)
-    function shortlistPairs(preferred: boolean, firstOnly = false) {
+    function shortlistPairs(groups: Group[], preferred: boolean, firstOnly = false) {
       const pairingShortlist: Array<{ first: number; second: number; score: number }> = []
       const total = groups.reduce((count, group, index) =>
         count + (preferred && !group.teamType ? 0 : groups.length - index - 1), 0)
@@ -1166,50 +1314,65 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
     // Score pairings together before spending full rotation searches on the finalists.
     const previews = new Map<number, ReturnType<typeof preview>>()
     const refined = new Map<number, RankedSquad | undefined>()
-    function independent(index: number) {
-      if (!refined.has(index)) refined.set(index, refine(previews.get(index)!.equipped))
-      return refined.get(index)
+    function independent(mask: number) {
+      if (!refined.has(mask)) refined.set(mask, refine(previews.get(mask)!))
+      return refined.get(mask)
     }
     const finalists: Array<{ harmonicDps: number; teams: [RankedSquad, RankedSquad] }> = []
     const pairedBalance = (entry: typeof finalists[number]) =>
       entry.teams.filter(({ sim }) => sim.timeline.rotationBalance?.sustainable && sim.stunCycleCompleted !== false).length
     const comparePairs = (a: typeof finalists[number], b: typeof finalists[number]) =>
       pairedBalance(b) - pairedBalance(a) || b.harmonicDps - a.harmonicDps
+    function toPair({ teams: [a, b], harmonicDps }: typeof finalists[number], rank: number, detailed = false) {
+      const teams: [OptimizerCandidate, OptimizerCandidate] = [
+        toCandidate(a, 1, detailed ? { other: b } : undefined),
+        toCandidate(b, 2, detailed ? { other: a } : undefined),
+      ]
+      return { rank, harmonicDps, teams }
+    }
+    const publishPairs = standingsPublisher(comparePairs, (entries) => ({
+      candidates: [], pairs: entries.map((entry, index) => toPair(entry, index + 1)),
+    }))
     function rankPairs(preferred: boolean) {
-      const shortlist = shortlistPairs(preferred)
+      const groups = makeGroups(preferred)
+      const shortlist = shortlistPairs(groups, preferred)
       const pending = [...new Set(shortlist.flatMap(({ first, second }) => [first, second]))]
-        .filter((index) => !previews.has(index))
+        .filter((index) => !previews.has(groups[index].mask))
       if (pending.length) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: pending.length })
       for (const [offset, index] of pending.entries()) {
-        previews.set(index, preview(groups[index].squad))
+        previews.set(groups[index].mask, preview(groups[index].squad))
         onProgress?.({ phase: 'screening', unit: 'teams', completed: offset + 1, total: pending.length })
       }
       const paired = shortlist.flatMap(({ first, second }) => {
-        const a = previews.get(first)?.sim
-        const b = previews.get(second)?.sim
+        const a = previews.get(groups[first].mask)?.sim
+        const b = previews.get(groups[second].mask)?.sim
         if (!requireRepeatable && !(a && b)) return []
         return [{ first, second, score: harmonicMean(a?.timeline.dps ?? 0, b?.timeline.dps ?? 0) }]
       }).sort((a, b) => b.score - a.score)
       function refinePair({ first, second }: typeof paired[number]) {
-        const a = independent(first)
-        const b = independent(second)
+        const a = independent(groups[first].mask)
+        const b = independent(groups[second].mask)
         if (!a || !b) return
         const trials: Array<[RankedSquad, RankedSquad]> = []
-        if (req.enforceUniqueGear && hasInventoryConflict(a, b)) {
+        if (hasInventoryConflict(a, b, req)) {
           // Try giving each squad first pick of the inventory and score the joint result.
-          const remainingA = remainingInventory(req.box, b)
-          const remainingB = remainingInventory(req.box, a)
-          const limitedA = refine(assignBestGearFromBox(groups[first].squad, remainingA, true), remainingA)
-          const limitedB = refine(assignBestGearFromBox(groups[second].squad, remainingB, true), remainingB)
+          const remainingA = remainingInventory(req.box, b, req)
+          const remainingB = remainingInventory(req.box, a, req)
+          const limitedA = refine({ equipped: assignBestGearFromBox(groups[first].squad, remainingA, req) }, remainingA)
+          const limitedB = refine({ equipped: assignBestGearFromBox(groups[second].squad, remainingB, req) }, remainingB)
           if (limitedA) trials.push([limitedA, b])
           if (limitedB) trials.push([a, limitedB])
         } else {
           trials.push([a, b])
         }
-        const [best] = trials.filter((teams) => teams.every(({ sim }) => !sim.timeline.warnings.length))
+        const [best] = trials.filter((teams) => (!req.disallowDuplicateMotives || !hasInventoryConflict(...teams, req)) &&
+          teams.every(({ sim }) => !sim.timeline.warnings.length))
           .map((teams) => ({ teams, harmonicDps: harmonicMean(teams[0].sim.timeline.dps, teams[1].sim.timeline.dps) }))
           .sort(comparePairs)
-        if (best) finalists.push(best)
+        if (best) {
+          finalists.push(best)
+          publishPairs(finalists)
+        }
       }
       if (paired.length) onProgress?.({ phase: 'refining', unit: 'pairs', completed: 0, total: paired.length })
       for (const [index, pair] of paired.entries()) {
@@ -1221,14 +1384,13 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
     if (req.searchScope !== 'other') rankPairs(true)
     if (!finalists.length && req.searchScope !== 'templates') rankPairs(false)
     const results = finalists.sort(comparePairs).slice(0, topK)
-    const canSearchMore = !results.length && req.searchScope === 'templates' && shortlistPairs(false, true).length > 0
+    const canSearchMore = !results.length && req.searchScope === 'templates' &&
+      shortlistPairs(makeGroups(false, false), false, true).length > 0
     if (results.length) onProgress?.({ phase: 'ranking', completed: 0, total: results.length })
-    const pairs = results.map(({ teams, harmonicDps }, index) => {
-      const candidates: [OptimizerCandidate, OptimizerCandidate] = [
-        toCandidate(teams[0], 1, false, teams[1]), toCandidate(teams[1], 2, false, teams[0]),
-      ]
+    const pairs = results.map((entry, index) => {
+      const pair = toPair(entry, index + 1, true)
       onProgress?.({ phase: 'ranking', completed: index + 1, total: results.length })
-      return { rank: index + 1, harmonicDps, teams: candidates }
+      return pair
     })
     return { candidates: [], pairs, evaluatedTeams: previews.size, evaluatedStrategies, elapsedMs: elapsed(),
       ...(canSearchMore && { canSearchMore }),
@@ -1244,14 +1406,21 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
   const freeItems = pool.filter((c) => !locked.has(c.characterId))
   const squadSize = Math.min(4, pool.length)
   const needFree = Math.max(0, squadSize - lockedItems.length)
-  const matchedSquad = trackMatching(combinationCount(freeItems.length, needFree), 'teams')
-  const squads = combinations(freeItems, needFree, (picked) => {
-    const sq = [...lockedItems, ...picked]
-    const result = validTeam(sq) ? { sq, teamType: warehouseTeamType(sq), score: scoreTeamHeuristic(sq) } : undefined
-    matchedSquad()
-    return result
-  }).filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
-    .sort((a, b) => b.score - a.score)
+  const lockedSurvival = lockedItems.filter(({ characterId }) => isWarehouseSurvival(characterId)).length
+  if (requireSurvival && (lockedSurvival > 1 ||
+      (lockedSurvival === 0 && (!needFree || !freeItems.some(({ characterId }) => isWarehouseSurvival(characterId)))))) {
+    return { candidates: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
+      message: '每队需要一名生存位，请在仓库启用一名生存位，并检查必带角色。' }
+  }
+  const templateSquads = req.searchScope === 'other' || squadSize !== 4
+    ? [] : templateWarehouseSquads(freeItems, lockedItems, validTeam, requireSurvival)
+  type Squad = { sq: OwnedCharacterItem[]; teamType?: WarehouseTeamType; score: number }
+  const matchedTemplate = req.searchScope === 'other' ? undefined : trackMatching(templateSquads.length, 'teams')
+  const squads: Squad[] = templateSquads.map(({ sq, teamType }) => {
+    const score = scoreTeamHeuristic(sq)
+    matchedTemplate?.()
+    return { sq, teamType, score }
+  }).sort((a, b) => b.score - a.score)
   const direct = squads.filter(({ teamType }) => teamType === 'direct')
   const resonance = squads.filter(({ teamType }) => teamType === 'resonance')
   function shortlist(entries: typeof squads, limit: number) {
@@ -1276,12 +1445,20 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
     ...shortlist(resonance, 18 - Math.min(direct.length, 9)),
   ]
   const ranked: RankedSquad[] = []
+  const compareSquads = (a: RankedSquad, b: RankedSquad) => compareRotationResults(a.sim, b.sim)
+  const publishSquads = standingsPublisher(compareSquads, (entries) => ({
+    candidates: entries.map((entry, index) => toCandidate(entry, index + 1)),
+  }))
+  function addRankedSquad(result: RankedSquad) {
+    ranked.push(result)
+    publishSquads(ranked)
+  }
   let evaluatedTeams = 0
   function rankSquads(eligible: typeof squads) {
     evaluatedTeams += eligible.length
     const finalistCount = topK + 2
     const screened = duration === 'repeatable' && eligible.length <= finalistCount
-      ? eligible.map(({ sq }) => assignBestGearFromBox(sq, req.box, req.enforceUniqueGear))
+      ? eligible.map(({ sq }) => ({ equipped: assignBestGearFromBox(sq, req.box, req) }))
       : eligible.map(({ sq }, index) => {
         if (index === 0) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: eligible.length })
         const result = preview(sq)
@@ -1290,33 +1467,40 @@ export function optimizeFromPlayerBox(req: OptimizerRequest, onProgress?: (progr
       })
         .filter(({ sim }) => requireRepeatable || sim)
         .sort((a, b) => a.sim && b.sim ? compareRotationResults(a.sim, b.sim) : Number(Boolean(b.sim)) - Number(Boolean(a.sim)))
-        .map(({ equipped }) => equipped)
     if (screened.length) onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: screened.length })
-    for (const [index, equipped] of screened.entries()) {
+    for (const [index, entry] of screened.entries()) {
       if (index >= finalistCount && ranked.length) break
-      const result = refine(equipped)
-      if (result) ranked.push(result)
+      const result = refine(entry)
+      if (result) addRankedSquad(result)
       onProgress?.({ phase: 'refining', unit: 'teams', completed: index + 1, total: screened.length })
     }
   }
   if (req.searchScope !== 'other') rankSquads(preferred)
   if (!ranked.length && req.searchScope !== 'templates') {
-    rankSquads(shortlist(squads.filter(({ teamType }) => !teamType), 18))
+    const matched = trackMatching(combinationCount(freeItems.length, needFree), 'teams')
+    const other = combinations(freeItems, needFree, (picked) => {
+      const sq = [...lockedItems, ...picked]
+      const score = validTeam(sq) && validSurvival(sq) && !warehouseTeamType(countWarehouseRoles(sq)) ? scoreTeamHeuristic(sq) : undefined
+      matched()
+      return score === undefined ? undefined : { sq, score }
+    }).filter((entry) => entry !== undefined).sort((a, b) => b.score - a.score)
+    rankSquads(shortlist(other, 18))
   }
   if (!ranked.length && retryDraft) {
     onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: 1 })
     const retries = retryRepeatableRotations(retryDraft.team, enemy, searchConfig, req.rotationPolicy)
     evaluatedStrategies += retries.length
     const sim = retries.find((candidate) => canRecommendRotation(candidate, true))
-    if (sim) ranked.push({ ...retryDraft, sim })
+    if (sim) addRankedSquad({ ...retryDraft, sim })
     onProgress?.({ phase: 'refining', unit: 'teams', completed: 1, total: 1 })
   }
-  ranked.sort((a, b) => compareRotationResults(a.sim, b.sim))
+  ranked.sort(compareSquads)
   const results = ranked.slice(0, topK)
-  const canSearchMore = !results.length && req.searchScope === 'templates' && squads.some(({ teamType }) => !teamType)
+  const canSearchMore = !results.length && req.searchScope === 'templates' &&
+    countValidWarehouseSquads(freeItems, lockedItems, needFree, requireSurvival) > templateSquads.length
   if (results.length) onProgress?.({ phase: 'ranking', completed: 0, total: results.length })
   const candidates = results.map((entry, index) => {
-    const candidate = toCandidate(entry, index + 1, index < 3)
+    const candidate = toCandidate(entry, index + 1, { includeHints: index < 3 })
     onProgress?.({ phase: 'ranking', completed: index + 1, total: results.length })
     return candidate
   })
