@@ -55,6 +55,20 @@ test('reads anonymous pages without credentials and replays compatible entries',
   }
 })
 
+test('reads a self-hosted public feed anonymously with the pagination cursor', async () => {
+  const fetcher = vi.fn(async () => Response.json({ items: [], before: null }))
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubEnv('VITE_ONLINE_PLAZA_FEED', '/silver-palace/plaza.json')
+  try {
+    await expect(loadPublicPage(config, 25)).resolves.toMatchObject({ items: [], before: null })
+    expect(fetcher).toHaveBeenCalledWith('/silver-palace/plaza.json?before=25',
+      expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})
+
 test('the zero-gold detective share replays the original Cinderella rotation', async () => {
   const seed = curatedRotations.find(item => item.id === 'curated_zero_gold_detective')!
   expect(seed.steps).toHaveLength(38)

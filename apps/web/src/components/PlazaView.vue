@@ -18,8 +18,10 @@ import { curatedRotations } from '../storage/plazaPreview'
 import CopyShareCode from './CopyShareCode.vue'
 import { decodeShareCode } from '../storage/shareCode'
 
-const onlinePlazaEnabled = import.meta.env.VITE_ONLINE_PLAZA === '1'
-const PlazaSubmissions = onlinePlazaEnabled
+const onlinePlazaMode = import.meta.env.VITE_ONLINE_PLAZA
+const submissionsEnabled = onlinePlazaMode === '1'
+const onlinePlazaEnabled = submissionsEnabled || onlinePlazaMode === 'read-only'
+const PlazaSubmissions = submissionsEnabled
   ? defineAsyncComponent(() => import('./PlazaSubmissions.vue'))
   : null
 
@@ -106,7 +108,7 @@ const networkStatus = ref('')
 const publicCards = computed(() => [...curatedRotations, ...online.value].map((item) => toCard(item, 'plaza')))
 
 async function refreshPlaza(before?: number) {
-  if (import.meta.env.VITE_ONLINE_PLAZA !== '1' || loading.value) return
+  if (!onlinePlazaEnabled || loading.value) return
   loading.value = true
   networkStatus.value = ''
   try {
@@ -347,7 +349,7 @@ onUnmounted(() => {
           <template v-if="onlinePlazaEnabled">
             <button type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza()">刷新广场</button>
             <button v-if="cursor" type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza(cursor)">加载更多</button>
-            <button type="button" class="btn btn-sm" :disabled="loading || !submissions" @click="submissions?.open()">我的投稿</button>
+            <button v-if="submissionsEnabled" type="button" class="btn btn-sm" :disabled="loading || !submissions" @click="submissions?.open()">我的投稿</button>
           </template>
           <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
         </div>
@@ -469,7 +471,7 @@ onUnmounted(() => {
           </div>
           <div class="pz-actions">
             <CopyShareCode :item="item" :author="shareAuthor(item)" :disabled="managing" />
-            <button v-if="onlinePlazaEnabled && item.source === 'local'" type="button" class="btn btn-sm"
+            <button v-if="submissionsEnabled && item.source === 'local'" type="button" class="btn btn-sm"
               :disabled="managing || !submissions || !item.steps.length" @click="submissions?.open(item)">上传到广场</button>
             <button v-if="item.source === 'local'" type="button" class="btn btn-sm btn-danger"
               :disabled="managing" @click="removeLocalAxis(item)">删除</button>
@@ -539,7 +541,7 @@ onUnmounted(() => {
         />
         <footer class="detail-footer">
           <CopyShareCode :item="selected" :author="shareAuthor(selected)" :disabled="managing" />
-          <button v-if="onlinePlazaEnabled && selected.source === 'local'" type="button" class="btn btn-sm"
+          <button v-if="submissionsEnabled && selected.source === 'local'" type="button" class="btn btn-sm"
             :disabled="managing || !submissions || !selected.steps.length" @click="submissions?.open(selected)">上传到广场</button>
           <button v-if="selected.source === 'local'" type="button" class="btn btn-sm btn-danger"
             :disabled="managing" @click="removeLocalAxis(selected)">删除</button>

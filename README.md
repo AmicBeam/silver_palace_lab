@@ -37,6 +37,14 @@ python app/modules/silver_palace.py approve 投稿ID
 python app/modules/silver_palace.py remove 投稿ID
 ```
 
+### 自建站点的公开列表
+
+跨站投稿由 AmicBeam 按来源授权。自建站点可以启用只读在线广场，并通过同源的公开列表路由转发 AmicBeam 的匿名读取请求。转发范围为 `GET /silver-palace/plaza.json`，保留分页查询参数。
+
+```bash
+VITE_ONLINE_PLAZA=read-only VITE_ONLINE_PLAZA_FEED=/silver-palace/plaza.json npm run build
+```
+
 ## 本地开发与验证
 
 ```bash

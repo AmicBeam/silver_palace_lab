@@ -16,11 +16,11 @@ function token(create: boolean) {
   return value
 }
 
-async function request(path: string, credential?: string, data?: unknown) {
+async function request(url: string, credential?: string, data?: unknown) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 12000)
   try {
-    const response = await fetch(root + path, {
+    const response = await fetch(url, {
       method: credential ? 'POST' : 'GET',
       credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal,
       headers: credential ? { Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json' } : {},
@@ -51,24 +51,25 @@ export function uploadData(item: Snapshot, title: string) {
 export async function upload(item: Snapshot, title: string): Promise<Submission> {
   const owner = token(true)
   if (!owner) throw new Error('需要允许本地存储才能管理投稿')
-  const result = await request('/submissions', owner, uploadData(item, title))
+  const result = await request(root + '/submissions', owner, uploadData(item, title))
   return { ...result, title }
 }
 
 export async function mySubmissions(): Promise<Submission[]> {
   const owner = token(false)
-  return owner ? (await request('/mine', owner)).items : []
+  return owner ? (await request(root + '/mine', owner)).items : []
 }
 
 export async function withdraw(id: string) {
   const owner = token(false)
   if (!owner) throw new Error('请在投稿的浏览器操作')
-  await request('/submissions/' + encodeURIComponent(id) + '/withdraw', owner)
+  await request(root + '/submissions/' + encodeURIComponent(id) + '/withdraw', owner)
 }
 
 export async function loadPublicPage(config: FormulaConfig, before?: number) {
+  const feed = import.meta.env.VITE_ONLINE_PLAZA_FEED || root + '/plaza.json'
   const result: { items: Entry[]; before: number | null } =
-    await request('/plaza.json' + (before ? '?before=' + before : ''))
+    await request(feed + (before ? '?before=' + before : ''))
   const items: PlazaRotationItem[] = []
   let skipped = 0
   for (const entry of result.items) {
