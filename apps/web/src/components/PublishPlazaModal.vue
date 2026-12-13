@@ -132,7 +132,7 @@ function closePublish() {
       <div class="pub-form">
         <label>
           <span class="field-label">排轴标题 *</span>
-          <input v-model="title" class="field-input" maxlength="60" placeholder="例：【假想实验】侦探厄什栗破韧爆发轴" />
+          <input v-model="title" class="field-input" maxlength="60" placeholder="填写排轴标题" />
         </label>
 
         <label>

@@ -1,11 +1,5 @@
 import {
-  CHARACTER_MAP,
   ENEMY_MAP,
-  computeTeamInvestmentCost,
-  createDefaultFormulaConfig,
-  createDefaultMemberBuild,
-  evaluateTeamStrategies,
-  getDefaultEnemy,
   REVELATION_MAP,
   revelationResearchSignature,
 } from '@sp-lab/engine'
@@ -108,148 +102,16 @@ function ownerHeaders(create = false): Record<string, string> {
 }
 const retiredSeeds = new Set(retiredSeedIds)
 
-const seedSpecs: Array<{
-  id: string
-  title: string
-  authorName: string
-  description: string
-  tags: string[]
-  charIds: [string, string, string, string]
-  constellations?: [number, number, number, number]
-  likes: number
-  imports: number
-}> = [
-  {
-    id: 'seed_phase_ashley_detective',
-    title: '【假想实验】侦探厄什栗破韧爆发轴',
-    authorName: '白银实验室官方',
-    description: '库拉蒂护盾破韧接处决回液滴，厄什栗和侦探在晕眩期间释放绝技。',
-    tags: ['破韧爆发', '低金推荐'],
-    charIds: ['1001', '1501', '1502', '1504'],
-    likes: 42,
-    imports: 118,
-  },
-  {
-    id: 'seed_phase_alf_argos',
-    title: '【假想实验】燃烧凝结电激·阿芙尔阁速切回釜轴',
-    authorName: '白银实验室官方',
-    description: '尔阁和阿芙通过绝技回釜，雷可司提供电激谐振。',
-    tags: ['奇袭速切', '高回转'],
-    charIds: ['1004', '1007', '1503', '1504'],
-    likes: 35,
-    imports: 89,
-  },
-  {
-    id: 'seed_phase_guna_cynthia',
-    title: '【假想实验】纯化重力燃烧·古科振幅谐振爆发轴',
-    authorName: '白银实验室官方',
-    description: '古科绝技全队 +25% 振幅系数放大元素谐振爆发，馨西亚二世高速甜度续航，厄什栗主力直伤与极温双核。',
-    tags: ['谐振振幅', '长轴稳定'],
-    charIds: ['1501', '1016', '1505', '1001'],
-    likes: 28,
-    imports: 67,
-  },
-  {
-    id: 'seed_phase_bentham_lorin',
-    title: '【假想实验】凝结电激辐射·边沁劳伦双核破韧轴',
-    authorName: '白银实验室官方',
-    description: '劳伦和边沁用高频连段累积电激和凝结谐振，咯噔队长补充输出。',
-    tags: ['双核输出'],
-    charIds: ['1008', '1006', '1009', '1007'],
-    likes: 21,
-    imports: 54,
-  },
-  {
-    id: 'seed_high_inv_ashley',
-    title: '【假想实验】高配本性 3 阶·红蔷薇穿防厄什栗轴',
-    authorName: '白银实验室官方',
-    description: '红蔷薇本性 III 绝技提供全队 20% 忽略防御力影响，配合厄什栗、侦探和尔阁输出。',
-    tags: ['高配冲榜', '穿防'],
-    charIds: ['1501', '1504', '1001', '1007'],
-    constellations: [2, 3, 2, 1],
-    likes: 31,
-    imports: 76,
-  },
-]
-
-function buildCuratedSeeds(): PlazaRotationItem[] {
-  const enemy = getDefaultEnemy()
-  const cfg = createDefaultFormulaConfig()
-  const out: PlazaRotationItem[] = []
-  for (const spec of seedSpecs) {
-    const team = spec.charIds.map((cid, idx) => {
-      const m = createDefaultMemberBuild(idx, cid)
-      if (spec.constellations) m.constellation = spec.constellations[idx]
-      return m
-    })
-    const sims = evaluateTeamStrategies(team, enemy, cfg, 45)
-    const best = sims[0]
-    if (!best) continue
-    const inv = computeTeamInvestmentCost(team)
-    const elems = Array.from(
-      new Set(
-        team
-          .map((m) => (m.characterId ? CHARACTER_MAP.get(m.characterId)?.element : null))
-          .filter((e): e is ElementType => Boolean(e)),
-      ),
-    )
-    out.push({
-      id: spec.id,
-      title: spec.title,
-      description: spec.description,
-      authorName: spec.authorName,
-      tags: spec.tags,
-      enemyId: enemy.id,
-      enemyName: enemy.name,
-      team,
-      steps: best.steps,
-      charIds: [...spec.charIds],
-      elements: elems,
-      goldCost: inv.goldCost,
-      maxConstellation: inv.maxConstellation,
-      dps: best.timeline.dps,
-      totalDamage: best.timeline.totalDamage,
-      directDamage: best.timeline.directDamage,
-      resonanceDamage: best.timeline.resonanceDamage,
-      stunWindowDamage: best.timeline.stunWindowDamage,
-      totalSeconds: best.timeline.totalSeconds,
-      stunCount: best.timeline.stunCount,
-      resonanceCount: best.timeline.resonanceCount,
-      slotShare: { ...best.timeline.slotShare },
-      likeCount: spec.likes,
-      importCount: spec.imports,
-      publishedAt: '2026-12-05T12:00:00.000Z',
-      isCuratedSeed: true,
-    })
-  }
-  return out
-}
-
 function loadLocalItems(): PlazaRotationItem[] {
   try {
-    const raw = localStorage.getItem(LOCAL_PLAZA_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const active = (parsed as PlazaRotationItem[]).filter(({ id }) => !retiredSeeds.has(id))
-        if (active.length !== parsed.length) saveLocalItems(active)
-        return active.map((item) => {
-          const seed = seedSpecs.find(({ id }) => item.isCuratedSeed && id === item.id)
-          if (seed) return { ...item, title: seed.title, description: seed.description, tags: seed.tags }
-          return { ...item, tags: item.tags.filter((tag) => tag !== '三色相变') }
-        })
-      }
-    }
+    const parsed = JSON.parse(localStorage.getItem(LOCAL_PLAZA_KEY) ?? 'null')
+    if (!Array.isArray(parsed)) return []
+    const items = (parsed as PlazaRotationItem[]).filter(({ id }) => !retiredSeeds.has(id))
+    if (items.length !== parsed.length) saveLocalItems(items)
+    return items.map((item) => ({ ...item, tags: item.tags.filter((tag) => tag !== '三色相变') }))
   } catch {
-    // ignore
+    return []
   }
-  const seeds = buildCuratedSeeds()
-  try {
-    localStorage.setItem(LOCAL_PLAZA_KEY, JSON.stringify(seeds))
-  } catch {
-    // ignore
-  }
-  return seeds
 }
 
 function saveLocalItems(items: PlazaRotationItem[]): void {
@@ -339,10 +201,9 @@ export async function fetchPlazaRotations(
       return { items: items.filter(({ id }) => !retiredSeeds.has(id)), backendMode: 'sqlite' }
     }
   } catch {
-    // Fallback cleanly to local browser Plaza when static-only
+    // 本地排轴通过 getLocalPlazaRotations 单独读取。
   }
-  const seeds = loadLocalItems().filter((item) => item.isCuratedSeed)
-  return { items: filterAndSortPlazaItems(seeds, filter), backendMode: 'local' }
+  return { items: [], backendMode: 'local' }
 }
 
 export function getLocalPlazaRotations(): PlazaRotationItem[] {
