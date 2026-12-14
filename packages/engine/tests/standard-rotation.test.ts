@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
   getAllowedForegroundActionsFromTimeline, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
-  searchTeamRotations, simulateTimeline, teamActionCoverage,
+  retryRepeatableRotations, searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
 import {
@@ -11,6 +11,7 @@ import {
 } from '../src/timelineTiming'
 import type { RotationStep, TeamMemberBuild } from '../src'
 import zeroGold from '../../../apps/web/tests/fixtures/zero-gold-detective.json'
+import ashleyRotation from './fixtures/ashley-repeatable.json'
 
 const config = createDefaultFormulaConfig()
 const enemy = ENEMY_MAP.get('dummy_zero_def')!
@@ -151,4 +152,16 @@ it('finds a competitive four-cast rotation from the zero-gold loadout with an em
   expect(candidate?.timeline.rotationBalance?.sustainable).toBe(true)
   expect(candidate?.timeline.warnings).toEqual([])
   expect(candidate?.timeline.totalSeconds).toBeLessThanOrEqual(60)
+}, 90_000)
+
+it('rebuilds a four-cast Ashley rotation against the resources carried into the next round', () => {
+  const party = ashleyRotation.team as TeamMemberBuild[]
+  const target = ENEMY_MAP.get(ashleyRotation.enemyId)!
+  const candidates = retryRepeatableRotations(party, target, config, 'standard', {
+    withoutStunWindow: true, holdResourcesForStun: false,
+  })
+  const result = candidates.find((candidate) => canRecommendRotation(candidate, true, party))
+  expect(result?.timeline.rotationBalance).toMatchObject({ sustainable: true, repeatability: { warnings: [] } })
+  expect(result?.timeline.totalSeconds).toBeLessThanOrEqual(60)
+  expect(teamActionCoverage(result!.timeline.events)).toMatchObject({ ultimates: 4, overlaps: expect.any(Number) })
 }, 90_000)
