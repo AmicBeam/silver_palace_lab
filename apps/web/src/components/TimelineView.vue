@@ -2451,20 +2451,20 @@ function exportCsv() {
   border-bottom: 2px dashed rgb(255 255 255 / 90%);
   pointer-events: none;
 }
-.action-release-mark {
+.action-release-mark,
+.action-handoff-mark {
   position: absolute;
-  inset-block: 4px;
-  border-left: 1px dashed rgb(255 255 255 / 55%);
+  border-left: 1px dashed rgb(255 255 255 / 85%);
   filter: drop-shadow(0 0 1px rgb(0 0 0 / 55%));
   pointer-events: none;
 }
+.action-release-mark {
+  inset-block: 4px;
+}
 .action-handoff-mark {
-  position: absolute;
   top: 40px;
   height: 44px;
   z-index: 13;
-  border-left: 1px dashed var(--text-primary);
-  pointer-events: none;
 }
 .action-bar:active,
 .action-bar.dragging {

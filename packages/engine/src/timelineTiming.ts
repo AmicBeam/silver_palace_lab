@@ -282,6 +282,7 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
   const handoffs = new Map<string, { tick: number; nextStepId: string }>()
   const nextBySlot = new Map<number, TimelineEventResult>()
   let next: TimelineEventResult | undefined
+  let nextSwitch: TimelineEventResult | undefined
   for (let order = events.length - 1; order >= 0; order--) {
     const event = events[order]
     const start = event.visualStartTick ?? event.startTick
@@ -294,14 +295,16 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
     }
     if (!event.warnings.length) {
       const action = ACTION_MAP.get(event.actionId)
-      const nextTick = next && (next.visualStartTick ?? next.startTick)
-      if (next && nextTick !== undefined && nextTick < end) {
-        const offset = nextTick - start
-        const handoff = next.slot !== event.slot && getForegroundReleaseTicks(action, fullEnd - start, offset) <= offset
-        const weave = next.slot === event.slot && ((action?.canWeaveIntoBasic && next.skillType === 'BasicAttack') ||
-          (ACTION_MAP.get(next.actionId)?.canWeaveIntoBasic && event.skillType === 'BasicAttack'))
-        if (handoff) handoffs.set(event.stepId, { tick: nextTick, nextStepId: next.stepId })
-        if (handoff || weave) end = nextTick
+      if (next && next.slot !== event.slot) nextSwitch = next
+      if (nextSwitch) {
+        const switchTick = nextSwitch.visualStartTick ?? nextSwitch.startTick
+        const offset = switchTick - start
+        const detached = switchTick < fullEnd && getForegroundReleaseTicks(action, fullEnd - start, offset) <= offset
+        if (detached && nextSwitch === next && nextSwitch.slot !== event.slot) {
+          handoffs.set(event.stepId, { tick: switchTick, nextStepId: nextSwitch.stepId })
+        }
+        // Keep the full card across teammate tracks and leave room for the next card on this track.
+        if (detached && nextStart !== undefined && switchTick <= nextStart) end = Math.min(end, nextStart)
       }
       next = event
     }

@@ -132,7 +132,8 @@ it('hands off a normal action 0.2s after opening, hides an immediate marker and 
   expect(valid.events[0].ultAfter).toBe(soloCast.events[0].ultAfter)
   const layout = buildTimelineCardLayout(valid.events)
   const card = layout.cards.get(lisaE.id)!
-  expect(card.start + card.width).toBe(layout.cards.get(ashleyA1.id)!.start)
+  expect(card.start + card.width).toBe(layout.toCanvas(valid.events[0].visualEndTick!, -Infinity))
+  expect(card.start + card.width).toBeGreaterThan(layout.cards.get(ashleyA1.id)!.start)
   expect(layout.handoffs.get(lisaE.id)).toEqual({ tick: 2, nextStepId: ashleyA1.id })
   const tooEarly = simulateTimeline(team, [lisaE, { ...ashleyA1, startTick: 1 }], enemy, config)
   expect(tooEarly.events[1].warnings.join(' ')).toContain('合轴窗口')
@@ -145,7 +146,9 @@ it('marks the actual early handoff at the next action start, including any displ
   const layout = buildTimelineCardLayout(withHandoff.events)
   const mark = layout.handoffs.get(lisaE.id)!
   expect(mark.tick).toBe(withHandoff.events[1].visualStartTick)
-  expect(layout.cards.get(mark.nextStepId)!.start).toBe(layout.cards.get(lisaE.id)!.start + layout.cards.get(lisaE.id)!.width)
+  expect(layout.fromCanvas(layout.cards.get(mark.nextStepId)!.start)).toBe(mark.tick)
+  const opener = layout.cards.get(lisaE.id)!
+  expect(opener.start + opener.width).toBe(layout.toCanvas(withHandoff.events[0].visualEndTick!, -Infinity))
   const separate = simulateTimeline(team, [lisaE, { ...delayed, startTick: 50 }], enemy, config)
   expect(buildTimelineCardLayout(separate.events).handoffs.has(lisaE.id)).toBe(false)
 })
@@ -242,7 +245,8 @@ it('waits after an opening switch and keeps the return action clear on the same 
   expect(withoutOverlap.events[0].directHits?.map(({ tick }) => tick)).toEqual([13, 19])
   const layout = buildTimelineCardLayout(withoutOverlap.events)
   const opener = layout.cards.get(lisaE.id)!
-  expect(opener.start + opener.width).toBe(layout.cards.get(ashleyA1.id)!.start)
+  expect(opener.start + opener.width).toBeGreaterThan(layout.cards.get(ashleyA1.id)!.start)
+  expect(opener.start + opener.width).toBeLessThanOrEqual(layout.cards.get(q.id)!.start)
 })
 
 it('carries unresolved switch cooldown into the next round', () => {
