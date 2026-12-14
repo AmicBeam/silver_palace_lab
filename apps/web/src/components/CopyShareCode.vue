@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { ref, watchEffect } from 'vue'
 import type { PlazaRotationItem } from '../storage/plazaAdapter'
-import { encodeShareCode } from '../storage/shareCode'
+import { createShortShareLink, encodeShareCode, shortSharesEnabled } from '../storage/shareCode'
 
 const props = defineProps<{ item: PlazaRotationItem; author: string; disabled: boolean }>()
 const code = ref('')
+const link = ref('')
+const creating = ref(false)
+const shareLabel = shortSharesEnabled ? '分享链接' : '分享码'
 const error = ref('')
 const copied = ref(false)
-const manual = ref(false)
+const manualValue = ref('')
 const button = ref<HTMLButtonElement>()
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -18,8 +21,9 @@ watchEffect((onCleanup) => {
     active = false
     clearTimeout(timer)
   })
-  code.value = error.value = ''
-  manual.value = copied.value = false
+  code.value = link.value = error.value = ''
+  manualValue.value = ''
+  copied.value = false
   if (!props.item.steps.length) return
   encodeShareCode(props.item, props.author).then(value => {
     if (active) code.value = value
@@ -48,8 +52,24 @@ function copySelection(value: string) {
 }
 
 async function copy() {
-  const value = code.value
-  if (!value) return
+  const preparedCode = code.value
+  if (!preparedCode || creating.value) return
+  let value = link.value || preparedCode
+  if (shortSharesEnabled && !link.value) {
+    creating.value = true
+    error.value = ''
+    try {
+      const created = await createShortShareLink(preparedCode)
+      if (preparedCode !== code.value) return
+      link.value = value = created
+    } catch {
+      if (preparedCode !== code.value) return
+      error.value = '短链接暂不可用，请稍后重试。'
+      return
+    } finally {
+      creating.value = false
+    }
+  }
   // Toy embeds us without clipboard-write permission. Copy the selection synchronously there.
   const embedded = window.self !== window.top
   let ok = embedded && copySelection(value)
@@ -61,8 +81,8 @@ async function copy() {
       if (!embedded) ok = copySelection(value)
     }
   }
-  if (value !== code.value) return
-  manual.value = !ok
+  if (preparedCode !== code.value) return
+  manualValue.value = ok ? '' : value
   copied.value = ok
   clearTimeout(timer)
   if (ok) timer = setTimeout(() => { copied.value = false }, 1600)
@@ -70,13 +90,13 @@ async function copy() {
 </script>
 
 <template>
-  <button ref="button" type="button" class="btn btn-sm" :disabled="disabled || !code" @click="copy" aria-live="polite">
-    {{ copied ? '已复制' : '复制分享码' }}
+  <button ref="button" type="button" class="btn btn-sm" :disabled="disabled || !code || creating" @click="copy" aria-live="polite">
+    {{ copied ? '已复制' : creating ? '生成中…' : `复制${shareLabel}` }}
   </button>
   <span v-if="error" class="muted" role="status">{{ error }}</span>
-  <label v-if="manual" class="manual-copy">
+  <label v-if="manualValue" class="manual-copy">
     请手动复制
-    <input :value="code" class="field-input" readonly aria-label="分享码" @focus="($event.target as HTMLInputElement).select()" />
+    <input :value="manualValue" class="field-input" readonly :aria-label="shareLabel" @focus="($event.target as HTMLInputElement).select()" />
   </label>
 </template>
 

@@ -4,6 +4,9 @@ import type { PlazaRotationItem } from './plazaAdapter'
 
 const limit = 256 * 1024
 const prefix = 'SP1-'
+const shortToken = /^[A-Za-z0-9_-]{24}$/
+const shareEndpoint = '/api/rotation-shares'
+export const shortSharesEnabled = import.meta.env.VITE_SHORT_SHARES === '1'
 export type Snapshot = Pick<PlazaRotationItem,
   'title' | 'description' | 'authorName' | 'enemyId' | 'team' | 'steps' | 'rotationSettings' | 'totalSeconds'>
 
@@ -40,7 +43,7 @@ export async function encodeShareCode(item: Omit<Snapshot, 'authorName'>, author
 }
 
 async function decodeSnapshot(code: string): Promise<Snapshot> {
-  if (/^[a-zA-Z0-9_-]{24}$/.test(code)) throw new Error('旧版在线分享链接已停用，请向作者索取新版分享码。')
+  if (shortToken.test(code)) throw new Error('旧版在线分享链接已停用，请向作者索取新版分享码。')
   if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持读取分享码，请更新浏览器。')
   try {
     if (code.length > limit * 2 || !/^SP1-[\w-]+$/.test(code)) throw new Error()
@@ -69,6 +72,52 @@ async function decodeSnapshot(code: string): Promise<Snapshot> {
 
 export async function decodeShareCode(code: string, config: FormulaConfig): Promise<PlazaRotationItem> {
   return replaySnapshot(await decodeSnapshot(code), config)
+}
+
+export function shareLink(token: string, pageUrl: string = window.location.href): string {
+  const url = new URL(pageUrl)
+  url.search = ''
+  url.hash = new URLSearchParams({ share: token }).toString()
+  return url.href
+}
+
+function shareKey(input: string): string {
+  const value = input.trim()
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      return new URLSearchParams(url.hash.slice(1)).get('share') ?? value
+    }
+  } catch {
+    // Plain share codes and short tokens are valid imports too.
+  }
+  return value
+}
+
+async function requestShare(path: string, options?: RequestInit): Promise<unknown> {
+  const response = await fetch(path, {
+    ...options, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000),
+  })
+  if (response.status === 404) throw new Error('这条排轴分享链接已失效或不属于本站。')
+  if (!response.ok) throw new Error('短链接服务暂不可用。')
+  return response.json()
+}
+
+export async function createShortShareLink(code: string): Promise<string> {
+  const result = await requestShare(shareEndpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+  }) as { token?: string } | null
+  if (typeof result?.token !== 'string' || !shortToken.test(result.token)) throw new Error('未收到有效的排轴短链接。')
+  return shareLink(result.token)
+}
+
+export async function decodeRotationShare(input: string, config: FormulaConfig): Promise<PlazaRotationItem> {
+  const key = shareKey(input)
+  if (!shortSharesEnabled) return decodeShareCode(key, config)
+  if (!shortToken.test(key)) throw new Error('请输入本站生成的排轴分享链接。')
+  const result = await requestShare(`${shareEndpoint}/${key}`) as { code?: string } | null
+  if (typeof result?.code !== 'string') throw new Error('未收到有效的排轴数据。')
+  return decodeShareCode(result.code, config)
 }
 
 export function replaySnapshot(snapshot: Snapshot, config: FormulaConfig): PlazaRotationItem {

@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { loadPublicPage, upload, uploadData } from '../src/storage/onlinePlaza'
 import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
-import { encodeShareCode, decodeShareCode } from '../src/storage/shareCode'
+import { encodeShareCode, decodeShareCode, decodeRotationShare, shareLink } from '../src/storage/shareCode'
 import { curatedRotations } from '../src/storage/plazaPreview'
 import retired from '../../plaza-seeds/retired.json'
 import zeroGold from './fixtures/zero-gold-detective.json'
@@ -25,6 +25,19 @@ test('round trips the build and actions without sharing local identifiers or tru
   expect(item.team).toEqual(JSON.parse(JSON.stringify(team)))
   expect(item.sourcePlanId).toBeUndefined()
   expect(item.dps).toBeGreaterThanOrEqual(0)
+})
+
+test('opens a self-contained share code from a link without reading a remote host', async () => {
+  const code = await encodeShareCode(plan, '匿名侦探')
+  const link = shareLink(code, 'https://example.com/site/?private=value#previous')
+  expect(link).toBe(`https://example.com/site/#share=${code}`)
+  const fetcher = vi.spyOn(globalThis, 'fetch')
+  try {
+    await expect(decodeRotationShare(link, config)).resolves.toMatchObject({ title: plan.title, steps: plan.steps })
+    expect(fetcher).not.toHaveBeenCalled()
+  } finally {
+    fetcher.mockRestore()
+  }
 })
 
 test('rejects old tokens, malformed codes and excessive timelines', async () => {
