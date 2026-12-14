@@ -902,9 +902,13 @@ function hasInventoryConflict(a: RankedSquad, b: RankedSquad, { enforceUniqueGea
 }
 
 export function optimizeFromPlayerBox(
-  req: OptimizerRequest, onProgress?: (progress: OptimizerProgress) => void,
+  req: OptimizerRequest, reportProgress?: (progress: OptimizerProgress) => void,
   onStandings?: (standings: OptimizerStandings) => void,
 ): OptimizerResult {
+  let allowMultipleBreakers = false
+  const onProgress = reportProgress && ((progress: OptimizerProgress) => reportProgress(
+    allowMultipleBreakers ? { ...progress, expandedBreakerSearch: true } : progress,
+  ))
   function trackMatching(total: number, unit: 'teams' | 'pairs') {
     let completed = 0
     const interval = Math.max(1, Math.ceil(total / 100))
@@ -933,8 +937,6 @@ export function optimizeFromPlayerBox(
   const requireRepeatable = settings?.mode === 'repeatable'
   const requireSurvival = req.requireSurvivalSlot === true
   const holdResourcesForStun = req.holdResourcesForStun
-  const limitBreakers = req.limitBreakerSlots !== false
-  const maxBreakers = limitBreakers ? 1 : 4
   const searchConfig = configForRotation(req.formulaConfig, settings)
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
@@ -954,9 +956,10 @@ export function optimizeFromPlayerBox(
   const pool = req.box.characters
     .filter((c) => CHARACTER_MAP.has(c.characterId) && !banned.has(c.characterId))
     .map((c) => ({ ...c, level: Math.min(c.level, levelLimit) }))
+  const hasMultipleBreakers = (sq: OwnedCharacterItem[]) =>
+    sq.filter(({ characterId }) => isWarehouseBreaker(characterId)).length > 1
   const validTeam = (sq: OwnedCharacterItem[]) =>
-    !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002')) &&
-    (!limitBreakers || sq.filter(({ characterId }) => isWarehouseBreaker(characterId)).length <= 1)
+    !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002'))
   const validSurvival = (sq: OwnedCharacterItem[]) =>
     !requireSurvival || sq.filter(({ characterId }) => isWarehouseSurvival(characterId)).length === 1
   let evaluatedStrategies = 0
@@ -1164,7 +1167,7 @@ export function optimizeFromPlayerBox(
         team: team.filter((member) => member.slot !== slot),
         equipped: equipped.filter(({ build }) => build.slot !== slot),
       }, req)
-      const breakerSlotAvailable = !limitBreakers ||
+      const breakerSlotAvailable = allowMultipleBreakers ||
         !team.some((member) => member.slot !== slot && isWarehouseBreaker(member.characterId ?? ''))
       return substitutes.flatMap((owned): OptimizerIdleReplacement[] => {
         if (!breakerSlotAvailable && isWarehouseBreaker(owned.characterId)) return []
@@ -1232,21 +1235,17 @@ export function optimizeFromPlayerBox(
       return { candidates: [], pairs: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
         message: '双队各需一名生存位，请确认至少有两名可用生存位，并最多锁定两名。' }
     }
-    if (limitBreakers && characters.filter(({ characterId }) => lockedKeys.has(characterKey(characterId)) &&
-        isWarehouseBreaker(characterId)).length > 2) {
-      return { candidates: [], pairs: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
-        message: '每队至多带一名压制角色，双队最多锁定两名压制角色。' }
-    }
     const bitByCharacter = new Map(characters.map(({ characterId }, i) => [characterKey(characterId), 1 << i]))
     const lockedMask = [...locked].reduce((mask, id) => mask | bitByCharacter.get(characterKey(id))!, 0)
-    type Group = { squad: OwnedCharacterItem[]; teamType?: WarehouseTeamType; mask: number; score: number }
-    function makeGroups(preferred: boolean, reportProgress = true): Group[] {
-      const entries = preferred ? templateWarehouseSquads(characters, [], validTeam, requireSurvival, maxBreakers) :
-        combinations(characters, 4, (sq) => validTeam(sq) && validSurvival(sq) ? { sq, teamType: warehouseTeamType(countWarehouseRoles(sq)) } : undefined)
+    type Group = { squad: OwnedCharacterItem[]; teamType?: WarehouseTeamType; multipleBreakers: boolean; mask: number; score: number }
+    function makeGroups(preferred: boolean, includeMultipleBreakers: boolean, reportProgress = true): Group[] {
+      const eligible = (sq: OwnedCharacterItem[]) => validTeam(sq) && (includeMultipleBreakers || !hasMultipleBreakers(sq))
+      const entries = preferred ? templateWarehouseSquads(characters, [], eligible, requireSurvival, includeMultipleBreakers ? 4 : 1) :
+        combinations(characters, 4, (sq) => eligible(sq) && validSurvival(sq) ? { sq, teamType: warehouseTeamType(countWarehouseRoles(sq)) } : undefined)
           .filter((entry) => entry !== undefined)
       const matchedGroup = reportProgress ? trackMatching(entries.length, 'teams') : undefined
       return entries.map(({ sq: squad, teamType }) => {
-        const group = { squad, teamType,
+        const group = { squad, teamType, multipleBreakers: hasMultipleBreakers(squad),
           mask: squad.reduce((mask, { characterId }) => mask | bitByCharacter.get(characterKey(characterId))!, 0),
           score: reportProgress ? scoreTeamHeuristic(squad) : 0 }
         matchedGroup?.()
@@ -1254,7 +1253,7 @@ export function optimizeFromPlayerBox(
       })
     }
     const pairLimit = characters.length === 8 ? Infinity : Math.max(18, topK * 3)
-    function shortlistPairs(groups: Group[], preferred: boolean, firstOnly = false) {
+    function shortlistPairs(groups: Group[], preferred: boolean, requireMultipleBreakers: boolean, firstOnly = false) {
       const pairingShortlist: Array<{ first: number; second: number; score: number }> = []
       const total = groups.reduce((count, group, index) =>
         count + (preferred && !group.teamType ? 0 : groups.length - index - 1), 0)
@@ -1265,6 +1264,7 @@ export function optimizeFromPlayerBox(
           const b = groups[second]
           matchedPair?.()
           if (Boolean(a.teamType && b.teamType) !== preferred ||
+            (requireMultipleBreakers && !a.multipleBreakers && !b.multipleBreakers) ||
             (a.mask & b.mask) || ((a.mask | b.mask) & lockedMask) !== lockedMask) continue
           const score = harmonicMean(a.score, b.score)
           if (firstOnly) return [{ first, second, score }]
@@ -1302,8 +1302,8 @@ export function optimizeFromPlayerBox(
       candidates: [], pairs: entries.map((entry, index) => toPair(entry, index + 1)),
     }))
     function rankPairs(preferred: boolean) {
-      const groups = makeGroups(preferred)
-      const shortlist = shortlistPairs(groups, preferred)
+      const groups = makeGroups(preferred, allowMultipleBreakers)
+      const shortlist = shortlistPairs(groups, preferred, allowMultipleBreakers)
       const pending = [...new Set(shortlist.flatMap(({ first, second }) => [first, second]))]
         .filter((index) => !previews.has(groups[index].mask))
       if (pending.length) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: pending.length })
@@ -1349,11 +1349,18 @@ export function optimizeFromPlayerBox(
         onProgress?.({ phase: 'refining', unit: 'pairs', completed: index + 1, total: paired.length })
       }
     }
-    if (req.searchScope !== 'other') rankPairs(true)
-    if (!finalists.length && req.searchScope !== 'templates') rankPairs(false)
+    function searchPairs() {
+      if (req.searchScope !== 'other') rankPairs(true)
+      if (!finalists.length && req.searchScope !== 'templates') rankPairs(false)
+    }
+    searchPairs()
+    if (!finalists.length && hasMultipleBreakers(characters)) {
+      allowMultipleBreakers = true
+      searchPairs()
+    }
     const results = finalists.sort(comparePairs).slice(0, topK)
     const canSearchMore = !results.length && req.searchScope === 'templates' &&
-      shortlistPairs(makeGroups(false, false), false, true).length > 0
+      shortlistPairs(makeGroups(false, true, false), false, false, true).length > 0
     if (results.length) onProgress?.({ phase: 'ranking', completed: 0, total: results.length })
     const pairs = results.map((entry, index) => {
       const pair = toPair(entry, index + 1, true)
@@ -1380,22 +1387,8 @@ export function optimizeFromPlayerBox(
     return { candidates: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
       message: '每队需要一名生存位，请在仓库启用一名生存位，并检查必带角色。' }
   }
-  if (limitBreakers && lockedItems.filter(({ characterId }) => isWarehouseBreaker(characterId)).length > 1) {
-    return { candidates: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
-      message: '每队至多带一名压制角色，请检查必带角色。' }
-  }
-  const templateSquads = req.searchScope === 'other' || squadSize !== 4
-    ? [] : templateWarehouseSquads(freeItems, lockedItems, validTeam, requireSurvival, maxBreakers)
   type Squad = { sq: OwnedCharacterItem[]; teamType?: WarehouseTeamType; score: number }
-  const matchedTemplate = req.searchScope === 'other' ? undefined : trackMatching(templateSquads.length, 'teams')
-  const squads: Squad[] = templateSquads.map(({ sq, teamType }) => {
-    const score = scoreTeamHeuristic(sq)
-    matchedTemplate?.()
-    return { sq, teamType, score }
-  }).sort((a, b) => b.score - a.score)
-  const direct = squads.filter(({ teamType }) => teamType === 'direct')
-  const resonance = squads.filter(({ teamType }) => teamType === 'resonance')
-  function shortlist(entries: typeof squads, limit: number) {
+  function shortlist(entries: Squad[], limit: number) {
     if (entries.length <= limit) return entries
     const picked = new Set<typeof entries[number]>()
     const covered = new Set<string>()
@@ -1412,10 +1405,6 @@ export function optimizeFromPlayerBox(
     }
     return entries.filter((entry) => picked.has(entry))
   }
-  const preferred = [
-    ...shortlist(direct, 18 - Math.min(resonance.length, 9)),
-    ...shortlist(resonance, 18 - Math.min(direct.length, 9)),
-  ]
   const ranked: RankedSquad[] = []
   const compareSquads = (a: RankedSquad, b: RankedSquad) => compareRotationResults(a.sim, b.sim)
   let bestDraft: RankedSquad | undefined
@@ -1440,7 +1429,7 @@ export function optimizeFromPlayerBox(
     ranked.push(result)
     publishSquads(ranked)
   }
-  function screenSquads(entries: typeof squads) {
+  function screenSquads(entries: Squad[]) {
     const sorted = entries.map(({ sq }, index) => {
       if (index === 0) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: entries.length })
       const result = preview(sq)
@@ -1456,7 +1445,7 @@ export function optimizeFromPlayerBox(
     return [...sorted.slice(0, topK), ...remaining]
   }
   let evaluatedTeams = 0
-  function rankSquads(eligible: typeof squads) {
+  function rankSquads(eligible: Squad[]) {
     evaluatedTeams += eligible.length
     const finalistCount = topK + 2
     const screened = duration === 'repeatable' && eligible.length <= finalistCount
@@ -1472,30 +1461,56 @@ export function optimizeFromPlayerBox(
       onProgress?.({ phase: 'refining', unit: 'teams', completed: index + 1, total: screened.length })
     }
   }
-  if (req.searchScope !== 'other') rankSquads(preferred)
-  if (!ranked.length && req.searchScope !== 'templates') {
-    const matched = trackMatching(combinationCount(freeItems.length, needFree), 'teams')
-    const other = combinations(freeItems, needFree, (picked) => {
-      const sq = [...lockedItems, ...picked]
-      const score = validTeam(sq) && validSurvival(sq) && !warehouseTeamType(countWarehouseRoles(sq)) ? scoreTeamHeuristic(sq) : undefined
-      matched()
-      return score === undefined ? undefined : { sq, score }
-    }).filter((entry) => entry !== undefined).sort((a, b) => b.score - a.score)
-    rankSquads(shortlist(other, 18))
+  let templateCount = 0
+  function searchSquads() {
+    const eligible = (sq: OwnedCharacterItem[]) => validTeam(sq) && hasMultipleBreakers(sq) === allowMultipleBreakers
+    if (req.searchScope !== 'other') {
+      const templates = squadSize === 4
+        ? templateWarehouseSquads(freeItems, lockedItems, eligible, requireSurvival, allowMultipleBreakers ? 4 : 1) : []
+      templateCount += templates.length
+      const matched = trackMatching(templates.length, 'teams')
+      const squads = templates.map(({ sq, teamType }) => {
+        const score = scoreTeamHeuristic(sq)
+        matched()
+        return { sq, teamType, score }
+      }).sort((a, b) => b.score - a.score)
+      const direct = squads.filter(({ teamType }) => teamType === 'direct')
+      const resonance = squads.filter(({ teamType }) => teamType === 'resonance')
+      rankSquads([
+        ...shortlist(direct, 18 - Math.min(resonance.length, 9)),
+        ...shortlist(resonance, 18 - Math.min(direct.length, 9)),
+      ])
+    }
+    if (!ranked.length && req.searchScope !== 'templates') {
+      const matched = trackMatching(combinationCount(freeItems.length, needFree), 'teams')
+      const other = combinations(freeItems, needFree, (picked) => {
+        const sq = [...lockedItems, ...picked]
+        const score = eligible(sq) && validSurvival(sq) && !warehouseTeamType(countWarehouseRoles(sq)) ? scoreTeamHeuristic(sq) : undefined
+        matched()
+        return score === undefined ? undefined : { sq, score }
+      }).filter((entry) => entry !== undefined).sort((a, b) => b.score - a.score)
+      rankSquads(shortlist(other, 18))
+    }
+    if (!ranked.length && retryDraft) {
+      onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: 1 })
+      const { team: retryTeam } = retryDraft
+      const retries = retryRepeatableRotations(retryTeam, enemy, searchConfig, req.rotationPolicy, { holdResourcesForStun })
+      evaluatedStrategies += retries.length
+      const sim = retries.find((candidate) => canRecommendRotation(candidate, true, retryTeam))
+      if (sim) addRankedSquad({ ...retryDraft, sim })
+      onProgress?.({ phase: 'refining', unit: 'teams', completed: 1, total: 1 })
+    }
   }
-  if (!ranked.length && retryDraft) {
-    onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: 1 })
-    const retries = retryRepeatableRotations(retryDraft.team, enemy, searchConfig, req.rotationPolicy, { holdResourcesForStun })
-    evaluatedStrategies += retries.length
-    const retryTeam = retryDraft.team
-    const sim = retries.find((candidate) => canRecommendRotation(candidate, true, retryTeam))
-    if (sim) addRankedSquad({ ...retryDraft, sim })
-    onProgress?.({ phase: 'refining', unit: 'teams', completed: 1, total: 1 })
+  searchSquads()
+  const validCount = !ranked.length ? countValidWarehouseSquads(freeItems, lockedItems, needFree, requireSurvival, false) : 0
+  if (!ranked.length && validCount > countValidWarehouseSquads(freeItems, lockedItems, needFree, requireSurvival, true)) {
+    allowMultipleBreakers = true
+    retryDraft = undefined
+    searchSquads()
   }
   ranked.sort(compareSquads)
   const results = ranked.slice(0, topK)
-  const canSearchMore = !results.length && req.searchScope === 'templates' &&
-    countValidWarehouseSquads(freeItems, lockedItems, needFree, requireSurvival, limitBreakers) > templateSquads.length
+  const canSearchMore = !results.length && req.searchScope === 'templates' && validCount > templateCount
   if (results.length) onProgress?.({ phase: 'ranking', completed: 0, total: results.length })
   const candidates = results.map((entry, index) => {
     const candidate = toCandidate(entry, index + 1, { includeHints: index < 3 })

@@ -887,8 +887,6 @@ export interface OptimizerRequest {
   twoTeams?: boolean
   /** Each team must contain exactly one character with a healing combat tag. */
   requireSurvivalSlot?: boolean
-  /** Each team may contain at most one character with a breaker combat tag. Defaults to true. */
-  limitBreakerSlots?: boolean
   /** Existing callers that omit the scope retain automatic fallback. */
   searchScope?: 'templates' | 'other'
   rotationPolicy?: RotationSearchPolicy
@@ -897,9 +895,10 @@ export interface OptimizerRequest {
   formulaConfig: FormulaConfig
 }
 
-export type OptimizerProgress =
+export type OptimizerProgress = { expandedBreakerSearch?: true } & (
   | { phase: 'matching' | 'screening' | 'refining'; unit: 'teams' | 'pairs'; completed: number; total: number }
   | { phase: 'ranking'; completed: number; total: number }
+)
 
 export interface OptimizerUpgradeHint {
   title: string

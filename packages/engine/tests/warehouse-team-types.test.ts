@@ -181,7 +181,7 @@ it('enforces the survival slot in template teams, alternative teams, and idle re
   }
 }, 30_000)
 
-it('allows a direct team with zero breakers and applies the default cap during expanded search', () => {
+it('tries at most one breaker first and retries multi-breaker teams when needed', () => {
   const enemy = { ...getDefaultEnemy(), id: 'warehouse-breaker-cap', maxHp: 1 }
   const noBreaker = ['1001', '1505', '1005', '1003']
   const twoBreakers = ['1001', '1009', '1011', '1003']
@@ -197,18 +197,56 @@ it('allows a direct team with zero breakers and applies the default cap during e
   }
   ENEMY_MAP.set(enemy.id, enemy)
   try {
+    const progress: OptimizerProgress[] = []
+    const ordinary = optimizeFromPlayerBox({ ...request, lockedCharacterIds: ['1001', '1003'], searchScope: 'templates' },
+      (event) => progress.push(event))
+    expect(ordinary.candidates).toHaveLength(1)
+    expect(progress.every((event) => !event.expandedBreakerSearch)).toBe(true)
     const withoutBreaker = optimizeFromPlayerBox({ ...request, lockedCharacterIds: noBreaker, searchScope: 'templates' })
-    expect(withoutBreaker.evaluatedTeams).toBe(1)
     expect(withoutBreaker.candidates.map(({ team }) => new Set(team.map(({ characterId }) => characterId))))
       .toEqual([new Set(noBreaker)])
-    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: twoBreakers, searchScope: 'templates' }))
-      .toMatchObject({ evaluatedTeams: 0, candidates: [] })
-    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: twoBreakers, searchScope: 'templates', limitBreakerSlots: false }))
-      .toMatchObject({ evaluatedTeams: 1 })
-    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: offTemplate, searchScope: 'other' }))
-      .toMatchObject({ evaluatedTeams: 0, candidates: [] })
-    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: offTemplate, searchScope: 'other', limitBreakerSlots: false }))
-      .toMatchObject({ evaluatedTeams: 1 })
+
+    const multiBreakerProgress: OptimizerProgress[] = []
+    const templateFallback = optimizeFromPlayerBox({ ...request, lockedCharacterIds: twoBreakers, searchScope: 'templates' },
+      (event) => multiBreakerProgress.push(event))
+    expect(templateFallback).toMatchObject({ evaluatedTeams: 1 })
+    expect(templateFallback.candidates.map(({ team }) => new Set(team.map(({ characterId }) => characterId))))
+      .toEqual([new Set(twoBreakers)])
+    expect(multiBreakerProgress).toContainEqual({
+      phase: 'matching', unit: 'teams', completed: 0, total: 1, expandedBreakerSearch: true,
+    })
+
+    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: offTemplate, searchScope: 'templates' }))
+      .toMatchObject({ evaluatedTeams: 0, candidates: [], canSearchMore: true })
+    const otherFallback = optimizeFromPlayerBox({ ...request, lockedCharacterIds: offTemplate, searchScope: 'other' })
+    expect(otherFallback.candidates.map(({ team }) => new Set(team.map(({ characterId }) => characterId))))
+      .toEqual([new Set(offTemplate)])
+
+    const actualSearch = rotationSearch.searchRotationCandidates
+    const search = vi.spyOn(rotationSearch, 'searchRotationCandidates')
+    search.mockImplementation((team, ...args) => team.filter(({ characterId }) =>
+      isBreakRole(CHARACTER_MAP.get(characterId!)?.roleTag)).length > 1 ? actualSearch(team, ...args) : [])
+    try {
+      const afterFailedFinalists = optimizeFromPlayerBox({ ...request, lockedCharacterIds: ['1001', '1003'], searchScope: 'templates' })
+      expect(afterFailedFinalists.candidates.map(({ team }) => new Set(team.map(({ characterId }) => characterId))))
+        .toEqual([new Set(twoBreakers)])
+      expect(afterFailedFinalists.evaluatedTeams).toBeGreaterThan(1)
+    } finally {
+      search.mockRestore()
+    }
+
+    const pairedRoster = ['1001', '1004', '1009', '1011', '1006', '1003', '1014', '1505']
+    const pairProgress: OptimizerProgress[] = []
+    const pairedFallback = optimizeFromPlayerBox({
+      ...request, twoTeams: true, requireSurvivalSlot: true, searchScope: 'templates',
+      lockedCharacterIds: ['1009', '1011', '1006'],
+      box: { ...box, characters: pairedRoster.map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 10 })) },
+    }, (event) => pairProgress.push(event))
+    expect(pairedFallback.pairs).toHaveLength(1)
+    expect(pairedFallback.pairs![0].teams.map(({ team }) =>
+      team.filter(({ characterId }) => isBreakRole(CHARACTER_MAP.get(characterId!)?.roleTag)).length).sort())
+      .toEqual([1, 2])
+    expect(pairProgress.some((event) => event.expandedBreakerSearch)).toBe(true)
   } finally {
     ENEMY_MAP.delete(enemy.id)
   }
@@ -251,7 +289,7 @@ it('deduplicates motive types without reserving other gear, including across a t
   }
 }, 30_000)
 
-it.each([true, false])('counts template teams with locks, bans, distinct Detectives and breaker cap %s', (limitBreakerSlots) => {
+it('counts template teams with locks, bans, distinct Detectives and the initial breaker cap', () => {
   const box = createStarterPlayerBox()
   box.characters.push({ ...box.characters.find(({ characterId }) => characterId === '1001')!, characterId: '1002' })
   const bannedCharacterIds = ['1014']
@@ -271,7 +309,7 @@ it.each([true, false])('counts template teams with locks, bans, distinct Detecti
         const breakers = roles.filter(isBreakRole).length
         const survival = roles.filter((role) => role?.endsWith('治疗')).length
         const support = roles.filter((role) => role?.endsWith('支援')).length
-        if (survival <= 1 && (!limitBreakerSlots || breakers <= 1) && direct + resonance + breakers + survival + support === 4 &&
+        if (survival <= 1 && breakers <= 1 && direct + resonance + breakers + survival + support === 4 &&
           ((direct === 1 && resonance === 0) || (direct === 0 && resonance >= 1 && resonance <= 2))) expected++
       }
     }
@@ -280,7 +318,7 @@ it.each([true, false])('counts template teams with locks, bans, distinct Detecti
   const stop = new Error('Finished enumerating')
   expect(() => optimizeFromPlayerBox({
     box, lockedCharacterIds, bannedCharacterIds, enemyId: getDefaultEnemy().id, duration: 'repeatable',
-    searchScope: 'templates', topK: 3, enforceUniqueGear: false, formulaConfig: createDefaultFormulaConfig(), limitBreakerSlots,
+    searchScope: 'templates', topK: 3, enforceUniqueGear: false, formulaConfig: createDefaultFormulaConfig(),
   }, (event) => {
     if (event.phase !== 'matching') throw stop
     progress.push(event)

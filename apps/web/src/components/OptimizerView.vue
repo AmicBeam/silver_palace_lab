@@ -38,10 +38,11 @@ const searchProgress = computed<{ label: string; completed?: number; total?: num
   const progress = store.optimizerProgress.value
   if (!progress) return { label: engineWorkerReady.value ? '等待计算开始' : '正在加载计算引擎' }
   if (progress.phase === 'ranking') return { ...progress, label: '整理榜单', unitLabel: '项' }
+  const phaseLabel = progress.phase === 'matching' ? (progress.unit === 'teams' ? '枚举四人阵容' : '枚举双队配对')
+    : progress.phase === 'screening' ? '初筛候选队伍' : '排轴回放与配装'
   return {
     ...progress,
-    label: progress.phase === 'matching' ? (progress.unit === 'teams' ? '枚举四人阵容' : '枚举双队配对')
-      : progress.phase === 'screening' ? '初筛候选队伍' : '排轴回放与配装',
+    label: progress.expandedBreakerSearch ? `放宽压制人数 · ${phaseLabel}` : phaseLabel,
     unitLabel: progress.unit === 'teams' ? '队' : '组双队',
   }
 })
@@ -93,10 +94,6 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
       <label class="two-team-toggle" title="每支队伍各带一名具有治疗标签的角色">
         <input v-model="store.optimizerOptions.requireSurvivalSlot" type="checkbox" :disabled="store.optimizerRunning.value" />
         <span>必带一名生存位</span>
-      </label>
-      <label class="two-team-toggle" title="每支队伍最多一名压制角色，允许零名">
-        <input v-model="store.optimizerOptions.limitBreakerSlots" type="checkbox" :disabled="store.optimizerRunning.value" />
-        <span>至多一名压制</span>
       </label>
       <label class="two-team-toggle" title="开启时优先为晕眩期留资源。关闭时按整轮输出来比较打法。">
         <input v-model="store.optimizerOptions.holdResourcesForStun" type="checkbox" :disabled="store.optimizerRunning.value" />

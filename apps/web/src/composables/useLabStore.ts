@@ -675,7 +675,6 @@ export function useLabStore() {
         disallowDuplicateMotives: optimizerOptions.disallowDuplicateMotives,
         twoTeams: optimizerOptions.twoTeams,
         requireSurvivalSlot: optimizerOptions.requireSurvivalSlot,
-        limitBreakerSlots: optimizerOptions.limitBreakerSlots,
         searchScope,
         rotationPolicy: optimizerOptions.rotationPolicy,
         holdResourcesForStun: optimizerOptions.holdResourcesForStun,
