@@ -670,7 +670,7 @@ export function useLabStore() {
     strategyModalOpen.value = true
   }
 
-  async function runAllStrategies(preferredPolicy: RotationSearchPolicy, considerLoadout: boolean, holdResourcesForStun: boolean) {
+  async function runAllStrategies(preferredPolicy: RotationSearchPolicy, holdResourcesForStun: boolean) {
     if (strategyRunning.value) return
     strategyRunning.value = true
     strategyResults.value = null
@@ -679,9 +679,11 @@ export function useLabStore() {
       team: team.value, enemy: enemy.value, formulaConfig: formulaConfig.value,
       objective: rotationObjective.value, steps: steps.value, endTick: rotationEndTick.value,
       preferredPolicy, holdResourcesForStun,
-      loadoutInventory: considerLoadout
-        ? { box: activeBox.value, enforceUniqueGear: false, disallowDuplicateMotives: optimizerOptions.disallowDuplicateMotives }
-        : undefined,
+      loadoutInventory: {
+        box: activeBox.value,
+        enforceUniqueGear: false,
+        disallowDuplicateMotives: optimizerOptions.disallowDuplicateMotives,
+      },
     }
     try {
       const res = await callWorker<ReturnType<typeof import('../../../../packages/engine/src/optimizer').optimizeTimeline>>(

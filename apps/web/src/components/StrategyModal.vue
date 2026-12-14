@@ -7,12 +7,8 @@ import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 
 const store = useLabStore()
 const policy = ref<RotationSearchPolicy>('standard')
-const considerLoadout = ref(false)
 const holdResourcesForStun = ref(false)
-watch(store.strategyModalOpen, (open) => {
-  if (open) considerLoadout.value = false
-})
-watch([policy, considerLoadout, holdResourcesForStun], () => { store.strategyResults.value = null })
+watch([policy, holdResourcesForStun], () => { store.strategyResults.value = null })
 </script>
 
 <template>
@@ -36,7 +32,7 @@ watch([policy, considerLoadout, holdResourcesForStun], () => { store.strategyRes
             type="button"
             class="btn btn-sm btn-primary"
             :disabled="store.strategyRunning.value"
-            @click="store.runAllStrategies(policy, considerLoadout, holdResourcesForStun)"
+            @click="store.runAllStrategies(policy, holdResourcesForStun)"
           >
             {{ store.strategyRunning.value ? '计算中...' : '生成候选排轴' }}
           </button>
@@ -50,10 +46,6 @@ watch([policy, considerLoadout, holdResourcesForStun], () => { store.strategyRes
           <select v-model="policy" class="field-select" :disabled="store.strategyRunning.value">
             <option v-for="entry in ROTATION_SEARCH_POLICIES" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
           </select>
-        </label>
-        <label class="strategy-option" title="试算当前仓库里的动机、行装、启示和催化剂，沿用现有角色练度和装等">
-          <input v-model="considerLoadout" type="checkbox" :disabled="store.strategyRunning.value" />
-          <span>考虑调整配装</span>
         </label>
         <label class="strategy-option" title="开启时优先为晕眩期留资源。关闭时按整轮输出来比较打法。">
           <input v-model="holdResourcesForStun" type="checkbox" :disabled="store.strategyRunning.value" />
