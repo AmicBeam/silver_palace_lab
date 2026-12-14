@@ -24,7 +24,7 @@ Bilibili Toy 链接通过 `?share=<分享码>` 携带排轴，可直接打开预
 默认构建保留本地排轴和分享码。已获 AmicBeam 跨域授权的独立站可在仓库根目录构建可上传的版本，发布目录是 `apps/web/dist`。
 
 ```bash
-VITE_ONLINE_PLAZA=1 VITE_ONLINE_PLAZA_FEED= VITE_SHORT_SHARES=1 npm run build
+npm run build:online
 ```
 
 在配装工作台、排轴时间轴点击「上传到广场」，或在「轴广场 → 本地」点「上传」。弹窗预填本地标题、署名和简介，可选最多五个标签。确认后保存本地方案，并立即公开弹窗中展示的内容及配装、目标和动作轴。上传前请检查由备注带入的简介。再次上传同一条本地轴会更新原快照。删除本地轴不会下架，删除公开快照也不影响本地轴。
