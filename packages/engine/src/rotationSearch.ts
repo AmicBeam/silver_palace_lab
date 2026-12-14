@@ -25,6 +25,7 @@ import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObject
 export const STUN_CYCLE_LIMIT_SEC = 180
 export const STANDARD_ROTATION_LIMIT_SEC = 60
 const STANDARD_ROTATION_TARGET_TICKS = 500
+const STANDARD_HANDOFF_WEIGHT = 0.65
 const RESOURCE_ROUND_LIMIT_SEC = 60
 const FUNDED_OPENING_LIMIT_TICKS = 750
 
@@ -781,6 +782,14 @@ export function searchTeamRotations(
     : typeof duration === 'number' && Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : RESOURCE_ROUND_LIMIT_SEC
   const seconds = standard ? Math.min(normalLimit, STANDARD_ROTATION_LIMIT_SEC) : normalLimit
   const limit = Math.round(seconds * 10)
+  const scoreCoaxial = standard && members.length > 1
+  function estimatedForegroundTicks(action: ActionDef, duration: number) {
+    if (!scoreCoaxial) return duration
+    const release = getForegroundReleaseTicks(action, duration)
+    // Discount the detached tail while retaining time for same-character follow-ups and switch cooldown.
+    return Math.max(Math.min(duration, FOREGROUND_SWITCH_COOLDOWN_TICKS),
+      duration - (duration - release) * STANDARD_HANDOFF_WEIGHT)
+  }
   const ashleySlot = members.find((member) => member.characterId === '1501')?.slot
   const gunaSlot = members.find((member) => member.characterId === '1016')?.slot
   const gunaCharge = ACTION_MAP.get('1016_10162102_ChargeAttack')!
@@ -1087,7 +1096,7 @@ export function searchTeamRotations(
               ? initialCycleGap - cycleGap(gaps.map(({ slot, cost, gap }) => ({
                 slot, cost, gap: Math.max(0, gap - energyFromAction(slot, member.slot, action.ultGain)),
               }))) : 0
-            const durationSec = (start + item.durationTicks - (last?.startTick ?? 0)) / 10
+            const durationSec = (start + estimatedForegroundTicks(action, item.durationTicks) - (last?.startTick ?? 0)) / 10
             // Admit hybrids and their legal setup even when their immediate damage alone ranks lower.
             const setup = upcomingBuffs.find((support) => isBuffStarter(action, support, hud, member.slot))
             const setupValue = setup ? typicalDps * 0.15 * Math.min(5, (horizon - start - item.durationTicks) / 10) : 0
@@ -1220,7 +1229,7 @@ export function searchTeamRotations(
         if (usesCombos) openerReplays.set(openerKey(step), result)
         const event = result.events.at(-1)
         if (!event || event.warnings.length || (budgetsCycle && result.stunCount > maxStunCount)) continue
-        const elapsed = (event.endTick - (last?.startTick ?? 0)) / 10 + 0.3
+        const elapsed = (event.startTick + estimatedForegroundTicks(option.action, event.durationTicks) - (last?.startTick ?? 0)) / 10 + 0.3
         const vulnerability = getHudStateAtTick(timeline, event.startTick)?.enemyVulnerabilityPct ?? 100
         const damageKey = `${step.slot}:${step.actionId}`
         const preview = (actionDamage.get(damageKey) ?? 0) + (event.isStunnedHit ? defenseLossBonus(damageKey, vulnerability) : 0)
@@ -1567,7 +1576,7 @@ export function searchTeamRotations(
     }
   }
 
-  function planFundedOpening(policy: SearchPolicy, alignFundedBurst = holdResourcesForStun) {
+  function planFundedOpening(policy: SearchPolicy, alignFundedBurst = holdResourcesForStun, attempts = 3) {
     if (!options?.fundedOpening || !repeatable || !untilRecovery || members.length !== 4 || !hasReadyOpeningUltimate) return
     // With stun holding, budget a later Q for damage dealers and earlier Qs for setup and break.
     // All resulting routes are validated with the actual opening and carried resources.
@@ -1579,7 +1588,7 @@ export function searchTeamRotations(
     ) }
     let openingSlot = openingHud.activeSlot
     const checkedOpenings = new Set<string>()
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       const key = JSON.stringify([openingSlot, initialRotationResources])
       if (checkedOpenings.has(key)) return
       checkedOpenings.add(key)
@@ -1690,14 +1699,21 @@ export function searchTeamRotations(
       }
       continue
     }
-    const funded = planFundedOpening(policy)
     // Keep a verified window-based cycle as an option and rank it with the active preference.
-    if (!holdResourcesForStun) {
-      const windowAlternative = planFundedOpening(policy, true)
-      if (windowAlternative) results.push(windowAlternative)
-    }
+    const windowAlternative = !holdResourcesForStun ? planFundedOpening(policy, true) : undefined
+    if (windowAlternative) results.push(windowAlternative)
+    const windowCoversTeam = standard && windowAlternative &&
+      teamActionCoverage(windowAlternative.timeline.events).ultimates === members.length
+    const funded = planFundedOpening(policy, holdResourcesForStun, windowCoversTeam ? 1 : 3)
     if (funded) {
       results.push(funded)
+      continue
+    }
+    if (windowCoversTeam) {
+      // A legal four-cast round is already available. Compare one route that favors the carry's field time.
+      const draft = simulatePolicy(policy, { steps: [], timeline: opening }, 'carry_field')
+      const projected = draft && projectResult(draft)
+      if (projected && canRecommendRotation(projected, true, team)) results.push(projected)
       continue
     }
     type ActionTrial = { prefix: SearchBranch; option: MoveOption; plan: SearchPlan }

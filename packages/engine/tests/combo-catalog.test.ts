@@ -385,7 +385,7 @@ it('previews all 32 Morgane ultimate hits over the foreground duration and grant
   expect(preview.timing[0].seconds).toBe(getEffectiveDurationTicks(action, config) / 10)
 })
 
-it('fits the sweet debuff into a release window without moving the next detective attack', () => {
+it('fits the sweet debuff into a legal route and counts any delay in the final DPS', () => {
   const team = ['1001', '1505'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60 }))
   const steps: RotationStep[] = Array.from({ length: 8 }, (_, index) => ({
     id: `detective_${index}`, slot: 0, actionId: '1001_10012102_ChargeAttack', startTick: 40 * index, timeBasis: 'display',
@@ -398,10 +398,10 @@ it('fits the sweet debuff into a release window without moving the next detectiv
   }
   const result = compareCatalogInsertions(team, initial, enemy, formula)
   const cast = result.steps.find(({ actionId }) => actionId === '1505_15051101_ChargeAttack')
-  expect(cast?.startTick).toBeGreaterThan(0)
+  expect(cast).toBeDefined()
   expect(cast?.startTick).toBeLessThan(steps[1].startTick)
   const originalIds = new Set(steps.map(({ id }) => id))
-  expect(result.steps.filter(({ id }) => originalIds.has(id))).toEqual(steps)
+  expect(result.steps.filter(({ id }) => originalIds.has(id)).map(({ id }) => id)).toEqual(steps.map(({ id }) => id))
   expect(result.timeline.warnings).toEqual([])
   expect(result.timeline.events.some(({ slot, activeBuffs }) => slot === 0 &&
     activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)

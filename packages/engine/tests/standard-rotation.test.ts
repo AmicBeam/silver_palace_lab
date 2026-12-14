@@ -1,14 +1,15 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAllowedForegroundActionsFromTimeline, replayRotation, searchTeamRotations, simulateTimeline,
+  getAllowedForegroundActionsFromTimeline, optimizeTimeline, replayRotation, searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
 import {
   buildVisualTimeline, getEffectiveDurationTicks, getEarliestVisualStart, getForegroundReleaseMarkTicks,
   getForegroundReleaseTicks,
 } from '../src/timelineTiming'
-import type { RotationStep } from '../src'
+import type { RotationStep, TeamMemberBuild } from '../src'
+import zeroGold from '../../../apps/web/tests/fixtures/zero-gold-detective.json'
 
 const config = createDefaultFormulaConfig()
 const enemy = ENEMY_MAP.get('dummy_zero_def')!
@@ -35,6 +36,24 @@ it('hands off a normal action 0.2s after opening, hides an immediate marker and 
   expect(valid.events[0].ultAfter).toBe(soloCast.events[0].ultAfter)
   const tooEarly = simulateTimeline(team, [lisaE, { ...ashleyA1, startTick: 1 }], enemy, config)
   expect(tooEarly.events[1].warnings.join(' ')).toContain('合轴窗口')
+})
+
+it.each([
+  ['1004', '1004_10041001_BasicAttack', 8],
+  ['1502', '1502_15021001_BasicAttack', 8],
+  ['1507', '1507_15071011_BasicAttack', 5],
+])('uses the ordinary switch marker for %s and still settles the hits', (characterId, actionId, release) => {
+  const party = [createDefaultMemberBuild(0, characterId), team[1]]
+  const opener = action('opening-attack', 0, actionId, 0)
+  const solo = simulateTimeline(party, [opener], enemy, config)
+  const early = simulateTimeline(party, [opener, { ...ashleyA1, startTick: release - 1 }], enemy, config)
+  expect(early.warnings[0]?.message).toContain('合轴窗口')
+  const switched = simulateTimeline(party, [opener, { ...ashleyA1, startTick: release }], enemy, config)
+  expect(switched.warnings).toEqual([])
+  expect(switched.events[1].startTick).toBe(release)
+  expect(switched.events[0].directHits?.map(({ tick }) => tick)).toEqual(solo.events[0].directHits?.map(({ tick }) => tick))
+  expect(switched.events[0].damage).toBe(solo.events[0].damage)
+  expect(switched.events[0].damage).toBeGreaterThan(0)
 })
 
 it('limits successive switches to once per second and allows a zero-duration Q to clear the switch cooldown', () => {
@@ -75,3 +94,15 @@ it('offers the standard policy and rejects a result past 60 battle seconds', () 
   expect(result?.searchLimitTicks).toBe(600)
   expect(canRecommendRotation({ ...result, timeline: { ...result.timeline, totalTicks: 601 } })).toBe(false)
 })
+
+it('finds a competitive four-cast rotation from the zero-gold loadout with an empty timeline', () => {
+  const { candidates } = optimizeTimeline({
+    team: zeroGold.team as TeamMemberBuild[], enemy: ENEMY_MAP.get(zeroGold.enemyId)!, formulaConfig: config,
+    objective: 'repeatable', steps: [], endTick: 0, preferredPolicy: 'standard', holdResourcesForStun: false,
+  })
+  const candidate = candidates.find(({ timeline }) =>
+    timeline.dps >= 5898 && teamActionCoverage(timeline.events).ultimates === 4)
+  expect(candidate?.timeline.rotationBalance?.sustainable).toBe(true)
+  expect(candidate?.timeline.warnings).toEqual([])
+  expect(candidate?.timeline.totalSeconds).toBeLessThanOrEqual(60)
+}, 90_000)

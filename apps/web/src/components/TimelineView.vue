@@ -586,7 +586,12 @@ function onLaneContextMenu(ev: MouseEvent, slot: number) {
 
 function onQuickInsertBtn(ev: MouseEvent, slot: number) {
   ev.stopPropagation()
-  openInsertMenuAt(slot, store.cursorTick.value, ev.clientX, ev.clientY)
+  const cursor = store.cursorTick.value
+  const selectedId = store.selectedStepId.value
+  const selected = selectedId ? releaseSpans.value.get(selectedId) : undefined
+  const afterSelected = selected && selected.step.slot !== slot && selected.releaseTick < selected.endTick &&
+    (cursor === selected.step.startTick || cursor === selected.endTick)
+  openInsertMenuAt(slot, afterSelected ? selected.releaseTick : cursor, ev.clientX, ev.clientY)
 }
 
 function handleInsertFromMenu(actionId: string) {
