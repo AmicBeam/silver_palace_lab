@@ -8,7 +8,7 @@ import type { OwnedRevelationItem, PlayerBoxSnapshot } from './types'
 export const DEFAULT_BOX_GEAR_RARITY = 3
 export const DEFAULT_BOX_GEAR_LEVEL = 60
 const BOX_SCHEMA_VERSION = 4
-export const DEFAULT_OPTIMIZER_TOP_K = 3
+export const DEFAULT_OPTIMIZER_TOP_K = 6
 
 export function createBoxRevelation(id: string, rarity: number, uid: string): OwnedRevelationItem {
   const book = getStandardRevelation(id, rarity) ?? REVELATION_MAP.get(id)
