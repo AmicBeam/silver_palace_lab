@@ -133,9 +133,6 @@ PUBLIC_SKILL_PACKETS = {
     '1505_15051041_BasicAttack': ([937] * 50, [1 + i // 2 for i in range(50)]),
     '1505_15051051_BasicAttack': ([938], [6]),
     '1505_15051101_ChargeAttack': ([954] + [955] * 5, [10, 11, 12, 13, 14, 15]),
-    '1505_15052010_SelfSkill': ([5146] * 2, [6, 13]),
-    '1505_15052010_highlight_SelfSkill': ([5147], [5]),
-    '1505_15052011_SelfSkill': ([5150], [7]),
     '1505_15053001_Ultimate': ([959] + [960] * 5, [0, 10, 20, 30, 40, 50]),
     '1505_perfect_dodge': ([971] * 5, [3, 4, 5, 6, 7]),
 }
@@ -154,15 +151,37 @@ PUBLIC_REVIEWED_PACKETS = {
     '1016_perfect_dodge': ([1291, 1292, 1293], None),
     '1501_perfect_dodge': ([567], None),
     '1501_15013002_Ultimate': ([563] * 5 + [564] * 4 + [565], [0, 2, 3, 5, 6, 18, 19, 21, 22, 23]),
-    '1502_perfect_dodge': ([1161, 1161, 1162], None),
-    '1502_15021051_BasicAttack': ([1164] * 6 + [1165, 1166], [3, 4, 5, 6, 7, 8, 12, 13]),
+    '1502_perfect_dodge': ([1161, 1161, 1162], [2, 3, 4]),
+    '1502_15021051_BasicAttack': ([1164] * 6 + [1165, 1166], [3, 3, 3, 3, 4, 4, 12, 13]),
     '1502_15022011_SelfSkill': ([4530], [10]),
+    '1502_15022012_SelfSkill': ([4530], [3]),
     '1502_15022021_ChainSkill': ([1171], [10]),
     '1503_perfect_dodge': ([1724, 1725, 1724, 1725, 5118], None),
     '1504_15042003_SelfSkill': ([1809] * 4, None),
     '1505_15051001_BasicAttack': ([962] * 6, [1, 2, 3, 4, 5, 6]),
     '1505_15051003_BasicAttack': ([968], None),
 }
+
+def cynthia_leap_hits(runtime, enhanced_runtime):
+    def state(runtime, key):
+        return runtime_state_records(runtime, key)
+
+    def timeout(records):
+        return next(runtime_frame(record['Properties'], 'End') for record in records
+                    if record['Type'] == 'ANConfigSkillStateTimeOut')
+
+    def hit(records, offset=0):
+        attack = next(record['Properties'] for record in records if record['Type'] == 'ANConfigFieldAttack')
+        return attack['AttackEventInfo']['AttackInfoBGID']['NetIndex'], math.ceil((offset + runtime_frame(attack, 'Start')) / 6)
+
+    normal = state(runtime, 'State2')
+    highlight = state(runtime, 'State3')
+    return {
+        '1505_15052010_SelfSkill': [hit(normal, timeout(state(runtime, 'State1')))],
+        '1505_15052010_highlight_SelfSkill': [hit(highlight), hit(normal, timeout(highlight))],
+        '1505_15052010_enhanced_SelfSkill': [hit(state(runtime, 'State4'))],
+        '1505_15052011_SelfSkill': [hit(state(enhanced_runtime, 'State6'))],
+    }
 
 REVIEWED_SKILL_DETAILS = {
     '1001_10011081_SelfSkill': 1001005,
@@ -311,6 +330,14 @@ def build_profiles(assets, actions, executions):
         ticks = reviewed_hit_ticks(assets, action_id, [hit[0] for hit in profile['hits']])
         if ticks is not None:
             profile.update(ticks=ticks, timingEstimated=False)
+    cynthia = assets / 'SPSkill/Cynthia/Skill'
+    leap_hits = cynthia_leap_hits(read_json(cynthia / 'Cynthia_Skill_Runtime.json'),
+                                 read_json(cynthia / 'Cynthia_Skill_Enhanced_Runtime.json'))
+    for action_id, hits in leap_hits.items():
+        profiles[action_id] = {'hits': packets([damage[damage_id] for damage_id, _ in hits]),
+                               'ticks': [tick for _, tick in hits],
+                               'sourceIds': [str(damage_id) for damage_id, _ in hits],
+                               'timingEstimated': False}
     lisa_press = '1009_10093011_SelfSkill'
     if profiles[lisa_press].get('timingEstimated') is False:
         _, timing = public_timing(assets, damage, REVIEWED_HIT_STATES[lisa_press])

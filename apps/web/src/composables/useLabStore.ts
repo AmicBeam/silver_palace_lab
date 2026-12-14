@@ -14,7 +14,7 @@ import {
   computeTeamStats,
   createDefaultTeam,
   getDefaultEnemy,
-  getEffectiveDurationTicks,
+  getComboActionDurationTicks,
   getFiniteEnemyHp,
   getHudStateAtTick,
   moveSelectedStepEarlier,
@@ -437,10 +437,10 @@ export function useLabStore() {
     pushUndo()
     let tick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value, actionIds[0])
     const added: RotationStep[] = []
-    for (const actionId of actionIds) {
+    for (const [index, actionId] of actionIds.entries()) {
       const act = ACTION_MAP.get(actionId)
       if (!act) continue
-      const dur = getEffectiveDurationTicks(act, formulaConfig.value)
+      const dur = getComboActionDurationTicks(act, formulaConfig.value, ACTION_MAP.get(actionIds[index + 1]))
       const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
       added.push({ id, slot, actionId, startTick: tick, timeBasis: 'display' })
       tick += dur

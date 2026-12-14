@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { ACTION_MAP, ENEMY_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, getAllowedForegroundActionsAtTick,
-  getEffectiveDurationTicks, prepareInsertionTick, simulateTimeline } from '../src/index'
+  getEffectiveDurationTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = ENEMY_MAP.get('dummy_zero_def')!
 const formula = createDefaultFormulaConfig()
@@ -63,8 +63,69 @@ it('keeps Cynthia’s Candy Bomb sugar separate from Enhanced Leap fluff', () =>
   const leap = simulateTimeline(team, [step(enhancedLeap)], enemy,
     { ...formula, initialRotationResources: { '1505': { primary: 20, secondary: 100 } } })
   expect(leap.warnings).toEqual([])
+  expect(leap.events[0]).toMatchObject({ durationTicks: 22, directHits: [expect.objectContaining({ tick: 17 })] })
   expect(leap.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(0)
+  expect(leap.buffSpans.find(({ id }) => id === 'cynthia_fluffy')?.startTick).toBe(0)
   expect(leap.buffSpans.find(({ id }) => id === 'cynthia_fluffy')?.summary).toContain('+12%')
+})
+
+it('accepts Cynthia’s airborne chain in the modeled input windows and only settles phases that played', () => {
+  const team = [createDefaultMemberBuild(0, '1505')]
+  const normal = '1505_15052010_SelfSkill'
+  const highlight = '1505_15052010_highlight_SelfSkill'
+  const air = '1505_15052010_enhanced_SelfSkill'
+  const sequence = [step(normal), step(highlight, 16), step(highlight, 29), step(air, 42)]
+  for (const timeBasis of [undefined, 'display'] as const) {
+    const result = simulateTimeline(team, sequence.map((part) => ({ ...part, timeBasis })), enemy, formula)
+    expect(result.warnings).toEqual([])
+    expect(result.events.map(({ durationTicks }) => durationTicks)).toEqual([16, 13, 13, 14])
+    expect(result.events.map(({ directHits }) => directHits?.map(({ tick }) => tick))).toEqual([[10], [25], [38], [51]])
+    expect(getHudStateAtTick(result, 16)?.slotSecondaryResource[0]).toBe(50)
+    expect(result.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(0)
+    expect(result.buffSpans.find(({ id }) => id === 'cynthia_fluffy')?.startTick).toBe(42)
+  }
+  const fallback = simulateTimeline(team, sequence.slice(0, 2), enemy, formula)
+  expect(fallback.events[1].directHits?.map(({ tick }) => tick)).toEqual([25, 42])
+  expect(fallback.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(75)
+  for (const invalid of [step(highlight, 8), step(highlight, 22), step(air, 16)]) {
+    expect(simulateTimeline(team, [step(normal), invalid], enemy, formula).warnings).toHaveLength(1)
+  }
+  const choices = getAllowedForegroundActionsAtTick(team, sequence.slice(0, 3), enemy, formula, 0, 42)
+  expect(choices.find(({ action }) => action.id === air)?.allowed).toBe(true)
+  expect(choices.find(({ action }) => action.id === enhancedLeap)?.allowed).toBe(false)
+})
+
+it('cancels only the unplayed Gratia A5 hits and resource when chaining the fast shield', () => {
+  const team = [createDefaultMemberBuild(0, '1502')]
+  const a5 = '1502_15021051_BasicAttack'
+  const fast = '1502_15022012_SelfSkill'
+  const normal = '1502_15022011_SelfSkill'
+  const attack = step(a5)
+  const plain = simulateTimeline(team, [attack], enemy, formula)
+  expect(plain.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 3, 3, 3, 4, 4, 12, 13])
+  const choices = getAllowedForegroundActionsAtTick(team, [attack], enemy, formula, 0, 5)
+  expect(choices.find(({ action }) => action.id === fast)?.allowed).toBe(true)
+  expect(choices.find(({ action }) => action.id === normal)?.allowed).toBe(false)
+  for (const timeBasis of [undefined, 'display'] as const) {
+    const steps = [attack, step(fast, 5)].map((part) => ({ ...part, timeBasis }))
+    expect(prepareInsertionTick(steps.slice(0, 1), formula, 0, 5, fast)).toBe(5)
+    const result = simulateTimeline(team, steps, enemy, formula)
+    expect(result.warnings).toEqual([])
+    expect(result.events[0].durationTicks).toBe(5)
+    expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 3, 3, 3, 4, 4])
+    expect(result.events[1].directHits?.map(({ tick }) => tick)).toEqual([8])
+    expect(result.buffSpans.filter(({ name }) => name === '流动之盾')).toMatchObject([{ startTick: 8, endTick: 508 }])
+  }
+  for (const offset of [4, 11]) {
+    expect(simulateTimeline(team, [attack, step(fast, offset)], enemy, formula).warnings).toHaveLength(1)
+  }
+  const low = { ...formula, initialRotationResources: { '1502': { primary: 50 } } }
+  expect(simulateTimeline(team, [step(normal)], enemy, low).warnings[0].message).toContain('肌肉记忆不足')
+  expect(simulateTimeline(team, [attack, step(fast, 5)], enemy, low).warnings[0].message).toContain('肌肉记忆不足')
+  const charging = { ...formula, initialRotationResources: { '1502': { primary: 90 } } }
+  const fromA5 = simulateTimeline(team, [attack, step(fast, 5)], enemy, charging)
+  expect(fromA5.warnings).toEqual([])
+  expect(getHudStateAtTick(fromA5, 5)?.slotResource[0]).toBe(0)
 })
 
 it('uses Rosy’s normal second release outside the petal state and the enhanced branch inside it', () => {

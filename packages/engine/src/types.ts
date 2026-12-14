@@ -312,8 +312,12 @@ export interface ActionDef {
   chargeStages?: Array<{ level: number; startTick: number }>
   isComboStarter: boolean
   requiredPrevSkillIds: string[]
+  /** Alternative predecessors distinguished by action ID when they share a game skill ID. */
+  requiredPrevActionIds?: string[]
   requiredConstellation?: number
   enforceCombo?: boolean
+  /** Follow-up input window relative to the previous action's start, in timeline ticks. */
+  followUpWindows?: Record<string, { start: number; end: number; preferred: number }>
   combatUnavailableReason?: string
   stateGate?: { id: string; name: string; active: boolean }
   inputKey: string

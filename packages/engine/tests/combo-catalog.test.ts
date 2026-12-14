@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
-  createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getDefaultEnemy,
+  createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getComboActionDurationTicks, getEffectiveDurationTicks, getDefaultEnemy,
   getCharacterComboGuides, getCharacterSingleActionGuides, previewCharacterCombo, replayRotation, simulateTimeline,
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
@@ -9,6 +9,21 @@ import { resolveHitFlat } from '../src/executionDamage'
 
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
+
+it('previews the public Gratia Level 2 charge into A4, A5 and the fast shield', () => {
+  const member = createDefaultMemberBuild(0, '1502')
+  const guides = getCharacterComboGuides('1502')
+  const normal = guides.find(({ name }) => name === '二级蓄力接 A4、A5')!
+  const fast = guides.find(({ name }) => name === '二级蓄力接 A4、A5 速接 E')!
+  expect(fast.actions.map(({ shortName }) => shortName).slice(1)).toEqual(['A4', 'A5', '速接 E'])
+  const normalPreview = previewCharacterCombo(normal, member, enemy, formula).prefixes.at(-1)!
+  const fastPreview = previewCharacterCombo(fast, member, enemy, formula).prefixes.at(-1)!
+  expect(normalPreview.warning).toBeUndefined()
+  expect(fastPreview.warning).toBeUndefined()
+  expect(fastPreview.buffs.some((buff) => buff.startsWith('全队护盾'))).toBe(true)
+  expect(fastPreview.timing[0].seconds - normalPreview.timing[0].seconds)
+    .toBeCloseTo((5 + 19 - getEffectiveDurationTicks(normal.actions.at(-1)!, formula)) / 10)
+})
 
 it('carries release combo conditions and distinguishes self effects from effects awaiting simulation', () => {
   const cordelia = getCharacterComboGuides('1011').find(({ name }) => name === '绝技接四段和二级蓄力')!
@@ -178,13 +193,13 @@ it('checks all character guides and independently previews each playable prefix'
       } }
       const steps: RotationStep[] = []
       let tick = 0
-      for (const action of guide.actions) {
+      for (const [index, action] of guide.actions.entries()) {
         const result = simulateTimeline(team, steps, enemy, config)
         const item = getAllowedForegroundActionsFromTimeline(team, result, enemy, config, 0, tick)
           .find(({ action: candidate }) => candidate.id === action.id)
         expect(item?.allowed, `${character.name} ${guide.name} ${action.name} ${item?.reason ?? ''}`).toBe(true)
         steps.push({ id: 'guide_' + steps.length, actionId: action.id, slot: 0, startTick: tick })
-        tick += getEffectiveDurationTicks(action, config)
+        tick += getComboActionDurationTicks(action, config, guide.actions[index + 1])
       }
     }
     const singles = getCharacterSingleActionGuides(character.id)
@@ -354,7 +369,8 @@ it('fits the sweet debuff into a release window without moving the next detectiv
   const cast = result.steps.find(({ actionId }) => actionId === '1505_15051101_ChargeAttack')
   expect(cast?.startTick).toBeGreaterThan(0)
   expect(cast?.startTick).toBeLessThan(steps[1].startTick)
-  expect(result.steps.filter(({ slot }) => slot === 0)).toEqual(steps)
+  const originalIds = new Set(steps.map(({ id }) => id))
+  expect(result.steps.filter(({ id }) => originalIds.has(id))).toEqual(steps)
   expect(result.timeline.warnings).toEqual([])
   expect(result.timeline.events.some(({ slot, activeBuffs }) => slot === 0 &&
     activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)

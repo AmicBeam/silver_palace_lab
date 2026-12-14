@@ -69,6 +69,8 @@ REVIEWED_HIT_STATES = {
     '1501_15011031_BasicAttack': ('Ashley/Attack/Ashley_Attack3', 'State2'),
     '1501_15011111_BasicAttack': ('Ashley/FlareAttack/Ashley_FlareAttack1', 'State2'),
     '1502_15022011_SelfSkill': ('Gratia/Self/Gratia_SelfSkill', 'State2'),
+    '1502_15022012_SelfSkill': ('Gratia/Self/Gratia_SelfSkill_Attack5', 'State2'),
+    '1502_perfect_dodge': ('Gratia/CounterAttack/Gratia_PerfectDodge_Attack', 'State1'),
     '1504_15041041_BasicAttack': ('Rosy/Attack/Rosy_Attack4', 'State2'),
     '1507_15071011_BasicAttack': ('Morgane/Attack/Morgane_NormalAttack1', 'State3'),
     '1507_15071021_BasicAttack': ('Morgane/Attack/Morgane_NormalAttack2', 'State2'),

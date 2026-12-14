@@ -5,7 +5,7 @@ import {
   ASHLEY_FINISHER_ID, ASHLEY_QUENCH_ACTION_ID, getEffectiveDurationTicks, simulateTimeline,
 } from './timeline'
 import type { TimelineCarryover } from './timeline'
-import { getForegroundReleaseTicks } from './timelineTiming'
+import { getComboActionDurationTicks, getForegroundReleaseTicks } from './timelineTiming'
 import type { CursorHudState, EnemyDef, FormulaConfig, RotationResourceState, RotationStep, TeamMemberBuild } from './types'
 
 export function previewCharacterCombo(
@@ -68,7 +68,7 @@ export function previewCharacterCombo(
     if (action.hitsContinueAfterAction) {
       lastLingeringHit = Math.max(lastLingeringHit, tick + (action.directHitTimings?.at(-1)?.tick ?? 0))
     }
-    tick += getEffectiveDurationTicks(action, config)
+    tick += getComboActionDurationTicks(action, config, guide.actions[index + 1])
     if (options?.fullOnly && index < guide.actions.length - 1) continue
     const result = simulateTimeline(team, steps, enemy, config, lastLingeringHit, false, replay)
     const end = result.snapshots.at(-1) ?? opening.snapshots[0]

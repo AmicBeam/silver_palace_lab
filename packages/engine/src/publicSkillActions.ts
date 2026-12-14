@@ -21,6 +21,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
       hitTimingClock: undefined, hitsContinueAfterAction: undefined, timeStopMaskTicks: undefined,
       foregroundReleaseTicks: undefined, coaxialWindows: undefined, cinematicPauseSec: undefined, teamBuff: undefined,
       stateGate: undefined, inputBranchReason: undefined, requiresEnemyAttack: undefined,
+      followUpWindows: undefined, requiredPrevActionIds: undefined,
       isComboStarter: true, requiredPrevSkillIds: [], enforceCombo: false,
       ...patch,
     })
@@ -237,8 +238,26 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     const shortName = `A${index + 1}`
     change(`1503_${skillId}_BasicAttack`, { name: `普攻 ${shortName}`, shortName })
   }
+  change('1502_15021021_BasicAttack', {
+    requiredPrevSkillIds: ['15021001', '15021011'], requiredPrevActionIds: ['1502_15022001_ChargeAttack'],
+  })
+  change('1502_15021041_BasicAttack', {
+    ...follow('15021031', '15021032'), requiredPrevActionIds: ['1502_15022002_ChargeAttack'],
+  })
+  change('1502_15021051_BasicAttack', { requiredPrevSkillIds: ['15021041', '15021042'] })
   change('1502_15022011_SelfSkill', {
+    durationTicks: 26, durationSource: 'unpacked_clock', baseValidHitTimeSec: 155 / 60,
+    cooldownTicks: 0, weaponResources: [dose(100)],
     teamShield: { name: '流动之盾', summary: '全队护盾 · 50秒', durationTicks: 500 },
+  })
+  const gratiaSkill = byId.get('1502_15022011_SelfSkill')!
+  add('1502_15022012_SelfSkill', gratiaSkill.id, {
+    skillId: '15022012', name: '流动之盾 · A5 快速衔接', shortName: '速接 E',
+    durationTicks: 19, durationSource: 'unpacked_clock', baseValidHitTimeSec: 113 / 60,
+    teamShield: gratiaSkill.teamShield, hitTimingEstimated: false,
+    ...follow('15021051'),
+    followUpWindows: { '1502_15021051_BasicAttack': { start: 5, end: 11, preferred: 5 } },
+    inputBranchReason: '在普攻 A5 起手后 0.50–1.05 秒短按 E，需要满 100 肌肉记忆',
   })
   change('1502_15023001_Ultimate', { hitTimingClock: 'battle', hitsContinueAfterAction: true })
   change('1503_15032101_ChainSkill', { weaponResources: [gain(20, 16)] })
@@ -260,6 +279,15 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     iconUrl: '/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.webp',
     comboSource: 'heuristic', suppressRegenTrack: 'primary',
   } as const
+  const cynthiaLeapWindows = {
+    '1505_15052010_SelfSkill': { start: 12, end: 22, preferred: 16 },
+    '1505_15052010_highlight_SelfSkill': { start: 9, end: 19, preferred: 13 },
+  }
+  const cynthiaEnhanced: Partial<ActionDef> = {
+    ...cynthiaSkill, skillType: 'SelfSkill', inputKey: 'E',
+    weaponResources: [{ track: 'secondary', min: 100, set: 0 }],
+    durationSource: 'unpacked_clock', hitTimingEstimated: false,
+  }
   add('1505_15051041_BasicAttack', cynthiaBasic, {
     skillId: '15051041', name: '普攻 A4 · 滚动冲刺', shortName: 'A4', inputKey: 'LMB', skillType: 'BasicAttack',
     durationTicks: 25, weaponResources: [gain(5, 2), gain(5, 4), gain(5, 6), gain(5, 8), gain(5, 10),
@@ -277,20 +305,27 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   })
   add('1505_15052010_SelfSkill', cynthiaBasic, {
     ...cynthiaSkill, skillType: 'SelfSkill',
-    skillId: '15052010', name: '提球的欢跃 · 两次跃击', shortName: '跃击', inputKey: 'E',
-    durationTicks: 16, weaponResources: [gain(25, 13, 'secondary'), { track: 'secondary', maxExclusive: 100 }],
-    stateGate: { id: 'cynthia_leap', name: '跃击中', active: false },
+    skillId: '15052010', name: '提球的欢跃 · 跃击', shortName: '跃击', inputKey: 'E',
+    durationTicks: 34, durationSource: 'unpacked_clock', baseValidHitTimeSec: 199 / 60,
+    weaponResources: [gain(25, 24, 'secondary'), { track: 'secondary', maxExclusive: 100 }],
   })
   add('1505_15052010_highlight_SelfSkill', cynthiaBasic, {
     ...cynthiaSkill, skillType: 'SelfSkill',
-    skillId: '15052010', name: '高亮跃击', shortName: '高亮跃击', inputKey: '高亮时 E',
-    durationTicks: 8, weaponResources: [gain(50, 5, 'secondary'), { track: 'secondary', maxExclusive: 100 }],
-    stateGate: { id: 'cynthia_leap', name: '跃击中', active: true }, ...follow('15052010'),
+    skillId: '15052010', name: '高亮跃击', shortName: '高亮跃击', inputKey: 'E',
+    durationTicks: 50, durationSource: 'unpacked_clock', baseValidHitTimeSec: 295 / 60,
+    weaponResources: [gain(50, 0, 'secondary'), gain(25, 40, 'secondary'), { track: 'secondary', maxExclusive: 100 }],
+    ...follow('15052010'), followUpWindows: cynthiaLeapWindows,
+    inputBranchReason: '在跃击转盘指针进入亮区时短按 E',
   })
   add('1505_15052011_SelfSkill', cynthiaBasic, {
-    ...cynthiaSkill, skillType: 'SelfSkill',
-    skillId: '15052011', name: '强化跃击', shortName: '强化跃击', inputKey: 'E',
-    durationTicks: 12, weaponResources: [{ track: 'secondary', min: 100, set: 0 }],
+    ...cynthiaEnhanced, skillId: '15052011', name: '强化跃击 · 地面起手', shortName: '地面强化跃击',
+    durationTicks: 22, baseValidHitTimeSec: 130 / 60,
+  })
+  add('1505_15052010_enhanced_SelfSkill', cynthiaBasic, {
+    ...cynthiaEnhanced, skillId: '15052010', name: '强化跃击 · 跃击中衔接', shortName: '空中强化跃击',
+    durationTicks: 14, baseValidHitTimeSec: 79 / 60,
+    ...follow('15052010'), followUpWindows: cynthiaLeapWindows,
+    inputBranchReason: '跃击中蓬松度满 100 后，于接键窗口短按 E',
   })
   change('1505_15057001_ChainSkill', { skillId: '15052012', weaponResources: [full(100, 12, 'secondary')] })
   change('1505_15053001_Ultimate', { hitsContinueAfterAction: true, hitTimingEstimated: true })
@@ -305,6 +340,11 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   ] as const) {
     change(`${characterId}_perfect_dodge`, { ...perfectDodge, skillId, durationTicks, durationSource: 'placeholder', hitTimingEstimated: true })
   }
+  change('1502_perfect_dodge', {
+    name: '极限闪反 · A4', shortName: '闪反 A4',
+    durationTicks: 10, durationSource: 'unpacked_clock', baseValidHitTimeSec: 1,
+    weaponResources: [gain(5, 2), gain(5, 3), gain(5, 4)],
+  })
   for (const characterId of ['1003', '1004', '1005', '1006', '1007', '1505']) {
     change(`${characterId}_perfect_dodge`, perfectDodge)
   }

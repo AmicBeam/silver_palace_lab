@@ -22,6 +22,22 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
   return Math.max(2, action.durationTicks + hitstopTicks)
 }
 
+export function getComboActionDurationTicks(action: ActionDef, config: FormulaConfig, nextAction?: ActionDef): number {
+  return nextAction?.followUpWindows?.[action.id]?.preferred ?? getEffectiveDurationTicks(action, config)
+}
+
+export function getActionFollowUpOffset(
+  action: ActionDef | undefined,
+  previous: Pick<RotationStep, 'slot' | 'startTick' | 'actionId'> | undefined,
+  slot: number,
+  startTick: number,
+): number | undefined {
+  if (!previous || previous.slot !== slot) return
+  const window = action?.followUpWindows?.[previous.actionId]
+  const offset = startTick - previous.startTick
+  if (window && offset >= window.start && offset < window.end) return offset
+}
+
 export function getChargeDurationTicks(action: ActionDef | undefined, durationTicks: number): number {
   return Math.min(action?.chargeTicks ?? 0, Math.max(0, durationTicks - 1))
 }
@@ -79,6 +95,14 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
   const action = ACTION_MAP.get(step.actionId)
   const duration = action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10
   const start = step.startTick
+  if (action?.followUpWindows) {
+    const previous = [...layout.spans.values()].at(-1)
+    if (previous && getActionFollowUpOffset(action, previous.step, step.slot, start) !== undefined) {
+      previous.duration = Math.min(previous.duration, start - previous.step.startTick)
+      previous.endTick = Math.min(previous.endTick, start)
+      previous.releaseTick = Math.min(previous.releaseTick, previous.endTick)
+    }
+  }
   const legacy = step.timeBasis === 'visual'
   const maxMask = (legacy ? legacyMaskLimits.get(step.actionId) : action?.timeStopMaskTicks) ?? 0
   const minimum = legacy ? LEGACY_MIN_MASK_TICKS : 0
@@ -216,13 +240,15 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
 export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0, useCoaxialWindows = true, nextAction?: ActionDef): number {
   let earliest = requested
   let previous: VisualSpan | undefined
+  const last = nextAction?.followUpWindows ? [...layout.spans.values()].at(-1) : undefined
   for (const span of layout.spans.values()) {
     const priorAction = ACTION_MAP.get(span.step.actionId)
     const sameSlot = span.step.slot === slot
     const canWeave = sameSlot && nextAction?.canWeaveIntoBasic && priorAction?.skillType === 'BasicAttack' &&
       requested > span.step.startTick && requested < span.endTick
     const offhand = sameSlot && priorAction?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'
-    if (!canWeave && !offhand) {
+    const canLink = span === last && getActionFollowUpOffset(nextAction, span.step, slot, requested) !== undefined
+    if (!canWeave && !offhand && !canLink) {
       const locksUntilEnd = sameSlot || (!useCoaxialWindows && priorAction?.coaxialWindows)
       earliest = Math.max(earliest, locksUntilEnd ? span.endTick : span.releaseTick)
     }

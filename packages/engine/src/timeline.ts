@@ -40,10 +40,10 @@ import {
 } from './stun'
 import { getFiniteEnemyHp } from './enemyKill'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
-import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
+import { actionForBattle, cancelActionTail, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
-  getEstimatedDirectHitTimings,
+  getActionFollowUpOffset, getEstimatedDirectHitTimings,
   getEarliestVisualStart, getForegroundReleaseTicks, MIN_FOREGROUND_SWITCH_GAP_TICKS, usesVisualTimeline, visualTickFromCalculation,
 } from './timelineTiming'
 export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
@@ -198,6 +198,31 @@ function stateGateWarning(action: ActionDef, buffs: readonly (Pick<RuntimeBuff, 
   if (active !== gate.active) return gate.active ? `需处于${gate.name}状态` : `${gate.name}状态下改用对应动作`
 }
 
+function followUpInputWarning(action: ActionDef, previous: TimelineEventResult | undefined, slot: number, tick: number) {
+  const groundLeap = action.id === '1505_15052010_SelfSkill' || action.id === '1505_15052011_SelfSkill'
+  const groundShield = action.id === '1502_15022011_SelfSkill'
+  if (!action.followUpWindows && !groundLeap && !groundShield) return
+  const prior = previous && !previous.warnings.length
+    ? { ...previous, startTick: previous.visualStartTick ?? previous.startTick } : undefined
+  if (action.followUpWindows && (getActionFollowUpOffset(action, prior, slot, tick) === undefined ||
+      tick > (prior?.visualEndTick ?? prior?.endTick ?? -1))) {
+    return action.inputBranchReason ?? '需在前置动作的接键窗口内衔接'
+  }
+  if (groundShield &&
+      getActionFollowUpOffset(ACTION_MAP.get('1502_15022012_SelfSkill'), prior, slot, tick) !== undefined) {
+    return 'A5 接键窗口内，E 触发快速流动之盾'
+  }
+  if (groundLeap &&
+      prior?.slot === slot && ACTION_MAP.get('1505_15052010_highlight_SelfSkill')?.followUpWindows?.[prior.actionId] &&
+      tick < (prior.visualEndTick ?? prior.endTick)) {
+    return '仍在跃击中，请在接键窗口使用高亮或空中强化跃击'
+  }
+}
+
+function matchesComboPredecessor(action: ActionDef, previous: ActionDef) {
+  return action.requiredPrevSkillIds.includes(previous.skillId) || action.requiredPrevActionIds?.includes(previous.id)
+}
+
 function getActionSkillLevelIndex(action: ActionDef, build: TeamMemberBuild): number {
   let category: keyof TeamMemberBuild['skillLevels'] = 'basic'
   if (action.skillType === 'SelfSkill') category = 'skill'
@@ -299,9 +324,6 @@ function triggerBuiltinBuffs(
   }
   if (action.id === '1005_10053002_SelfSkill') {
     add('grimm_follow_up', '爆炸新闻派生窗口', 100, slot, {}, '可使用持续追踪 · 10秒')
-  }
-  if (action.id === '1505_15052010_SelfSkill') {
-    add('cynthia_leap', '跃击中', 40, slot, {}, '可衔接高亮跃击')
   }
 }
 
@@ -544,14 +566,15 @@ export function simulateTimeline(
     if (action?.teamShield) {
       const { name, durationTicks } = action.teamShield
       let { summary } = action.teamShield
-      if (action.id === '1502_15022011_SelfSkill') {
+      if (action.characterId === '1502') {
         const level = getActionSkillLevelIndex(action, build)
         const { scale, flat } = gratiaShields[Number(build.constellation >= 1)]
         const stats = buildRuntimeStats(computed.stats, buffs, build.slot, tick).stats
         const amount = stats.hp * scale[level] / 100 + flat[level]
         summary = `全队护盾 ${Math.round(amount)} · 50秒`
       }
-      registerBuff({ id: action.id, name, summary, effects: {}, sourceSlot: build.slot,
+      const shieldId = action.characterId === '1502' ? '1502_15022011_SelfSkill' : action.id
+      registerBuff({ id: shieldId, name, summary, effects: {}, sourceSlot: build.slot,
         sourceName: CHARACTER_MAP.get(action.characterId)!.name, targetSlot: 'team',
         startTick: tick, endTick: tick + durationTicks }, tick)
     }
@@ -616,12 +639,6 @@ export function simulateTimeline(
         effects: { targetDamageTakenPct: percent / 100, targetDamageTakenElement: element },
         summary: `敌人受到${element}伤害+${percent}% · 50秒` }, tick)
     }
-    if (action.id === '1505_15052011_SelfSkill') {
-      registerBuff({ id: 'cynthia_fluffy', name: '毛茸茸', sourceSlot: slot, sourceName,
-        targetSlot: 'team', startTick: tick, endTick: tick + 500,
-        effects: { damageDeepening: 0.12, ...(build.constellation >= 5 && { allDmg: 0.15 }) },
-        summary: `全队伤害加深+12%${build.constellation >= 5 ? ' · 全队伤害+15%' : ''} · 50秒` }, tick)
-    }
   }
   const afterCharacterAction = (action: ActionDef, build: TeamMemberBuild, slot: number, startTick: number, endTick: number, hit: boolean) => {
     const char = CHARACTER_MAP.get(action.characterId)!
@@ -629,10 +646,15 @@ export function simulateTimeline(
       registerBuff({ id, name, sourceSlot: slot, sourceName: char.name, targetSlot: target,
         startTick: endTick, endTick: endTick + duration, effects, summary }, startTick)
     }
-    if (action.id === '1005_10053003_SelfSkill' || action.id === '1505_15052011_SelfSkill') {
-      const consumed = action.characterId === '1005' ? 'grimm_follow_up' : 'cynthia_leap'
+    if (action.id === '1505_15052011_SelfSkill' || action.id === '1505_15052010_enhanced_SelfSkill') {
+      registerBuff({ id: 'cynthia_fluffy', name: '毛茸茸', sourceSlot: slot, sourceName: char.name,
+        targetSlot: 'team', startTick, endTick: startTick + 500,
+        effects: { damageDeepening: 0.12, ...(build.constellation >= 5 && { allDmg: 0.15 }) },
+        summary: `全队伤害加深+12%${build.constellation >= 5 ? ' · 全队伤害+15%' : ''} · 50秒` }, startTick)
+    }
+    if (action.id === '1005_10053003_SelfSkill') {
       for (const buff of [...buffs, ...buffSpans]) {
-        if (buff.id === consumed && buff.sourceSlot === slot && buff.endTick > startTick) buff.endTick = startTick
+        if (buff.id === 'grimm_follow_up' && buff.sourceSlot === slot && buff.endTick > startTick) buff.endTick = startTick
       }
     }
     if (action.skillId === '10054001') {
@@ -658,7 +680,6 @@ export function simulateTimeline(
     if (buff.nextPulseTick !== undefined) pendingCheckpoints.add(buff.nextPulseTick)
   }
   const memberBySlot = new Map(team.filter(({ characterId }) => characterId).map((member) => [member.slot, member]))
-  const pendingShields: Array<{ build: TeamMemberBuild; tick: number }> = []
   let activeSlot = replay?.initialActiveSlot ?? memberBySlot.keys().next().value ?? 0
   weapon.setActiveSlot(activeSlot)
 
@@ -1153,11 +1174,6 @@ export function simulateTimeline(
           affixEffects.trigger(activeSlot, checkpoint, 'taken')
         }
       }
-      while (pendingShields[0] && pendingShields[0].tick <= checkpoint) {
-        const { build, tick } = pendingShields.shift()!
-        const computed = members.get(build.slot)
-        if (computed) applyTeamShield(build, computed, tick)
-      }
       if (next?.tick !== checkpoint) recordSnapshot(checkpoint)
       if (pendingDirectHits[0]?.tick !== checkpoint) pendingCheckpoints.delete(checkpoint)
     }
@@ -1165,7 +1181,7 @@ export function simulateTimeline(
 
   recordSnapshot(0)
 
-  for (const step of sortedSteps) {
+  for (const [index, step] of sortedSteps.entries()) {
     const build = team.find((m) => m.slot === step.slot)
     const computed = members.get(step.slot)
     const ch = build?.characterId ? CHARACTER_MAP.get(build.characterId) : null
@@ -1177,9 +1193,12 @@ export function simulateTimeline(
     recordCheckpointsThrough(startTick, step.startTick)
     advanceWithResources(startTick)
 
+    const next = sortedSteps[index + 1]
+    const followUpOffset = next && getActionFollowUpOffset(ACTION_MAP.get(next.actionId), step, next.slot, next.startTick)
     const durationTicks = visualSpan ? calculationTick(visualSpan.endTick) - startTick
-      : getEffectiveDurationTicks(catalogAction, formulaConfig, step.durationTicksOverride)
-    const action = actionForBattle(catalogAction, durationTicks, weapon.values.primary[step.slot], teamStamina, build.constellation)
+      : Math.min(followUpOffset ?? Infinity, getEffectiveDurationTicks(catalogAction, formulaConfig, step.durationTicksOverride))
+    const cast = actionForBattle(catalogAction, durationTicks, weapon.values.primary[step.slot], teamStamina, build.constellation)
+    const action = followUpOffset === undefined ? cast : cancelActionTail(cast, followUpOffset)
     const visualPosition = visualSpan ? { visualStartTick: step.startTick, visualEndTick: visualSpan.endTick } : {}
     const endTick = startTick + durationTicks
     if (endTick > lastEndTick) lastEndTick = endTick
@@ -1221,7 +1240,8 @@ export function simulateTimeline(
       blockedReason = '前台角色反应釜已满，切人时须先发动奇袭技'
     }
     if (!blockedReason && !previewWeaponResources && !autoFinisher) {
-      blockedReason = stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
+      blockedReason = followUpInputWarning(action, events.at(-1), step.slot, step.startTick) ??
+        stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
         primary: weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
         auxiliary: weapon.values.auxiliary[step.slot], reserve: weapon.values.reserve[step.slot],
@@ -1231,7 +1251,7 @@ export function simulateTimeline(
           ? [...events].reverse().find((candidate) => !ACTION_MAP.get(candidate.actionId)?.canWeaveIntoBasic) : events.at(-1)
         const prior = last && ACTION_MAP.get(last.actionId)
         if (!last || last.slot !== step.slot || last.warnings.length || startTick - last.endTick > 15 ||
-          !prior || !action.requiredPrevSkillIds.includes(prior.skillId)) {
+          !prior || !matchesComboPredecessor(action, prior)) {
           blockedReason = '需在前置动作后衔接'
         }
       }
@@ -1630,13 +1650,6 @@ export function simulateTimeline(
       if (!directTimings && action.teamShield) applyTeamShield(build, computed, startTick, action, event)
       if (!directTimings && hitDamage > 0 && action.element === '燃烧') resolveRoseBlooms(startTick, step.id)
       afterCharacterAction(action, build, step.slot, startTick, endTick, hitDamage > 0)
-      if (action.id === '1502_15022011_SelfSkill') {
-        // ANConfigModifyBuff in Gratia_SelfSkill begins at frame 62, alongside the shield impact.
-        const tick = Math.min(endTick, visualSpan ? calculationTick(visualStart + 10) : startTick + 10)
-        pendingShields.push({ build, tick })
-        pendingShields.sort((a, b) => a.tick - b.tick)
-        pendingCheckpoints.add(tick)
-      }
       if (!directTimings && hitDamage > 0) {
         affixEffects.trigger(step.slot, startTick, 'hit', action, action.hitCount)
         constellationEffects.onHit(step.slot, action, startTick, 0)
@@ -2149,6 +2162,7 @@ export function getAllowedForegroundActionsFromTimeline(
     }
   }
   const prevAction = lastEvent ? ACTION_MAP.get(lastEvent.actionId) ?? null : null
+  const inputTick = lastEvent?.visualStartTick === undefined ? cursorTick : visualTickFromCalculation(cursorTick, sim.timeStopIntervals)
   const chargeEnd = lastEvent && prevAction?.chargeStages?.length
     ? lastEvent.visualStartTick !== undefined
       ? calculationTickFromVisual(lastEvent.visualStartTick + (prevAction.chargeTicks ?? 0), sim.timeStopIntervals)
@@ -2206,7 +2220,8 @@ export function getAllowedForegroundActionsFromTimeline(
     }
 
     if (hud && !(action.id === ASHLEY_FINISHER_ID && canAutoFinishAshley)) {
-      reason = stateGateWarning(action, hud.activeBuffs, slot, cursorTick) ?? weaponResourceWarning(action, {
+      reason = followUpInputWarning(action, lastEvent, slot, inputTick) ??
+        stateGateWarning(action, hud.activeBuffs, slot, cursorTick) ?? weaponResourceWarning(action, {
         primary: hud.slotResource[slot],
         secondary: hud.slotSecondaryResource[slot],
         auxiliary: hud.slotAuxiliaryResource[slot], reserve: hud.slotReserveResource[slot],
@@ -2215,14 +2230,14 @@ export function getAllowedForegroundActionsFromTimeline(
     }
 
     // 1. Unpacked DT_Command combo-chain prerequisite check
-    if (allowed && !action.isComboStarter && action.requiredPrevSkillIds.length > 0) {
-      if (sameSlotComboActive && prevAction && action.requiredPrevSkillIds.includes(prevAction.skillId)) {
+    if (allowed && !action.isComboStarter && (action.requiredPrevSkillIds.length || action.requiredPrevActionIds?.length)) {
+      if (sameSlotComboActive && prevAction && matchesComboPredecessor(action, prevAction)) {
         isComboFollowUp = true
       } else {
         allowed = false
         const reqNames = action.requiredPrevSkillIds
           .map((sid) => skillIdToName.get(sid) ?? sid)
-          .slice(0, 3)
+          .concat((action.requiredPrevActionIds ?? []).map((id) => ACTION_MAP.get(id)?.name ?? id)).slice(0, 3)
         reason = `需先施放前置连段：${reqNames.join(' / ')}`
       }
     }
@@ -2371,6 +2386,7 @@ export function prepareInsertionTick(
   for (let pass = 0; pass < sorted.length + 1; pass++) {
     let pushed = false
     let previous: RotationStep | undefined
+    const linkFrom = nextAction?.followUpWindows ? [...sorted].reverse().find((step) => step.startTick < tick) : undefined
     for (const s of sorted) {
       const act = ACTION_MAP.get(s.actionId)
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
@@ -2378,7 +2394,8 @@ export function prepareInsertionTick(
       if (start < tick) previous = s
       const canWeave = s.slot === slot && ((nextAction?.canWeaveIntoBasic && act?.skillType === 'BasicAttack') ||
         (act?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'))
-      const end = start + (s.slot === slot && !canWeave ? dur : getForegroundLockTicks(act, dur))
+      const canLink = s === linkFrom && getActionFollowUpOffset(nextAction, s, slot, tick) !== undefined
+      const end = start + (s.slot === slot && !canWeave && !canLink ? dur : getForegroundLockTicks(act, dur))
       if (start < tick && tick < end) {
         tick = end
         pushed = true
@@ -2448,10 +2465,11 @@ export function normalizeRotationSteps(
       let start = Math.max(0, step.startTick)
 
       // 1. Same-slot overlap push-out
+      const canLink = getActionFollowUpOffset(act, previous, step.slot, start) !== undefined
       const slotEnd = Math.max(slotBlockingEnd.get(step.slot) ?? 0,
         act?.canWeaveIntoBasic ? 0 : slotBasicBlockingEnd.get(step.slot) ?? 0,
         act?.skillType === 'BasicAttack' ? 0 : slotWeaveBlockingEnd.get(step.slot) ?? 0)
-      if (start < slotEnd) start = slotEnd
+      if (start < slotEnd && !canLink) start = slotEnd
 
       // 2. Atomic Ultimate / Execution foreground lock push-out
       let lockPush = Math.max(0, ...foregroundLocks.filter((endT) => start < endT))

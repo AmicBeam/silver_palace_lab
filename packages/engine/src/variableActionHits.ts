@@ -76,3 +76,13 @@ export function actionForBattle(action: ActionDef, duration: number, primary: nu
   }
   return action
 }
+
+export function cancelActionTail(action: ActionDef, offset: number): ActionDef {
+  const original = action.directHitTimings
+  const hits = original?.flatMap(({ tick }, index) => tick <= offset ? [[index, tick] as const] : [])
+  return {
+    ...(original && hits ? selectHits(action, original, hits) : action),
+    hitTimingClock: action.hitTimingClock,
+    weaponResources: action.weaponResources?.filter(({ tick = 0 }) => tick <= offset),
+  }
+}

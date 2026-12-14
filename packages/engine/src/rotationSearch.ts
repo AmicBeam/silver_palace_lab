@@ -17,7 +17,7 @@ import {
   simulateTimeline,
 } from './timeline'
 import type { InsertableActionItem } from './timeline'
-import { alignCoaxialSwitches, appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getEarliestVisualStart, getForegroundReleaseTicks, moveSelectedStepEarlier, toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
+import { alignCoaxialSwitches, appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getComboActionDurationTicks, getEarliestVisualStart, getForegroundReleaseTicks, moveSelectedStepEarlier, toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
 import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
@@ -430,7 +430,8 @@ export function compareCatalogInsertions(
           let start = startTick
           const inserted = actions.map((action, offset): RotationStep => {
             const step = { id: `${id}_${offset}`, slot, actionId: action.id, startTick: start, timeBasis: 'display' as const }
-            start = appendVisualStep(layout, step, config).endTick
+            appendVisualStep(layout, step, config)
+            start += getComboActionDurationTicks(action, config, actions[offset + 1])
             return step
           })
           const ready = getEarliestVisualStart(layout, next.slot, next.startTick)
@@ -825,7 +826,7 @@ export function searchTeamRotations(
     comboPaths.set(member.slot, paths)
     const quickCharges = paths.filter((path) => {
       const action = path.at(-1)!
-      return action.chargeTicks === 0 && action.enforceCombo && !action.isComboStarter
+      return Boolean(action.followUpWindows) || (action.chargeTicks === 0 && action.enforceCombo && !action.isComboStarter)
     })
     if (quickCharges.length) chargePaths.set(member.slot, quickCharges)
     const support: TeamBuffAction[] = []
@@ -846,7 +847,7 @@ export function searchTeamRotations(
         (event?.breakdown.pipeline === 'followup_direct' ? event.damage : 0)
       if (pursuit > 0) pursuitDamage.set(key, pursuit)
       const buffIds = sample.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
-        !(action.teamShield && buff.id === action.id) &&
+        !(action.teamShield && buff.name === action.teamShield.name) &&
         buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0)).map((buff) => buff.id)
       if (buffIds.length) {
         support.push({ action, buffIds })
@@ -992,6 +993,18 @@ export function searchTeamRotations(
         const earliest = getAppendTick(steps, timeline, config, member.slot, target)
         const earliestHud = getHudStateAtTick(timeline, earliest)!
         const starts = new Set([earliest])
+        const linkedStarts = new Set<number>()
+        if (last?.slot === member.slot && !last.warnings.length) {
+          for (const action of ACTIONS_BY_CHAR.get(member.characterId!) ?? []) {
+            const window = action.followUpWindows?.[last.actionId]
+            if (!window) continue
+            const start = Math.max(last.startTick + window.preferred + wait, earliestNextTick)
+            if (start < earliest && start < last.startTick + window.end) {
+              linkedStarts.add(start)
+              starts.add(start)
+            }
+          }
+        }
         const front = earliestHud.activeSlot
         const chargedDuringRelease = last && switches && earliest < last.endTick && earliestHud.slotReactor[front] < REACTOR_PIP_COST
           ? timeline.snapshots.find((state) => state.tick > earliest && state.tick <= last.endTick &&
@@ -1013,13 +1026,14 @@ export function searchTeamRotations(
               buff.id === id && buff.endTick >= Math.min(horizon, start + 50))))
           for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig, member.slot, start)) {
             const action = item.action
+            if (linkedStarts.has(start) && (!last || !action.followUpWindows?.[last.actionId])) continue
             const mayFinishWindowCast = holdForWindow && action.ultCost > 0 && Boolean(recoveryEnd) && hud.enemyStunned && start < horizon
             const actionHorizon = (compareExecution && action.skillType === 'Execution' && recoveryEnd) || mayFinishWindowCast
               ? Math.min(limit, horizon + item.durationTicks) : horizon
             const previousId = last?.slot === member.slot && start - last.endTick <= 15 ? last.actionId : undefined
             if (!item.allowed || !canStartCatalogAction(action, previousId) || start + item.durationTicks > actionHorizon) continue
             const delayedEntry = start === entryStart && action.skillType === 'ChainSkill'
-            if (!wantsSetup && start !== earliest && action.skillType !== 'Execution' && !delayedEntry) continue
+            if (!wantsSetup && start !== earliest && action.skillType !== 'Execution' && !delayedEntry && !linkedStarts.has(start)) continue
             if (action.ultCost > 0 && (savesUltimate || (fundedBurstSlot !== undefined && member.slot !== fundedBurstSlot))) continue
             if (budgetsCycle && action.ultCost > 0 && fired.has(member.slot)) continue
             if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
@@ -1208,7 +1222,8 @@ export function searchTeamRotations(
         function addPath(opener: MoveOption, actions: ActionDef[], quick: boolean) {
           if ((savesUltimate || (alignsBurst && beforeBreak) || (fundedBurstSlot !== undefined && opener.slot !== fundedBurstSlot)) &&
             actions.some(({ ultCost }) => ultCost > 0)) return
-          const ticks = actions.reduce((sum, action) => sum + getEffectiveDurationTicks(action, config), 0)
+          const ticks = actions.reduce((sum, action, index) =>
+            sum + getComboActionDurationTicks(action, config, actions[index + 1]), 0)
           const damage = actions.reduce((sum, action) => sum + (actionDamage.get(`${opener.slot}:${action.id}`) ?? 0), 0)
           paths.set(`${opener.slot}:${actions.map(({ id }) => id).join('/')}`, {
             opener, actions, score: damage / Math.max(1, ticks / 10), quick,
@@ -1266,7 +1281,7 @@ export function searchTeamRotations(
             // Replay the complete fast branch in one pass for time-sensitive objectives.
             const added = actions.map((action, index) => {
               const step = makeStep(steps.length + index, slot, action.id, start)
-              start += getEffectiveDurationTicks(action, config)
+              start += getComboActionDurationTicks(action, config, actions[index + 1])
               return step
             })
             if (start > horizon || (finishAt !== undefined && start > finishAt)) continue
@@ -1278,7 +1293,8 @@ export function searchTeamRotations(
           let fork: SearchBranch = { steps, timeline }
           for (const [index, action] of actions.entries()) {
             const ending = start + getEffectiveDurationTicks(action, config)
-            if (ending > horizon || (finishAt !== undefined && ending > finishAt)) break
+            const nextAt = start + getComboActionDurationTicks(action, config, actions[index + 1])
+            if (nextAt > horizon || (finishAt !== undefined && nextAt > finishAt)) break
             if (index) {
               const item = getAllowedForegroundActionsFromTimeline(team, fork.timeline, enemy, planningConfig, slot, start)
                 .find((candidate) => candidate.action.id === action.id)
@@ -1289,8 +1305,8 @@ export function searchTeamRotations(
             const tested = extend(fork, step, cached ? () => cached : simulateBranch)
             if (!tested) break
             fork = tested
-            start = ending
-            if (index) considerPath(fork, opener, ending)
+            start = nextAt
+            if (index && ending <= horizon && (finishAt === undefined || ending <= finishAt)) considerPath(fork, opener, ending)
           }
         }
       }

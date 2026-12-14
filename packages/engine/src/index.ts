@@ -10,7 +10,7 @@ export * from './damage'
 export * from './timeline'
 export {
   alignCoaxialSwitches, buildTimelineCardLayout, buildVisualTimeline, calculationTickFromVisual, moveSelectedStepEarlier, toVisualRotationSteps,
-  getForegroundReleaseMarkTicks, getForegroundReleaseTicks, visualEndTickForBattleDuration, visualTickFromCalculation,
+  getComboActionDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, visualEndTickForBattleDuration, visualTickFromCalculation,
 } from './timelineTiming'
 export * from './rotationStatistics'
 export * from './rotationModes'
