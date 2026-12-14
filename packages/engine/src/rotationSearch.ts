@@ -502,7 +502,7 @@ function compareCycleEndings(
   let best = rotation
   let shortest: StrategySimulationResult | undefined
   function consider(trial: RotationStep[]) {
-    const key = trial.map(({ id, startTick }) => `${id}:${startTick}`).join('|')
+    const key = trial.map(({ id, actionId, startTick }) => `${id}:${actionId}:${startTick}`).join('|')
     if (considered.has(key) || alignCoaxialSwitches(trial, config).delay) return
     considered.add(key)
     const timeline = replayRotation(team, trial, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
@@ -556,17 +556,65 @@ function compareCycleEndings(
       (/^(overlap|gap)_/.test(step.id) || (before && before.slot !== event.slot && before.endTick > event.startTick))
   }).slice(0, 12)
   for (const filler of overlapFillers) removeFiller(best.steps, filler.id)
-  for (let pass = 0; pass < 2; pass++) {
+  const compareCastTiming = rotation.holdResourcesForStun === false
+  for (let pass = 0; pass < (compareCastTiming ? 3 : 2); pass++) {
     const before = best
-    for (const { id } of before.steps) {
-      const compacted = moveSelectedStepEarlier(before.steps, config, id)
+    const ordered = toVisualRotationSteps(before.steps, config)
+    for (const [index, step] of ordered.entries()) {
+      const compacted = moveSelectedStepEarlier(ordered, config, step.id)
       if (compacted) consider(compacted.steps)
+      if (!compareCastTiming) continue
+      const action = ACTION_MAP.get(step.actionId)!
+      if (action.ultCost === 0 && action.skillType !== 'Execution') continue
+      // Moving one cast past a nearby teammate may expose a different buffered switch window.
+      for (const offset of [-2, -1, 1, 2]) {
+        const destination = index + offset
+        if (!ordered[destination] || ordered[destination].slot === step.slot) continue
+        const changed = ordered.filter((_, position) => position !== index)
+        changed.splice(destination, 0, step)
+        const first = Math.min(destination, index)
+        const trial = changed.slice(0, first)
+        const layout = buildVisualTimeline(trial, config)
+        let shift = 0
+        for (let position = first; position < changed.length; position++) {
+          const move = changed[position]
+          const originalStart = ordered[position].startTick
+          const startTick = getEarliestVisualStart(layout, move.slot, originalStart + shift, true, ACTION_MAP.get(move.actionId))
+          shift = startTick - originalStart
+          const scheduled = { ...move, startTick }
+          appendVisualStep(layout, scheduled, config)
+          trial.push(scheduled)
+        }
+        consider(trial)
+      }
     }
     if (before === best) break
   }
   if (best !== rotation) {
     const compacted = best.steps
     for (const filler of lateFillers) removeFiller(compacted, filler.id)
+  }
+  if (compareCastTiming) {
+    const ending = best
+    const ordered = toVisualRotationSteps(ending.steps, config)
+    const layout = buildVisualTimeline(ordered, config)
+    const previous = ordered.at(-1)!
+    const endTick = visualEndTickForBattleDuration(ordered, config, ending.timeline.totalTicks)
+    let id = 'compact_tail'
+    while (ordered.some((step) => step.id === id)) id += '_'
+    // Use any remaining time without making the closed round longer.
+    for (const { slot, characterId } of team) {
+      if (!characterId) continue
+      const startTick = getEarliestVisualStart(layout, slot, previous.startTick + 1)
+      if (startTick >= endTick) continue
+      const tick = calculationTickFromVisual(startTick, layout.intervals)
+      const actions = getAllowedForegroundActionsFromTimeline(team, ending.timeline, enemy, config, slot, tick)
+      for (const { action, allowed, durationTicks } of actions) {
+        if (!allowed || !canScheduleCatalogAction(action) || startTick + durationTicks > endTick ||
+            !canStartCatalogAction(action, previous.slot === slot ? previous.actionId : undefined)) continue
+        consider([...ordered, { id, slot, actionId: action.id, startTick, timeBasis: 'display' }])
+      }
+    }
   }
   return { best, shortest }
 }
@@ -578,9 +626,21 @@ export function searchRotationCandidates(
     checkUltimates?: typeof compareUltimateInsertions; holdResourcesForStun?: boolean
   } = {},
 ): StrategySimulationResult[] {
-  const candidates = searchTeamRotations(team, enemy, formulaConfig, objective, false, preferredPolicy,
+  const plans = searchTeamRotations(team, enemy, formulaConfig, objective, false, preferredPolicy,
     { fundedOpening: true, holdResourcesForStun })
-    .filter(({ timeline }) => timeline.events.length > 0 && !timeline.warnings.length)
+  if (holdResourcesForStun === false && objective === 'repeatable' &&
+      !plans.some(({ strategy }) => strategy.id.endsWith('_window_funded_cycle'))) {
+    // The funded candidate normally keeps the same window route the focused search would use.
+    // If it could not close, retain the focused search's other valid routes too.
+    const windowPlans = searchTeamRotations(team, enemy, formulaConfig, objective, false, preferredPolicy,
+      { fundedOpening: true, holdResourcesForStun: true })
+    plans.push(...windowPlans.filter((plan) => canRecommendRotation(plan, true, team)).map((plan) => ({
+      ...plan, holdResourcesForStun: false, strategy: {
+        ...plan.strategy, id: `${plan.strategy.id}_window`, name: `${plan.strategy.name} · 晕眩窗口对照`,
+      },
+    })))
+  }
+  const candidates = plans.filter(({ timeline }) => timeline.events.length > 0 && !timeline.warnings.length)
   const checkedUltimates = new Set<StrategySimulationResult>()
   for (const [index, candidate] of candidates.entries()) {
     if (candidate.strategy.id.endsWith('_funded_cycle') &&
