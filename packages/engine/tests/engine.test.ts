@@ -895,17 +895,20 @@ describe('verified skill hits and state', () => {
     expect(partial.breakdown.expectedDamage).toBeLessThan(complete.breakdown.expectedDamage)
   })
 
-  it('lands Lisa’s second A3 hit before switching', () => {
+  it('settles both of Lisa’s A3 hits after handing off at the public window', () => {
     const config = createDefaultFormulaConfig()
     const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
     const a3: RotationStep = { id: 'a3', slot: 0, actionId: '1009_10091031_BasicAttack', startTick: 0, timeBasis: 'display' }
     const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
     const switchTick = prepareInsertionTick([a3], config, 1, 1)
-    expect(switchTick).toBe(12)
+    expect(switchTick).toBe(2)
+    const solo = simulateTimeline(team, [a3], enemy, config)
     const result = simulateTimeline(team, [a3, {
       id: 'next', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: switchTick, timeBasis: 'display',
     }], enemy, config)
-    expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([4, 9])
+    expect(result.warnings).toEqual([])
+    expect(result.events[0].directHits).toHaveLength(2)
+    expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual(solo.events[0].directHits?.map(({ tick }) => tick))
   })
 
   it('requires the Lisa quick-charge combo and opens the switch window after the final hit', () => {
