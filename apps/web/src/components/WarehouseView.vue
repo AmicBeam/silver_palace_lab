@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
-  CATALYSTS, MOTIVES, MOTIVE_MAP, REVELATIONS, REVELATION_MAP, SUITS, getRevelationDisplayName, getTeamCatalystPowerLimit,
+  CATALYSTS, MOTIVES, REVELATIONS, REVELATION_MAP, SUITS, getRevelationDisplayName, getTeamCatalystPowerLimit,
 } from '../../../../packages/engine/src/equipmentCatalog'
 import { GEAR_MAP, GEAR_LEVELS, GEAR_PIECES, GEAR_RARITIES, GEAR_REFINEMENT_LEVELS, resolveOwnedGear } from '../../../../packages/engine/src/gear'
 import { createBoxRevelation, ensureDefaultBoxOwnership, getBoxCharacterLevelLimit } from '../../../../packages/engine/src/playerBox'
@@ -80,9 +80,10 @@ const ownedCharMap = computed(
   () => new Map(store.activeBox.value.characters.map((c) => [c.characterId, c])),
 )
 
-const sortedMotives = [...MOTIVES].sort((a, b) => b.rarity - a.rarity || a.profession.localeCompare(b.profession))
+const selectableMotives = MOTIVES.filter(({ rarity }) => rarity !== 3)
+  .sort((a, b) => b.rarity - a.rarity || a.profession.localeCompare(b.profession))
 const filteredMotives = computed(() =>
-  sortedMotives.filter((m) => {
+  selectableMotives.filter((m) => {
     if (motiveProfFilter.value !== '全部' && m.profession !== motiveProfFilter.value) return false
     if (motiveRarityFilter.value > 0 && m.rarity !== motiveRarityFilter.value) return false
     return true
@@ -118,7 +119,7 @@ async function removeMotive(uid: string) {
 function addMissingMotives() {
   const { motives } = store.activeBox.value
   const owned = new Set(motives.map(({ motiveId }) => motiveId))
-  motives.push(...MOTIVES.filter(({ id }) => !owned.has(id))
+  motives.push(...selectableMotives.filter(({ id }) => !owned.has(id))
     .map(({ id }) => ({ uid: `m_default_${id}`, motiveId: id, refinement: 1 })))
 }
 
@@ -143,7 +144,10 @@ async function restoreDefaultOwnership() {
 }
 
 const ownedMotiveCount = computed(
-  () => new Set(store.activeBox.value.motives.map(({ motiveId }) => motiveId).filter((id) => MOTIVE_MAP.has(id))).size,
+  () => {
+    const owned = new Set(store.activeBox.value.motives.map(({ motiveId }) => motiveId))
+    return selectableMotives.filter(({ id }) => owned.has(id)).length
+  },
 )
 
 function ownedRevelationKey(id: string) {
@@ -385,9 +389,9 @@ async function importBoxJson() {
     <!-- Owned Motives -->
     <div class="section-head-row">
       <h3 class="sub-h3" style="margin: 0">
-        2. 动机选择（已选 {{ ownedMotiveCount }} / {{ MOTIVES.length }}）
+        2. 动机选择（已选 {{ ownedMotiveCount }} / {{ selectableMotives.length }}）
       </h3>
-      <button type="button" class="btn btn-sm" :disabled="ownedMotiveCount === MOTIVES.length"
+      <button type="button" class="btn btn-sm" :disabled="ownedMotiveCount === selectableMotives.length"
         title="补齐未拥有的动机，新增动机为共感 1" @click="selectAllMotives">一键全选</button>
     </div>
 
@@ -397,7 +401,6 @@ async function importBoxJson() {
           { val: 0, label: '全部' },
           { val: 5, label: '5★' },
           { val: 4, label: '4★' },
-          { val: 3, label: '3★' },
         ]"
         :key="r.val"
         type="button"

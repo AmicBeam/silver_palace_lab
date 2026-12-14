@@ -1769,25 +1769,44 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(argos.actions[0].fieldSeconds).toBe(swap.durationTicks / 10)
   })
 
-  it('defaults the warehouse to all characters and motives at minimum advancement and Lv.60 3-star gear', () => {
+  it('defaults the warehouse to all characters and motives, with three-star motives at refinement five', () => {
     const box = createStarterPlayerBox()
     expect(box.characters.map(({ characterId }) => characterId)).toEqual(CHARACTERS.map(({ id }) => id).filter((id) => id !== '1002'))
     expect(box.characters.every(({ constellation }) => constellation === 0)).toBe(true)
     expect(createStarterPlayerBox('1002').characters.map(({ characterId }) => characterId))
       .toEqual(CHARACTERS.map(({ id }) => id).filter((id) => id !== '1001'))
     expect(box.motives.map(({ motiveId }) => motiveId)).toEqual(MOTIVES.map(({ id }) => id))
-    expect(box.motives.every(({ refinement }) => refinement === 1)).toBe(true)
+    expect(box.motives.map(({ refinement }) => refinement))
+      .toEqual(MOTIVES.map(({ rarity }) => rarity === 3 ? 5 : 1))
     expect(box).toMatchObject({ quickGearRarity: 3, quickGearLevel: 60 })
-    expect(box.revelations.length).toBe(REVELATIONS.length)
+    expect(box.revelations.filter(({ fixedRarity }) => !fixedRarity)).toHaveLength(REVELATIONS.length)
     expect(box.availableSuitIds.length).toBe(SUITS.length)
     expect(box.maxCharacterLevel).toBe(60)
     expect(ensureDefaultBoxOwnership({ ...box, maxCharacterLevel: undefined }).maxCharacterLevel).toBe(60)
     expect(ensureDefaultBoxOwnership({ ...box, maxCharacterLevel: 100 }).maxCharacterLevel).toBe(80)
+    const automaticMotives = box.motives.filter(({ motiveId }) => MOTIVE_MAP.get(motiveId)?.rarity === 3)
+    const firstSelectable = box.motives.find(({ motiveId }) => MOTIVE_MAP.get(motiveId)?.rarity !== 3)!
     const custom = { ...box, quickGearRarity: 5, quickGearLevel: 40,
-      characters: [{ ...box.characters[0], constellation: 2 }], motives: [{ ...box.motives[0], refinement: 3 }] }
-    expect(ensureDefaultBoxOwnership(custom)).toEqual(custom)
+      characters: [{ ...box.characters[0], constellation: 2 }],
+      motives: [{ ...firstSelectable, refinement: 3 }, ...automaticMotives] }
+    expect(ensureDefaultBoxOwnership(custom))
+      .toMatchObject({ quickGearRarity: 5, quickGearLevel: 40, characters: custom.characters, motives: custom.motives })
     expect(ensureDefaultBoxOwnership({ ...custom, quickGearRarity: undefined, quickGearLevel: undefined }))
       .toMatchObject({ quickGearRarity: 3, quickGearLevel: 60, characters: custom.characters, motives: custom.motives })
+  })
+
+  it('restores missing three-star motives and upgrades existing copies without restoring other stock', () => {
+    const box = createStarterPlayerBox()
+    const keep = { uid: 'custom-four-star', motiveId: MOTIVES.find(({ rarity }) => rarity === 4)!.id, refinement: 2 }
+    const low = { uid: 'old-three-star', motiveId: MOTIVES.find(({ rarity }) => rarity === 3)!.id, refinement: 1 }
+    for (const mode of ['quick', 'exact'] as const) {
+      const migrated = ensureDefaultBoxOwnership({ ...box, schemaVersion: 4, mode, motives: [low, keep] })
+      expect(migrated.motives.find(({ uid }) => uid === low.uid)).toEqual({ ...low, refinement: 5 })
+      expect(migrated.motives.filter(({ motiveId }) => MOTIVE_MAP.get(motiveId)?.rarity !== 3)).toEqual([keep])
+      expect(migrated.motives.filter(({ motiveId }) => MOTIVE_MAP.get(motiveId)?.rarity === 3))
+        .toHaveLength(MOTIVES.filter(({ rarity }) => rarity === 3).length)
+      expect(ensureDefaultBoxOwnership(migrated)).toEqual(migrated)
+    }
   })
 
   it('pushes overlapped actions forward and preserves downstream gaps on move/insert (NTE-style)', () => {
