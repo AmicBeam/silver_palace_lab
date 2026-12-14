@@ -2,55 +2,38 @@
 import { computed, ref } from 'vue'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, createDefaultFormulaConfig, getCharacterActionGuideBuffs,
-  getCharacterTalentTree, getEffectiveDurationTicks, getForegroundReleaseTicks, isActionDurationEstimated,
-  type ActionDef, type ActionHitTiming, type CharacterDef, type SkillType, type WeaponResourceTrack,
+  getEffectiveDurationTicks, getForegroundReleaseTicks, isActionDurationEstimated,
+  type ActionDef, type ActionHitTiming, type CharacterDef, type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
+import { catalogSkillActions, catalogActionSubgroups } from './catalogSkillGroups'
 
-const props = defineProps<{ character: CharacterDef; maxSkillLevel: number }>()
+const props = defineProps<{ character: CharacterDef; skillNodeId: number; maxSkillLevel: number }>()
 const formula = createDefaultFormulaConfig()
 const comboNumberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 const multiplierFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const skillGroups: ReadonlyArray<{ id: string; name: string; types: readonly SkillType[]; nodeId?: number }> = [
-  { id: 'basic', name: '普攻', types: ['BasicAttack', 'ChargeAttack'], nodeId: 1 },
-  { id: 'skill', name: '战技', types: ['SelfSkill'], nodeId: 2 },
-  { id: 'ultimate', name: '绝技', types: ['Ultimate'], nodeId: 3 },
-  { id: 'chain', name: '奇袭技', types: ['ChainSkill'], nodeId: 4 },
-  { id: 'execution', name: '处决技', types: ['Execution'] },
-  { id: 'other', name: '其他动作', types: ['AssistantAttack', 'Parry'] },
-]
-const basicAttackOrder = ({ shortName }: ActionDef) => Number(/^A(\d+)$/.exec(shortName)?.[1] ?? Number.MAX_SAFE_INTEGER)
-const actions = ACTIONS_BY_CHAR.get(props.character.id) ?? []
-const groups = skillGroups.map((group) => ({
-  ...group,
-  actions: actions.filter(({ skillType }) => group.types.includes(skillType))
-    .sort((a, b) => basicAttackOrder(a) - basicAttackOrder(b)),
-})).filter(({ actions }) => actions.length)
+const actions = catalogSkillActions(props.character.id).get(props.skillNodeId) ?? []
+const groups = catalogActionSubgroups(props.skillNodeId, actions)
 const groupId = ref(groups[0]?.id ?? '')
 const skillLevel = ref(props.maxSkillLevel)
 const selectedGroup = computed(() => groups.find(({ id }) => id === groupId.value))
-const skills = getCharacterTalentTree(props.character.id).skills
-const skillName = computed(() => skills.find(({ nodeId }) => nodeId === selectedGroup.value?.nodeId)?.name)
 const showStamina = computed(() => selectedGroup.value?.actions.some((action) => action.staminaCost || action.staminaThreshold))
 
-const cooldowns = computed(() => {
-  const actions = selectedGroup.value?.actions ?? []
-  const byDuration = new Map<number, string[]>()
-  for (const { name, cooldownTicks } of actions) {
-    if (cooldownTicks <= 0) continue
-    const names = byDuration.get(cooldownTicks) ?? []
-    names.push(name)
-    byDuration.set(cooldownTicks, names)
-  }
-  return [...byDuration].map(([ticks, names]) => ({
-    ticks, names: names.length === actions.length ? [] : [...new Set(names)],
-  }))
-})
+const cooldownsByDuration = new Map<number, string[]>()
+for (const { name, cooldownTicks } of actions) {
+  if (cooldownTicks <= 0) continue
+  const names = cooldownsByDuration.get(cooldownTicks) ?? []
+  names.push(name)
+  cooldownsByDuration.set(cooldownTicks, names)
+}
+const cooldowns = [...cooldownsByDuration].map(([ticks, names]) => ({
+  ticks, names: names.length === actions.length ? [] : [...new Set(names)],
+}))
 
 const rows = computed(() => (selectedGroup.value?.actions ?? []).map((action) => {
   const duration = getEffectiveDurationTicks(action, formula)
   const release = getForegroundReleaseTicks(action, duration)
-  const levelIndex = (selectedGroup.value?.nodeId ? skillLevel.value : props.maxSkillLevel) - 1
+  const levelIndex = skillLevel.value - 1
   const scale = action.scalesLv1To20[levelIndex] ?? action.scalesLv1To20.at(-1) ?? 0
   const resonance = action.resonanceByHitLevel?.reduce((sum, curve) => sum + (curve[levelIndex] ?? curve[0] ?? 0), 0)
     ?? action.resonanceGain
@@ -60,7 +43,10 @@ const rows = computed(() => (selectedGroup.value?.actions ?? []).map((action) =>
     flat: flat?.[levelIndex] ?? flat?.[0],
   }))
   const sources = new Set(hitScales.map(({ source }) => source ?? 'attack'))
-  return { action, duration, release, scale, resonance, hitScales, varyingScaleSources: sources.size > 1,
+  const hitDetails = hitScales.length > 1 || hitScales.some(({ flat }) => flat)
+    ? hitScales.map((hit, index) => '第 ' + (index + 1) + ' 击 · ' + formatMultiplier(hit.scale, hit.source, hit.flat)).join('\n')
+    : undefined
+  return { action, duration, release, scale, resonance, hitDetails, varyingScaleSources: sources.size > 1,
     scaleSource: hitScales[0]?.source }
 }))
 
@@ -136,10 +122,9 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 
 <template>
   <div v-if="selectedGroup">
-    <CatalogFilterStrip v-model="groupId" label="技能组" :options="groups" />
     <div class="skill-group-heading">
-      <h2>{{ skillName || selectedGroup.name }}</h2>
-      <label v-if="selectedGroup.nodeId" class="skill-level">
+      <CatalogFilterStrip v-if="groups.length > 1" v-model="groupId" label="技能组" :options="groups" />
+      <label class="skill-level">
         技能等级
         <select v-model.number="skillLevel" class="field-select">
           <option v-for="level in maxSkillLevel" :key="level" :value="level">Lv.{{ level }}</option>
@@ -152,7 +137,6 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
       <span v-for="{ ticks, names } in cooldowns" :key="ticks">
         {{ comboNumberFormat.format(ticks / 10) }} 秒<template v-if="names.length"> · {{ names.join('、') }}</template>
       </span>
-      <span v-if="selectedGroup.id === 'execution'" class="muted">每次破韧仅可处决 1 次</span>
     </div>
     <div class="catalog-table-scroll">
       <table class="data-table skill-group-table" :aria-label="selectedGroup.name + '分段数据'">
@@ -173,17 +157,11 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
           </tr>
         </thead>
         <tbody>
-          <tr v-for="{ action: a, duration, release, scale, resonance, hitScales, varyingScaleSources, scaleSource } in rows" :key="a.id">
+          <tr v-for="{ action: a, duration, release, scale, resonance, hitDetails, varyingScaleSources, scaleSource } in rows" :key="a.id">
             <td><span class="catalog-item"><img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" /><strong>{{ a.name }}</strong></span></td>
-            <td class="action-multiplier">
-              {{ !a.hitCount ? '—' : varyingScaleSources ? '见逐击倍率' : formatMultiplier(scale, scaleSource) }}
-              <small v-if="a.hitCount" class="muted">{{ a.hitCount }} 击</small>
-              <details v-if="hitScales.length > 1 || hitScales.some(({ flat }) => flat)" class="hit-breakdown">
-                <summary>逐击倍率</summary>
-                <div v-for="(hit, index) in hitScales" :key="index">
-                  第 {{ index + 1 }} 击 · {{ formatMultiplier(hit.scale, hit.source, hit.flat) }}
-                </div>
-              </details>
+            <td class="action-multiplier" :title="hitDetails">
+              {{ !a.hitCount ? '—' : varyingScaleSources ? '逐击倍率' : formatMultiplier(scale, scaleSource) }}
+              <small v-if="a.hitCount" class="muted">· {{ a.hitCount }} 击</small>
             </td>
             <td class="action-multiplier">{{ resourceValue(a.reactorGain, a.reactorCost) }}</td>
             <td class="action-multiplier">{{ resourceValue(a.ultGain, a.ultCost) }}</td>
@@ -215,9 +193,9 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
                 </span>
               </template>
             </td>
-            <td>
-              <div v-for="change in resourceChanges(a)" :key="change.track" :title="change.detail">{{ change.summary }}</div>
-              <div v-for="benefit in getCharacterActionGuideBuffs(a)" :key="benefit" class="combo-effects">{{ benefit }}</div>
+            <td class="resource-values">
+              <span v-for="change in resourceChanges(a)" :key="change.track" :title="change.detail">{{ change.summary }}</span>
+              <span v-for="benefit in getCharacterActionGuideBuffs(a)" :key="benefit" class="combo-effects">{{ benefit }}</span>
             </td>
             <td class="action-multiplier">
               {{ (duration / 10).toFixed(1) }} 秒
@@ -238,8 +216,8 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 </template>
 
 <style scoped>
-.skill-group-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.skill-group-heading h2 { margin: 0; font-size: 16px; }
+.skill-group-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.skill-group-heading :deep(.catalog-filter) { margin: 0; }
 .skill-level { display: flex; align-items: center; gap: 6px; }
 .skill-cooldown {
   display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
@@ -247,11 +225,10 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 }
 .catalog-table-scroll { overflow-x: auto; }
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
-.skill-group-table th { white-space: nowrap; }
-.action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.action-multiplier small { display: block; }
-.hit-breakdown { font-size: 12px; }
-.hit-breakdown summary { cursor: pointer; color: var(--accent); }
+.skill-ic { width: 22px; height: 22px; object-fit: contain; }
+.skill-group-table th, .skill-group-table td { padding: 5px 8px; white-space: nowrap; }
+.action-multiplier { font-variant-numeric: tabular-nums; }
+.resource-values > span + span::before { content: ' · '; color: var(--text-secondary); }
 .combo-effects { color: var(--accent); }
 .keycap {
   font-size: 10px;
