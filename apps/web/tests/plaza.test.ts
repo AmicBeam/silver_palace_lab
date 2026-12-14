@@ -125,7 +125,7 @@ test('reads anonymous pages without credentials and replays compatible entries',
     expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
       expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
     expect(page).toMatchObject({ before: 25, skipped: 1, items: [{
-      dps: zeroGoldRotation.dps, authorName: '作者', description: '简介', tags: ['破韧爆发'],
+      dps: 5542, authorName: '作者', description: '简介', tags: ['破韧爆发'],
     }] })
   } finally {
     vi.unstubAllGlobals()
@@ -146,16 +146,16 @@ test('reads a self-hosted public feed anonymously with the pagination cursor', a
   }
 })
 
-test('the zero-gold detective share replays the original Cinderella rotation', async () => {
+test('the zero-gold detective share aligns recorded switches without changing the action order', async () => {
   const seed = zeroGoldRotation
   expect(seed.steps).toHaveLength(38)
   const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
   expect(copy).toMatchObject({
     title: '0金主角配队', enemyId: 'boss_cinderella_9001', goldCost: 0,
-    totalSeconds: 46.6, totalDamage: 261139, dps: 5604,
-    team: seed.team, steps: seed.steps, rotationSettings: seed.rotationSettings,
+    totalSeconds: 47.1, totalDamage: 261017, dps: 5542,
+    team: seed.team, rotationSettings: seed.rotationSettings,
   })
-  for (const field of ['dps', 'totalDamage', 'directDamage', 'resonanceDamage', 'stunWindowDamage', 'stunCount', 'resonanceCount', 'slotShare'] as const) {
-    expect(seed[field]).toEqual(copy[field])
-  }
+  expect(copy.steps.map(({ startTick, ...step }) => step)).toEqual(seed.steps.map(({ startTick, ...step }) => step))
+  expect(copy.steps[2].startTick).toBe(seed.steps[2].startTick + 2)
+  expect(copy.steps.at(-1)!.startTick).toBe(seed.steps.at(-1)!.startTick + 5)
 })

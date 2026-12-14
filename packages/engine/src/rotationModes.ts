@@ -56,15 +56,17 @@ function replayRepeatableRound(
   stopOnOpeningWarning?: (message: string) => boolean,
 ): TimelineResult {
   const openingSlot = team.find(({ characterId }) => characterId)?.slot ?? 0
-  function simulate(end: number, initialResources?: RotationResourceState, initialActiveSlot = openingSlot) {
+  function simulate(end: number, initialResources?: RotationResourceState, initialActiveSlot = openingSlot, initialSwitchReadyTick = 0) {
     let boundary!: { start: RotationResourceState; end: RotationResourceState }
     const roundConfig = initialResources && config.captureActionDetails ? { ...config, captureActionDetails: false } : config
     const timeline = simulateTimeline(team, steps, enemy, roundConfig, end, false, {
-      teamStats, initialResources, initialActiveSlot,
+      teamStats, initialResources, initialActiveSlot, initialSwitchReadyTick,
       stopOnWarning: initialResources ? undefined : stopOnOpeningWarning,
       captureResources: (start, finish) => { boundary = { start, end: finish } },
     })
-    return { timeline, ...boundary, activeSlot: timeline.snapshots.at(-1)?.activeSlot ?? initialActiveSlot }
+    const finalState = timeline.snapshots.at(-1)
+    return { timeline, ...boundary, activeSlot: finalState?.activeSlot ?? initialActiveSlot,
+      switchReadyTick: Math.max(0, (finalState?.switchReadyTick ?? 0) - timeline.totalTicks) }
   }
 
   let first = simulate(endTick)
@@ -81,22 +83,23 @@ function replayRepeatableRound(
   let rounds = 1
   let warnings = first.timeline.warnings
   let sustainable = false
-  const checkedStarts = [{ resources: first.start, slot: openingSlot }]
+  const checkedStarts = [{ resources: first.start, slot: openingSlot, switchReadyTick: 0 }]
   const nextOpening = (end: RotationResourceState): RotationResourceState =>
     end.map((state, index) => ({ ...state, reactor: first.start[index].reactor }))
   let openingResources = nextOpening(first.end)
   let slot = first.activeSlot
+  let switchReadyTick = first.switchReadyTick
   const plannedActions = new Map(first.timeline.events.map(({ stepId, actionId }) => [stepId, actionId]))
   while (!warnings.length) {
     // Reaching a previously validated opening state proves that the same resource sequence can repeat.
-    if (checkedStarts.some((start) => start.slot === slot && start.resources.every((state, index) =>
+    if (checkedStarts.some((start) => start.slot === slot && start.switchReadyTick === switchReadyTick && start.resources.every((state, index) =>
       RESOURCE_FIELDS.every(([resource]) => Math.abs(state[resource] - openingResources[index][resource]) <= 1e-8)))) {
       sustainable = true
       break
     }
     if (rounds >= 16) break
-    checkedStarts.push({ resources: openingResources, slot })
-    const next = simulate(endTick, openingResources, slot)
+    checkedStarts.push({ resources: openingResources, slot, switchReadyTick })
+    const next = simulate(endTick, openingResources, slot, switchReadyTick)
     rounds++
     warnings = next.timeline.warnings
     if (!warnings.length) {
@@ -106,6 +109,7 @@ function replayRepeatableRound(
     }
     openingResources = nextOpening(next.end)
     slot = next.activeSlot
+    switchReadyTick = next.switchReadyTick
   }
   return {
     ...first.timeline,
@@ -142,7 +146,7 @@ export function replayRotation(
     let next: TimelineCarryover | undefined
     const captureCarryover = (value: TimelineCarryover) => { next = value }
     result = simulateTimeline(team, steps, enemy, effectiveConfig, endTick, false, { teamStats, cyclic: true, captureCarryover })
-    carryoverStable = !result.totalTicks || Boolean(next && !next.buffs.length &&
+    carryoverStable = !result.totalTicks || Boolean(next && !next.buffs.length && !next.switchReadyTick &&
       next.cooldowns.every((cooldowns) => !Object.keys(cooldowns).length) && next.quenchEnds.every((end) => end === undefined))
     const seen = new Set<string>()
     for (let round = 0; !carryoverStable && next && round < 8; round++) {

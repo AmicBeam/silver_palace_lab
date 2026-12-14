@@ -10,16 +10,16 @@ import { resolveHitFlat } from '../src/executionDamage'
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
 
-it('uses the public hit-clock windows that were missing for Faessy A1 and Grimm’s explosive news', () => {
+it('preserves the public hit clocks when Faessy A1 and Grimm’s explosive news detach earlier', () => {
   const a1 = ACTION_MAP.get('1014_1014101101_BasicAttack')!
-  expect(a1.coaxialWindows).toEqual([[3, 7]])
+  expect(a1.coaxialWindows).toEqual([[0, 7]])
   expect(a1.directHitTimings?.[0].tick).toBe(2)
   expect(a1.switchTimingEstimated).toBe(false)
-  expect(getForegroundReleaseTicks(a1, getEffectiveDurationTicks(a1, formula))).toBe(5)
+  expect(getForegroundReleaseTicks(a1, getEffectiveDurationTicks(a1, formula))).toBe(2)
   const news = ACTION_MAP.get('1005_10053002_SelfSkill')!
   expect(getEffectiveDurationTicks(news, formula)).toBe(12)
   expect(news.directHitTimings?.map(({ tick }) => tick)).toEqual([7, 7])
-  expect(getForegroundReleaseTicks(news, 12)).toBe(11)
+  expect(getForegroundReleaseTicks(news, 12)).toBe(2)
 })
 
 it('previews Faessy’s free and paid push branches and separates gross blue energy from spending', () => {

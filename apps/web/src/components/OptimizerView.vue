@@ -60,7 +60,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
     </div>
 
     <div class="solver-controls">
-      <label>
+      <label title="以 50 秒为目标，最多 60 秒">
         <span class="muted">排轴权重</span>
         <select v-model="store.optimizerOptions.rotationPolicy" class="field-select" :disabled="store.optimizerRunning.value">
           <option v-for="policy in ROTATION_SEARCH_POLICIES" :key="policy.id" :value="policy.id">{{ policy.name }}</option>
@@ -197,7 +197,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
                   · 催化剂功率 {{ computeTeamCatalystPower(cand.team) }} / {{ catalystPowerLimit }}
                 </div>
                 <div v-if="cand.timeline.enemyKill" class="muted">
-                  {{ cand.timeline.enemyKill.tick === null ? '180 秒内未击杀' : '已击杀' }}
+                  {{ cand.timeline.enemyKill.tick === null ? '60 秒内未击杀' : '已击杀' }}
                 </div>
                 <div v-else-if="cand.stunCycleCompleted === false" class="muted">未完成首轮回韧</div>
               </div>

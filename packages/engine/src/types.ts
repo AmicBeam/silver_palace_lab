@@ -653,6 +653,8 @@ export interface CursorHudState {
   visualTick?: number
   timeSec: number
   activeSlot: number
+  /** Earliest battle tick for another ordinary switch. */
+  switchReadyTick?: number
   enemyStun: number
   enemyMaxStun: number
   enemyStunned: boolean
@@ -809,6 +811,7 @@ export interface StrategySimulationResult {
   holdResourcesForStun?: boolean
   stunCycleCompleted?: boolean
   rotationSettings?: RotationSettings
+  searchLimitTicks?: number
 }
 
 export interface OwnedCharacterItem {
@@ -875,7 +878,7 @@ export interface PlayerBoxSnapshot {
 
 export type RotationObjective = 'repeatable' | 'kill'
 export type RotationSearchDuration = RotationObjective | number | 'stun_cycle'
-export type RotationSearchPolicy = 'damage' | 'break' | 'swap'
+export type RotationSearchPolicy = 'standard' | 'damage' | 'break' | 'swap'
 
 export interface OptimizerRequest {
   box: PlayerBoxSnapshot

@@ -147,15 +147,16 @@ function availableSteps(steps: RotationStep[]): RotationStep[] {
 
 function prepareLoadedSteps(imported: RotationStep[]) {
   const config = formulaConfig.value
+  const initialSlot = team.value.find(({ characterId }) => characterId)?.slot
   const visual = toVisualRotationSteps(mergeChargeSteps(availableSteps(imported)), config)
   if (visual.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)) {
     let lockedUntil = 0
     for (const { step, endTick } of buildVisualTimeline(visual, config).spans.values()) {
-      if (step.startTick < lockedUntil) return alignCoaxialSwitches(normalizeRotationSteps(visual, config), config)
+      if (step.startTick < lockedUntil) return alignCoaxialSwitches(normalizeRotationSteps(visual, config), config, initialSlot)
       if (ACTION_MAP.get(step.actionId)?.locksForeground) lockedUntil = endTick
     }
   }
-  return alignCoaxialSwitches(visual, config)
+  return alignCoaxialSwitches(visual, config, initialSlot)
 }
 
 function persistWorkspace() {
@@ -194,7 +195,8 @@ function restoreWorkspace() {
     const imported = availableSteps(saved.steps)
     const merged = mergeChargeSteps(imported)
     const needsTimingUpdate = merged === imported && imported.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)
-    const aligned = needsTimingUpdate ? prepareLoadedSteps(merged) : alignCoaxialSwitches(merged, formulaConfig.value)
+    const initialSlot = team.value.find(({ characterId }) => characterId)?.slot
+    const aligned = needsTimingUpdate ? prepareLoadedSteps(merged) : alignCoaxialSwitches(merged, formulaConfig.value, initialSlot)
     steps.value = aligned.steps
     setRotationObjective(saved.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     rotationEndTick.value = Number.isFinite(saved.endTick) && saved.endTick > 0 ? saved.endTick + aligned.delay : 0

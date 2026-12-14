@@ -1,9 +1,11 @@
 import raw from './data/release-action-resources.json'
+import publicCoaxialWindows from './data/release-coaxial-windows.json'
 import type { ActionDef } from './types'
 
 type HitResources = [id: number, reactor: number, ultimate: number, stun: number, resonanceByLevel: number[],
   damageByLevel: number[], pursuit: number]
 type HealPacket = [id: number, scales: number[], flatValues: number[]]
+const { actions: windowProfiles } = publicCoaxialWindows as { actions: Record<string, { windows: number[][] }> }
 const profiles = raw as unknown as Record<string, {
   hits: HitResources[]
   castReactor?: number
@@ -32,13 +34,16 @@ export const cynthiaFinisherSweetnessHit = profiles['1505_15051051_BasicAttack']
 
 export function annotateActionTiming(action: ActionDef): ActionDef {
   const profile = profiles[action.id]
+  const windowId = /^1501_15014101_\d+shots_SelfSkill$/.test(action.id) ? '1501_15014101_SelfSkill' : action.id
+  const windows: ActionDef['coaxialWindows'] = windowProfiles[windowId]?.windows.map(([start, end]) => [start, end])
   // Public runtime frame mappings carry an explicit window array, which can be empty.
   const hasPublicFrames = profile?.coaxialWindows !== undefined
   return {
     ...action,
+    ...(windows && { coaxialWindows: windows, foregroundReleaseTicks: undefined }),
     ...(action.hitCount > 0 && { hitTimingEstimated: profile?.timingEstimated ??
       (action.hitTimingEstimated ?? !hasPublicFrames) }),
-    switchTimingEstimated: !profile?.coaxialWindows?.length,
+    switchTimingEstimated: !(windows ?? profile?.coaxialWindows)?.length,
   }
 }
 

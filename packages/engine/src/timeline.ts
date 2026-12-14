@@ -44,7 +44,8 @@ import { actionForBattle, cancelActionTail, CORDELIA_RIDE, CORDELIA_STAMINA_PER_
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
   getActionFollowUpOffset, getEstimatedDirectHitTimings,
-  getEarliestVisualStart, getForegroundReleaseTicks, MIN_FOREGROUND_SWITCH_GAP_TICKS, usesVisualTimeline, visualTickFromCalculation,
+  getEarliestVisualStart, getForegroundReleaseTicks, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
+  usesVisualTimeline, visualTickFromCalculation,
 } from './timelineTiming'
 export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
 import type {
@@ -69,12 +70,12 @@ import type {
   WeaponResourceChange,
 } from './types'
 
-function isOutsideChargeSwitchWindow(
+function isOutsideSwitchWindow(
   previous: TimelineEventResult | undefined, slot: number, tick: number, displayTick?: number,
 ): boolean {
   if (!previous || previous.warnings.length) return false
   const action = ACTION_MAP.get(previous.actionId)
-  if (!action?.chargeStages?.length || !action.coaxialWindows?.length) return false
+  if (!action?.coaxialWindows?.length || (slot === previous.slot && !action.chargeStages?.length)) return false
   const start = displayTick === undefined ? previous.startTick : previous.visualStartTick ?? previous.startTick
   const end = displayTick === undefined ? previous.endTick : previous.visualEndTick ?? previous.endTick
   const offset = (displayTick ?? tick) - start
@@ -140,6 +141,7 @@ export interface TimelineCarryover {
   buffs: RuntimeBuff[]
   cooldowns: NonNullable<TimelineResult['initialCooldowns']>
   quenchEnds: Array<number | undefined>
+  switchReadyTick?: number
 }
 
 interface TimelineReplayOptions {
@@ -149,6 +151,7 @@ interface TimelineReplayOptions {
   carryover?: TimelineCarryover
   captureCarryover?: (state: TimelineCarryover) => void
   initialActiveSlot?: number
+  initialSwitchReadyTick?: number
   initialResources?: RotationResourceState
   captureResources?: (start: RotationResourceState, end: RotationResourceState) => void
   onUltimateEnergyChange?: (slot: number, delta: number) => void
@@ -681,6 +684,7 @@ export function simulateTimeline(
   }
   const memberBySlot = new Map(team.filter(({ characterId }) => characterId).map((member) => [member.slot, member]))
   let activeSlot = replay?.initialActiveSlot ?? memberBySlot.keys().next().value ?? 0
+  let switchReadyTick = replay?.initialSwitchReadyTick ?? replay?.carryover?.switchReadyTick ?? 0
   weapon.setActiveSlot(activeSlot)
 
   const events: TimelineEventResult[] = []
@@ -776,6 +780,7 @@ export function simulateTimeline(
       visualTick,
       timeSec: Number((tick / 10).toFixed(1)),
       activeSlot,
+      switchReadyTick,
       enemyStun: Math.round(enemyStun),
       enemyMaxStun: enemy.maxStun,
       enemyStunned: isStunned,
@@ -1153,6 +1158,8 @@ export function simulateTimeline(
           catalysts.onSwitch(activeSlot, checkpoint)
           motiveBuffs.onSwitch(activeSlot, checkpoint)
           activeSlot = forcedSwitch.to
+          // This transition is part of Morgane's ultimate.
+          switchReadyTick = 0
           weapon.setActiveSlot(activeSlot)
           recordSnapshot(checkpoint)
         }
@@ -1232,8 +1239,12 @@ export function simulateTimeline(
       blockedReason = '前一动作仍在持续蓄力或收招'
     }
     if (!blockedReason && !previewWeaponResources &&
-      isOutsideChargeSwitchWindow(events.at(-1), step.slot, startTick, visualSpan ? step.startTick : undefined)) {
+      isOutsideSwitchWindow(events.at(-1), step.slot, startTick, visualSpan ? step.startTick : undefined)) {
       blockedReason = '前一动作当前不在合轴窗口'
+    }
+    if (!blockedReason && !previewWeaponResources && activeSlot !== step.slot &&
+      action.skillType !== 'Ultimate' && startTick < switchReadyTick) {
+      blockedReason = `切人冷却中（剩 ${((switchReadyTick - startTick) / 10).toFixed(1)}s）`
     }
     if (!blockedReason && !previewWeaponResources && action.skillType !== 'ChainSkill' &&
       requiresChainSkillOnSwitch(activeSlot, step.slot, slotReactor[activeSlot])) {
@@ -1309,6 +1320,7 @@ export function simulateTimeline(
       weapon.clearTrack(gunaSlot, 'auxiliary')
     }
     const switchesIn = activeSlot !== step.slot
+    switchReadyTick = nextSwitchReadyTick(switchReadyTick, startTick, switchesIn, action)
     if (switchesIn) {
       catalysts.onSwitch(activeSlot, startTick)
       motiveBuffs.onSwitch(activeSlot, startTick)
@@ -1947,6 +1959,7 @@ export function simulateTimeline(
       Object.entries(cooldowns).filter(([, end]) => end > lastEndTick).map(([id, end]) => [id, end - lastEndTick]),
     )),
     quenchEnds: ashleyQuenchEndTicks.map((end) => end !== undefined && end >= lastEndTick ? end - lastEndTick : undefined),
+    ...(switchReadyTick > lastEndTick && { switchReadyTick: switchReadyTick - lastEndTick }),
   })
 
   const stunnedByTick = new Map<number, boolean>()
@@ -2174,7 +2187,7 @@ export function getAllowedForegroundActionsFromTimeline(
       ? calculationTickFromVisual(lastEvent.visualStartTick + (prevAction.chargeTicks ?? 0), sim.timeStopIntervals)
       : lastEvent.startTick + (prevAction.chargeTicks ?? 0)
     : 0
-  const chargeWindowBlocked = isOutsideChargeSwitchWindow(lastEvent, slot, cursorTick, lastEvent?.visualStartTick === undefined
+  const switchWindowBlocked = isOutsideSwitchWindow(lastEvent, slot, cursorTick, lastEvent?.visualStartTick === undefined
     ? undefined : visualTickFromCalculation(cursorTick, sim.timeStopIntervals))
   // Combo link window: same character remained on-field and gap after previous action end <= 1.5s (15 ticks)
   const sameSlotComboActive = Boolean(
@@ -2210,8 +2223,11 @@ export function getAllowedForegroundActionsFromTimeline(
     if (cursorTick < chargeEnd) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '前一动作仍在蓄力' }
     }
-    if (chargeWindowBlocked) {
+    if (switchWindowBlocked) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '前一动作当前不在合轴窗口' }
+    }
+    if (hud && hud.activeSlot !== slot && action.skillType !== 'Ultimate' && cursorTick < (hud.switchReadyTick ?? 0)) {
+      return { action, durationTicks, allowed: false, isComboFollowUp, reason: '切人冷却中' }
     }
 
     if (mustEnterWithChain && action.skillType !== 'ChainSkill') {
@@ -2391,11 +2407,22 @@ export function prepareInsertionTick(
     return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot, tick, true, nextAction)
   }
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
+  if (nextAction && nextAction.skillType !== 'Ultimate') {
+    let previousSlot: number | undefined
+    let switchReady = 0
+    for (const step of sorted) {
+      if (step.startTick > tick || (step.startTick === tick && !existingUltimateAtTick(step))) break
+      switchReady = nextSwitchReadyTick(switchReady, step.startTick,
+        previousSlot !== undefined && previousSlot !== step.slot, ACTION_MAP.get(step.actionId))
+      previousSlot = step.slot
+    }
+    if (previousSlot !== undefined && previousSlot !== slot) tick = Math.max(tick, switchReady)
+  }
   for (let pass = 0; pass < sorted.length + 1; pass++) {
     let pushed = false
     let previous: RotationStep | undefined
     const linkFrom = nextAction?.followUpWindows ? [...sorted].reverse().find((step) => step.startTick < tick) : undefined
-    for (const s of sorted) {
+    for (const [index, s] of sorted.entries()) {
       const act = ACTION_MAP.get(s.actionId)
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
       const start = Math.max(0, Math.round(s.startTick))
@@ -2403,7 +2430,12 @@ export function prepareInsertionTick(
       const canWeave = s.slot === slot && ((nextAction?.canWeaveIntoBasic && act?.skillType === 'BasicAttack') ||
         (act?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'))
       const canLink = s === linkFrom && getActionFollowUpOffset(nextAction, s, slot, tick) !== undefined
-      const end = start + (s.slot === slot && !canWeave && !canLink ? dur : getForegroundLockTicks(act, dur))
+      const successor = sorted[index + 1]
+      const released = act?.coaxialWindows?.length && act.skillType !== 'ChargeAttack' &&
+        !act.chargeTicks && !act.chargeStages?.length && successor && successor.slot !== s.slot &&
+        getForegroundReleaseTicks(act, dur, successor.startTick - start) <= successor.startTick - start
+      const end = start + (s.slot === slot && !canWeave && !canLink
+        ? released ? Math.min(dur, successor.startTick - start) : dur : getForegroundLockTicks(act, dur))
       if ((start < tick || existingUltimateAtTick(s)) && tick < end) {
         tick = end
         pushed = true
@@ -2468,6 +2500,7 @@ export function normalizeRotationSteps(
     const foregroundLocks: number[] = []
     let previous: RotationStep | undefined
     let prevDuration = 0
+    let switchReady = 0
 
     for (const step of ordered) {
       const act = ACTION_MAP.get(step.actionId)
@@ -2489,8 +2522,10 @@ export function normalizeRotationSteps(
       }
 
       // 3. Minimum stagger between different characters' action starts
-      if (previous && previous.slot !== step.slot && prevDuration > 0) {
-        start = Math.max(start, previous.startTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
+      const switched = previous !== undefined && previous.slot !== step.slot
+      if (previous && switched) {
+        if (act?.skillType !== 'Ultimate') start = Math.max(start, switchReady)
+        if (prevDuration > 0) start = Math.max(start, previous.startTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
         // Preserve the recorded timing of legacy axes, checking the runtime window for edited pairs.
         if (prioritySet.has(step.id) || prioritySet.has(previous.id)) {
           const previousAction = ACTION_MAP.get(previous.actionId)
@@ -2501,6 +2536,7 @@ export function normalizeRotationSteps(
       }
 
       step.startTick = start
+      switchReady = nextSwitchReadyTick(switchReady, start, switched, act)
       const end = start + dur
       const block = act?.canWeaveIntoBasic ? slotWeaveBlockingEnd
         : act?.skillType === 'BasicAttack' ? slotBasicBlockingEnd : slotBlockingEnd
@@ -2577,14 +2613,17 @@ export function compactRotationSteps(
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
   const slotEnds = new Map<number, number>()
   let previous: { step: RotationStep; action: ActionDef | undefined; duration: number } | undefined
+  let switchReady = 0
   return sorted.map((step) => {
     const action = ACTION_MAP.get(step.actionId)
     const duration = action ? getEffectiveDurationTicks(action, formulaConfig, step.durationTicksOverride) : 10
     let startTick = slotEnds.get(step.slot) ?? 0
     if (previous && previous.step.slot !== step.slot) {
+      if (action?.skillType !== 'Ultimate') startTick = Math.max(startTick, switchReady)
       const offset = startTick - previous.step.startTick
       startTick = previous.step.startTick + getForegroundReleaseTicks(previous.action, previous.duration, offset)
     }
+    switchReady = nextSwitchReadyTick(switchReady, startTick, previous !== undefined && previous.step.slot !== step.slot, action)
     const next = { ...step, startTick }
     slotEnds.set(step.slot, startTick + duration)
     previous = { step: next, action, duration }

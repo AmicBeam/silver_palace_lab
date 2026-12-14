@@ -6,7 +6,7 @@ import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 
 const store = useLabStore()
-const policy = ref<RotationSearchPolicy>('damage')
+const policy = ref<RotationSearchPolicy>('standard')
 const considerLoadout = ref(false)
 const holdResourcesForStun = ref(false)
 watch(store.strategyModalOpen, (open) => {
@@ -45,7 +45,7 @@ watch([policy, considerLoadout, holdResourcesForStun], () => { store.strategyRes
       </div>
 
       <div class="strategy-options">
-        <label class="strategy-option">
+        <label class="strategy-option" title="以 50 秒为目标，最多 60 秒">
           <span>策略倾向</span>
           <select v-model="policy" class="field-select" :disabled="store.strategyRunning.value">
             <option v-for="entry in ROTATION_SEARCH_POLICIES" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
@@ -92,7 +92,7 @@ watch([policy, considerLoadout, holdResourcesForStun], () => { store.strategyRes
           <div class="strat-meta muted">
             <span>时长 {{ res.timeline.totalSeconds }}s</span>
             <span v-if="res.timeline.enemyKill">
-              {{ res.timeline.enemyKill.tick === null ? '180 秒内未击杀' : '已击杀' }}
+              {{ res.timeline.enemyKill.tick === null ? '60 秒内未击杀' : '已击杀' }}
             </span>
             <span v-if="res.timeline.rotationBalance">
               {{ res.timeline.rotationBalance.sustainable ? '循环自检通过' : '循环自检未通过' }}

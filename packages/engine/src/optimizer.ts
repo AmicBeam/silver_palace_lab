@@ -18,7 +18,7 @@ import {
   isBreakRole,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
-import { canRecommendRotation, compareCatalogInsertions, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
+import { canRecommendRotation, compareCatalogInsertions, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STANDARD_ROTATION_LIMIT_SEC, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
 import type { RotationImprovementRequest } from './rotationSearch'
 import { configForRotation, replayRotation, resourceShortfall, rotationSettingsForObjective } from './rotationModes'
 import { getFiniteEnemyHp } from './enemyKill'
@@ -1479,6 +1479,7 @@ export function optimizeFromPlayerBox(
   function considerDraft(entry: RankedSquad) {
     const { timeline, steps } = entry.sim
     if (!requireRepeatable || ranked.length || !steps.length || !timeline.events.length ||
+        (req.rotationPolicy === 'standard' && timeline.totalSeconds > STANDARD_ROTATION_LIMIT_SEC) ||
         timeline.warnings.length || timeline.rotationBalance?.sustainable !== true) return
     if (!bestDraft || compareSquads(entry, bestDraft) < 0) bestDraft = entry
     // Send the first replayable draft immediately and batch improvements at phase boundaries.
