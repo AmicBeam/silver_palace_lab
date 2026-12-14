@@ -984,7 +984,7 @@ export function optimizeFromPlayerBox(
         const presets = searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage', { holdResourcesForStun })
         evaluatedStrategies += presets.length
         if (presets[0]) onDraft?.({ team, equipped: presetGear, sim: presets[0] })
-        const sim = presets.find((candidate) => canRecommendRotation(candidate, requireRepeatable))
+        const sim = presets.find((candidate) => canRecommendRotation(candidate, requireRepeatable, team))
         if (sim) {
           const baseline = { team, equipped: presetGear, sim }
           const geared = improveGearFromBox(presetGear, sim, enemy, { ...req, box })
@@ -992,7 +992,7 @@ export function optimizeFromPlayerBox(
           const fitted = replayCatalystLoadout(geared, enemy, req.formulaConfig, available)
           return [baseline, geared, {
             ...fitted, equipped: geared.equipped.map((entry, index) => ({ ...entry, build: fitted.team[index] })),
-          }].filter(({ sim }) => canRecommendRotation(sim, requireRepeatable))
+          }].filter(({ sim, team }) => canRecommendRotation(sim, requireRepeatable, team))
             .sort((a, b) => compareRotationResults(a.sim, b.sim))[0]
         }
       }
@@ -1074,7 +1074,7 @@ export function optimizeFromPlayerBox(
       enemy, { ...req, box }, replanForUltimate, checkUltimates)
     team = charged.team
     sim = charged.sim
-    if (requireRepeatable && !req.twoTeams && !canRecommendRotation(sim, true)) {
+    if (requireRepeatable && !req.twoTeams && !canRecommendRotation(sim, true, team)) {
       const longer = planLongRound(team, sim)
       if (longer) {
         onDraft?.({ team, equipped: charged.equipped, sim: longer })
@@ -1140,7 +1140,7 @@ export function optimizeFromPlayerBox(
     const result = unchanged && recommendation.sim === initial
       ? finalAxis : improveGearFromBox(finalAxis.equipped, finalAxis.sim, enemy, { ...req, box }, true)
     const qualified = [result, finalAxis, { team: initialTeam, sim: initial, equipped }]
-      .filter(({ sim }) => canRecommendRotation(sim, requireRepeatable))
+      .filter(({ sim, team }) => canRecommendRotation(sim, requireRepeatable, team))
     if (qualified.length) return qualified.sort((a, b) => requireRepeatable
       ? compareTeamPlans(a.sim, b.sim, initialTeam) : compareRotationResults(a.sim, b.sim))[0]
     onDraft?.(result)
@@ -1487,7 +1487,8 @@ export function optimizeFromPlayerBox(
     onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: 1 })
     const retries = retryRepeatableRotations(retryDraft.team, enemy, searchConfig, req.rotationPolicy, { holdResourcesForStun })
     evaluatedStrategies += retries.length
-    const sim = retries.find((candidate) => canRecommendRotation(candidate, true))
+    const retryTeam = retryDraft.team
+    const sim = retries.find((candidate) => canRecommendRotation(candidate, true, retryTeam))
     if (sim) addRankedSquad({ ...retryDraft, sim })
     onProgress?.({ phase: 'refining', unit: 'teams', completed: 1, total: 1 })
   }
