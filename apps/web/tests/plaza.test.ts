@@ -125,7 +125,7 @@ test('reads anonymous pages without credentials and replays compatible entries',
     expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
       expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
     expect(page).toMatchObject({ before: 25, skipped: 1, items: [{
-      dps: 5421, authorName: '作者', description: '简介', tags: ['破韧爆发'],
+      dps: 5604, authorName: '作者', description: '简介', tags: ['破韧爆发'],
     }] })
   } finally {
     vi.unstubAllGlobals()
@@ -146,18 +146,14 @@ test('reads a self-hosted public feed anonymously with the pagination cursor', a
   }
 })
 
-test('the zero-gold detective share aligns recorded switches without changing the action order', async () => {
+test('preserves the zero-gold detective share with the 0.5s switch cooldown', async () => {
   const seed = zeroGoldRotation
   expect(seed.steps).toHaveLength(38)
   const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
   expect(copy).toMatchObject({
     title: '0金主角配队', enemyId: 'boss_cinderella_9001', goldCost: 0,
-    totalSeconds: 48.1, totalDamage: 260732, dps: 5421,
+    totalSeconds: 46.6, totalDamage: 261139, dps: 5604,
     team: seed.team, rotationSettings: seed.rotationSettings,
   })
-  expect(copy.steps.map(({ startTick, ...step }) => step)).toEqual(seed.steps.map(({ startTick, ...step }) => step))
-  expect(copy.steps[2].startTick).toBe(seed.steps[2].startTick + 2)
-  expect(copy.steps.find(({ id }) => id === 'search_3')!.startTick)
-    .toBe(seed.steps.find(({ id }) => id === 'search_3')!.startTick + 7)
-  expect(copy.steps.at(-1)!.startTick).toBe(seed.steps.at(-1)!.startTick + 10)
+  expect(copy.steps).toEqual(seed.steps)
 })

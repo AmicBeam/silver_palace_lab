@@ -64,6 +64,23 @@ function barWidth(event: TimelineEventResult): number {
   return width * pxPerTick.value - (width > 5 ? 2 : 0)
 }
 
+function switchLockTicks(event: TimelineEventResult): number {
+  return ACTION_MAP.get(event.actionId)?.foregroundSwitchLockTicks ?? 0
+}
+
+function actionBarTitle(event: TimelineEventResult): string {
+  const parts = [`${event.actionName} (${(event.startTick / 10).toFixed(1)}s~${(event.endTick / 10).toFixed(1)}s)`]
+  if (detachedTailWidth(event)) parts.push('切人后继续结算')
+  const lock = switchLockTicks(event)
+  if (lock) parts.push(`起手 ${(lock / 10).toFixed(1)}s 内锁定切人`)
+  const charge = chargeTicks(event)
+  if (charge) parts.push(`蓄力约 ${(charge / 10).toFixed(1)}s`, ACTION_MAP.get(event.actionId)?.locksForeground ? '收招后可切人' : '出招后可切人')
+  parts.push(event.skillType === 'Parry'
+    ? `反应釜 +${Number((event.reactorAfter - event.reactorBefore).toFixed(1))}`
+    : `伤害 ${directDamage(event).toLocaleString()}`)
+  return parts.join(' · ')
+}
+
 function detachedTailWidth(event: TimelineEventResult): number {
   return (cardLayout.value.cards.get(event.stepId)?.detachedTail ?? 0) * pxPerTick.value
 }
@@ -1265,7 +1282,7 @@ function exportCsv() {
             </button>
             <label class="release-marker-toggle">
               <input v-model="showReleaseMarkers" type="checkbox" />
-              脱手切人点
+              切人标记
             </label>
           </div>
           <div class="toolbar-group">
@@ -1463,7 +1480,7 @@ function exportCsv() {
                   :aria-label="ev.actionName"
                   :aria-pressed="(marquee?.rect ? marquee.ids : selectedIds).includes(ev.stepId)"
                   :data-charge-level="CHARGE_SEGMENT_MAP.get(ev.actionId)?.level"
-                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${detachedTailWidth(ev) ? ' · 切人后继续结算' : ''}${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · ${ACTION_MAP.get(ev.actionId)?.locksForeground ? '收招后可切人' : '出招后可切人'}` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${directDamage(ev).toLocaleString()}`}`"
+                  :title="actionBarTitle(ev)"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
                   @dblclick.stop="openActionCalculation(ev)"
@@ -1476,6 +1493,12 @@ function exportCsv() {
                     v-if="releaseMarks.has(ev.stepId)"
                     class="action-release-mark"
                     :style="{ left: `${releaseMarks.get(ev.stepId)}px` }"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-if="showReleaseMarkers && switchLockTicks(ev)"
+                    class="action-switch-lock"
+                    :style="{ width: `${switchLockTicks(ev) * pxPerTick}px` }"
                     aria-hidden="true"
                   />
                   <img
@@ -2398,6 +2421,14 @@ function exportCsv() {
   background: color-mix(in srgb, currentColor 15%, transparent);
   pointer-events: none;
   z-index: 7;
+}
+.action-switch-lock {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 8px);
+  border-bottom: 2px dashed rgb(255 255 255 / 90%);
+  pointer-events: none;
 }
 .action-release-mark {
   position: absolute;

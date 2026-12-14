@@ -336,6 +336,8 @@ export interface ActionDef {
   cinematicPauseSec?: number
   timeStopMaskTicks?: number
   foregroundReleaseTicks?: number
+  /** Confirmed initial switch lock for an ordinary action, in action ticks. */
+  foregroundSwitchLockTicks?: number
   /** Runtime intervals for switching out while the current action continues. End ticks are exclusive. */
   coaxialWindows?: Array<[startTick: number, endTick: number]>
   switchTimingEstimated?: boolean

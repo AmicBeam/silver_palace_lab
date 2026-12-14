@@ -2,7 +2,7 @@ import { ACTION_MAP, CHARGE_SEGMENT_MAP } from './catalog'
 import type { ActionDef, FormulaConfig, RotationStep, TimelineEventResult, TimeStopInterval } from './types'
 
 export const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2
-export const FOREGROUND_SWITCH_COOLDOWN_TICKS = 10
+export const FOREGROUND_SWITCH_COOLDOWN_TICKS = 5
 const COAXIAL_WINDOW_BUFFER_TICKS = 2
 const LEGACY_MIN_MASK_TICKS = 5
 const MIN_ACTION_CARD_TICKS = 5

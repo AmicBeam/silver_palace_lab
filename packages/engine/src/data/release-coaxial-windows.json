@@ -24,6 +24,7 @@
     "1003_10031021_BasicAttack": {"source":"SPSkill/Firtho/Attack/Firtho_Attack2_Runtime.json","state":"State1","windows":[[0,8]]},
     "1003_10031031_BasicAttack": {"source":"SPSkill/Firtho/Attack/Firtho_Attack3_Runtime.json","state":"State1","windows":[[0,5]]},
     "1003_10031101_ChainSkill": {"source":"SPSkill/Firtho/Chain/Firtho_ChainSkill_Runtime.json","state":"State3","windows":[[8,11]]},
+    "1003_10032010_SelfSkill": {"source":"SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json","state":"State3","lockTicks":5},
     "1003_10032021_BasicAttack": {"source":"SPSkill/Firtho/RushAttack/Firtho_CounterAttack_Runtime.json","state":"State1","windows":[[0,9]]},
     "1004_10041001_BasicAttack": {"source":"SPSkill/Alf/Attack/Alf_RushAttack_Runtime.json","state":"State1","windows":[[6,12]]},
     "1004_10041002_BasicAttack": {"source":"SPSkill/Alf/Attack/Alf_CounterAttackNew_Runtime.json","state":"State1","windows":[[9,18]]},
