@@ -691,7 +691,7 @@ export function useLabStore() {
         request,
         async () => {
           const { optimizeTimeline } = await import('../../../../packages/engine/src/optimizer')
-          return optimizeTimeline(request)
+          return optimizeTimeline(request, { fastBlankSearch: true })
         },
       )
       if (version === strategyVersion) strategyResults.value = res
