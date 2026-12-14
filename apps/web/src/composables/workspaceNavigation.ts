@@ -1,4 +1,5 @@
 import { reactive, ref, watch } from 'vue'
+import { shareKeyFromLocation } from '../storage/shareLocation'
 
 const navPages = ['build', 'timeline', 'plaza', 'optimizer', 'catalog'] as const
 export type NavPage = typeof navPages[number]
@@ -19,7 +20,7 @@ export function takePlazaStartupSelection() {
 }
 
 function hasShareLink(): boolean {
-  return typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.hash.slice(1)).get('share'))
+  return typeof window !== 'undefined' && Boolean(shareKeyFromLocation(window.location))
 }
 
 function initialPage(): NavPage {

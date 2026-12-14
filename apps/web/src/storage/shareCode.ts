@@ -1,12 +1,12 @@
 import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, computeTeamInvestmentCost, replayRotation, visualEndTickForBattleDuration } from '@sp-lab/engine'
 import type { FormulaConfig } from '@sp-lab/engine'
 import type { PlazaRotationItem } from './plazaAdapter'
+import { shareKeyFromLocation, shortSharesEnabled } from './shareLocation'
 
 const limit = 256 * 1024
 const prefix = 'SP1-'
 const shortToken = /^[A-Za-z0-9_-]{24}$/
 const shareEndpoint = '/api/rotation-shares'
-export const shortSharesEnabled = import.meta.env.VITE_SHORT_SHARES === '1'
 export type Snapshot = Pick<PlazaRotationItem,
   'title' | 'description' | 'authorName' | 'enemyId' | 'team' | 'steps' | 'rotationSettings' | 'totalSeconds'>
 
@@ -86,7 +86,7 @@ function shareKey(input: string): string {
   try {
     const url = new URL(value)
     if (url.protocol === 'https:' || url.protocol === 'http:') {
-      return new URLSearchParams(url.hash.slice(1)).get('share') ?? value
+      return shareKeyFromLocation(url) || value
     }
   } catch {
     // Plain share codes and short tokens are valid imports too.

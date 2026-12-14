@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { ref, watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import type { PlazaRotationItem } from '../storage/plazaAdapter'
-import { createShortShareLink, encodeShareCode, shortSharesEnabled } from '../storage/shareCode'
+import { createShortShareLink, encodeShareCode } from '../storage/shareCode'
+import { shortSharesEnabled, toyShareLink } from '../storage/shareLocation'
 
 const props = defineProps<{ item: PlazaRotationItem; author: string; disabled: boolean }>()
 const code = ref('')
 const link = ref('')
 const creating = ref(false)
-const shareLabel = shortSharesEnabled ? '分享链接' : '分享码'
+const onToy = window.location.hostname === 'www.bilibilitoy.com'
+const toyLink = computed(() => onToy && !shortSharesEnabled ? toyShareLink(code.value) : '')
+const shareLabel = computed(() => shortSharesEnabled || toyLink.value ? '分享链接' : '分享码')
 const error = ref('')
 const copied = ref(false)
 const manualValue = ref('')
@@ -54,7 +57,7 @@ function copySelection(value: string) {
 async function copy() {
   const preparedCode = code.value
   if (!preparedCode || creating.value) return
-  let value = link.value || preparedCode
+  let value = link.value || toyLink.value || preparedCode
   if (shortSharesEnabled && !link.value) {
     creating.value = true
     error.value = ''

@@ -58,7 +58,7 @@ def main():
         npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
         if not npm or not (ROOT / "scripts/package_toy.py").is_file():
             raise SystemExit("Need npm and the Silver Palace Toy build scripts")
-        env = dict(os.environ, VITE_ONLINE_PLAZA="1" if online else "0")
+        env = dict(os.environ, VITE_ONLINE_PLAZA="1" if online else "0", VITE_SHORT_SHARES="0")
         for script in ("typecheck", "test:plaza", "build:toy"):
             subprocess.run([npm, "run", script], cwd=ROOT, env=env, check=True)
     check_archive(SITE, ARCHIVE, online)

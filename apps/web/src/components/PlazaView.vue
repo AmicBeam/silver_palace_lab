@@ -16,7 +16,8 @@ import {
 } from '../storage/plazaAdapter'
 import { curatedRotations } from '../storage/plazaPreview'
 import CopyShareCode from './CopyShareCode.vue'
-import { decodeRotationShare, shortSharesEnabled } from '../storage/shareCode'
+import { decodeRotationShare } from '../storage/shareCode'
+import { clearShareKey, shareKeyFromLocation, shortSharesEnabled } from '../storage/shareLocation'
 import { canPublish, linkedPublication, publicationChange, publishDialog, refreshPublications } from '../composables/plazaPublishing'
 import PublicationActions from './PublicationActions.vue'
 
@@ -43,6 +44,9 @@ type RotationCard = PlazaRotationItem & {
 const activeSource = ref<typeof sources[number]['value']>('all')
 const localPublications = ref(getLocalPlazaRotations())
 const shareInput = ref('')
+const importOpen = ref(false)
+const importButton = ref<HTMLButtonElement | null>(null)
+const importField = ref<HTMLTextAreaElement | null>(null)
 const managing = ref(false)
 const actionStatus = ref('')
 const selected = ref<RotationCard | null>(null)
@@ -195,25 +199,43 @@ function shareAuthor(item: RotationCard) {
 
 let shareRequest = 0
 function openSharedRotation() {
-  const token = new URLSearchParams(window.location.hash.slice(1)).get('share')
+  const token = shareKeyFromLocation(window.location)
   if (token) void previewShare(token)
   else shareRequest += 1
 }
 
-async function previewShare(token: string) {
+async function toggleImport() {
+  if (importOpen.value) {
+    importOpen.value = false
+    shareRequest += 1
+    importButton.value?.focus()
+    return
+  }
+  importOpen.value = true
+  await nextTick()
+  importField.value?.focus()
+}
+
+async function previewShare(token: string, fromImport = false) {
   const request = ++shareRequest
   actionStatus.value = ''
   if (!token) return
   try {
     const item = await decodeRotationShare(token, store.formulaConfig.value)
-    if (request === shareRequest) await openDetails(toCard(item, 'share'))
+    if (request !== shareRequest) return
+    if (fromImport) {
+      importOpen.value = false
+      shareInput.value = ''
+      importButton.value?.focus()
+    }
+    await openDetails(toCard(item, 'share'))
   } catch (error) {
     if (request === shareRequest) actionStatus.value = error instanceof Error ? error.message : '打开分享失败'
   }
 }
 
 function closeDetails() {
-  if (selected.value?.source === 'share' && new URLSearchParams(location.hash.slice(1)).has('share')) history.replaceState(history.state, '', window.location.pathname + window.location.search)
+  if (selected.value?.source === 'share' && shareKeyFromLocation(window.location)) clearShareKey()
   selected.value = null
 }
 
@@ -246,7 +268,7 @@ async function removeLocalAxis(item: RotationCard) {
 onMounted(() => {
   void refreshPlaza()
   const card = publicCards.value.find(({ id }) => id === startupSelection)
-  if (card && !new URLSearchParams(location.hash.slice(1)).has('share')) void openDetails(card)
+  if (card && !shareKeyFromLocation(window.location)) void openDetails(card)
   else openSharedRotation()
   window.addEventListener('hashchange', openSharedRotation)
 })
@@ -343,14 +365,12 @@ onUnmounted(() => {
           <input v-model.number="filterStandardGold" type="range" min="0" :max="BANNER_GOLD_LIMIT" aria-label="常驻金上限" />
         </label>
       </div>
-      <form class="code-import" @submit.prevent="previewShare(shareInput)">
-        <input v-model.trim="shareInput" class="field-input" :aria-label="shortSharesEnabled ? '排轴分享链接' : '排轴分享码'" :placeholder="shortSharesEnabled ? '粘贴排轴分享链接' : '粘贴 SP1- 开头的排轴分享码'" maxlength="524288" />
-        <button type="submit" class="btn btn-sm" :disabled="!shareInput">预览分享</button>
-      </form>
       <div class="plaza-filter-footer">
         <span class="muted" aria-live="polite">{{ actionStatus || `${items.length} 条排轴` }}</span>
         <span v-if="onlinePlazaEnabled" class="muted" role="status">{{ loading ? '正在读取广场…' : networkStatus }}</span>
         <div class="pz-actions">
+          <button ref="importButton" type="button" class="btn btn-sm" :aria-expanded="importOpen"
+            aria-controls="plaza-share-import" @click="toggleImport">导入分享</button>
           <template v-if="onlinePlazaEnabled">
             <button type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza(); refreshPublications()">刷新广场</button>
             <button v-if="cursor" type="button" class="btn btn-sm" :disabled="loading" @click="refreshPlaza(cursor)">加载更多</button>
@@ -359,12 +379,19 @@ onUnmounted(() => {
           <button type="button" class="btn btn-sm" @click="resetFilters">重置筛选</button>
         </div>
       </div>
+      <form v-show="importOpen" id="plaza-share-import" class="code-import"
+        @submit.prevent="previewShare(shareInput, true)" @keydown.esc.stop.prevent="toggleImport">
+        <textarea ref="importField" v-model.trim="shareInput" class="field-input" rows="2" spellcheck="false"
+          :aria-label="shortSharesEnabled ? '排轴分享链接' : '排轴分享码或链接'"
+          :placeholder="shortSharesEnabled ? '粘贴排轴分享链接' : '粘贴分享码或 Toy 链接'" maxlength="524288" />
+        <button type="submit" class="btn btn-sm btn-primary" :disabled="!shareInput">预览分享</button>
+      </form>
     </section>
 
     <section v-if="!items.length" class="card plaza-empty">
       <template v-if="!sourceCards.length">
         <p>{{ activeSource === 'local' ? '还没有本地排轴' : '广场暂未收录排轴' }}</p>
-        <p class="muted">可在上方预览排轴分享，或创建排轴并保存到本机。</p>
+        <p class="muted">可在上方导入排轴分享，或创建排轴并保存到本机。</p>
         <button type="button" class="btn btn-sm btn-primary" @click="store.activePage.value = 'timeline'">前往排轴时间轴</button>
       </template>
       <template v-else>没有符合筛选条件的排轴</template>
@@ -558,11 +585,13 @@ onUnmounted(() => {
 <style scoped>
 .code-import {
   display: flex;
+  align-items: flex-start;
   gap: 8px;
 }
-.code-import input {
+.code-import textarea {
   flex: 1;
   min-width: 0;
+  resize: vertical;
 }
 .plaza-shell {
   display: flex;

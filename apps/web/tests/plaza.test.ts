@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { loadPublicPage, upload, uploadData } from '../src/storage/onlinePlaza'
 import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
 import { encodeShareCode, decodeShareCode, decodeRotationShare, shareLink } from '../src/storage/shareCode'
+import { shareKeyFromLocation, toyShareLink } from '../src/storage/shareLocation'
 import { curatedRotations } from '../src/storage/plazaPreview'
 import retired from '../../plaza-seeds/retired.json'
 import zeroGold from './fixtures/zero-gold-detective.json'
@@ -38,6 +39,15 @@ test('opens a self-contained share code from a link without reading a remote hos
   } finally {
     fetcher.mockRestore()
   }
+})
+
+test('opens Toy links through the query forwarded by the public wrapper', async () => {
+  const code = await encodeShareCode(plan, '匿名侦探')
+  const link = toyShareLink(code)
+  expect(link).toBe(`https://www.bilibili.com/toy/silver-palace-lab/index.html?share=${code}`)
+  expect(shareKeyFromLocation(new URL(link))).toBe(code)
+  await expect(decodeRotationShare(link, config)).resolves.toMatchObject({ title: plan.title, steps: plan.steps })
+  expect(toyShareLink('SP1-' + 'a'.repeat(4000))).toBe('')
 })
 
 test('rejects old tokens, malformed codes and excessive timelines', async () => {

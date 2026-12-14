@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { activePage, pageLoadingProgress, plazaStartupQuery, selectPlazaStartupItem, workspaceStorageKey } from '../composables/workspaceNavigation'
 import { curatedRotations, type PlazaPreviewItem } from '../storage/plazaPreview'
+import { shareKeyFromLocation } from '../storage/shareLocation'
 
 defineProps<{ error?: Error }>()
 
@@ -35,7 +36,7 @@ function readWorkspacePreview() {
 const workspace = activePage.value === 'timeline' || activePage.value === 'build' ? readWorkspacePreview() : undefined
 
 function loadPreview() {
-  shareToken.value = new URLSearchParams(location.hash.slice(1)).get('share') ?? ''
+  shareToken.value = shareKeyFromLocation(window.location)
 }
 
 function selectItem(id: string) {
