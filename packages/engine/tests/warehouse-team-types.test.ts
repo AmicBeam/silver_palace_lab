@@ -304,6 +304,7 @@ it.each([
   const req = {
     box, enemyId: enemy.id, formulaConfig: createDefaultFormulaConfig(), duration: 'repeatable' as const,
     enforceUniqueGear: false, topK: 3, bannedCharacterIds: [], lockedCharacterIds: ids, searchScope: 'templates' as const,
+    holdResourcesForStun: false,
   }
   const rotationSettings = { mode: 'repeatable' as const }
   const steps = [{ id: 'opening', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }]
@@ -333,7 +334,11 @@ it.each([
       expect(standings).toEqual([])
     }
     expect(ultimates).toHaveBeenCalled()
-    expect(retry.mock.calls.map((call) => call[4])).toEqual([expect.objectContaining({ withoutStunWindow: true }), undefined])
+    expect(search.mock.calls[0]?.[5]).toEqual(expect.objectContaining({ holdResourcesForStun: false }))
+    expect(retry.mock.calls.map((call) => call[4])).toEqual([
+      expect.objectContaining({ withoutStunWindow: true, holdResourcesForStun: false }),
+      { holdResourcesForStun: false },
+    ])
   } finally {
     search.mockRestore()
     ultimates.mockRestore()

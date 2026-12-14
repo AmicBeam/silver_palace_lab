@@ -8,10 +8,11 @@ import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 const store = useLabStore()
 const policy = ref<RotationSearchPolicy>('damage')
 const considerLoadout = ref(false)
+const holdResourcesForStun = ref(false)
 watch(store.strategyModalOpen, (open) => {
   if (open) considerLoadout.value = false
 })
-watch([policy, considerLoadout], () => { store.strategyResults.value = null })
+watch([policy, considerLoadout, holdResourcesForStun], () => { store.strategyResults.value = null })
 </script>
 
 <template>
@@ -35,7 +36,7 @@ watch([policy, considerLoadout], () => { store.strategyResults.value = null })
             type="button"
             class="btn btn-sm btn-primary"
             :disabled="store.strategyRunning.value"
-            @click="store.runAllStrategies(policy, considerLoadout)"
+            @click="store.runAllStrategies(policy, considerLoadout, holdResourcesForStun)"
           >
             {{ store.strategyRunning.value ? '计算中...' : '生成候选排轴' }}
           </button>
@@ -53,6 +54,10 @@ watch([policy, considerLoadout], () => { store.strategyResults.value = null })
         <label class="strategy-option" title="试算当前仓库里的动机、行装、启示和催化剂，沿用现有角色练度和装等">
           <input v-model="considerLoadout" type="checkbox" :disabled="store.strategyRunning.value" />
           <span>考虑调整配装</span>
+        </label>
+        <label class="strategy-option" title="优先把绝技、奇袭与消耗个人资源的动作留到晕眩窗口">
+          <input v-model="holdResourcesForStun" type="checkbox" :disabled="store.strategyRunning.value" />
+          <span>保留资源到晕眩期</span>
         </label>
       </div>
 

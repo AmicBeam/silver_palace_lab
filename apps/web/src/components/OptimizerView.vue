@@ -98,6 +98,10 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
         <input v-model="store.optimizerOptions.limitBreakerSlots" type="checkbox" :disabled="store.optimizerRunning.value" />
         <span>至多一名压制</span>
       </label>
+      <label class="two-team-toggle" title="优先把绝技、奇袭与消耗个人资源的动作留到晕眩窗口">
+        <input v-model="store.optimizerOptions.holdResourcesForStun" type="checkbox" :disabled="store.optimizerRunning.value" />
+        <span>保留资源到晕眩期</span>
+      </label>
       <button
         type="button"
         class="btn btn-primary"

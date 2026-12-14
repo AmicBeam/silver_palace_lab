@@ -736,7 +736,7 @@ function replayCatalystLoadout(
 }
 
 export function optimizeTimeline(request: TimelineOptimizationRequest) {
-  const { loadoutInventory, enemy, formulaConfig, objective, preferredPolicy } = request
+  const { loadoutInventory, enemy, formulaConfig, objective, preferredPolicy, holdResourcesForStun } = request
   const team = request.team.map(clearUnsupportedRevelation)
   request = { ...request, team }
   if (!loadoutInventory) return findRotationImprovements(request)
@@ -747,7 +747,7 @@ export function optimizeTimeline(request: TimelineOptimizationRequest) {
   const availableCatalystIds = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
   const equipped = trackOwnedLoadout(team, box, (item, build) => revelationForBuild(build, item, box))
   const replan = (builds: TeamMemberBuild[], extraChainSlot?: number) =>
-    searchTeamRotations(builds, enemy, formulaConfig, duration, true, preferredPolicy, { extraChainSlot })[0]
+    searchTeamRotations(builds, enemy, formulaConfig, duration, true, preferredPolicy, { extraChainSlot, holdResourcesForStun })[0]
   return findRotationImprovements(request, (draft, current) => {
     const geared = improveGearFromBox(equipped, draft, enemy, gearOptions)
     const planned = geared.sim !== draft ? replan(geared.team) : undefined
@@ -932,6 +932,7 @@ export function optimizeFromPlayerBox(
     ? rotationSettingsForObjective(duration) : req.rotationSettings
   const requireRepeatable = settings?.mode === 'repeatable'
   const requireSurvival = req.requireSurvivalSlot === true
+  const holdResourcesForStun = req.holdResourcesForStun
   const limitBreakers = req.limitBreakerSlots !== false
   const maxBreakers = limitBreakers ? 1 : 4
   const searchConfig = configForRotation(req.formulaConfig, settings)
@@ -965,7 +966,7 @@ export function optimizeFromPlayerBox(
     const equipped = assignBestGearFromBox(sq, box, req)
     const team = equipped.map((entry) => entry.build)
     const screenOnly = requireRepeatable && !req.twoTeams ? 'warehouse' : true
-    const sims = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy, { screenOnly })
+    const sims = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy, { screenOnly, holdResourcesForStun })
     evaluatedStrategies += sims.length
     const [sim] = sims.sort(compareRotationResults)
     const openingDps = sims.reduce((best, candidate) =>
@@ -980,7 +981,7 @@ export function optimizeFromPlayerBox(
       const presetGear = assignWarehousePreset(equipped, box, req, searchConfig)
       if (presetGear) {
         const team = presetGear.map(({ build }) => build)
-        const presets = searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage')
+        const presets = searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage', { holdResourcesForStun })
         evaluatedStrategies += presets.length
         if (presets[0]) onDraft?.({ team, equipped: presetGear, sim: presets[0] })
         const sim = presets.find((candidate) => canRecommendRotation(candidate, requireRepeatable))
@@ -1010,7 +1011,7 @@ export function optimizeFromPlayerBox(
     }
     const plan = (builds: TeamMemberBuild[], extraChainSlot?: number, screenOnly = false) => {
       const search = (conserveUltimate = false) =>
-        searchTeamRotations(builds, enemy, searchConfig, duration, true, req.rotationPolicy, { extraChainSlot, conserveUltimate, screenOnly })[0]
+        searchTeamRotations(builds, enemy, searchConfig, duration, true, req.rotationPolicy, { extraChainSlot, conserveUltimate, screenOnly, holdResourcesForStun })[0]
       const initial = search()
       if (!initial || !settings || settings.mode === 'single' || duration === 'repeatable') return initial
       const finish = (result: StrategySimulationResult) => {
@@ -1042,12 +1043,12 @@ export function optimizeFromPlayerBox(
     function planLongRound(builds: TeamMemberBuild[], draft?: StrategySimulationResult) {
       if (!requireRepeatable || req.twoTeams) return
       const end = draft?.timeline.snapshots.at(-1)
-      const trials = retryRepeatableRotations(builds, enemy, searchConfig, req.rotationPolicy, { withoutStunWindow: true, openingHint: end })
+      const trials = retryRepeatableRotations(builds, enemy, searchConfig, req.rotationPolicy, { withoutStunWindow: true, openingHint: end, holdResourcesForStun })
       evaluatedStrategies += trials.length
       return trials[0]
     }
     const regular = sharedSearch
-      ? searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage', checkUltimates)[0]
+      ? searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage', { checkUltimates, holdResourcesForStun })[0]
       : replan(team)
     const initial = regular ?? planLongRound(team)
     if (!initial) return
@@ -1484,7 +1485,7 @@ export function optimizeFromPlayerBox(
   }
   if (!ranked.length && retryDraft) {
     onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: 1 })
-    const retries = retryRepeatableRotations(retryDraft.team, enemy, searchConfig, req.rotationPolicy)
+    const retries = retryRepeatableRotations(retryDraft.team, enemy, searchConfig, req.rotationPolicy, { holdResourcesForStun })
     evaluatedStrategies += retries.length
     const sim = retries.find((candidate) => canRecommendRotation(candidate, true))
     if (sim) addRankedSquad({ ...retryDraft, sim })

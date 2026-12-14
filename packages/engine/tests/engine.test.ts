@@ -1973,15 +1973,23 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(ACTION_MAP.get('1004_10044002_Ultimate')?.reactorGain).toBe(10)
   })
 
-  it('compares saving ready ultimates for the stun window in the warehouse search', () => {
+  it('lets ready ultimates fire before stun when resource holding is disabled', () => {
     const team = ['1001', '1009'].map((id, slot) => createDefaultMemberBuild(slot, id))
     const enemy = { ...getDefaultEnemy(), maxStun: 2800, stunVulnerability: 0.8, initialFullUlt: true }
-    const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle', true)
-    expect(result.stunCycleCompleted).toBe(true)
-    expect(result.timeline.warnings).toEqual([])
-    const ultimates = result.timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
-    expect(ultimates.map(({ slot, isStunnedHit }) => [slot, isStunnedHit]).sort()).toEqual([[0, true], [1, true]])
-  })
+    const config = createDefaultFormulaConfig()
+    const [immediate] = searchTeamRotations(team, enemy, config, 'stun_cycle', true, 'damage', { holdResourcesForStun: false })
+    const [held] = searchTeamRotations(team, enemy, config, 'stun_cycle', true, 'damage', { holdResourcesForStun: true })
+    for (const result of [immediate, held]) {
+      expect(result.stunCycleCompleted).toBe(true)
+      expect(result.timeline.warnings).toEqual([])
+      expect(result.timeline.events.some(({ skillType, isStunnedHit }) => skillType === 'Execution' && isStunnedHit)).toBe(true)
+    }
+    const casts = ({ timeline }: typeof held) => timeline.events
+      .filter(({ skillType }) => skillType === 'Ultimate')
+      .map(({ slot, isStunnedHit }) => [slot, isStunnedHit]).sort()
+    expect(casts(immediate)).toEqual([[0, false], [1, false]])
+    expect(casts(held)).toEqual([[0, false], [1, true]])
+  }, 30_000)
 
   it('keeps a worthwhile ultimate when the repeatable warehouse search can fund only part of the burst', () => {
     const team = ['1001', '1009'].map((id, slot) => createDefaultMemberBuild(slot, id))

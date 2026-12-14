@@ -801,6 +801,7 @@ export interface StrategySimulationResult {
   steps: RotationStep[]
   timeline: TimelineResult
   ruleHits: Record<string, number>
+  holdResourcesForStun?: boolean
   stunCycleCompleted?: boolean
   rotationSettings?: RotationSettings
 }
@@ -891,6 +892,7 @@ export interface OptimizerRequest {
   /** Existing callers that omit the scope retain automatic fallback. */
   searchScope?: 'templates' | 'other'
   rotationPolicy?: RotationSearchPolicy
+  holdResourcesForStun?: boolean
   topK: number
   formulaConfig: FormulaConfig
 }
