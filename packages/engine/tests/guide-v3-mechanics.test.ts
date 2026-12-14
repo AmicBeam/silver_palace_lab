@@ -67,7 +67,7 @@ it('uses the public resource values and the selected skill level on each detecti
   expect(high.events[0]).toMatchObject({ reactorAfter: 2.3, ultAfter: 0.9, stunApplied: 36 })
 })
 
-it.each([true, false])('uses the pre-hit pursuit bonuses only for follow-up hits (timed: %s)', (timed) => {
+it.each([true, false])('applies the pre-hit pursuit bonuses by damage pipeline (timed: %s)', (timed) => {
   const striker = member(0, '1003')
   const target = { ...enemy, maxStun: 5, resonanceThreshold: 10_000, stunDurationSec: 10 }
   const normal = { ...firthoBasic, id: 'guide-pursuit-normal', pipeline: 'normal_direct' as const,
@@ -77,16 +77,18 @@ it.each([true, false])('uses the pre-hit pursuit bonuses only for follow-up hits
     directHitTimings: timed ? [{ tick: 1, scales: [1], stunGain: 10 }] : undefined }
   const critical = { ...normal, id: 'guide-pursuit-critical', stunGain: 10 }
   const followup = { ...normal, id: 'guide-pursuit-followup', pipeline: 'followup_direct' as const }
-  const actions = [critical, normal, followup]
+  const trueDamage = { ...normal, id: 'guide-pursuit-true-damage', pipeline: 'true_damage' as const }
+  const actions = [critical, normal, followup, trueDamage]
   for (const action of actions) ACTION_MAP.set(action.id, action)
   try {
     const result = simulateTimeline([striker], actions.map((action, index) =>
       ({ id: action.id, slot: 0, actionId: action.id, startTick: index * 12 })), target, config, 40)
     expect(result.warnings).toEqual([])
-    expect(result.events.map(({ isStunnedHit }) => isStunnedHit)).toEqual([false, true, true])
-    expect(result.events.map(getActionResonanceGain)).toEqual([100, 100, 140])
+    expect(result.events.map(({ isStunnedHit }) => isStunnedHit)).toEqual([false, true, true, true])
+    expect(result.events.map(getActionResonanceGain)).toEqual([100, 100, 140, 150])
     expect(result.events[1].breakdown.stage2Mult).toBe(1)
     expect(result.events[2].breakdown.stage2Mult).toBeCloseTo(1.4)
+    expect(result.events[3].breakdown.stage2Mult).toBe(1)
     expect(result.snapshots.at(-1)?.enemyVulnerabilityPct).toBe(150)
   } finally {
     for (const action of actions) ACTION_MAP.delete(action.id)

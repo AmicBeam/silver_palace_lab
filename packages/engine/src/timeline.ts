@@ -34,7 +34,10 @@ import { ashleyQuenchHit, cordeliaTalentHit, cynthiaFinisherSweetnessHit, cynthi
 import { createConstellationEffects } from './constellationEffects'
 import { applyStatBonus, computeTeamStats, createZeroElemMap } from './stats'
 import type { ComputedMemberStats } from './stats'
-import { addPursuit, addStunGain, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier, getStunRecoveryEndTick } from './stun'
+import {
+  addPursuit, addStunGain, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier,
+  getStunRecoveryEndTick, getTargetResonanceRate,
+} from './stun'
 import { getFiniteEnemyHp } from './enemyKill'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
 import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
@@ -1477,7 +1480,7 @@ export function simulateTimeline(
         : 1
       for (const [index, [pursuit, baseResonance, weight]] of buildupHits.entries()) {
         const resonance = resonanceAtLevel(index, baseResonance)
-        const targetRate = isStunned && action.pipeline === 'followup_direct' ? actionPursuit : 1
+        const targetRate = getTargetResonanceRate(action.pipeline, isStunned, actionPursuit)
         const resonanceGain = canBuildResonance && resonance > 0
           ? getHitResonanceGain(resonance, resonanceMultiplier, targetRate) : 0
         if (canDischargeOverload || resonanceGain > 0) {
@@ -1700,7 +1703,7 @@ export function simulateTimeline(
           const stunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
           const pipeline = timing.pipeline ?? hitInput.pipeline
           const defenseLossBeforeHit = enemyPursuit
-          const targetRate = stunned && pipeline === 'followup_direct' ? defenseLossBeforeHit : 1
+          const targetRate = getTargetResonanceRate(pipeline, stunned, defenseLossBeforeHit)
           if (canBuildPursuit) enemyPursuit = addPursuit(enemyPursuit, current.stats.breakBoost, pursuit)
           const motiveStats = motiveBuffs.hitStats(step.slot, tick, current.stats, activeSlot,
             catalysts.getHealthRatio(step.slot, tick))

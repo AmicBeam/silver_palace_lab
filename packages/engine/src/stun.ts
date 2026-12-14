@@ -1,4 +1,4 @@
-import type { ActionDef, CursorHudState, EnemyDef } from './types'
+import type { ActionDef, CursorHudState, DamagePipeline, EnemyDef } from './types'
 import { RATE_BASE, clamp, trunc0, trunc4 } from './fixed'
 
 export function estimateActionStunGain(action: Pick<ActionDef, 'stunHits' | 'stunGain'>, stunGainRate: number, enemy: EnemyDef): number {
@@ -19,6 +19,11 @@ export function addPursuit(current: number, breakBoost: number, pursuit: number)
 
 export function getResonanceEfficiencyMultiplier(efficiency: number): number {
   return Math.round(Math.pow(1.015, trunc4(efficiency / 0.015)) * 10_000) / 10_000
+}
+
+/** An eligible hit reads the target's accumulated rate before applying its own increment. */
+export function getTargetResonanceRate(pipeline: DamagePipeline, stunned: boolean, accumulatedRate: number): number {
+  return stunned && (pipeline === 'followup_direct' || pipeline === 'true_damage') ? accumulatedRate : 1
 }
 
 export function getHitResonanceGain(base: number, efficiencyMultiplier: number, targetRate: number): number {
