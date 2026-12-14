@@ -78,8 +78,17 @@ async function openMotive(id: string) {
   motiveProfession.value = motive.profession
   focusedMotiveId.value = id
   tab.value = 'motives'
+  await focusCatalogRow(`catalog-motive-${id}`)
+}
+
+async function openAction(id: string) {
+  tab.value = 'actions'
+  await focusCatalogRow(`catalog-action-${id}`)
+}
+
+async function focusCatalogRow(rowId: string) {
   await nextTick()
-  const row = document.getElementById(`catalog-motive-${id}`)
+  const row = document.getElementById(rowId)
   row?.focus({ preventScroll: true })
   row?.scrollIntoView({ block: 'center', inline: 'nearest' })
 }
@@ -357,7 +366,8 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
           </tr>
         </thead>
         <tbody>
-          <tr v-for="{ action: a, duration, release, scale, resonance } in selectedCharActions" :key="a.id">
+          <tr v-for="{ action: a, duration, release, scale, resonance } in selectedCharActions" :id="`catalog-action-${a.id}`" :key="a.id"
+            class="catalog-action-row" tabindex="-1">
             <td><span class="catalog-item"><img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" /><strong>{{ a.name }}</strong></span></td>
             <td><span class="keycap">{{ comboActionInput(a.inputKey) }}</span></td>
             <td>
@@ -406,7 +416,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
     </div>
 
     <CatalogCharacterProfile v-else-if="tab === 'characters' && selectedProfile" :key="selectedProfile.id" :character="selectedProfile"
-      :simulation="selectedComboChar" :guide-stats="selectedProfileStats" @open-motive="openMotive" />
+      :simulation="selectedComboChar" :guide-stats="selectedProfileStats" @open-motive="openMotive" @open-action="openAction" />
 
     <div v-else-if="tab === 'motives'" class="catalog-table-scroll">
       <CatalogFilterStrip v-model="motiveProfession" label="动机职业" :options="motiveOptions" />
@@ -528,7 +538,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 }
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
 .catalog-table-scroll { overflow-x: auto; }
-.catalog-motive-focused td { background: var(--accent-soft); }
+.catalog-motive-focused td, .catalog-action-row:focus td { background: var(--accent-soft); }
 .action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .combo-char-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .combo-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
