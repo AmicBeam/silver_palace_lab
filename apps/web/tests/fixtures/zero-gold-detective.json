@@ -492,19 +492,19 @@
   ],
   "goldCost": 0,
   "maxConstellation": 0,
-  "dps": 5934,
-  "totalDamage": 276511,
+  "dps": 5604,
+  "totalDamage": 261139,
   "directDamage": 128368,
-  "resonanceDamage": 148143,
-  "stunWindowDamage": 151248,
+  "resonanceDamage": 132771,
+  "stunWindowDamage": 135708,
   "totalSeconds": 46.6,
   "stunCount": 1,
-  "resonanceCount": 14,
+  "resonanceCount": 13,
   "slotShare": {
-    "0": 87.8,
-    "1": 7.1,
-    "2": 2.6,
-    "3": 2.5
+    "0": 87.1,
+    "1": 7.6,
+    "2": 2.7,
+    "3": 2.7
   },
   "publishedAt": "2026-12-13T15:15:44.675Z",
   "isCuratedSeed": true
