@@ -994,8 +994,9 @@ export function searchTeamRotations(
   function extend(branch: SearchBranch, step: RotationStep, replay = simulate): SearchBranch | undefined {
     const action = ACTION_MAP.get(step.actionId)
     if (!action || !canScheduleCatalogAction(action)) return
+    if (!getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, step.slot, step.startTick)
+      .some((item) => item.allowed && item.action.id === step.actionId)) return
     const steps = [...branch.steps, step]
-    if (alignCoaxialSwitches(steps, config).delay) return
     const timeline = replay(steps)
     const event = timeline.events.find(({ stepId }) => stepId === step.id)
     if (!event || event.warnings.length) return
@@ -1124,8 +1125,7 @@ export function searchTeamRotations(
       const carriedPrefix = simulateCarried(steps)
       const moves: MoveOption[] = []
       const probes: MoveOption[] = []
-      const actionEnd = compareExecution ? timeline.events.reduce((end, event) =>
-        event.warnings.length ? end : Math.max(end, event.endTick), 0) : 0
+      const actionEnd = compareExecution ? last?.endTick ?? 0 : 0
       for (const member of members) {
         if (timing?.onlySlot !== undefined && member.slot !== timing.onlySlot) continue
         const switches = Boolean(last && last.slot !== member.slot)
@@ -1362,9 +1362,8 @@ export function searchTeamRotations(
       const openerKey = ({ slot, actionId, startTick }: RotationStep) => `${slot}:${actionId}:${startTick}`
       for (const option of ranked) {
         const step = makeStep(steps.length, option.slot, option.action.id, option.start)
-        const trial = [...steps, step]
-        if (alignCoaxialSwitches(trial, config, timing?.openingSlot).delay) continue
-        const result = simulateBranch(trial)
+        // Ranked moves already passed the foreground placement check against this exact prefix.
+        const result = simulateBranch([...steps, step])
         if (usesCombos) openerReplays.set(openerKey(step), result)
         const event = result.events.at(-1)
         if (!event || event.warnings.length || (budgetsCycle && result.stunCount > maxStunCount) ||

@@ -16,7 +16,7 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
     const end = segment.nextOffset ?? getEffectiveDurationTicks(segment.source, config, stepOverride)
     return Math.max(1, end - segment.offset)
   }
-  const minimum = action.chargeStages?.length || action.locksForeground ? (action.chargeTicks ?? 0) + 1 : 1
+  const minimum = (action.chargeTicks ?? 0) + 1
   if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.max(minimum, Math.round(stepOverride))
   if (action.durationSource === 'measured' || action.durationSource === 'unpacked_clock') return action.durationTicks
   const hitstopTicks = config.includeHitstopInDuration ? Math.round(action.hitstopSec * 10) : 0
@@ -116,10 +116,6 @@ export interface VisualTimeline {
   initialSlot?: number
 }
 
-export function hasDetachedTail(action?: ActionDef): boolean {
-  return Boolean(action?.coaxialWindows?.length && !usesChargeSwitchWindow(action))
-}
-
 export function isPersistentChannel(action?: ActionDef): boolean {
   return action?.characterId === '1507' && action.skillId === '15074001'
 }
@@ -136,8 +132,7 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
   if (previous && previous.step.slot !== step.slot && start < previous.endTick) {
     const previousAction = ACTION_MAP.get(previous.step.actionId)
     const offset = start - (previous.endTick - previous.duration)
-    if (action?.skillType !== 'Execution' &&
-      getForegroundReleaseTicks(previousAction, previous.duration, offset) <= offset) {
+    if (getForegroundReleaseTicks(previousAction, previous.duration, offset) <= offset) {
       previous.foregroundEndTick = start
     }
   }
@@ -190,17 +185,12 @@ export function alignCoaxialSwitches(steps: RotationStep[], config: FormulaConfi
   const ordered = [...steps].sort((a, b) => a.startTick - b.startTick)
   let delay = 0
   let switchReadyTick = 0
-  let latestEndTick = 0
   const channelEnds = new Map<number, number>()
   let previous: RotationStep | undefined
   const aligned = ordered.map((step) => {
     const action = ACTION_MAP.get(step.actionId)
     const from = previous?.slot ?? initialSlot
     const switched = from !== undefined && from !== step.slot
-    if (action?.skillType === 'Execution') {
-      const actionEnd = visual ? Math.max(0, ...[...alignedLayout.spans.values()].map(({ endTick }) => endTick)) : latestEndTick
-      delay = Math.max(delay, actionEnd - step.startTick)
-    }
     if (isPersistentChannel(action)) delay = Math.max(delay, (channelEnds.get(step.slot) ?? 0) - step.startTick)
     if (previous && switched) {
       const priorAction = ACTION_MAP.get(previous.actionId)
@@ -230,7 +220,6 @@ export function alignCoaxialSwitches(steps: RotationStep[], config: FormulaConfi
     switchReadyTick = nextSwitchReadyTick(switchReadyTick, tick, switched, action)
     const span = visual && appendVisualStep(alignedLayout, moved, config)
     const end = span ? span.endTick : moved.startTick + (action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10)
-    latestEndTick = Math.max(end, latestEndTick)
     if (isPersistentChannel(action)) channelEnds.set(step.slot, end)
     previous = moved
     return moved
@@ -290,6 +279,7 @@ export function visualEndTickForBattleDuration(steps: RotationStep[], config: Fo
 /** Reserve readable card space without adding any combat time or time-stop intervals. */
 export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) {
   const bounds = new Array<{ start: number; end: number }>(events.length)
+  const handoffs = new Map<string, { tick: number; nextStepId: string }>()
   const nextBySlot = new Map<number, TimelineEventResult>()
   let next: TimelineEventResult | undefined
   for (let order = events.length - 1; order >= 0; order--) {
@@ -307,10 +297,10 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
       const nextTick = next && (next.visualStartTick ?? next.startTick)
       if (next && nextTick !== undefined && nextTick < end) {
         const offset = nextTick - start
-        const handoff = next.slot !== event.slot && next.skillType !== 'Execution' &&
-          getForegroundReleaseTicks(action, fullEnd - start, offset) <= offset
+        const handoff = next.slot !== event.slot && getForegroundReleaseTicks(action, fullEnd - start, offset) <= offset
         const weave = next.slot === event.slot && ((action?.canWeaveIntoBasic && next.skillType === 'BasicAttack') ||
           (ACTION_MAP.get(next.actionId)?.canWeaveIntoBasic && event.skillType === 'BasicAttack'))
+        if (handoff) handoffs.set(event.stepId, { tick: nextTick, nextStepId: next.stepId })
         if (handoff || weave) end = nextTick
       }
       next = event
@@ -340,7 +330,7 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
     const end = toCanvas(endTick, -Infinity)
     return [event.stepId, { start, width: Math.max(MIN_ACTION_CARD_TICKS, end - start) }]
   }))
-  return { cards, toCanvas, fromCanvas }
+  return { cards, handoffs, toCanvas, fromCanvas }
 }
 
 export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0, useCoaxialWindows = true, nextAction?: ActionDef): number {
@@ -363,7 +353,7 @@ export function getEarliestVisualStart(layout: VisualTimeline, slot: number, req
     if (!canWeave && !offhand && !canLink) {
       const repeat = sameSlot && isPersistentChannel(nextAction) && nextAction?.skillId === priorAction?.skillId
       const locksUntilEnd = sameSlot || (!useCoaxialWindows && priorAction?.coaxialWindows)
-      earliest = Math.max(earliest, repeat || nextAction?.skillType === 'Execution' ? span.endTick :
+      earliest = Math.max(earliest, repeat ? span.endTick :
         locksUntilEnd ? span.foregroundEndTick ?? span.endTick : span.releaseTick)
     }
     previous = span

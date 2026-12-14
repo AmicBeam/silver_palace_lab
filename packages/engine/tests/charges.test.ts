@@ -51,9 +51,14 @@ it('spends Cynthia’s sugar at Candy Bomb release and applies Sweetness on impa
   expect(full.events[0].directHits).toHaveLength(6)
   expect(full.buffSpans.find(({ id }) => id === 'cynthia_sweetness')?.startTick).toBe(full.events[0].directHits![0].tick)
   const blocked = simulateTimeline(team, [step(candyBomb), step(grimmBasic, 3, 1)], enemy, formula)
-  expect(blocked.events[1].warnings[0]).toContain('蓄力')
-  expect(getForegroundReleaseMarkTicks(action, duration)).toBeUndefined()
-  expect(prepareInsertionTick([step(candyBomb)], formula, 1, charge, grimmBasic, 0)).toBe(duration)
+  expect(blocked.events[1].warnings[0]).toContain('合轴窗口')
+  const release = getForegroundReleaseMarkTicks(action, duration)!
+  expect(release).toBe(charge + 2)
+  expect(prepareInsertionTick([step(candyBomb)], formula, 1, charge, grimmBasic, 0)).toBe(release)
+  const detached = simulateTimeline(team, [step(candyBomb), step(grimmBasic, release, 1)], enemy, formula)
+  expect(detached.warnings).toEqual([])
+  expect(detached.events[0].directHits).toEqual(full.events[0].directHits)
+  expect(getHudStateAtTick(detached, release)?.slotResource[0]).toBe(0)
   expect(getEffectiveDurationTicks(action, formula, 1)).toBeGreaterThan(action.chargeTicks!)
 })
 

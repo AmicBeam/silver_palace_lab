@@ -10,7 +10,7 @@
 
 动作条底部的横向虚线标记公测配置明确的起手禁切时段，动作条内的竖向虚线标记可脱手的切人点。蓄力时长见动作悬浮提示。法索点按 E 的 `State3` 标记前 30 帧（0.5 秒）禁切。该状态未定义合轴窗口，站内仍按约 0.8 秒收招处理。 [法索点按 E 的公测配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json#L37-L49)
 
-手动排轴在保存动作位置前处理前台冲突，智能排轴在试算前排除冲突位置。发生合法交接时，动作条在交接点结束，后台命中继续结算。处决起手须等前面已经开始的动作全部收招，包括已经切人但仍在播放的扫射。
+手动排轴在保存动作位置前处理前台冲突，智能排轴在试算前排除冲突位置。发生合法交接时，动作条在交接点结束，实际切人线与切入动作的起点共用同一画布坐标。已切到后台的动作继续结算全部命中、资源和增益。处决占用前台，起手也遵守同一套交接规则。
 
 图鉴蓝字汇总技能声明的额外效果和本条连招实际模拟的增益。资源同时列绝技回能、消耗和净变化，合轴和不合轴分别按各自的前台时长显示每秒回能。
 
@@ -379,7 +379,7 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 | 极限闪反 `1505_perfect_dodge` | 0.9 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `15056001` | `Cynthia_DodgeAttack` |
 | 普攻 A4 · 滚动冲刺 `1505_15051041_BasicAttack` | 2.5 估 | 收招 估 | 前置 `15051031` | `Cynthia_Attack4` |
 | 普攻 A5 `1505_15051051_BasicAttack` | 1.1 估 | 收招 估 | 前置 `15051041` | `Cynthia_Attack5` |
-| 糖果炸弹 `1505_15051101_ChargeAttack` | 1.8 估 | 收招 估 | 蓄力 0.9 秒 · `primary` ≥ 100 · `State3` 的合轴窗口结束于第 40 帧，扣糖任务结束标记为第 100 帧，提前切人后是否完整结算待确认 | [`Cynthia_Focus`](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json#L135-L150) |
+| 糖果炸弹 `1505_15051101_ChargeAttack` | 1.8 估 | 1.1 | 蓄力 0.9 秒（估） · `primary` ≥ 100 · `State3` 的合轴窗口至第 40 帧，叠加蓄力用时和 0.2 秒容错 | [`Cynthia_Focus`](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json#L264-L276) |
 | 提球的欢跃 · 跃击 `1505_15052010_SelfSkill` | 3.4 | 0.2 | `secondary` ＜ 100 | `Cynthia_Skill` |
 | 高亮跃击 `1505_15052010_highlight_SelfSkill` | 5.0 | 0.2 | 前置 `15052010` · `secondary` ＜ 100 · 在跃击转盘指针进入亮区时短按 E | `Cynthia_Skill` |
 | 强化跃击 · 地面起手 `1505_15052011_SelfSkill` | 2.2 | 0.2 | `secondary` ≥ 100 | `Cynthia_Skill_Enhanced` |
@@ -422,8 +422,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 普攻 A2 `1011_10111021_BasicAttack` | 1.0 估 | 收招 估 | 前置 `10111001`/`10111011` | `Cordelia_Attack2` |
 | 普攻 A3 `1011_10111031_BasicAttack` | 1.0 估 | 收招 估 | 前置 `10111021`/`10114001`/`10114002` | `Cordelia_Attack3` |
 | 普攻 A4 `1011_10111041_BasicAttack` | 1.0 估 | 收招 估 | 前置 `10111031`/`10111032`/`10113001`/`10114011` | `Cordelia_Attack4` |
-| 蓄力一级 `1011_10112012_ChargeAttack` | 1.8 估 | 收招 估 | 蓄力 0.7 秒 · 前置 `10111041` · `primary` ≥ 40 · `primary` ＜ 80 · 解包标签 `10111041` | `Cordelia_FocusSkill_Lite` |
-| 蓄力二级 `1011_10112011_ChargeAttack` | 4.2 估 | 收招 估 | 蓄力 1.0 秒 · 前置 `10111041` · `primary` ≥ 80 · 解包标签 `10111041` | `Cordelia_FocusSkill_Full` |
+| 蓄力一级 `1011_10112012_ChargeAttack` | 1.8 估 | 0.9 | 蓄力 0.7 秒（估） · 前置 `10111041` · `primary` ≥ 40 · `primary` ＜ 80 · 攻击阶段合轴窗口至第 120 帧，叠加蓄力用时和 0.2 秒容错 | `Cordelia_FocusSkill_Lite` |
+| 蓄力二级 `1011_10112011_ChargeAttack` | 4.2 估 | 1.2 | 蓄力 1.0 秒（估） · 前置 `10111041` · `primary` ≥ 80 · 攻击阶段合轴窗口至第 77 帧，叠加蓄力用时和 0.2 秒容错 | [`Cordelia_FocusSkill_Full`](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Full_Runtime.json#L796-L822) |
 | 骑乘接收尾 `1011_10114001_SelfSkill` | 1.7 估 | 0.2 | 按键见图鉴 | `Cordelia_SelfSkill` |
 | 冲刺攻击 `1011_10111001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Cordelia_RushAttack` |
 | 特殊化解 `1011_10114011_BasicAttack` | 0.8 估 | 收招 估 | A3 中主动短按化解 · 前置 `10111031`/`10111032` · 解包标签 `101101` | `Cordelia_SpecialCharge` |

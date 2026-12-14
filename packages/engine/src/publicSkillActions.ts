@@ -301,7 +301,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   add('1505_15051101_ChargeAttack', cynthiaBasic, {
     ...cynthiaSkill,
     skillId: '15051101', name: '糖果炸弹', shortName: '糖果炸弹', skillType: 'ChargeAttack', inputKey: '长按 LMB',
-    durationTicks: 18, chargeTicks: 9, locksForeground: true, weaponResources: [dose(100, 9)],
+    durationTicks: 18, chargeTicks: 9, weaponResources: [dose(100, 9)],
   })
   add('1505_15052010_SelfSkill', cynthiaBasic, {
     ...cynthiaSkill, skillType: 'SelfSkill',

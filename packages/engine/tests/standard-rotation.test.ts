@@ -69,7 +69,7 @@ it('rejects a second ride from the same foreground before the first finishes', (
   expect(fresh.warnings).toEqual([])
 })
 
-it('keeps execution after the completed sweep even when the shooter has already switched out', () => {
+it('keeps execution off an occupied foreground and lets an already detached sweep finish', () => {
   const party = [createDefaultMemberBuild(0, '1501'), createDefaultMemberBuild(1, '1011')]
   const setup = { ...config, initialRotationResources: { '1501': { auxiliary: 25 } } }
   const sweep = action('sweep', 0, '1501_15014101_SelfSkill', 0)
@@ -78,19 +78,29 @@ it('keeps execution after the completed sweep even when the shooter has already 
   const replay = { startInStun: true }
   for (const timeBasis of [undefined, 'display'] as const) {
     const steps = [sweep, switchIn, execution].map((step) => ({ ...step, timeBasis }))
-    const prefix = simulateTimeline(party, steps.slice(0, 2), enemy, setup, 0, false, replay)
+    const prefix = simulateTimeline(party, [steps[0]], enemy, setup, 0, false, replay)
     expect(prefix.warnings).toEqual([])
     const sweepEnd = prefix.events[0].visualEndTick ?? prefix.events[0].endTick
     expect(sweepEnd).toBeGreaterThan(execution.startTick)
     expect(getAllowedForegroundActionsFromTimeline(party, prefix, enemy, setup, 0, execution.startTick)
-      .find(({ action }) => action.id === execution.actionId)).toMatchObject({ allowed: false, reason: '处决须等当前动作收招' })
-    expect(prepareInsertionTick(steps.slice(0, 2), setup, 0, execution.startTick, execution.actionId, 0)).toBe(sweepEnd)
-    expect(normalizeRotationSteps(steps, setup, [execution.id], 0)[2].startTick).toBe(sweepEnd)
-    const aligned = alignCoaxialSwitches(steps, setup, 0).steps
-    expect(aligned[2].startTick).toBe(sweepEnd)
-    const unsafe = simulateTimeline(party, steps, enemy, setup, 0, false, replay)
-    expect(unsafe.events[2]).toMatchObject({ damage: 0, warnings: ['处决须等当前动作收招'] })
+      .find(({ action }) => action.id === execution.actionId)).toMatchObject({ allowed: false, reason: '处决须等前台动作收招' })
+    const overlapping = [steps[0], steps[2]]
+    expect(prepareInsertionTick([steps[0]], setup, 0, execution.startTick, execution.actionId, 0)).toBe(sweepEnd)
+    expect(normalizeRotationSteps(overlapping, setup, [execution.id], 0)[1].startTick).toBe(sweepEnd)
+    const aligned = alignCoaxialSwitches(overlapping, setup, 0).steps
+    expect(aligned[1].startTick).toBe(sweepEnd)
+    const unsafe = simulateTimeline(party, overlapping, enemy, setup, 0, false, replay)
+    expect(unsafe.events[1]).toMatchObject({ damage: 0, warnings: ['处决须等前台动作收招'] })
     expect(simulateTimeline(party, aligned, enemy, setup, 0, false, replay).warnings).toEqual([])
+    const detached = simulateTimeline(party, steps, enemy, setup, 0, false, replay)
+    expect(detached.warnings).toEqual([])
+    expect(detached.events[0].directHits?.map(({ tick }) => tick)).toEqual(prefix.events[0].directHits?.map(({ tick }) => tick))
+    expect(buildTimelineCardLayout(detached.events).handoffs.get(sweep.id)).toEqual({ tick: switchIn.startTick, nextStepId: switchIn.id })
+    const switchExecution = { ...steps[2], slot: 1, actionId: '1011_10115001_Execution', startTick: 2 }
+    const cross = simulateTimeline(party, [steps[0], switchExecution], enemy, setup, 0, false, replay)
+    expect(cross.warnings).toEqual([])
+    expect(cross.events[0].directHits?.map(({ tick }) => tick)).toEqual(prefix.events[0].directHits?.map(({ tick }) => tick))
+    expect(buildTimelineCardLayout(cross.events).handoffs.get(sweep.id)).toEqual({ tick: 2, nextStepId: execution.id })
   }
 })
 
@@ -123,8 +133,21 @@ it('hands off a normal action 0.2s after opening, hides an immediate marker and 
   const layout = buildTimelineCardLayout(valid.events)
   const card = layout.cards.get(lisaE.id)!
   expect(card.start + card.width).toBe(layout.cards.get(ashleyA1.id)!.start)
+  expect(layout.handoffs.get(lisaE.id)).toEqual({ tick: 2, nextStepId: ashleyA1.id })
   const tooEarly = simulateTimeline(team, [lisaE, { ...ashleyA1, startTick: 1 }], enemy, config)
   expect(tooEarly.events[1].warnings.join(' ')).toContain('合轴窗口')
+})
+
+it('marks the actual early handoff at the next action start, including any display padding', () => {
+  const delayed = { ...ashleyA1, startTick: 7 }
+  const withHandoff = simulateTimeline(team, [lisaE, delayed], enemy, config)
+  expect(withHandoff.warnings).toEqual([])
+  const layout = buildTimelineCardLayout(withHandoff.events)
+  const mark = layout.handoffs.get(lisaE.id)!
+  expect(mark.tick).toBe(withHandoff.events[1].visualStartTick)
+  expect(layout.cards.get(mark.nextStepId)!.start).toBe(layout.cards.get(lisaE.id)!.start + layout.cards.get(lisaE.id)!.width)
+  const separate = simulateTimeline(team, [lisaE, { ...delayed, startTick: 50 }], enemy, config)
+  expect(buildTimelineCardLayout(separate.events).handoffs.has(lisaE.id)).toBe(false)
 })
 
 it.each([
@@ -252,6 +275,28 @@ it('keeps Cordelia on field to follow a ready Q with A4', () => {
   expect(a4.actionId).toBe('1011_10111041_BasicAttack')
   expect(a4.startTick).toBe(q.endTick)
   expect(plan.timeline.warnings).toEqual([])
+})
+
+it('hands off Cordelia’s full charge at the marked release and completes all hits off field', () => {
+  const party = [createDefaultMemberBuild(0, '1011'), team[1]]
+  const setup = { ...config, initialRotationResources: { '1011': { ultimate: 120 } } }
+  const q = action('q', 0, '1011_10113001_Ultimate', 0)
+  const qEnd = getEffectiveDurationTicks(ACTION_MAP.get(q.actionId)!, setup)
+  const a4 = action('a4', 0, '1011_10111041_BasicAttack', qEnd)
+  const chargeAt = qEnd + getEffectiveDurationTicks(ACTION_MAP.get(a4.actionId)!, setup)
+  const charge = action('charge', 0, '1011_10112011_ChargeAttack', chargeAt)
+  const def = ACTION_MAP.get(charge.actionId)!
+  const duration = getEffectiveDurationTicks(def, setup)
+  const mark = chargeAt + getForegroundReleaseMarkTicks(def, duration)!
+  expect(mark).toBe(chargeAt + 12)
+  const prefix = [q, a4, charge]
+  const solo = simulateTimeline(party, prefix, enemy, setup)
+  expect(solo.warnings).toEqual([])
+  expect(prepareInsertionTick(prefix, setup, 1, mark - 1, ashleyA1.actionId, 0)).toBe(mark)
+  const cut = simulateTimeline(party, [...prefix, { ...ashleyA1, startTick: mark }], enemy, setup)
+  expect(cut.warnings).toEqual([])
+  expect(cut.events[2].directHits).toEqual(solo.events[2].directHits)
+  expect(buildTimelineCardLayout(cut.events).handoffs.get(charge.id)).toEqual({ tick: mark, nextStepId: ashleyA1.id })
 })
 
 it('finds a competitive four-cast rotation from the zero-gold loadout with an empty timeline', () => {
