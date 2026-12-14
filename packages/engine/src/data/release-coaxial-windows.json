@@ -77,6 +77,7 @@
     "1010_10102013_SelfSkill": {"source":"SPSkill/Skink/Self/Skink_SelfAttack3_Runtime.json","state":"State1","windows":[[5,10]]},
     "1013_10131001_BasicAttack": {"source":"SPSkill/Susan/RushAttack/Susan_RushAttack_Runtime.json","state":"State1","windows":[[0,10]]},
     "1011_10112001_ChainSkill": {"source":"SPSkill/Cordelia/ChainSkill/Cordelia_ChainSkill_Runtime.json","state":"State1","windows":[[0,31]]},
+    "1011_10114001_SelfSkill": {"source":"SPSkill/Cordelia/SelfSkill/Cordelia_SelfSkill_Runtime.json","state":"State1","windows":[[0,8]]},
     "1013_10132003_BasicAttack": {"source":"SPSkill/Susan/RushAttack/Susan_PerfectAttack_Runtime.json","state":"State1","windows":[[0,10]]},
     "1013_10133002_SelfSkill": {"source":"SPSkill/Susan/Self/Susan_ATKSelf_Runtime.json","state":"State1","windows":[[3,19]]},
     "1013_10133003_SelfSkill": {"source":"SPSkill/Susan/Self/Susan_ATK4Self_Runtime.json","state":"State1","windows":[[3,8]]},

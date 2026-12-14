@@ -144,6 +144,22 @@ it('charges riding stamina by tick and doubles Cordelia’s spin recovery from t
   expect(getHudStateAtTick(result, 6)?.teamStamina).toBe(getHudStateAtTick(result, 0)!.teamStamina - 24)
 })
 
+it('stops Cordelia’s ride stamina drain when she switches out, even if she returns before the planned end', () => {
+  const party = [createDefaultMemberBuild(0, '1011'), createDefaultMemberBuild(1, '1501')]
+  const ride = { ...action('1011_10114001_SelfSkill', 0, 0, 24), timeBasis: 'display' } as const
+  const handoff = { ...action('1501_15011011_BasicAttack', 2, 1), timeBasis: 'display' } as const
+  const returning = { ...action('1011_10111011_BasicAttack', 7), timeBasis: 'display' } as const
+  const early = simulateTimeline(party, [ride, { ...handoff, startTick: 1 }], enemy, config)
+  expect(early.events[1].warnings.join(' ')).toContain('合轴窗口')
+  const solo = simulateTimeline(party, [ride], enemy, config)
+  const switched = simulateTimeline(party, [ride, handoff, returning], enemy, config)
+  expect(switched.warnings).toEqual([])
+  expect(getHudStateAtTick(switched, 2)?.teamStamina).toBe(92)
+  expect(getHudStateAtTick(switched, 8)?.teamStamina).toBeGreaterThan(92)
+  expect(getHudStateAtTick(solo, 8)?.teamStamina).toBe(68)
+  expect(switched.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 24])
+})
+
 it('credits Grimm’s automatic camera hit to him when another teammate enters with Chain', () => {
   const team = [createDefaultMemberBuild(0, '1001'), { ...createDefaultMemberBuild(1, '1005'), constellation: 2 },
     createDefaultMemberBuild(2, '1006')]

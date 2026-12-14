@@ -250,7 +250,6 @@ function singleActionCondition(action: ActionDef): string | undefined {
     const layers = action.weaponResources?.find(({ track }) => track === 'secondary')?.min ?? 0
     return layers ? `目标有 ${layers} 层弱点击破时发动，命中引爆全部弱点击破` : '目标无弱点击破时的基础绝技'
   }
-  if (action.id === '1011_10114011_BasicAttack') return 'A3 时短按化解，积攒 40 点链锯转速，收招后可直接 A4'
   if (action.id === '1014_1014400201_SelfSkill') return '射击状态下短按化解，消耗 60 点慵懒感'
   if (action.id === '1006_10066003_BasicAttack' || action.id === '1006_10066004_BasicAttack') {
     return '需要前置动作，见角色连招中的摇闪派生'

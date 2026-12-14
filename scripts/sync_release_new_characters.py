@@ -216,12 +216,16 @@ def cordelia(b):
     e = b.action(10114001,'SelfSkill','骑乘接收尾',[900,901],seconds=1.6,
                  resource=(change(16),),suppress=True)
     b.actions[-1]['staminaCost'] = 24
-    b.actions[-1]['locksForeground'] = True
     b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',resource=(change(10),),suppress=True)
     # Cordelia_RushAttack_Runtime: ANConfigTeamResourcesModify at action start.
     b.actions[-1]['staminaCost'] = -10
-    b.action(10114011,'BasicAttack','特殊化解',[903],1011006,manual=True,input_key='RMB',
-             resource=(change(40),),suppress=True)
+    pull = b.action(10114011,'BasicAttack','特殊化解',[903],1011006,input_key='A3 中 RMB',offsets=[4],
+                    parents=[10111031,10111032],resource=(change(40,tick=4),),suppress=True)
+    b.actions[-1].update(
+        staminaCost=-90, staminaRecoveryTick=4, staminaThreshold=1,
+        followUpWindows=dict.fromkeys([a[2], '1011_10111032_BasicAttack'], {'start':0,'end':20,'preferred':9}),
+        inputBranchReason='需在 A3 或化解反击三段期间短按化解',
+    )
     b.action(10111032,'BasicAttack','化解接三段',repeated(873,4),1011010,manual=True,
              resource=(change(10),),suppress=True)
     b.action(10111042,'BasicAttack','极限闪反',[890,891,892],1011011,input_key='极限闪避后 LMB',manual=True,suppress=True)
@@ -232,7 +236,11 @@ def cordelia(b):
     b.route('普攻四连',a,condition='每段普攻获得 10 点链锯转速')
     b.route('普攻四连接一级蓄力',[*a,z],condition='A4 后长按普攻，链锯转速至少 40 且低于 80，消耗 40 点')
     b.route('绝技接四段和二级蓄力',[q,a[3],full],condition='绝技获得 80 点链锯转速并直接 A4，随后长按普攻消耗 80 点')
-    b.route('骑乘收尾接三、四段',[e,*a[2:]],condition='短按 E 骑乘，体力耗尽或再按普攻／E 收尾，之后可直接 A3')
+    b.route('E 收尾接 A3、A4',[e,*a[2:]],condition='短按 E 骑乘，体力耗尽或再按普攻／E 收尾，之后可直接 A3')
+    b.route('E 收尾接 A3、特殊化解和 A4',[e,a[2],pull,a[3]],
+            condition='E 收尾接 A3，A3 中短按化解，获得 40 点链锯转速并恢复 90 点体力，然后接 A4')
+    b.route('普攻接特殊化解和二级蓄力',[*a[:3],pull,a[3],full],
+            condition='A3 中短按化解，获得 40 点链锯转速并恢复 90 点体力。接 A4 后转速满 80 时长按普攻')
 
 
 def susan(b):

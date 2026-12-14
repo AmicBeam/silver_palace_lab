@@ -276,6 +276,8 @@ export interface ActionDef {
   reactorCost: number
   ultCost: number
   staminaCost: number
+  /** Delay before a stamina refund, measured in battle ticks. */
+  staminaRecoveryTick?: number
   /** Minimum stamina checked separately from the amount spent. */
   staminaThreshold?: number
   cooldownTicks: number

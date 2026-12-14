@@ -6,7 +6,7 @@
 
 表中耗时、切人均以动作起手为零点，单位为秒。时长的「估」表示仍采用估算。切人的「估」表示尚无逐动作确认的合轴窗口，当前按保守规则使用记录时长或既有窗口。确认的脱手窗口在排轴中保留 0.2 秒操作容错。已能定位的配置名列于最后一列，标签列是公测指令中的条件线索。
 
-下表保留首次核查的时序记录。后续从 21 名角色的公测运行配置核到了 157 条动作窗口，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每条记录标明游戏文件和状态。排轴在普通切人窗口开放后 0.2 秒起允许脱手，并继续结算整招的命中与资源。新增动作结合普通切人窗口、禁切状态以及未声明继续的命中、资源和增益任务核定。专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待，包括切回放绝技。当前前台角色释放绝技时，可以清除剩余的切人冷却。
+下表保留首次核查的时序记录。后续从 21 名角色的公测运行配置核到了 158 条动作窗口，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每条记录标明游戏文件和状态。排轴在普通切人窗口开放后 0.2 秒起允许脱手，并继续结算整招的命中与资源。新增动作结合普通切人窗口、禁切状态以及未声明继续的命中、资源和增益任务核定。专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待，包括切回放绝技。当前前台角色释放绝技时，可以清除剩余的切人冷却。
 
 动作条底部的横向虚线标记公测配置明确的起手禁切时段，和竖向的脱手切人点共用「切人标记」开关。法索点按 E 的 `State3` 标记前 30 帧（0.5 秒）禁切。该状态未定义合轴窗口，站内仍按约 0.8 秒收招处理。蓄力动作沿用各自的蓄力和切人规则。 [法索点按 E 的公测配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json#L37-L49)
 
@@ -404,6 +404,10 @@
 
 ## 考狄莱
 
+E 骑乘收尾后可直接接 A3。A3 动作的运行配置发放 `101101`，可主动按右键触发特殊化解，再接 A4。特殊化解在第 22 帧结算伤害，恢复 40 点链锯转速和 90 点体力。图鉴和智能排轴使用同一组连招。 [公测指令表](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cordelia/CommandData/DT_Command_Cordelia.json#L272-L299) · [特殊化解运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/SelfSkill/Cordelia_SpecialCharge_Runtime.json)
+E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切人容错。骑乘前台期间每 0.1 秒消耗 4 点体力，切后台时停止该次骑乘的后续体力消耗。 [骑乘窗口与体力任务](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/SelfSkill/Cordelia_SelfSkill_Runtime.json)
+
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 普攻 A1 `1011_10111011_BasicAttack` | 0.8 估 | 收招 估 | 按键见图鉴 | `Cordelia_Attack1` |
@@ -412,9 +416,9 @@
 | 普攻 A4 `1011_10111041_BasicAttack` | 1.0 估 | 收招 估 | 前置 `10111031`/`10111032`/`10113001`/`10114011` | `Cordelia_Attack4` |
 | 蓄力一级 `1011_10112012_ChargeAttack` | 1.8 估 | 收招 估 | 蓄力 0.7 秒 · 前置 `10111041` · `primary` ≥ 40 · `primary` ＜ 80 · 解包标签 `10111041` | `Cordelia_FocusSkill_Lite` |
 | 蓄力二级 `1011_10112011_ChargeAttack` | 4.2 估 | 收招 估 | 蓄力 1.0 秒 · 前置 `10111041` · `primary` ≥ 80 · 解包标签 `10111041` | `Cordelia_FocusSkill_Full` |
-| 骑乘接收尾 `1011_10114001_SelfSkill` | 1.7 估 | 收招 估 | 按键见图鉴 | `Cordelia_SelfSkill` |
+| 骑乘接收尾 `1011_10114001_SelfSkill` | 1.7 估 | 0.2 | 按键见图鉴 | `Cordelia_SelfSkill` |
 | 冲刺攻击 `1011_10111001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Cordelia_RushAttack` |
-| 特殊化解 `1011_10114011_BasicAttack` | 0.8 估 | 收招 估 | 敌方动作 · 前置 `10111031`/`10111032` · 解包标签 `101101` | `Cordelia_SpecialCharge` |
+| 特殊化解 `1011_10114011_BasicAttack` | 0.8 估 | 收招 估 | A3 中主动短按化解 · 前置 `10111031`/`10111032` · 解包标签 `101101` | `Cordelia_SpecialCharge` |
 | 化解接三段 `1011_10111032_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · 前置 `10116101`/`10116102`/`10116103`/`10116104`/`10116105`/`10116106`/`10116201`/`10116202` | `Cordelia_StepCounter_Attack` |
 | 极限闪反 `1011_10111042_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · 解包标签 `101102` | `Cordelia_PerfectDodge_Attack` |
 | 恶作剧大作战 `1011_10113001_Ultimate` | 2.0 估 | 收招 估 | 绝技能量 ≥ 120 | `Cordelia_Ultimate` |

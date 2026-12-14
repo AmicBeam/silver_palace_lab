@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import {
-  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
+  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, canStartCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
   createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getComboActionDurationTicks, getEffectiveDurationTicks, getDefaultEnemy,
-  getCharacterComboGuides, getCharacterSingleActionGuides, getForegroundReleaseTicks, previewCharacterCombo, replayRotation, simulateTimeline,
+  getCharacterComboGuides, getCharacterSingleActionGuides, getForegroundReleaseTicks, getHudStateAtTick, previewCharacterCombo, replayRotation, simulateTimeline,
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
 import { resolveHitFlat } from '../src/executionDamage'
@@ -54,6 +54,41 @@ it('previews the public Gratia Level 2 charge into A4, A5 and the fast shield', 
   expect(fastPreview.buffs.some((buff) => buff.startsWith('全队护盾'))).toBe(true)
   expect(fastPreview.timing[0].seconds - normalPreview.timing[0].seconds)
     .toBeCloseTo((5 + 19 - getEffectiveDurationTicks(normal.actions.at(-1)!, formula)) / 10)
+})
+
+it('lets Cordelia use the A3 parry branch without an incoming attack', () => {
+  const member = createDefaultMemberBuild(0, '1011')
+  const guides = getCharacterComboGuides('1011')
+  const guide = guides.find(({ name }) => name === 'E 收尾接 A3、特殊化解和 A4')!
+  const [ride, third, parry, fourth] = guide.actions
+  expect(guide.actions.map(({ skillId }) => skillId)).toEqual(['10114001', '10111031', '10114011', '10111041'])
+  expect(canStartCatalogAction(parry, third.id)).toBe(true)
+  expect(canStartCatalogAction(parry, ride.id)).toBe(false)
+  expect(canScheduleCatalogAction(ACTION_MAP.get('1011_10111032_BasicAttack')!)).toBe(false)
+
+  const starts = [0, getEffectiveDurationTicks(ride, formula)]
+  starts.push(starts[1] + getEffectiveDurationTicks(third, formula))
+  starts.push(starts[2] + getEffectiveDurationTicks(parry, formula))
+  const steps = [ride, third, parry, fourth].map(({ id }, i): RotationStep =>
+    ({ id, slot: 0, actionId: id, startTick: starts[i], timeBasis: 'display' }))
+  const result = simulateTimeline([member], steps, enemy, formula)
+  expect(result.warnings).toEqual([])
+  const hitTick = starts[2] + 4
+  expect(result.events[2].directHits?.map(({ tick }) => tick)).toEqual([hitTick])
+  const before = getHudStateAtTick(result, hitTick - 1)!
+  const after = getHudStateAtTick(result, hitTick)!
+  expect(before.teamStamina).toBeLessThan(before.teamStaminaMax)
+  expect(after.teamStamina).toBe(after.teamStaminaMax)
+  expect(after.slotResource[0] - before.slotResource[0]).toBe(40)
+  expect(simulateTimeline([member], [steps[0], steps[2]], enemy, formula).events[1].damage).toBe(0)
+  const lateParry = { ...steps[2], startTick: starts[1] + 20 }
+  expect(simulateTimeline([member], [...steps.slice(0, 2), lateParry], enemy, formula).events[2].damage).toBe(0)
+
+  const charged = guides.find(({ name }) => name === '普攻接特殊化解和二级蓄力')!
+  const preview = previewCharacterCombo(charged, member, enemy, formula).prefixes
+  expect(preview.every(({ warning }) => !warning)).toBe(true)
+  expect(preview.at(-2)?.resources).toContainEqual({ name: '链锯转速', delta: 80 })
+  expect(preview.at(-1)?.name).toBe('蓄力二级')
 })
 
 it('carries release combo conditions and distinguishes self effects from effects awaiting simulation', () => {

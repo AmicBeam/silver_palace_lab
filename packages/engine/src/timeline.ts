@@ -1319,6 +1319,10 @@ export function simulateTimeline(
       weapon.clearTrack(gunaSlot, 'auxiliary')
     }
     const switchesIn = activeSlot !== step.slot
+    if (switchesIn && rideStaminaTicks.size) {
+      rideStaminaTicks.clear()
+      staminaResumeTick = startTick
+    }
     switchReadyTick = nextSwitchReadyTick(switchReadyTick, startTick, switchesIn, action)
     if (switchesIn) {
       catalysts.onSwitch(activeSlot, startTick)
@@ -1412,6 +1416,14 @@ export function simulateTimeline(
       for (let tick = startTick + 1; tick <= rideEnd; tick++) {
         rideStaminaTicks.add(tick)
         pendingCheckpoints.add(tick)
+      }
+    } else if (action.staminaCost < 0 && action.staminaRecoveryTick !== undefined) {
+      if (action.staminaRecoveryTick <= durationTicks) {
+        const tick = startTick + action.staminaRecoveryTick
+        queueActionEvent(tick, visualTickFromCalculation(tick, visualTimeline?.intervals, 'before'), () => {
+          teamStamina = clamp(teamStamina - action.staminaCost, 0, TEAM_STAMINA_MAX)
+          staminaResumeTick = tick
+        })
       }
     } else if (action.staminaCost !== 0) {
       teamStamina = clamp(teamStamina - action.staminaCost, 0, TEAM_STAMINA_MAX)
@@ -2067,7 +2079,7 @@ export function simulateTimeline(
 
 /** Read the latest action state and advance the stun timer to the cursor, including gaps. */
 function canUseStamina(stamina: number, threshold: number): boolean {
-  return stamina === 0 ? stamina >= threshold : stamina > threshold
+  return stamina >= threshold
 }
 
 export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tick: number, visualTick?: number): CursorHudState | null {
