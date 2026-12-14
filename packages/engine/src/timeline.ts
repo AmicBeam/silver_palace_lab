@@ -2466,6 +2466,7 @@ export function normalizeRotationSteps(
   formulaConfig: FormulaConfig,
   priorityStepIds: string[] = [],
   initialSlot?: number,
+  preserveChronologicalOrder = false,
 ): RotationStep[] {
   if (steps.length <= 1) {
     return steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
@@ -2553,7 +2554,7 @@ export function normalizeRotationSteps(
   }
 
   const resolveOnce = () => {
-    if (prioritySet.size === 0) {
+    if (prioritySet.size === 0 || preserveChronologicalOrder) {
       applyOrder([...cloned].sort(cmpSteps))
       return
     }

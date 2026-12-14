@@ -222,7 +222,7 @@
 | 普攻 A4 `1009_10091041_BasicAttack` | 3.1 估 | 1.6 | 前置 `10091031` | `Lisa_Attack4` State1 |
 | 低压重击 `1009_10092001_ChargeAttack` | 1.2 估 | 0.7 估 | 蓄力 0.5 秒 · `primary` ＜ 30 | `Lisa_FocusSkill_L0` |
 | 奇袭技 `1009_10092011_ChainSkill` | 1.7 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Lisa_ChainSkill` |
-| 技能 E `1009_10093011_SelfSkill` | 2.9 估 | 2.3 | `secondary` ≥ 60 | `Lisa_SelfSkill_Press` State4 |
+| 技能 E `1009_10093011_SelfSkill` | 2.9 估 | 0.2 | `secondary` ≥ 60 | `Lisa_SelfSkill_Press` State4 |
 | 绝技 Q `1009_10094001_Ultimate` | 1.5 | 收招 估 | 绝技能量 ≥ 120 | `Lisa_Ultimate` |
 | 处决技 `1009_10095001_Execution` | 2.3 估 | 收招 估 | 可处决 · 解包标签 `401` | `Lisa_Execution1_Stand` |
 | 极限闪反 `1009_perfect_dodge` | 1.1 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `10092004` | `Lisa_PerfectDodgeAttack` |

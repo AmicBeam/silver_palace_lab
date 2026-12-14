@@ -488,6 +488,27 @@ export function useLabStore() {
     cursorTick.value = steps.value.find((step) => step.id === stepId)?.startTick ?? clamped
   }
 
+  function moveSelectedSteps(stepIds: readonly string[], delta: number, anchorId = stepIds[0]): boolean {
+    const selected = new Set(stepIds)
+    const moving = steps.value.filter((step) => selected.has(step.id))
+    if (!moving.length) return false
+    const shift = Math.max(Math.round(delta), -Math.min(...moving.map(({ startTick }) => startTick)))
+    if (shift === 0) return true
+    if (moving.length === 1) {
+      moveStepTick(moving[0].id, moving[0].startTick + shift)
+      return true
+    }
+    const targets = new Map(moving.map(({ id, startTick }) => [id, startTick + shift]))
+    const translated = steps.value.map((step) => targets.has(step.id) ? { ...step, startTick: targets.get(step.id)! } : step)
+    const normalized = normalizeRotationSteps(translated, formulaConfig.value, [...targets.keys()], initialForegroundSlot.value, true)
+    // A collision can require different delays for different actions. Keep the group intact in that case.
+    if (normalized.some(({ id, startTick }) => targets.has(id) && startTick !== targets.get(id))) return false
+    pushUndo()
+    steps.value = normalized
+    cursorTick.value = targets.get(anchorId) ?? moving[0].startTick + shift
+    return true
+  }
+
   function copySteps(stepIds: readonly string[]): boolean {
     const selected = new Set(stepIds)
     const found = steps.value.filter((step) => selected.has(step.id)).sort((a, b) => a.startTick - b.startTick)
@@ -873,6 +894,7 @@ export function useLabStore() {
     deleteSteps,
     updateStep,
     moveStepTick,
+    moveSelectedSteps,
     copySteps,
     pasteStepsAtCursor,
     compactSteps,

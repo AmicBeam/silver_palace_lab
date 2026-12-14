@@ -64,6 +64,10 @@ function barWidth(event: TimelineEventResult): number {
   return width * pxPerTick.value - (width > 5 ? 2 : 0)
 }
 
+function detachedTailWidth(event: TimelineEventResult): number {
+  return (cardLayout.value.cards.get(event.stepId)?.detachedTail ?? 0) * pxPerTick.value
+}
+
 function barLabel(event: TimelineEventResult): string {
   const segment = CHARGE_SEGMENT_MAP.get(event.actionId)
   const width = barWidth(event)
@@ -104,6 +108,10 @@ const marquee = ref<{
   pointerId: number; x: number; y: number; baseIds: string[]; ids: string[]; rect?: SelectionRect
 } | null>(null)
 let ignoreLaneClick = false
+type GesturePointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>
+let selectionScrollFrame = 0
+let gesturePointer: GesturePointer | undefined
+const selectionMoveBlocked = ref(false)
 const scrollbarRef = ref<HTMLElement | null>(null)
 const scrollMetrics = ref({ left: 0, max: 0, viewport: 1, content: 1 })
 const thumbRatio = computed(() => scrollMetrics.value.viewport / scrollMetrics.value.content)
@@ -223,11 +231,14 @@ const insertMenu = ref<InsertMenuState>({
 })
 const insertMenuRef = ref<HTMLElement | null>(null)
 
-// Horizontal drag state for action bars
 interface DragState {
+  pointerId: number
   stepId: string
+  stepIds: string[]
   originClientX: number
+  originCanvasX: number
   originTick: number
+  earliestTick: number
   previewTick: number
   moved: boolean
 }
@@ -601,6 +612,7 @@ function handleInsertFromMenu(actionId: string) {
 
 function onRulerClick(ev: MouseEvent) {
   if (ignoreLaneClick) return
+  selectionMoveBlocked.value = false
   selectedResonanceId.value = null
   boxedStepIds.value = []
   const target = ev.currentTarget as HTMLElement
@@ -610,9 +622,7 @@ function onRulerClick(ev: MouseEvent) {
 }
 
 function selectEvent(stepId: string, startTick: number) {
-  boxedStepIds.value = []
-  selectedResonanceId.value = null
-  store.selectedStepId.value = stepId
+  setSelectedSteps([stepId])
   store.cursorTick.value = store.steps.value.find((step) => step.id === stepId)?.startTick ?? startTick
 }
 
@@ -639,6 +649,13 @@ function selectResonance(resonance: TimelineResonanceEvent) {
   store.cursorTick.value = resonance.visualTick
 }
 
+function setSelectedSteps(ids: string[]) {
+  selectedResonanceId.value = null
+  store.selectedStepId.value = ids.length === 1 ? ids[0] : null
+  boxedStepIds.value = ids.length > 1 ? ids : []
+  selectionMoveBlocked.value = false
+}
+
 function onLanePointerDown(event: PointerEvent) {
   const canvas = tracksCanvasRef.value
   if (event.button !== 0 || !canvas || (event.target as HTMLElement).closest('button, .sp-buff-line')) return
@@ -646,18 +663,18 @@ function onLanePointerDown(event: PointerEvent) {
   const baseIds = event.ctrlKey || event.metaKey ? [...selectedIds.value] : []
   marquee.value = { pointerId: event.pointerId, x: event.clientX - bounds.left,
     y: event.clientY - bounds.top, baseIds, ids: baseIds }
+  startSelectionScroll(event)
   event.preventDefault()
 }
 
-function updateMarquee(event: PointerEvent) {
+function updateMarquee(event: GesturePointer) {
   const state = marquee.value
   const canvas = tracksCanvasRef.value
   const viewport = tracksScrollRef.value?.getBoundingClientRect()
   if (!state || event.pointerId !== state.pointerId || !canvas || !viewport) return
   const bounds = canvas.getBoundingClientRect()
-  const labelsRight = canvas.querySelector('.track-label')?.getBoundingClientRect().right ?? viewport.left
-  const x = Math.max(labelsRight, Math.min(event.clientX, viewport.right)) - bounds.left
-  const y = Math.max(0, Math.min(event.clientY, viewport.bottom) - bounds.top)
+  const x = Math.max(viewport.left + TRACK_FIXED_WIDTH, Math.min(event.clientX, viewport.right)) - bounds.left
+  const y = Math.max(0, Math.min(event.clientY, viewport.bottom, window.innerHeight) - bounds.top)
   if (!state.rect && Math.max(Math.abs(x - state.x), Math.abs(y - state.y)) < 4) return
   const left = Math.min(x, state.x)
   const top = Math.min(y, state.y)
@@ -673,22 +690,104 @@ function updateMarquee(event: PointerEvent) {
 
 function deleteSelection() {
   store.deleteSteps(selectedIds.value)
-  boxedStepIds.value = []
+  setSelectedSteps([])
 }
 
-// Horizontal drag-to-move on action bars (0.1s snap)
-function onBarPointerDown(ev: PointerEvent, stepId: string, startTick: number) {
-  if (ev.button !== 0) return
-  ev.stopPropagation()
+function onBarPointerDown(event: PointerEvent, stepId: string, startTick: number) {
+  const canvas = tracksCanvasRef.value
+  if (event.button !== 0 || !canvas) return
+  event.stopPropagation()
   insertMenu.value.open = false
-  boxedStepIds.value = []
+  selectionMoveBlocked.value = false
+  if (event.ctrlKey || event.metaKey) {
+    toggleStepSelection(stepId, startTick)
+    return
+  }
+  if (!selectedIds.value.includes(stepId)) selectEvent(stepId, startTick)
+  const stepIds = [...selectedIds.value]
+  const moving = store.steps.value.filter(({ id }) => stepIds.includes(id))
+  const originTick = moving.find(({ id }) => id === stepId)?.startTick ?? startTick
   dragState.value = {
+    pointerId: event.pointerId,
     stepId,
-    originClientX: ev.clientX,
-    originTick: startTick,
-    previewTick: startTick,
+    stepIds,
+    originClientX: event.clientX,
+    originCanvasX: event.clientX - canvas.getBoundingClientRect().left,
+    originTick,
+    earliestTick: Math.min(originTick, ...moving.map((step) => step.startTick)),
+    previewTick: originTick,
     moved: false,
   }
+  startSelectionScroll(event)
+}
+
+function toggleStepSelection(stepId: string, startTick: number) {
+  const selected = selectedIds.value
+  setSelectedSteps(selected.includes(stepId) ? selected.filter((id) => id !== stepId) : [...selected, stepId])
+  store.cursorTick.value = store.steps.value.find(({ id }) => id === stepId)?.startTick ?? startTick
+}
+
+function updateActionDrag(event: GesturePointer) {
+  const drag = dragState.value
+  const canvas = tracksCanvasRef.value
+  if (!drag || event.pointerId !== drag.pointerId || !canvas) return
+  if (!drag.moved && Math.abs(event.clientX - drag.originClientX) < 4) return
+  drag.moved = true
+  const dx = event.clientX - canvas.getBoundingClientRect().left - drag.originCanvasX
+  const { cards, toCanvas, fromCanvas } = cardLayout.value
+  const origin = cards.get(drag.stepId)?.start ?? toCanvas(drag.originTick)
+  drag.previewTick = Math.max(drag.originTick - drag.earliestTick, Math.round(fromCanvas(origin + dx / pxPerTick.value)))
+  store.cursorTick.value = drag.previewTick
+}
+
+function edgeScrollSpeed(position: number, start: number, end: number) {
+  const edge = 36
+  const left = Math.max(0, start + edge - position)
+  const right = Math.max(0, position - end + edge)
+  const distance = right - left
+  return Math.sign(distance) * Math.min(10, Math.ceil(Math.abs(distance) * 10 / edge))
+}
+
+function updateSelectionScroll() {
+  const pointer = gesturePointer
+  const viewport = tracksScrollRef.value
+  if (!pointer || !viewport) return
+  if (marquee.value?.rect || dragState.value?.moved) {
+    const bounds = viewport.getBoundingClientRect()
+    const oldLeft = viewport.scrollLeft
+    const oldTop = window.scrollY
+    viewport.scrollLeft += edgeScrollSpeed(pointer.clientX, bounds.left + TRACK_FIXED_WIDTH, bounds.right)
+    if (marquee.value?.rect) {
+      if ((pointer.clientY < 36 && bounds.top < 36) ||
+          (pointer.clientY > window.innerHeight - 36 && bounds.bottom > window.innerHeight - 36)) {
+        window.scrollBy({ top: edgeScrollSpeed(pointer.clientY, 0, window.innerHeight), behavior: 'instant' })
+      }
+    }
+    if (oldLeft !== viewport.scrollLeft || oldTop !== window.scrollY) {
+      if (marquee.value) updateMarquee(pointer)
+      else updateActionDrag(pointer)
+    }
+  }
+  selectionScrollFrame = requestAnimationFrame(updateSelectionScroll)
+}
+
+function startSelectionScroll(event: PointerEvent) {
+  if (selectionScrollFrame) cancelAnimationFrame(selectionScrollFrame)
+  gesturePointer = event
+  selectionScrollFrame = requestAnimationFrame(updateSelectionScroll)
+}
+
+function cancelSelectionGesture() {
+  marquee.value = null
+  dragState.value = null
+  gesturePointer = undefined
+  cancelAnimationFrame(selectionScrollFrame)
+  selectionScrollFrame = 0
+}
+
+function abortSelectionGesture() {
+  if (dragState.value?.moved) store.cursorTick.value = dragState.value.originTick
+  cancelSelectionGesture()
 }
 
 function onGlobalPointerDown(ev: PointerEvent) {
@@ -699,7 +798,12 @@ function onGlobalPointerDown(ev: PointerEvent) {
 }
 
 function onGlobalPointerMove(ev: PointerEvent) {
-  if (marquee.value) return updateMarquee(ev)
+  if (gesturePointer?.pointerId === ev.pointerId) {
+    gesturePointer = ev
+    if (marquee.value) updateMarquee(ev)
+    else updateActionDrag(ev)
+    return
+  }
   if (thumbGrab !== null) return moveScrollbar(ev.clientX)
   const zd = zoomDrag.value
   if (zd) {
@@ -711,57 +815,50 @@ function onGlobalPointerMove(ev: PointerEvent) {
     }
     return
   }
-  const d = dragState.value
-  if (!d) return
-  const dx = ev.clientX - d.originClientX
-  if (!d.moved && Math.abs(dx) < 4) return
-  d.moved = true
-  const origin = cardLayout.value.cards.get(d.stepId)?.start ?? cardLayout.value.toCanvas(d.originTick)
-  d.previewTick = Math.max(0, Math.round(cardLayout.value.fromCanvas(origin + dx / pxPerTick.value)))
-  store.cursorTick.value = d.previewTick
 }
 
 function onGlobalPointerUp(event: PointerEvent) {
-  const state = marquee.value
-  if (state && event.pointerId === state.pointerId) {
-    updateMarquee(event)
-    marquee.value = null
-    if (!state.rect) return
-    ignoreLaneClick = true
-    window.setTimeout(() => { ignoreLaneClick = false }, 0)
-    selectedResonanceId.value = null
-    store.selectedStepId.value = state.ids.length === 1 ? state.ids[0] : null
-    boxedStepIds.value = state.ids.length === 1 ? [] : state.ids
+  if (gesturePointer?.pointerId === event.pointerId) {
+    const selection = marquee.value
+    const drag = dragState.value
+    if (selection) {
+      updateMarquee(event)
+      if (selection.rect) {
+        ignoreLaneClick = true
+        window.setTimeout(() => { ignoreLaneClick = false }, 0)
+        setSelectedSteps(selection.ids)
+      }
+    } else if (drag) {
+      updateActionDrag(event)
+      if (drag.moved) {
+        const moved = store.moveSelectedSteps(drag.stepIds, drag.previewTick - drag.originTick, drag.stepId)
+        selectionMoveBlocked.value = !moved
+        if (!moved) store.cursorTick.value = drag.originTick
+      } else {
+        selectEvent(drag.stepId, drag.originTick)
+      }
+    }
+    cancelSelectionGesture()
     return
   }
   thumbGrab = null
   if (zoomDrag.value) {
     lastRightClickAt = zoomDrag.value.moved ? 0 : Date.now()
     zoomDrag.value = null
-    return
-  }
-  const d = dragState.value
-  if (!d) return
-  dragState.value = null
-  if (d.moved) {
-    store.selectedStepId.value = d.stepId
-    if (d.previewTick !== d.originTick) {
-      store.moveStepTick(d.stepId, d.previewTick, true)
-    }
-  } else {
-    selectEvent(d.stepId, d.originTick)
   }
 }
 
-function cancelMarquee() {
-  marquee.value = null
+function isDraggingStep(stepId: string) {
+  const drag = dragState.value
+  return Boolean(drag?.moved && drag.stepIds.includes(stepId))
 }
 
 function getBarStartTick(stepId: string, defaultStartTick: number): number {
-  if (dragState.value?.stepId === stepId && dragState.value.moved) {
-    return cardLayout.value.toCanvas(dragState.value.previewTick)
-  }
-  return cardLayout.value.cards.get(stepId)?.start ?? cardLayout.value.toCanvas(defaultStartTick)
+  const { cards, toCanvas } = cardLayout.value
+  const start = cards.get(stepId)?.start ?? toCanvas(defaultStartTick)
+  const drag = dragState.value
+  if (!drag || !isDraggingStep(stepId) || drag.previewTick === drag.originTick) return start
+  return start + toCanvas(drag.previewTick) - (cards.get(drag.stepId)?.start ?? toCanvas(drag.originTick))
 }
 
 function onBuffEnter(ev: MouseEvent, seg: MergedBuffSegment) {
@@ -836,9 +933,12 @@ function onKeyDown(ev: KeyboardEvent) {
       selectedResonanceId.value = null
       return
     }
-    if (marquee.value || boxedStepIds.value.length) {
-      cancelMarquee()
-      boxedStepIds.value = []
+    if (marquee.value || dragState.value) {
+      abortSelectionGesture()
+      return
+    }
+    if (selectedIds.value.length) {
+      setSelectedSteps([])
       return
     }
   }
@@ -892,10 +992,9 @@ function onKeyDown(ev: KeyboardEvent) {
     store.cursorTick.value = Math.max(0, Math.min(cardLayout.value.fromCanvas(timelineSpanTicks.value), next))
     return
   }
-  if ((key === 'q' || key === 'e') && selectedStep.value) {
+  if ((key === 'q' || key === 'e') && selectedIds.value.length) {
     ev.preventDefault()
-    const nextTick = Math.max(0, selectedStep.value.startTick + (key === 'q' ? -delta : delta))
-    store.moveStepTick(selectedStep.value.id, nextTick, true)
+    selectionMoveBlocked.value = !store.moveSelectedSteps(selectedIds.value, key === 'q' ? -delta : delta)
     return
   }
   if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
@@ -920,7 +1019,8 @@ onMounted(() => {
   window.addEventListener('pointerdown', onGlobalPointerDown)
   window.addEventListener('pointermove', onGlobalPointerMove)
   window.addEventListener('pointerup', onGlobalPointerUp)
-  window.addEventListener('pointercancel', cancelMarquee)
+  window.addEventListener('pointercancel', abortSelectionGesture)
+  window.addEventListener('blur', abortSelectionGesture)
   window.addEventListener('keydown', onKeyDown)
 })
 
@@ -929,7 +1029,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onGlobalPointerDown)
   window.removeEventListener('pointermove', onGlobalPointerMove)
   window.removeEventListener('pointerup', onGlobalPointerUp)
-  window.removeEventListener('pointercancel', cancelMarquee)
+  window.removeEventListener('pointercancel', abortSelectionGesture)
+  window.removeEventListener('blur', abortSelectionGesture)
+  cancelSelectionGesture()
   window.removeEventListener('keydown', onKeyDown)
 })
 
@@ -1171,6 +1273,8 @@ function exportCsv() {
           </div>
         </div>
 
+        <p v-if="selectionMoveBlocked" class="selection-move-status muted" role="status">该位置无法保持所选动作的间隔，已保留原位置。</p>
+
         <!-- Unified Scrollable Multi-Track Canvas with FROZEN Left Character Status Column -->
         <div ref="tracksScrollRef" id="rotation-tracks" class="tracks-scroll" @scroll="syncScrollbar">
           <div ref="tracksCanvasRef" class="tracks-canvas" :style="{ width: `${timelineSpanTicks * pxPerTick + TRACK_FIXED_WIDTH}px` }">
@@ -1298,7 +1402,7 @@ function exportCsv() {
                 <div
                   v-for="interval in timeStopIntervals"
                   :key="interval.stepId"
-                  v-show="dragState?.stepId !== interval.stepId || !dragState?.moved"
+                  v-show="!isDraggingStep(interval.stepId)"
                   class="time-stop-band"
                   :data-mask-ticks="interval.endTick - interval.startTick"
                   :style="{ left: `${(cardLayout.cards.get(interval.stepId)?.start ?? cardLayout.toCanvas(interval.startTick)) * pxPerTick}px`, width: `${(interval.endTick - interval.startTick) * pxPerTick}px` }"
@@ -1321,6 +1425,20 @@ function exportCsv() {
                   @click.stop
                 />
 
+                <template v-for="ev in store.timelineResult.value.events.filter((event) => event.slot === m.slot)" :key="ev.stepId">
+                  <span
+                    v-if="detachedTailWidth(ev)"
+                    class="action-detached-tail"
+                    :data-tail-step-id="ev.stepId"
+                    :style="{
+                      left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick + barWidth(ev)}px`,
+                      width: `${detachedTailWidth(ev)}px`,
+                      color: SKILL_COLORS[ev.skillType],
+                    }"
+                    aria-hidden="true"
+                  />
+                </template>
+
                 <!-- Draggable Action Bars (centered cleanly in fixed 108px row) -->
                 <button
                   v-for="ev in store.timelineResult.value.events.filter((event) => event.slot === m.slot)"
@@ -1333,7 +1451,7 @@ function exportCsv() {
                     {
                       selected: (marquee?.rect ? marquee.ids : selectedIds).includes(ev.stepId),
                       stunnedHit: ev.isStunnedHit,
-                      dragging: dragState?.stepId === ev.stepId && dragState?.moved,
+                      dragging: isDraggingStep(ev.stepId),
                       'narrow-action': barWidth(ev) < 60,
                     },
                   ]"
@@ -1343,11 +1461,15 @@ function exportCsv() {
                     backgroundColor: SKILL_COLORS[ev.skillType],
                   }"
                   :aria-label="ev.actionName"
+                  :aria-pressed="(marquee?.rect ? marquee.ids : selectedIds).includes(ev.stepId)"
                   :data-charge-level="CHARGE_SEGMENT_MAP.get(ev.actionId)?.level"
-                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · ${ACTION_MAP.get(ev.actionId)?.locksForeground ? '收招后可切人' : '出招后可切人'}` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${directDamage(ev).toLocaleString()}`}`"
+                  :title="`${ev.actionName} (${(ev.startTick / 10).toFixed(1)}s~${(ev.endTick / 10).toFixed(1)}s)${detachedTailWidth(ev) ? ' · 切人后继续结算' : ''}${chargeTicks(ev) ? ` · 蓄力约 ${(chargeTicks(ev) / 10).toFixed(1)}s · ${ACTION_MAP.get(ev.actionId)?.locksForeground ? '收招后可切人' : '出招后可切人'}` : ''} · ${ev.skillType === 'Parry' ? `反应釜 +${Number((ev.reactorAfter - ev.reactorBefore).toFixed(1))}` : `伤害 ${directDamage(ev).toLocaleString()}`}`"
                   @pointerdown="onBarPointerDown($event, ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @click.stop
                   @dblclick.stop="openActionCalculation(ev)"
+                  @keydown.space.stop.prevent="$event.ctrlKey || $event.metaKey
+                    ? toggleStepSelection(ev.stepId, ev.visualStartTick ?? ev.startTick)
+                    : selectEvent(ev.stepId, ev.visualStartTick ?? ev.startTick)"
                   @keydown.enter.stop.prevent="openActionCalculation(ev)"
                 >
                   <span
@@ -1637,7 +1759,8 @@ function exportCsv() {
           <tbody>
             <tr><td><strong>轨道右键 / 点角色「+」</strong></td><td>弹出前台动作插入菜单（点空白处或 Esc 关闭）</td></tr>
             <tr><td><strong>双击动作块 / Enter</strong></td><td>打开动作计算详情</td></tr>
-            <tr><td><strong>鼠标拖拽动作块</strong></td><td>沿时间轴水平移动动作起始时刻（0.1s 对齐）</td></tr>
+            <tr><td><strong>Ctrl / Cmd + 点击</strong></td><td>添加或取消选中动作。也可以在空白处拖拽框选，靠近边缘时自动滚动。</td></tr>
+            <tr><td><strong>鼠标拖拽动作块</strong></td><td>沿时间轴水平移动选中的动作（0.1s 对齐）</td></tr>
             <tr><td><strong>← / →</strong>（+ Shift）</td><td>移动时间游标 ±0.1s（按住 Shift ±0.5s）</td></tr>
             <tr><td><strong>Q / E</strong>（+ Shift）</td><td>微调选中动作时刻 ±0.1s（按住 Shift ±0.5s）</td></tr>
             <tr><td><strong>W / A / S / D</strong></td><td>跨轨道 / 按时间快速切换选中的动作块</td></tr>
@@ -2014,6 +2137,10 @@ function exportCsv() {
   position: relative;
   min-width: 100%;
 }
+.selection-move-status {
+  margin: 4px 0;
+  font-size: 12px;
+}
 .selection-marquee {
   position: absolute;
   z-index: 24;
@@ -2260,6 +2387,17 @@ function exportCsv() {
   white-space: nowrap;
   z-index: 8;
   user-select: none;
+}
+.action-detached-tail {
+  position: absolute;
+  top: 70px;
+  height: 12px;
+  border-block: 1px dashed currentColor;
+  border-right: 1px dashed currentColor;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  pointer-events: none;
+  z-index: 7;
 }
 .action-release-mark {
   position: absolute;

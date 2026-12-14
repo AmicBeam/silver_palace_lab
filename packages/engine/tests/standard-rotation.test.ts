@@ -107,6 +107,8 @@ it('waits after an opening switch and draws detached cards without covering the 
   const layout = buildTimelineCardLayout(withoutOverlap.events)
   const opener = layout.cards.get(lisaE.id)!
   expect(opener.start + opener.width).toBeLessThanOrEqual(layout.cards.get(q.id)!.start)
+  expect(opener.start + opener.width + (opener.detachedTail ?? 0))
+    .toBe(layout.toCanvas(withoutOverlap.events[0].visualEndTick!, -Infinity))
 })
 
 it('carries unresolved switch cooldown into the next round', () => {

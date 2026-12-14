@@ -261,7 +261,7 @@ export function visualEndTickForBattleDuration(steps: RotationStep[], config: Fo
 
 /** Reserve readable card space without adding any combat time or time-stop intervals. */
 export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) {
-  const bounds = new Array<{ start: number; end: number }>(events.length)
+  const bounds = new Array<{ start: number; end: number; fullEnd: number }>(events.length)
   let next: TimelineEventResult | undefined
   let nextSwitch: TimelineEventResult | undefined
   for (let order = events.length - 1; order >= 0; order--) {
@@ -279,7 +279,7 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
       }
       next = event
     }
-    bounds[order] = { start, end }
+    bounds[order] = { start, end, fullEnd }
   }
   const padding = bounds.flatMap(({ start, end }, order) => {
     const width = MIN_ACTION_CARD_TICKS - (end - start)
@@ -298,10 +298,13 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
     return canvasTick - offset
   }
   const cards = new Map(events.map((event, order) => {
-    const start = toCanvas(bounds[order].start, order)
-    const end = toCanvas(bounds[order].end, -Infinity)
+    const { start: startTick, end: endTick, fullEnd } = bounds[order]
+    const start = toCanvas(startTick, order)
+    const end = toCanvas(endTick, -Infinity)
     const width = Math.max(MIN_ACTION_CARD_TICKS, end - start)
-    return [event.stepId, { start, width }]
+    const detachedTail = endTick < fullEnd
+      ? Math.max(0, toCanvas(fullEnd, -Infinity) - start - width) : 0
+    return [event.stepId, { start, width, ...(detachedTail > 0 ? { detachedTail } : {}) }]
   }))
   return { cards, toCanvas, fromCanvas }
 }
