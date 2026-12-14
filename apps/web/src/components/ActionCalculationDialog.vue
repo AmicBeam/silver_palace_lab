@@ -53,7 +53,7 @@ function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, bre
     { label: '增伤乘数', value: multiplier(breakdown.generalDmgMult) },
     { label: '伤害加深乘数', value: multiplier(breakdown.elemDmgMult) },
     { label: '抗性净区乘数', value: multiplier(breakdown.resNetMult) },
-    { label: '暴击 / 振幅期望乘数', value: multiplier(breakdown.critOrAmpMult) },
+    { label: '暴击 / 谐振暴击期望乘数', value: multiplier(breakdown.critOrAmpMult) },
     { label: '破势增伤贡献', value: actionNumber.format(breakdown.nonBreakDamage ?? 0) },
     { label: '目标状态乘数', value: multiplier(breakdown.stage2Mult) },
     { label: '终伤乘数 / 固定终伤', value: `${multiplier(breakdown.stage3FinalMult)} / ${actionNumber.format(stats.finalDmgFlat)}` },

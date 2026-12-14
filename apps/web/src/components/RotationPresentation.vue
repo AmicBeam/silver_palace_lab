@@ -36,7 +36,7 @@ defineProps<{
               <div class="muted" style="font-size: 11px; margin-top: 2px">
                 攻 {{ c.stats.displayPanel.atk.toLocaleString() }} · 暴
                 {{ (c.stats.stats.critRate * 100).toFixed(1) }}% /
-                {{ (c.stats.stats.critDmg * 100).toFixed(0) }}% · 振幅
+                {{ (c.stats.stats.critDmg * 100).toFixed(0) }}% · 谐振暴击
                 {{ (c.stats.stats.ampRate * 100).toFixed(0) }}%
               </div>
               <div v-if="showBuildDetails" class="pvm-build-stat muted">

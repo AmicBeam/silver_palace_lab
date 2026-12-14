@@ -295,7 +295,7 @@ async function downloadPng() {
       ctx.fillStyle = textMain
       ctx.font = `700 12px ${fontFamily}`
       ctx.fillText(
-        `攻 ${c.stats.displayPanel.atk.toLocaleString()}   暴 ${(c.stats.stats.critRate * 100).toFixed(1)}% / ${(c.stats.stats.critDmg * 100).toFixed(0)}%   振幅 ${(c.stats.stats.ampRate * 100).toFixed(0)}%/${(c.stats.stats.ampMult * 100).toFixed(0)}%`,
+        `攻 ${c.stats.displayPanel.atk.toLocaleString()}   暴 ${(c.stats.stats.critRate * 100).toFixed(1)}% / ${(c.stats.stats.critDmg * 100).toFixed(0)}%   谐振暴击 ${(c.stats.stats.ampRate * 100).toFixed(0)}%/${(c.stats.stats.ampMult * 100).toFixed(0)}%`,
         cx0 + 82,
         cy0 + 76,
       )

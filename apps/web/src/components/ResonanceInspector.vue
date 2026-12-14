@@ -19,8 +19,8 @@ const stats = computed(() => {
   const { panel, hits } = props.resonance
   const entries: Array<{ label: string; value: string; title?: string }> = [
     { label: '贡献加权攻击力', value: numberFormat.format(panel.attack) },
-    { label: '振幅系数 / 净触发率', value: `${percent(panel.ampRate)} / ${percent(panel.effectiveAmpRate)}` },
-    { label: '振幅倍率 / 期望乘数', value: `${percent(panel.ampMult)} / ${multiplier(panel.expectedAmpMult)}` },
+    { label: '谐振暴击 / 净暴击率', value: `${percent(panel.ampRate)} / ${percent(panel.effectiveAmpRate)}` },
+    { label: '谐振暴击倍率 / 期望乘数', value: `${percent(panel.ampMult)} / ${multiplier(panel.expectedAmpMult)}` },
     { label: '增伤 × 加深', value: `${multiplier(panel.generalDmgMult)} · ${multiplier(panel.elemDmgMult)}` },
     { label: '触发时元素净抗 × 谐振净抗', value: `${multiplier(panel.resNetMult)} · ${multiplier(panel.abnormalResMult)}` },
     { label: '终伤乘数', value: multiplier(panel.finalDmgMult) },
