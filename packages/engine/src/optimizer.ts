@@ -18,7 +18,7 @@ import {
   isBreakRole,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
-import { canRecommendRotation, compareCatalogInsertions, compareOpeningBuffs, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STANDARD_ROTATION_LIMIT_SEC, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
+import { canRecommendRotation, compareCatalogInsertions, compareOpeningBuffs, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, refineBlankRotation, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STANDARD_ROTATION_LIMIT_SEC, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
 import type { BeamSearchStats, RotationImprovementCandidate, RotationImprovementRequest } from './rotationSearch'
 import { configForRotation, replayRotation, resourceShortfall, rotationSettingsForObjective } from './rotationModes'
 import { getFiniteEnemyHp } from './enemyKill'
@@ -822,7 +822,7 @@ export function searchPreparedRepeatableTimeline(
     charged.map((build, index) => isWarehouseBreaker(build.characterId ?? '') ? team[index] : build),
   ] : [team]
   const seen = new Set<string>()
-  const candidates = loadouts.flatMap((builds, loadoutIndex) => {
+  const candidates = loadouts.flatMap<RotationImprovementCandidate>((builds, loadoutIndex) => {
     const key = JSON.stringify(builds)
     if (seen.has(key)) return []
     seen.add(key)
@@ -833,7 +833,10 @@ export function searchPreparedRepeatableTimeline(
       strategy: { ...candidate.strategy, id: `${candidate.strategy.id}_gear_${loadoutIndex}`, name: `${candidate.strategy.name} · 调整配装` },
     })
   })
-  return candidates.sort((a, b) => compareTeamPlans(a, b, team))
+  candidates.sort((a, b) => compareTeamPlans(a, b, team))
+  const [best] = candidates
+  if (best) candidates[0] = refineBlankRotation(best.team ?? team, best, enemy, formulaConfig)
+  return candidates
 }
 
 function replayCatalystLoadout(

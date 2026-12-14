@@ -769,6 +769,76 @@ export function compareOpeningBuffs(
   return best
 }
 
+/** Compact the strongest generated round while preserving its legal handoffs and combo windows. */
+export function refineBlankRotation(
+  team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
+): StrategySimulationResult {
+  const settings = rotation.rotationSettings
+  if (settings?.mode !== 'repeatable' || !canRecommendRotation(rotation, true, team)) return rotation
+
+  const teamStats = computeTeamStats(team, enemy)
+  const initialSlot = team.find(({ characterId }) => characterId)?.slot
+  const seen = new Set<string>()
+  let best = [rotation, compareOpeningBuffs(team, rotation, enemy, config),
+    compareCatalogInsertions(team, rotation, enemy, config)].sort((a, b) => compareTeamPlans(a, b, team))[0]
+
+  function consider(order: RotationStep[], firstChange: number) {
+    const trial = order.slice(0, firstChange)
+    const layout = buildVisualTimeline(trial, config, initialSlot)
+    for (const step of order.slice(firstChange)) {
+      const previous = trial.at(-1)
+      const action = ACTION_MAP.get(step.actionId)!
+      const followUp = previous?.slot === step.slot ? action.followUpWindows?.[previous.actionId] : undefined
+      const floor = previous?.startTick ?? 0
+      const desired = floor + (followUp?.preferred ?? 0)
+      const startTick = getEarliestVisualStart(layout, step.slot, desired, true, action)
+      if (followUp && startTick >= floor + followUp.end) return
+      const moved = { ...step, startTick }
+      appendVisualStep(layout, moved, config)
+      trial.push(moved)
+    }
+    const { steps, delay } = alignCoaxialSwitches(trial, config, initialSlot)
+    if (delay) return
+    const signature = steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
+    if (seen.has(signature)) return
+    seen.add(signature)
+
+    const preview = simulateTimeline(team, steps, enemy, config, 0, false, { teamStats, stopOnWarning: () => true })
+    if (preview.warnings.length || preview.dps <= best.timeline.dps ||
+        preview.totalTicks > (rotation.searchLimitTicks ?? Infinity)) return
+    const timeline = replayRotation(team, steps, enemy, config, 0, settings, undefined, { teamStats })
+    const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
+    const candidate = { ...rotation, steps, timeline,
+      stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks,
+      strategy: { ...rotation.strategy, targetDurationSec: timeline.totalSeconds },
+    }
+    if (canRecommendRotation(candidate, true, team) && compareTeamPlans(candidate, best, team) < 0) best = candidate
+  }
+
+  for (const range of [9, 5, 5]) {
+    const baseline = best
+    const steps = toVisualRotationSteps(baseline.steps, config)
+    const events = new Map(baseline.timeline.events.map((event) => [event.stepId, event]))
+    for (const [index, step] of steps.entries()) {
+      const action = ACTION_MAP.get(step.actionId)!
+      if (action.ultCost === 0) consider(steps.filter((_, at) => index !== at), index)
+      const event = events.get(step.id)
+      const activatesBuff = event && baseline.timeline.buffSpans.some(({ sourceSlot, startTick, targetSlot }) =>
+        sourceSlot === step.slot && targetSlot === 'team' && startTick >= event.startTick && startTick <= event.endTick)
+      if (step.startTick > 65 && action.ultCost === 0 && action.skillType !== 'Execution' && !activatesBuff) continue
+      for (let target = Math.max(0, index - range); target < Math.min(steps.length, index + range + 1); target++) {
+        if (target === index) continue
+        const order = steps.slice()
+        order.splice(index, 1)
+        order.splice(target, 0, step)
+        consider(order, Math.min(index, target))
+      }
+    }
+    if (best === baseline) break
+  }
+  return best
+}
+
 export function retryRepeatableRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig, preferredPolicy: RotationSearchPolicy = 'damage',
   options?: { withoutStunWindow?: true; openingHint?: CursorHudState; holdResourcesForStun?: boolean },
@@ -1947,6 +2017,9 @@ export function searchTeamRotations(
       }
     }
     if (stats.checkOpeningResources) {
+      // Keep a combo-led opening alongside the more conservative carryover forecast.
+      const linked = simulatePolicy(policy, { steps: [], timeline: opening }, 'linked')
+      if (linked) assess(linked)
       const starts = conservativeOpening.snapshots[0]
       tryOpeningResources({
         ...starts,

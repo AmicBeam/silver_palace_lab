@@ -5,6 +5,7 @@ import {
   retryRepeatableRotations, searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
+import { createStarterPlayerBox } from '../src/playerBox'
 import {
   buildTimelineCardLayout, buildVisualTimeline, getEffectiveDurationTicks, getEarliestVisualStart, getForegroundReleaseMarkTicks,
   getForegroundReleaseTicks, visualEndTickForBattleDuration,
@@ -330,6 +331,26 @@ it('finds a competitive four-cast rotation from the zero-gold loadout with an em
   expect(candidate?.timeline.warnings).toEqual([])
   expect(candidate?.timeline.totalSeconds).toBeLessThanOrEqual(60)
 }, 90_000)
+
+it('keeps the competitive combo opening when searching from an empty timeline with warehouse equipment', () => {
+  const party = (zeroGold.team as TeamMemberBuild[]).map<TeamMemberBuild>((member) => {
+    if (member.characterId === '1001') return { ...member, revelationId: '72500019', revelationStudyLevels: [5, 0, 0] }
+    return member
+  })
+  const { candidates } = optimizeTimeline({
+    team: party, enemy: ENEMY_MAP.get(zeroGold.enemyId)!, formulaConfig: config,
+    objective: 'repeatable', steps: [], endTick: 0, preferredPolicy: 'standard', holdResourcesForStun: false,
+    loadoutInventory: { box: createStarterPlayerBox(), enforceUniqueGear: false, disallowDuplicateMotives: true },
+  }, { fastBlankSearch: true })
+  const [best] = candidates
+  expect(best?.timeline.dps).toBeGreaterThanOrEqual(6821)
+  expect(best?.timeline.totalSeconds).toBeLessThanOrEqual(60)
+  const coverage = teamActionCoverage(best.timeline.events)
+  expect(coverage.ultimates).toBe(4)
+  expect(coverage.overlaps).toBeGreaterThan(0)
+  expect(best.timeline.rotationBalance).toMatchObject({ sustainable: true, repeatability: { warnings: [] } })
+  expect(best.timeline.warnings).toEqual([])
+}, 120_000)
 
 it('rebuilds a four-cast Ashley rotation against the resources carried into the next round', () => {
   const party = ashleyRotation.team as TeamMemberBuild[]
