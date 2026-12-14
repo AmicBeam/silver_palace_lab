@@ -6,6 +6,43 @@ import {
 import type { OptimizerProgress, OptimizerStandings } from '../src'
 import * as rotationSearch from '../src/rotationSearch'
 
+it.each(['quick', 'exact'] as const)('starts the warehouse draft at the best owned charge rate for teammates (%s)', (mode) => {
+  const ids = ['1502', '1505', '1504', '1501']
+  const stop = new Error('Initial loadout reached the rotation search')
+  const search = vi.spyOn(rotationSearch, 'searchRotationCandidates').mockImplementation(() => { throw stop })
+  const motiveIds = ['12053001', '12043002', '12042004', '12042003', '12056002', '12056001', '12055003']
+  const gearIds = ['71603131', '71603132', '71603133', '71603134', '71603151', '71603152', '71603153', '71603154']
+  const box = {
+    ...createStarterPlayerBox(), mode, loadoutPresets: [], revelationResearchLevel: 4,
+    characters: ids.map((characterId) => ({ characterId, level: 60, constellation: 0, skillLevel: 10 })),
+    motives: motiveIds.map((motiveId) => ({ uid: motiveId, motiveId, refinement: 1 })),
+    revelations: ['72300018', '72300007'].map((revelationId) => ({
+      uid: revelationId, revelationId, studyLevels: [5, 0, 0] as [number, number, number],
+    })),
+    availableSuitIds: ['13', '15'], availableCatalystIds: [],
+    exactGears: gearIds.map((gearId) => ({ uid: gearId, gearId, refinement: 0 })),
+  }
+  try {
+    expect(() => optimizeFromPlayerBox({
+      box, enemyId: getDefaultEnemy().id, formulaConfig: createDefaultFormulaConfig(),
+      duration: 'repeatable', enforceUniqueGear: false, disallowDuplicateMotives: true,
+      topK: 1, bannedCharacterIds: [], lockedCharacterIds: ids, searchScope: 'templates',
+    })).toThrow(stop)
+    const [team] = search.mock.calls[0]
+    expect(team[0]).toMatchObject({ characterId: '1501', motiveId: '12053001', suitId: '13', revelationId: '72300018' })
+    expect(team[0].revelationResearch).toBeUndefined()
+    const expected = { '1502': '12042003', '1505': '12056001', '1504': '12055003' } as const
+    for (const member of team.slice(1)) {
+      expect(member).toMatchObject({ motiveId: expected[member.characterId as keyof typeof expected],
+        suitId: '15', revelationId: '72300007' })
+      if (mode === 'quick') expect(member.revelationResearch).toContainEqual({ id: 'ultChargeEff', level: 4 })
+      else expect(member.revelationResearch).toBeUndefined()
+    }
+  } finally {
+    search.mockRestore()
+  }
+})
+
 it('screens eligible lower-scoring characters within the same warehouse budget', () => {
   const enemy = { ...getDefaultEnemy(), id: 'warehouse-shortlist-coverage', maxHp: 1 }
   const search = vi.spyOn(rotationSearch, 'searchTeamRotations')

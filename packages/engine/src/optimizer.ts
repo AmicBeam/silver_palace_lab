@@ -30,9 +30,9 @@ import {
   refineGear, resolveOwnedGear,
 } from './gear'
 import { optimizeTeamCatalysts } from './catalystOptimizer'
-import { computeTeamStats } from './stats'
+import { computeTeamStats, getMotiveRefinement, getMotiveSubstats } from './stats'
 import { prepareMotiveChargeBonuses } from './ultimate'
-import { normalizeRevelationResearch, revelationResearchAlternatives } from './revelationResearch'
+import { getRevelationResearchEffects, normalizeRevelationResearch, revelationResearchAlternatives } from './revelationResearch'
 import { getWarehouseLoadoutPresets } from './defaultWarehouseEquipment'
 import type {
   EnemyDef,
@@ -45,6 +45,7 @@ import type {
   OptimizerStandings,
   OptimizerUpgradeHint,
   OwnedCharacterItem,
+  OwnedMotiveItem,
   OwnedRevelationItem,
   PlayerBoxSnapshot,
   RotationSearchDuration,
@@ -228,6 +229,48 @@ interface AssignedLoadout {
 
 type GearExclusivity = Pick<OptimizerRequest, 'enforceUniqueGear' | 'disallowDuplicateMotives'>
 
+function chargeFromAttributes(attributes: readonly { key: string; value: number }[]) {
+  return attributes.reduce((total, { key, value }) => total + (key === 'ultChargeEff' ? value : 0), 0)
+}
+
+function motiveCharge(item: OwnedMotiveItem) {
+  const motive = MOTIVE_MAP.get(item.motiveId)!
+  const ref = getMotiveRefinement(motive, item.refinement)
+  return chargeFromAttributes(getMotiveSubstats(motive, item.refinement)) +
+    (ref?.combatAffixes?.static.ultChargeEff ?? 0) + (ref?.combatAffixes?.team?.ultChargeEff ?? 0) +
+    (motive.id === '12031001' ? 0 : ref?.passiveBonuses.ultChargeEff ?? 0)
+}
+
+function revelationCharge(item: OwnedRevelationItem) {
+  const definition = REVELATION_MAP.get(item.revelationId)!
+  const researchCharge = getRevelationResearchEffects(item.research).reduce((total, effect) =>
+    total + (effect.stat === 'ultChargeEff' ? effect.amount : 0), 0)
+  return (definition.mainStat.key === 'ultChargeEff' ? definition.mainStat.value : 0) +
+    (definition.equipmentAffix?.[0] === 'ultChargeEff' ? definition.equipmentAffix[1] : 0) +
+    definition.substats.reduce((total, { key, levels }, index) => total + (key === 'ultChargeEff'
+      ? levels[Math.max(0, Math.min(levels.length - 1, item.studyLevels[index] ?? 0))] ?? 0 : 0), 0) +
+    (definition.passiveBonuses.ultChargeEff ?? 0) + researchCharge
+}
+
+function fitChargeResearch(item: OwnedRevelationItem, box: PlayerBoxSnapshot): OwnedRevelationItem {
+  if (box.mode !== 'quick' || box.revelationResearchLevel == null) return item
+  const chargeNote = revelationResearchAlternatives(item.research, box.revelationResearchLevel)
+    .find(({ entry }) => entry.id === 'ultChargeEff')
+  if (!chargeNote) return item
+  const configured = { ...item, research: chargeNote.research }
+  return revelationCharge(configured) > revelationCharge(item) ? configured : item
+}
+
+function gearPieceCharge(piece: ReturnType<typeof getStandardSuitGear>[number]) {
+  return chargeFromAttributes(piece.main) + chargeFromAttributes(piece.sub)
+}
+
+function gearCharge(pieces: ReturnType<typeof getStandardSuitGear>) {
+  const fullSuit = pieces.length === 4 && pieces.every(({ suitId }) => suitId === pieces[0].suitId)
+  return pieces.reduce((total, piece) => total + gearPieceCharge(piece), 0) +
+    (fullSuit ? SUIT_MAP.get(pieces[0].suitId)?.fourPieceBonuses.ultChargeEff ?? 0 : 0)
+}
+
 function trackOwnedLoadout(
   team: TeamMemberBuild[], box: PlayerBoxSnapshot,
   resolveRevelation = (item: OwnedRevelationItem, _build: TeamMemberBuild): OwnedRevelationItem | undefined => item,
@@ -275,9 +318,15 @@ function assignBestGearFromBox(
     const wb = (cb?.profession === '英雄' || cb?.profession === '凶手' ? 100 : 50) + (cb?.rarity ?? 4) * 10
     return wb - wa
   })
+  const mainIndex = ordered.findIndex(({ characterId }) => {
+    const role = warehouseRole(characterId)
+    return role === 'direct' || role === 'resonance'
+  })
+  if (mainIndex > 0) ordered.unshift(...ordered.splice(mainIndex, 1))
 
   return ordered.map((owned, slot) => {
     const ch = CHARACTER_MAP.get(owned.characterId)!
+    const prioritizeCharge = slot !== 0
 
     // 1. Pick best motive matching profession
     const candidateMotives = box.motives
@@ -288,6 +337,8 @@ function assignBestGearFromBox(
         return mdef?.profession === ch.profession
       })
       .sort((a, b) => {
+        const chargeDifference = prioritizeCharge ? motiveCharge(b) - motiveCharge(a) : 0
+        if (chargeDifference) return chargeDifference
         const ma = MOTIVE_MAP.get(a.motiveId)!
         const mb = MOTIVE_MAP.get(b.motiveId)!
         return mb.rarity * 100 + mb.statsLv80.atk + b.refinement * 15 - (ma.rarity * 100 + ma.statsLv80.atk + a.refinement * 15)
@@ -301,7 +352,10 @@ function assignBestGearFromBox(
     // 2. Pick best revelation
     const candidateRevs = box.revelations
       .filter((or) => REVELATION_MAP.has(or.revelationId) && !(enforceUniqueGear && usedRevUids.has(or.uid)))
+      .map((item) => prioritizeCharge ? fitChargeResearch(item, box) : item)
       .sort((a, b) => {
+        const chargeDifference = prioritizeCharge ? revelationCharge(b) - revelationCharge(a) : 0
+        if (chargeDifference) return chargeDifference
         const ra = REVELATION_MAP.get(a.revelationId)
         const rb = REVELATION_MAP.get(b.revelationId)
         const sumA = ra?.substats.reduce((sum, _stat, i) => sum + (a.studyLevels[i] ?? 0), 0) ?? 0
@@ -319,6 +373,12 @@ function assignBestGearFromBox(
       const inventory = availableExactGear(box, enforceUniqueGear ? usedGearUids : new Set())
       const fullSuit = exactSuitOptions(inventory).find((pieces) => pieces.length === 4) ?? []
       ownedPieces = bestPiecePerSlot([...fullSuit, ...inventory])
+      if (prioritizeCharge) {
+        const sorted = [...inventory].sort((a, b) => gearPieceCharge(b.piece) - gearPieceCharge(a.piece))
+        const options = [bestPiecePerSlot(sorted), ...exactSuitOptions(sorted).filter((pieces) => pieces.length === 4)]
+        ownedPieces = options.reduce((best, pieces) => gearCharge(pieces.map(({ piece }) => piece)) >
+          gearCharge(best.map(({ piece }) => piece)) ? pieces : best, ownedPieces)
+      }
       for (const piece of ownedPieces) usedGearUids.add(piece.uid)
     } else {
       const isDps = ch.profession === '英雄' || ch.profession === '凶手'
@@ -327,6 +387,10 @@ function assignBestGearFromBox(
         if (!mods) return false
         return isDps ? Boolean(mods.atkPct || mods.critRate || mods.allDmg) : Boolean(mods.ultChargeEff || mods.ampMult)
       }) ?? box.availableSuitIds[0] ?? null
+      if (prioritizeCharge) {
+        chosenSuit = box.availableSuitIds.reduce<string | null>((best, suit) =>
+          gearCharge(getQuickBoxSuitGear(box, suit)) > gearCharge(getQuickBoxSuitGear(box, best)) ? suit : best, chosenSuit)
+      }
     }
 
     const build: TeamMemberBuild = {
@@ -960,8 +1024,7 @@ export function optimizeFromPlayerBox(
   let evaluatedStrategies = 0
   let retryDraft: RankedSquad | undefined
 
-  function preview(sq: OwnedCharacterItem[], box = req.box) {
-    const equipped = assignBestGearFromBox(sq, box, req)
+  function screen(equipped: AssignedLoadout[]) {
     const team = equipped.map((entry) => entry.build)
     const screenOnly = requireRepeatable && !req.twoTeams ? 'warehouse' : true
     const sims = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy, { screenOnly, holdResourcesForStun })
@@ -973,15 +1036,19 @@ export function optimizeFromPlayerBox(
   }
 
   function refine(
-    { equipped }: { equipped: AssignedLoadout[] }, box = req.box, onDraft?: (draft: RankedSquad) => void,
+    { equipped, screened }: { equipped: AssignedLoadout[]; screened?: boolean },
+    box = req.box, onDraft?: (draft: RankedSquad) => void,
   ): RankedSquad | undefined {
     if (!req.twoTeams && (duration === 'repeatable' || duration === 'kill')) {
       const presetGear = assignWarehousePreset(equipped, box, req, searchConfig)
       if (presetGear) {
+        if (onDraft && !screened) {
+          const { sim } = screen(equipped)
+          if (sim) onDraft({ team: equipped.map(({ build }) => build), equipped, sim })
+        }
         const team = presetGear.map(({ build }) => build)
         const presets = searchRotationCandidates(team, enemy, searchConfig, duration, req.rotationPolicy ?? 'damage', { holdResourcesForStun })
         evaluatedStrategies += presets.length
-        if (presets[0]) onDraft?.({ team, equipped: presetGear, sim: presets[0] })
         const sim = presets.find((candidate) => canRecommendRotation(candidate, requireRepeatable, team))
         if (sim) {
           const baseline = { team, equipped: presetGear, sim }
@@ -1275,7 +1342,7 @@ export function optimizeFromPlayerBox(
     }
 
     // Score pairings together before spending full rotation searches on the finalists.
-    const previews = new Map<number, ReturnType<typeof preview>>()
+    const previews = new Map<number, ReturnType<typeof screen>>()
     const refined = new Map<number, RankedSquad | undefined>()
     function independent(mask: number) {
       if (!refined.has(mask)) refined.set(mask, refine(previews.get(mask)!))
@@ -1303,7 +1370,7 @@ export function optimizeFromPlayerBox(
         .filter((index) => !previews.has(groups[index].mask))
       if (pending.length) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: pending.length })
       for (const [offset, index] of pending.entries()) {
-        previews.set(groups[index].mask, preview(groups[index].squad))
+        previews.set(groups[index].mask, screen(assignBestGearFromBox(groups[index].squad, req.box, req)))
         onProgress?.({ phase: 'screening', unit: 'teams', completed: offset + 1, total: pending.length })
       }
       const paired = shortlist.flatMap(({ first, second }) => {
@@ -1427,10 +1494,10 @@ export function optimizeFromPlayerBox(
   function screenSquads(entries: Squad[]) {
     const sorted = entries.map(({ sq }, index) => {
       if (index === 0) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: entries.length })
-      const result = preview(sq)
+      const result = screen(assignBestGearFromBox(sq, req.box, req))
       if (result.sim) considerDraft({ team: result.equipped.map(({ build }) => build), equipped: result.equipped, sim: result.sim })
       onProgress?.({ phase: 'screening', unit: 'teams', completed: index + 1, total: entries.length })
-      return result
+      return { ...result, screened: true }
     })
       .filter(({ sim }) => requireRepeatable || sim)
       .sort((a, b) => a.sim && b.sim ? compareRotationResults(a.sim, b.sim) : Number(Boolean(b.sim)) - Number(Boolean(a.sim)))
