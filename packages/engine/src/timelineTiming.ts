@@ -59,6 +59,11 @@ export function getEstimatedDirectHitTimings(action: ActionDef, durationTicks: n
   })
 }
 
+function usesChargeSwitchWindow(action?: ActionDef): boolean {
+  return Boolean(action && (action.chargeTicks || action.chargeStages?.length ||
+    (action.skillType === 'ChargeAttack' && (action.chargeTicks !== 0 || CHARGE_SEGMENT_MAP.has(action.id)))))
+}
+
 export function getForegroundReleaseTicks(action: ActionDef | undefined, duration: number, requested = 0): number {
   if (action?.locksForeground || action?.skillType === 'Ultimate' || action?.skillType === 'Execution') {
     return Math.max(requested, duration)
@@ -69,7 +74,7 @@ export function getForegroundReleaseTicks(action: ActionDef | undefined, duratio
   }
   if (action?.foregroundReleaseTicks !== undefined) return Math.max(requested, Math.min(duration, action.foregroundReleaseTicks))
   for (const [start, end] of action?.coaxialWindows ?? []) {
-    if (!charge && !action?.chargeStages?.length && action?.skillType !== 'ChargeAttack') {
+    if (!usesChargeSwitchWindow(action)) {
       const release = start + COAXIAL_WINDOW_BUFFER_TICKS
       // Once a normal action can be handed off, its remaining animation does not close the handoff.
       if (start < end && release < duration) return Math.max(requested, release)
@@ -106,9 +111,8 @@ export interface VisualTimeline {
   initialSlot?: number
 }
 
-function hasDetachedTail(action?: ActionDef): boolean {
-  return Boolean(action?.coaxialWindows?.length && action.skillType !== 'ChargeAttack' &&
-    !action.chargeTicks && !action.chargeStages?.length)
+export function hasDetachedTail(action?: ActionDef): boolean {
+  return Boolean(action?.coaxialWindows?.length && !usesChargeSwitchWindow(action))
 }
 
 export function usesVisualTimeline(steps: readonly RotationStep[]): boolean {

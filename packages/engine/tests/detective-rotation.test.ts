@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild, getEffectiveDurationTicks,
-  getAllowedForegroundActionsFromTimeline, searchTeamRotations, simulateTimeline,
+  getAllowedForegroundActionsFromTimeline, prepareInsertionTick, searchTeamRotations, simulateTimeline,
 } from '../src'
 import type { ActionDef } from '../src'
 import { getForegroundReleaseMarkTicks, getForegroundReleaseTicks } from '../src/timelineTiming'
@@ -81,6 +81,7 @@ it.each(['1001', '1002'])('resolves the actual quick second charge after E3 for 
   expect(ready.find(({ action }) => action.id === normal.id)?.allowed).toBe(false)
   expect(quick.sourceIds).toEqual(normal.sourceIds)
   expect(quick.chargeTicks).toBe(0)
+  expect(quick.inputKey).toBe('左轮射击 3 后短按 LMB')
   expect(getEffectiveDurationTicks(quick, config)).toBeLessThan(getEffectiveDurationTicks(normal, config))
   const linked = simulateTimeline(team, sequence([...setup, quick]), enemy, config)
   expect(linked.warnings).toEqual([])
@@ -90,6 +91,29 @@ it.each(['1001', '1002'])('resolves the actual quick second charge after E3 for 
   const outOfCombo = simulateTimeline(team, sequence([quick]), enemy, config)
   expect(outOfCombo.warnings[0].message).toContain('需在前置动作后衔接')
   expect(outOfCombo.totalDamage).toBe(0)
+})
+
+it.each(['1001', '1002'])('allows detective %s to hand off the quick shot without cutting its hits', (id) => {
+  const actions = ACTIONS_BY_CHAR.get(id)!
+  const byName = (name: string) => actions.find(({ shortName }) => shortName === name)!
+  const quick = byName('蓄力2级·快')
+  const normal = byName('蓄力2级')
+  const steps = sequence(['射击1', '射击2', 'A5', '射击3', '蓄力2级·快'].map(byName))
+    .map((step) => ({ ...step, timeBasis: 'display' as const }))
+  const team = [createDefaultMemberBuild(0, id), createDefaultMemberBuild(1, '1501')]
+  const quickStart = steps.at(-1)!.startTick
+  const swap = { id: 'swap', slot: 1, actionId: '1501_15011011_BasicAttack', timeBasis: 'display' as const }
+  const duration = getEffectiveDurationTicks(quick, config)
+  expect(getForegroundReleaseTicks(quick, duration)).toBe(2)
+  expect(getForegroundReleaseMarkTicks(quick, duration)).toBeUndefined()
+  expect(getForegroundReleaseTicks(normal, getEffectiveDurationTicks(normal, config))).toBeGreaterThan(2)
+  expect(prepareInsertionTick(steps, config, 1, quickStart + 1, swap.actionId, 0)).toBe(quickStart + 2)
+  const tooEarly = simulateTimeline(team, [...steps, { ...swap, startTick: quickStart + 1 }], enemy, config)
+  expect(tooEarly.warnings[0]?.message).toContain('不在合轴窗口')
+  const handedOff = simulateTimeline(team, [...steps, { ...swap, startTick: quickStart + 2 }], enemy, config)
+  expect(handedOff.warnings).toEqual([])
+  expect(handedOff.events.at(-2)?.directHits?.map(({ tick }) => tick - quickStart))
+    .toEqual(id === '1001' ? [4, 7, 12] : [3, 7, 14])
 })
 
 it.each(['1001', '1002'])('finds a repeating detective %s rotation with the full linked route', (id) => {

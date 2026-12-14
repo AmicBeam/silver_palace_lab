@@ -44,7 +44,7 @@ import { actionForBattle, cancelActionTail, CORDELIA_RIDE, CORDELIA_STAMINA_PER_
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
   getActionFollowUpOffset, getEstimatedDirectHitTimings,
-  getEarliestVisualStart, getForegroundReleaseTicks, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
+  getEarliestVisualStart, getForegroundReleaseTicks, hasDetachedTail, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
   usesVisualTimeline, visualTickFromCalculation,
 } from './timelineTiming'
 export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
@@ -2313,8 +2313,7 @@ export function getAllowedForegroundActionsFromTimeline(
     return { action, durationTicks, allowed, isComboFollowUp, reason }
   })
 
-  // 3. Enforce STRICT 1-action-per-inputKey resolution (every button corresponds to at most ONE active action
-  //    in the current combo/burst state, eliminating duplicate E / LMB / Z / 处决 entries!)
+  // Resolve each input group to the action valid in the current combo or burst state.
   const scoreItemForKey = (item: InsertableActionItem): number => {
     let score = 0
     const a = item.action
@@ -2348,10 +2347,11 @@ export function getAllowedForegroundActionsFromTimeline(
     return score
   }
 
+  const inputGroup = ({ inputGroup, inputKey, skillType }: ActionDef) => inputGroup ?? (inputKey || skillType)
   const bestByKey = new Map<string, InsertableActionItem>()
   for (const item of rawItems) {
     if (!item.allowed) continue
-    const k = item.action.inputKey || item.action.skillType
+    const k = inputGroup(item.action)
     const cur = bestByKey.get(k)
     if (!cur || scoreItemForKey(item) > scoreItemForKey(cur)) {
       bestByKey.set(k, item)
@@ -2360,7 +2360,7 @@ export function getAllowedForegroundActionsFromTimeline(
 
   return rawItems.map((item) => {
     if (!item.allowed) return item
-    const k = item.action.inputKey || item.action.skillType
+    const k = inputGroup(item.action)
     const winner = bestByKey.get(k)
     if (winner && winner.action.id !== item.action.id) {
       const reason = item.action.inputBranchReason ?? (winner.isComboFollowUp && prevAction
@@ -2432,8 +2432,7 @@ export function prepareInsertionTick(
         (act?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'))
       const canLink = s === linkFrom && getActionFollowUpOffset(nextAction, s, slot, tick) !== undefined
       const successor = sorted[index + 1]
-      const released = act?.coaxialWindows?.length && act.skillType !== 'ChargeAttack' &&
-        !act.chargeTicks && !act.chargeStages?.length && successor && successor.slot !== s.slot &&
+      const released = hasDetachedTail(act) && successor && successor.slot !== s.slot &&
         getForegroundReleaseTicks(act, dur, successor.startTick - start) <= successor.startTick - start
       const end = start + (s.slot === slot && !canWeave && !canLink
         ? released ? Math.min(dur, successor.startTick - start) : dur : getForegroundLockTicks(act, dur))

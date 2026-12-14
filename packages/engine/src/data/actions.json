@@ -11837,8 +11837,9 @@
     "requiredPrevSkillIds": [
       "10011071"
     ],
-    "inputKey": "长按 LMB（至2级）",
-    "comboSource": "heuristic",
+    "inputKey": "左轮射击 3 后短按 LMB",
+    "inputGroup": "长按 LMB（至2级）",
+    "comboSource": "dt_command",
     "iconUrl": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.webp",
     "sourceIds": [
       "1001210201",
@@ -11875,13 +11876,7 @@
         "tick": 12
       }
     ],
-    "enforceCombo": true,
-    "coaxialWindows": [
-      [
-        13,
-        22
-      ]
-    ]
+    "enforceCombo": true
   },
   {
     "id": "1002_10022103_ChargeAttack",
@@ -11907,8 +11902,9 @@
     "requiredPrevSkillIds": [
       "10021081"
     ],
-    "inputKey": "长按 LMB（至2级）",
-    "comboSource": "heuristic",
+    "inputKey": "左轮射击 3 后短按 LMB",
+    "inputGroup": "长按 LMB（至2级）",
+    "comboSource": "dt_command",
     "iconUrl": "/game-icons/Icon/Character/CharacterAbility/Munin/icon_Skill_Munin_Attack01.webp",
     "sourceIds": [
       "1002210201",
@@ -11945,12 +11941,6 @@
         "tick": 14
       }
     ],
-    "enforceCombo": true,
-    "coaxialWindows": [
-      [
-        15,
-        23
-      ]
-    ]
+    "enforceCombo": true
   }
 ]

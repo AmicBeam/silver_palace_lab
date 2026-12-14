@@ -322,6 +322,8 @@ export interface ActionDef {
   combatUnavailableReason?: string
   stateGate?: { id: string; name: string; active: boolean }
   inputKey: string
+  /** Alternative actions resolved together when their displayed inputs differ. */
+  inputGroup?: string
   /** Explain why this action is not the current branch of a shared input. */
   inputBranchReason?: string
   ashleyMode?: 'normal' | 'flare'
