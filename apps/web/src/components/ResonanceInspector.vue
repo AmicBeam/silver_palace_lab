@@ -16,7 +16,8 @@ const percent = (value: number) => `${(value * 100).toFixed(1)}%`
 const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 
 const stats = computed(() => {
-  const { panel, hits } = props.resonance
+  const { panel, hits, pipeline } = props.resonance
+  const appliesTargetState = pipeline === 'element_abnormal'
   const entries: Array<{ label: string; value: string; title?: string }> = [
     { label: '贡献加权攻击力', value: numberFormat.format(panel.attack) },
     { label: '谐振暴击 / 净暴击率', value: `${percent(panel.ampRate)} / ${percent(panel.effectiveAmpRate)}` },
@@ -27,14 +28,14 @@ const stats = computed(() => {
   ]
   if (panel.finalDmgFlat) entries.push({ label: '固定终伤', value: numberFormat.format(panel.finalDmgFlat) })
   if (panel.targetDamageTakenPct) entries.push({ label: '目标受到伤害加成', value: percent(panel.targetDamageTakenPct) })
-  if (hits.some(({ isStunned }) => isStunned)) {
+  if (appliesTargetState && hits.some(({ isStunned }) => isStunned)) {
     entries.push({
       label: '额外晕眩易伤乘数',
       value: multiplier(1 + panel.stunVulnerability),
-      title: '谐振命中晕眩目标时采用的独立乘数。1.000× 表示没有额外增幅。防御损耗仅提高追击直伤，谐振累积速率影响槽值。',
+      title: '谐振瞬伤命中晕眩目标时采用的独立乘数。1.000× 表示没有额外增幅。',
     })
   }
-  if (panel.unstunnedDamageReduction && hits.some(({ isStunned }) => !isStunned)) {
+  if (appliesTargetState && panel.unstunnedDamageReduction && hits.some(({ isStunned }) => !isStunned)) {
     entries.push({ label: '非晕眩命中减伤', value: percent(panel.unstunnedDamageReduction) })
   }
   if (panel.overflowResonance > 0) entries.push({
