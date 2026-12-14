@@ -55,7 +55,7 @@ watch([policy, considerLoadout, holdResourcesForStun], () => { store.strategyRes
           <input v-model="considerLoadout" type="checkbox" :disabled="store.strategyRunning.value" />
           <span>考虑调整配装</span>
         </label>
-        <label class="strategy-option" title="优先把绝技、奇袭与消耗个人资源的动作留到晕眩窗口">
+        <label class="strategy-option" title="开启时优先为晕眩期留资源。关闭时按整轮输出来比较打法。">
           <input v-model="holdResourcesForStun" type="checkbox" :disabled="store.strategyRunning.value" />
           <span>保留资源到晕眩期</span>
         </label>
