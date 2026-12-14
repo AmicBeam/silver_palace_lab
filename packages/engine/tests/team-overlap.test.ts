@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 import {
-  ACTIONS_BY_CHAR, ENEMY_MAP, canRecommendRotation, computeTeamCatalystPower, createDefaultFormulaConfig,
+  ACTIONS_BY_CHAR, ACTION_MAP, ENEMY_MAP, canRecommendRotation, computeTeamCatalystPower, createDefaultFormulaConfig,
   createDefaultMemberBuild, createStarterPlayerBox, ensureDefaultBoxOwnership, equipGear, findRotationImprovements, getEquippedGear,
   getStandardSuitGear, optimizeFromPlayerBox, optimizeTimeline, retryRepeatableRotations, searchTeamRotations,
-  simulateTimeline,
+  simulateTimeline, teamActionCoverage,
 } from '../src'
 import type { OptimizerProgress, RotationStep, TeamMemberBuild } from '../src'
 import { compareTeamPlans } from '../src/rotationSearch'
@@ -78,6 +78,19 @@ it('generates a short four-ultimate cycle directly from an empty timeline', () =
   expect(rotation.timeline.dps).toBeGreaterThan(5000)
   expect(rotation.timeline.rotationBalance?.repeatability?.warnings).toEqual([])
 }, 90_000)
+
+it('finds a closed standard axis on fixed gear when the four-cast route is too expensive', () => {
+  const team = ['1501', '1505', '1011', '1003'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60 }))
+  const [rotation] = retryRepeatableRotations(team, ENEMY_MAP.get('boss_cinderella_9001')!, createDefaultFormulaConfig(),
+    'standard', { withoutStunWindow: true, holdResourcesForStun: false })
+  expect(rotation).toBeDefined()
+  expect(rotation.timeline.totalSeconds).toBeLessThanOrEqual(60)
+  expect(rotation.timeline.dps).toBeGreaterThanOrEqual(4800)
+  expect(rotation.timeline.warnings).toEqual([])
+  expect(rotation.timeline.rotationBalance?.repeatability).toEqual({ rounds: 2, warnings: [] })
+  expect(teamActionCoverage(rotation.timeline.events).overlaps).toBeGreaterThan(0)
+  expect(rotation.timeline.events.some(({ actionId, slot }) => slot === 0 && (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)).toBe(true)
+}, 120_000)
 
 it('keeps recorded five-star revelations in the three-star warehouse and finds the four-character benchmark', () => {
   const starter = createStarterPlayerBox()

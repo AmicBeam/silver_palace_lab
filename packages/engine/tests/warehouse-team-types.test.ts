@@ -1,10 +1,44 @@
 import { expect, it, vi } from 'vitest'
 import {
-  CHARACTER_MAP, ENEMY_MAP, MOTIVES, createDefaultFormulaConfig, createStarterPlayerBox, findRotationImprovements,
-  getDefaultEnemy, isBreakRole, optimizeFromPlayerBox, replayRotation,
+  CHARACTER_MAP, ENEMY_MAP, MOTIVES, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
+  createStarterPlayerBox, findRotationImprovements, getDefaultEnemy, getEquippedGear, isBreakRole,
+  optimizeFromPlayerBox, optimizeTimeline, replayRotation,
 } from '../src'
-import type { OptimizerProgress, OptimizerStandings } from '../src'
+import type { OptimizerProgress, OptimizerStandings, TeamMemberBuild } from '../src'
 import * as rotationSearch from '../src/rotationSearch'
+
+it('prepares owned support charge gear for a blank smart rotation without changing character investment', () => {
+  const team = ['1501', '1505', '1011', '1003'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60 }))
+  const box = createStarterPlayerBox()
+  const request = {
+    team, enemy: ENEMY_MAP.get('boss_cinderella_9001')!, formulaConfig: createDefaultFormulaConfig(),
+    objective: 'repeatable', preferredPolicy: 'standard', steps: [], endTick: 0, holdResourcesForStun: false,
+  } as const
+  const prepared: Array<TeamMemberBuild[] | undefined> = []
+  const planner = vi.spyOn(rotationSearch, 'findRotationImprovements').mockImplementation((_request, loadout) => {
+    prepared.push(loadout?.prepareLoadout?.())
+    return { current: null, candidates: [] }
+  })
+  try {
+    optimizeTimeline(request)
+    optimizeTimeline({ ...request, loadoutInventory: { box, enforceUniqueGear: false, disallowDuplicateMotives: true } })
+    expect(prepared[0]).toBeUndefined()
+    const adjusted = prepared[1]!
+    expect(adjusted[0]).toEqual(team[0])
+    const before = computeTeamStats(team)
+    const after = computeTeamStats(adjusted)
+    const outfitLevels = (member: TeamMemberBuild) => getEquippedGear(member).map(({ slot, level, rarity }) => [slot, level, rarity])
+    for (const member of adjusted.slice(1)) {
+      const original = team[member.slot]
+      expect(member).toMatchObject({ characterId: original.characterId, level: original.level,
+        constellation: original.constellation, skillLevels: original.skillLevels })
+      expect(outfitLevels(member)).toEqual(outfitLevels(original))
+      expect(after.members.get(member.slot)!.stats.ultChargeEff).toBeGreaterThan(before.members.get(member.slot)!.stats.ultChargeEff)
+    }
+  } finally {
+    planner.mockRestore()
+  }
+})
 
 it.each(['quick', 'exact'] as const)('starts the warehouse draft at the best owned charge rate for teammates (%s)', (mode) => {
   const ids = ['1502', '1505', '1504', '1501']

@@ -710,6 +710,36 @@ function chargeProfile(team: TeamMemberBuild[]) {
   }))
 }
 
+function prepareSupportChargeLoadout(initial: AssignedLoadout[], options: GearSearchOptions) {
+  const equipped = [...initial]
+  const main = equipped.find(({ build }) => {
+    const role = warehouseRole(build.characterId ?? '')
+    return role === 'direct' || role === 'resonance'
+  }) ?? equipped.find(({ build }) => build.characterId)
+  for (const [index, member] of equipped.entries()) {
+    if (member === main || !member.build.characterId) continue
+    const { slot } = member.build
+    const charge = (loadout: AssignedLoadout[]) =>
+      chargeProfile(loadout.map(({ build }) => build)).get(slot)?.reduce((sum, rate) => sum + rate, 0) ?? 0
+    let bestCharge = charge(equipped)
+    let previous: AssignedLoadout
+    do {
+      previous = equipped[index]
+      let best = previous
+      visitOwnedGearAlternatives(equipped, index, options, (patch, ownership) => {
+        const entry = { ...previous, ...ownership, build: { ...previous.build, ...patch } }
+        const proposed = equipped.map((current, other) => other === index ? entry : current)
+        const score = charge(proposed)
+        if (score <= bestCharge) return
+        best = entry
+        bestCharge = score
+      })
+      equipped[index] = best
+    } while (equipped[index] !== previous)
+  }
+  if (equipped.some((member, index) => member !== initial[index])) return equipped.map(({ build }) => build)
+}
+
 function improveUltimateUsageFromBox(
   initial: RankedSquad, enemy: EnemyDef, options: GearSearchOptions,
   replan: (team: TeamMemberBuild[]) => StrategySimulationResult | undefined,
@@ -770,7 +800,7 @@ function improveUltimateUsageFromBox(
 }
 
 export interface TimelineOptimizationRequest extends RotationImprovementRequest {
-  loadoutInventory?: Pick<OptimizerRequest, 'box' | 'enforceUniqueGear'>
+  loadoutInventory?: Pick<OptimizerRequest, 'box'> & GearExclusivity
 }
 
 function replayCatalystLoadout(
@@ -800,14 +830,14 @@ export function optimizeTimeline(request: TimelineOptimizationRequest) {
   request = { ...request, team }
   if (!loadoutInventory) return findRotationImprovements(request)
   const box = normalizeBoxRevelations(loadoutInventory.box)
-  const { enforceUniqueGear } = loadoutInventory
+  const { enforceUniqueGear, disallowDuplicateMotives } = loadoutInventory
   const duration = objective === 'kill' && getFiniteEnemyHp(enemy) === undefined ? 'repeatable' : objective
-  const gearOptions = { box, enforceUniqueGear, formulaConfig, preserveEquipmentLevels: true }
+  const gearOptions = { box, enforceUniqueGear, disallowDuplicateMotives, formulaConfig, preserveEquipmentLevels: true }
   const availableCatalystIds = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
   const equipped = trackOwnedLoadout(team, box, (item, build) => revelationForBuild(build, item, box))
   const replan = (builds: TeamMemberBuild[], extraChainSlot?: number) =>
     searchTeamRotations(builds, enemy, formulaConfig, duration, true, preferredPolicy, { extraChainSlot, holdResourcesForStun })[0]
-  return findRotationImprovements(request, (draft, current) => {
+  function adjustLoadout(draft: StrategySimulationResult, current?: StrategySimulationResult) {
     const geared = improveGearFromBox(equipped, draft, enemy, gearOptions)
     const planned = geared.sim !== draft ? replan(geared.team) : undefined
     if (planned && compareTeamPlans(planned, geared.sim, geared.team) < 0) geared.sim = planned
@@ -850,6 +880,10 @@ export function optimizeTimeline(request: TimelineOptimizationRequest) {
       ...sim, team: best.team,
       strategy: { ...sim.strategy, id: `${sim.strategy.id}_gear`, name: `${sim.strategy.name} · 调整配装` },
     }
+  }
+  return findRotationImprovements(request, {
+    adjustLoadout,
+    prepareLoadout: () => prepareSupportChargeLoadout(equipped, gearOptions),
   })
 }
 

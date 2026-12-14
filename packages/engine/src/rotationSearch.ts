@@ -767,9 +767,12 @@ export function retryRepeatableRotations(
 
 export function findRotationImprovements({
   team, enemy, formulaConfig, objective, steps, endTick, preferredPolicy, holdResourcesForStun,
-}: RotationImprovementRequest, adjustLoadout?: (
-  draft: StrategySimulationResult, current?: StrategySimulationResult,
-) => RotationImprovementCandidate | undefined) {
+}: RotationImprovementRequest, {
+  adjustLoadout, prepareLoadout,
+}: {
+  adjustLoadout?: (draft: StrategySimulationResult, current?: StrategySimulationResult) => RotationImprovementCandidate | undefined
+  prepareLoadout?: () => TeamMemberBuild[] | undefined
+} = {}) {
   const duration = objective === 'kill' && getFiniteEnemyHp(enemy) === undefined ? 'repeatable' : objective
   const requireRepeatable = duration === 'repeatable'
   const canSearch = !requireRepeatable || team.filter(({ characterId }) => characterId).length === 4
@@ -792,9 +795,12 @@ export function findRotationImprovements({
   const prepared = canSearch && reference ? compareOpeningBuffs(team, reference, enemy, formulaConfig) : undefined
   const repaired = prepared !== reference && prepared && canRecommendRotation(prepared, requireRepeatable, team)
     ? prepared : undefined
-  const retry = (builds: TeamMemberBuild[]) => retryRepeatableRotations(builds, enemy, formulaConfig, preferredPolicy, {
-    holdResourcesForStun, ...(preferredPolicy === 'standard' && { withoutStunWindow: true as const }),
-  })
+  const retry = (builds: TeamMemberBuild[], draft?: StrategySimulationResult) =>
+    retryRepeatableRotations(builds, enemy, formulaConfig, preferredPolicy, {
+      holdResourcesForStun, ...(preferredPolicy === 'standard' && {
+        withoutStunWindow: true as const, openingHint: draft?.timeline.snapshots.at(-1),
+      }),
+    })
   // An axis with rejected actions is a poor starting point for gear or local timing changes.
   const initialRetry = !repaired && canSearch && requireRepeatable && preferredPolicy === 'standard' && timeline?.warnings.length
     ? retry(team) : undefined
@@ -809,19 +815,31 @@ export function findRotationImprovements({
     const needsRetry = !eligible.length && canSearch && requireRepeatable &&
       (teamUsesStunWindow(team) || preferredPolicy === 'standard') &&
       !(reference && canRecommendRotation(reference, true, team))
-    const retries = needsRetry ? initialRetry ?? retry(team) : []
+    const retries = needsRetry ? initialRetry ?? retry(team, candidates[0]) : []
     eligible.push(...retries.filter((candidate) => canRecommendRotation(candidate, true, team)))
     const draft = eligible[0] ?? candidates[0] ?? retries[0] ?? reference
-    const equipped = canSearch && draft ? adjustLoadout?.(draft, reference) : undefined
+    const includeEquippedCycles = (builds: TeamMemberBuild[], plans: StrategySimulationResult[]) => {
+      const isEligible = (candidate: StrategySimulationResult) => canRecommendRotation(candidate, true, builds)
+      const closed = plans.filter(isEligible)
+      if (!closed.length) closed.push(...retry(builds, plans[0]).filter(isEligible))
+      for (const candidate of closed) {
+        eligible.push({ ...candidate, team: builds,
+          strategy: { ...candidate.strategy, id: `${candidate.strategy.id}_gear`, name: `${candidate.strategy.name} · 调整配装` },
+        })
+      }
+    }
+    const hasClosedDraft = eligible.length > 0
+    if (!eligible.length && needsRetry) {
+      const preparedTeam = prepareLoadout?.()
+      if (preparedTeam) {
+        const plans = searchRotationCandidates(preparedTeam, enemy, formulaConfig, duration, preferredPolicy, { holdResourcesForStun })
+        includeEquippedCycles(preparedTeam, plans)
+      }
+    }
+    const equipped = canSearch && draft && (hasClosedDraft || !eligible.length) ? adjustLoadout?.(draft, reference) : undefined
     if (equipped && canRecommendRotation(equipped, requireRepeatable, equipped.team ?? team)) {
       eligible.push(equipped)
-    } else if (!eligible.length && needsRetry && equipped?.team) {
-      const equippedTeam = equipped.team
-      eligible.push(...retry(equippedTeam).filter((candidate) => canRecommendRotation(candidate, true, equippedTeam))
-        .map((candidate) => ({ ...candidate, team: equippedTeam,
-          strategy: { ...candidate.strategy, id: `${candidate.strategy.id}_gear`, name: `${candidate.strategy.name} · 调整配装` },
-        })))
-    }
+    } else if (!eligible.length && needsRetry && equipped?.team) includeEquippedCycles(equipped.team, [equipped])
     eligible.sort(byTeamPlan)
     const improvements = reference && withinSearchLimit(reference)
       ? eligible.filter((candidate) => byTeamPlan(candidate, reference) < 0) : eligible
@@ -892,9 +910,10 @@ export function searchTeamRotations(
     const costs = (ACTIONS_BY_CHAR.get(characterId!) ?? []).filter(({ ultCost }) => ultCost > 0).map(({ ultCost }) => ultCost)
     return costs.length ? [[slot, Math.min(...costs)] as const] : []
   }))
-  const ultimateProgress = (hud: CursorHudState, energyAt: (slot: number) => number) => {
+  const ultimateProgress = (hud: CursorHudState, energyAt: (slot: number) => number, slots?: ReadonlySet<number>) => {
     let progress = 0
     for (const [slot, cost] of ultimateCosts) {
+      if (slots && !slots.has(slot)) continue
       const before = Math.min(cost, hud.slotUlt[slot])
       if (before >= cost) continue
       const after = Math.min(cost, energyAt(slot))
@@ -902,10 +921,10 @@ export function searchTeamRotations(
     }
     return progress
   }
-  const replayedUltimateProgress = (before: TimelineResult, after: TimelineResult) => {
+  const replayedUltimateProgress = (before: TimelineResult, after: TimelineResult, slots?: ReadonlySet<number>) => {
     const tick = Math.max(before.totalTicks, after.totalTicks)
     const energy = getHudStateAtTick(after, tick)!.slotUlt
-    return ultimateProgress(getHudStateAtTick(before, tick)!, (slot) => energy[slot])
+    return ultimateProgress(getHudStateAtTick(before, tick)!, (slot) => energy[slot], slots)
   }
   const energyFromAction = (slot: number, actor: number, gain: number) =>
     gain * (slot === actor ? computedMembers.get(actor)?.stats.ultChargeEff ?? 1 : config.offFieldUltShareRatio)
@@ -1020,12 +1039,15 @@ export function searchTeamRotations(
       maxTimelineTicks?: number
       alignFundedBurst?: boolean
       carriedOpening?: CursorHudState
+      ultimateSlots?: ReadonlySet<number>
+      prioritizeCycleEnergy?: boolean
     },
   ): StrategySimulationResult | undefined {
     const holdForWindow = timing?.alignFundedBurst ?? holdResourcesForStun
     const planningConfig = timing?.openingEnergy ?? config
     const coordinatesTeam = plan === 'team_burst'
     const budgetsCycle = coordinatesTeam && members.length === 4 && repeatable
+    const ultimateSlots = timing?.ultimateSlots
     const carried = timing?.carriedOpening
     const carriedConfig = carried && {
       ...config, initialRotationResources: {
@@ -1079,6 +1101,7 @@ export function searchTeamRotations(
       const budget = cycleBudgets.get(result)
       const end = result.snapshots.at(-1)!
       return [...ultimateCosts].flatMap(([slot, cost]) => {
+        if (ultimateSlots && !ultimateSlots.has(slot)) return []
         const entry = budget?.[slot]
         const gap = entry?.spent
           ? entry.needed - end.slotUlt[slot]
@@ -1092,7 +1115,8 @@ export function searchTeamRotations(
     const wantsSetup = plan === 'prepare' || plan === 'reserve' || alignsBurst || coordinatesTeam
     const carryField = plan === 'carry_field'
     const usesCombos = plan === 'linked' || plan === 'linked_save_ultimate' || alignsBurst || coordinatesTeam || carryField
-    const energyWeight = repeatable && members.length > 1 ? (coordinatesTeam || carryField ? 1.5 : 0.65) : 0
+    const energyWeight = repeatable && members.length > 1
+      ? (timing?.prioritizeCycleEnergy ? 2.5 : coordinatesTeam || carryField ? 1.5 : 0.65) : 0
     const savesUltimate = plan === 'save_ultimate' || plan === 'linked_save_ultimate' || Boolean(options?.conserveUltimate)
     const compareQuickPrefixes = (resourceRound && !withoutStunWindow) || plan === 'linked_save_ultimate'
     const recoveryBoundary = () => untilRecovery && timeline.stunCount
@@ -1193,7 +1217,8 @@ export function searchTeamRotations(
             const delayedEntry = start === switchReady || (start === entryStart && action.skillType === 'ChainSkill') ||
               (start === ultimateEntry && action.skillType === 'Ultimate')
             if (!wantsSetup && start !== earliest && action.skillType !== 'Execution' && !delayedEntry && !linkedStarts.has(start)) continue
-            if (action.ultCost > 0 && (savesUltimate || (fundedBurstSlot !== undefined && member.slot !== fundedBurstSlot))) continue
+            if (action.ultCost > 0 && (savesUltimate || (ultimateSlots && !ultimateSlots.has(member.slot)) ||
+                (fundedBurstSlot !== undefined && member.slot !== fundedBurstSlot))) continue
             if (budgetsCycle && action.ultCost > 0 && fired.has(member.slot)) continue
             if (action.id === ASHLEY_QUENCH_ACTION_ID && start + item.durationTicks + finisherDuration >= horizon) continue
             if (finishAt !== undefined) {
@@ -1218,7 +1243,7 @@ export function searchTeamRotations(
             const modeChange = entersMode ? Math.min(typicalDps * 2, modeFollowUpDamage.get(member.slot) ?? 0) : 0
             const swapValue = switches && (action.reactorCost > 0 || release < (last?.endTick ?? 0)) ? policy.switchWeight : 0
             const ultProgress = energyWeight && action.ultGain > 0 ? ultimateProgress(hud, (slot) =>
-              hud.slotUlt[slot] + energyFromAction(slot, member.slot, action.ultGain)) : 0
+              hud.slotUlt[slot] + energyFromAction(slot, member.slot, action.ultGain), ultimateSlots) : 0
             const expectedCycleEnergy = budgetsCycle && action.ultCost === 0 && action.ultGain > 0
               ? initialCycleGap - cycleGap(gaps.map(({ slot, cost, gap }) => ({
                 slot, cost, gap: Math.max(0, gap - energyFromAction(slot, member.slot, action.ultGain)),
@@ -1373,7 +1398,7 @@ export function searchTeamRotations(
         const damageKey = `${step.slot}:${step.actionId}`
         const preview = (actionDamage.get(damageKey) ?? 0) + (event.isStunnedHit ? defenseLossBonus(damageKey, vulnerability) : 0)
         const energy = energyWeight && option.action.ultCost === 0
-          ? replayedUltimateProgress(timeline, result) - option.ultProgress + cycleProgress(result) - option.cycleEnergy : 0
+          ? replayedUltimateProgress(timeline, result, ultimateSlots) - option.ultProgress + cycleProgress(result) - option.cycleEnergy : 0
         const score = option.score + (event.damage - preview + typicalDps * energyWeight * energy) / elapsed
         const killTick = killHp === undefined ? undefined : getEnemyKillTick(result, killHp)
         const breakTick = rush && result.stunCount
@@ -1391,7 +1416,8 @@ export function searchTeamRotations(
       if (usesCombos) {
         const paths = new Map<string, { opener: MoveOption; actions: ActionDef[]; score: number; quick: boolean }>()
         function addPath(opener: MoveOption, actions: ActionDef[], quick: boolean) {
-          if ((savesUltimate || (alignsBurst && beforeBreak) || (fundedBurstSlot !== undefined && opener.slot !== fundedBurstSlot)) &&
+          if ((savesUltimate || (ultimateSlots && !ultimateSlots.has(opener.slot)) || (alignsBurst && beforeBreak) ||
+              (fundedBurstSlot !== undefined && opener.slot !== fundedBurstSlot)) &&
             actions.some(({ ultCost }) => ultCost > 0)) return
           const ticks = actions.reduce((sum, action, index) =>
             sum + getComboActionDurationTicks(action, config, actions[index + 1]), 0)
@@ -1540,7 +1566,7 @@ export function searchTeamRotations(
             (rush && baselineBreak !== -1 && (breakTick === -1 || breakTick > baselineBreak)) ||
             (killHp !== undefined && (getEnemyKillTick(replay, killHp) ?? Infinity) > baselineKill) ||
             replay.events.some(({ stepId, isStunnedHit }) => plannedStunHits.has(stepId) && !isStunnedHit)) continue
-          const energy = (energyWeight ? replayedUltimateProgress(baseline, replay) : 0) +
+          const energy = (energyWeight ? replayedUltimateProgress(baseline, replay, ultimateSlots) : 0) +
             cycleProgress(replay) - cycleProgress(baseline)
           const extraTicks = Math.max(valuesCycleTime ? delay : 0, replay.totalTicks - baseline.totalTicks)
           const gain = replay.totalDamage - baseline.totalDamage + typicalDps * energyWeight * energy -
@@ -1563,7 +1589,7 @@ export function searchTeamRotations(
           (timeline.totalTicks >= nextCycleCheck || (!withoutStunWindow && cycleGap(cycleEnergyGaps(timeline)) < 1e-8))) {
         const { ultimates, overlaps } = teamActionCoverage(timeline.events)
         // Keep exploring for broader coverage before ending an unfinished search early.
-        if (ultimates === members.length && overlaps > 0) {
+        if (ultimates === (ultimateSlots?.size ?? members.length) && overlaps > 0) {
           nextCycleCheck = timeline.totalTicks + 10
           const projected = alignCoaxialSwitches(toVisualRotationSteps(steps, config), config, timing?.openingSlot).steps
           const end = visualEndTickForBattleDuration(projected, config, timeline.totalTicks)
@@ -1814,6 +1840,27 @@ export function searchTeamRotations(
           nextOpening = end
         }
         if (bestCycle) break
+      }
+      if (!bestCycle && withoutStunWindow && standard && burstSlots.length) {
+        const damage = draftCycle?.timeline.slotDamage
+        const main = burstSlots.reduce((best, slot) => (damage?.[slot] ?? 0) > (damage?.[best] ?? 0) ? slot : best)
+        const shortfalls = new Map(draftCycle?.timeline.rotationBalance?.resources.filter(({ resource }) => resource === 'ultimate')
+          .map((entry) => [entry.slot, resourceShortfall(entry)]))
+        const relativeShortfall = (slot: number) => (shortfalls.get(slot) ?? 0) / (ultimateCosts.get(slot) ?? 1)
+        const others = [...ultimateCosts.keys()].filter((slot) => slot !== main).sort((a, b) =>
+          relativeShortfall(b) - relativeShortfall(a) ||
+          (computedMembers.get(a)?.stats.ultChargeEff ?? 0) - (computedMembers.get(b)?.stats.ultChargeEff ?? 0))
+        // Compare a stronger energy priority on the full route with routes that budget fewer casts.
+        const targets = [undefined, ...(others.length > 1 ? [[main, ...others.slice(1)]] : []), [main]]
+        for (const slots of targets) {
+          const draft = simulatePolicy(policy, { steps: [], timeline: opening }, 'team_burst', undefined, 0, undefined,
+            { expandResourceCycle: true, ultimateSlots: slots && new Set(slots), prioritizeCycleEnergy: !slots })
+          if (!draft) continue
+          const projected = projectResult(draft)
+          if (canRecommendRotation(projected, true, team) && (!bestCycle || compareTeamPlans(projected, bestCycle, team) < 0)) {
+            bestCycle = projected
+          }
+        }
       }
       if (!bestCycle && withoutStunWindow && draftCycle) {
         let carried = draftCycle.timeline.snapshots.at(-1)
@@ -2121,6 +2168,16 @@ export function searchTeamRotations(
         ? members.find((member) => teamUsesStunWindow([member]))?.slot ?? activeSlot : activeSlot
       const plan = 'linked_save_ultimate'
       consider(simulatePolicy(policy, openingBranch, plan, undefined, 0, undefined, { onlySlot: fallbackSlot }), plan)
+    }
+    if (standard && options?.fundedOpening && repeatable && members.length === 4 && !windowAlternative &&
+        !(best && canRecommendRotation(best, true, team))) {
+      const [closed] = retryRepeatableRotations(team, enemy, config, policy.id, {
+        withoutStunWindow: true, holdResourcesForStun, openingHint: best?.timeline.snapshots.at(-1),
+      })
+      if (closed && canRecommendRotation(closed, true, team)) {
+        results.push({ ...closed, strategy: { ...closed.strategy, id: `${closed.strategy.id}_funded_cycle` } })
+        continue
+      }
     }
     if (best) results.push(best)
   }

@@ -642,7 +642,7 @@ export function useLabStore() {
       objective: rotationObjective.value, steps: steps.value, endTick: rotationEndTick.value,
       preferredPolicy, holdResourcesForStun,
       loadoutInventory: considerLoadout
-        ? { box: activeBox.value, enforceUniqueGear: false }
+        ? { box: activeBox.value, enforceUniqueGear: false, disallowDuplicateMotives: optimizerOptions.disallowDuplicateMotives }
         : undefined,
     }
     try {
