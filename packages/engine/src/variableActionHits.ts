@@ -1,33 +1,12 @@
+import { selectHits } from './actionHitSelection'
 import { getChargeDurationTicks } from './timelineTiming'
-import type { ActionDef, ActionHitTiming, WeaponResourceChange } from './types'
+import type { ActionDef, WeaponResourceChange } from './types'
 
 const CYNTHIA_ROLL = '1505_15051041_BasicAttack'
 const CYNTHIA_ULTIMATE = '1505_15053001_Ultimate'
 export const CORDELIA_RIDE = '1011_10114001_SelfSkill'
 export const CORDELIA_STAMINA_PER_TICK = 4
 const FAESSY_BURST = '1014_1014400101_burst_SelfSkill'
-
-function selectHits(action: ActionDef, original: readonly ActionHitTiming[], hits: Array<readonly [number, number]>): ActionDef {
-  const timings = hits.map(([index, tick]) => ({ ...original[index], tick }))
-  const sum = (packets: readonly ActionHitTiming[], key: 'ultGain' | 'reactorGain' | 'stunGain') =>
-    packets.reduce((total, hit) => total + (hit[key] ?? 0), 0)
-  const buildupHits = hits.map(([index]) => action.buildupHits![index])
-  return {
-    ...action,
-    hitCount: timings.length,
-    scalesLv1To20: action.scalesLv1To20.map((_, level) => timings.reduce((sum, hit) => sum + (hit.scales[level] ?? hit.scales[0]), 0)),
-    sourceIds: hits.map(([index]) => action.sourceIds[index]),
-    reactorGain: action.reactorGain - sum(original, 'reactorGain') + sum(timings, 'reactorGain'),
-    ultGain: sum(timings, 'ultGain'),
-    stunGain: sum(timings, 'stunGain'),
-    buildupHits,
-    resonanceGain: buildupHits.reduce((total, hit) => total + hit[1], 0),
-    resonanceByHitLevel: hits.map(([index]) => action.resonanceByHitLevel![index]),
-    directHitTimings: timings,
-    estimatedDirectHits: undefined,
-    hitTimingClock: 'battle',
-  }
-}
 
 export function hasVariableResourceTiming(action: ActionDef) {
   return action.id === CYNTHIA_ROLL || action.id === CORDELIA_RIDE || action.id === FAESSY_BURST
@@ -75,14 +54,4 @@ export function actionForBattle(action: ActionDef, duration: number, primary: nu
     return { ...selectHits(action, original, hits), weaponResources: [...action.weaponResources!, ...resourceChanges] }
   }
   return action
-}
-
-export function cancelActionTail(action: ActionDef, offset: number): ActionDef {
-  const original = action.directHitTimings
-  const hits = original?.flatMap(({ tick }, index) => tick <= offset ? [[index, tick] as const] : [])
-  return {
-    ...(original && hits ? selectHits(action, original, hits) : action),
-    hitTimingClock: action.hitTimingClock,
-    weaponResources: action.weaponResources?.filter(({ tick = 0 }) => tick <= offset),
-  }
 }

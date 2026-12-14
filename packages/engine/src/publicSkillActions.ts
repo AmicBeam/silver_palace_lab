@@ -1,3 +1,6 @@
+import {
+  CYNTHIA_AIR_ENHANCED, CYNTHIA_GROUND_ENHANCED, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, cynthiaLeapWindows,
+} from './cynthiaLeaps'
 import type { ActionDef, WeaponResourceChange } from './types'
 
 const dose = (min: number, tick = 0): WeaponResourceChange => ({ track: 'primary', min, delta: -min, tick })
@@ -279,10 +282,6 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     iconUrl: '/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.webp',
     comboSource: 'heuristic', suppressRegenTrack: 'primary',
   } as const
-  const cynthiaLeapWindows = {
-    '1505_15052010_SelfSkill': { start: 12, end: 22, preferred: 16 },
-    '1505_15052010_highlight_SelfSkill': { start: 9, end: 19, preferred: 13 },
-  }
   const cynthiaEnhanced: Partial<ActionDef> = {
     ...cynthiaSkill, skillType: 'SelfSkill', inputKey: 'E',
     weaponResources: [{ track: 'secondary', min: 100, set: 0 }],
@@ -303,29 +302,29 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     skillId: '15051101', name: '糖果炸弹', shortName: '糖果炸弹', skillType: 'ChargeAttack', inputKey: '长按 LMB',
     durationTicks: 18, chargeTicks: 9, weaponResources: [dose(100, 9)],
   })
-  add('1505_15052010_SelfSkill', cynthiaBasic, {
+  add(CYNTHIA_LEAP, cynthiaBasic, {
     ...cynthiaSkill, skillType: 'SelfSkill',
-    skillId: '15052010', name: '提球的欢跃 · 跃击', shortName: '跃击', inputKey: 'E',
+    skillId: '15052010', name: '跃击 · 自然落地', shortName: '跃击落地', inputKey: 'E',
     durationTicks: 34, durationSource: 'unpacked_clock', baseValidHitTimeSec: 199 / 60,
     weaponResources: [gain(25, 24, 'secondary'), { track: 'secondary', maxExclusive: 100 }],
   })
-  add('1505_15052010_highlight_SelfSkill', cynthiaBasic, {
+  add(CYNTHIA_HIGHLIGHT_LEAP, cynthiaBasic, {
     ...cynthiaSkill, skillType: 'SelfSkill',
-    skillId: '15052010', name: '高亮跃击', shortName: '高亮跃击', inputKey: 'E',
+    skillId: '15052010', name: '高亮跃击 · 自然落地', shortName: '高亮落地', inputKey: 'E',
     durationTicks: 50, durationSource: 'unpacked_clock', baseValidHitTimeSec: 295 / 60,
     weaponResources: [gain(50, 0, 'secondary'), gain(25, 40, 'secondary'), { track: 'secondary', maxExclusive: 100 }],
     ...follow('15052010'), followUpWindows: cynthiaLeapWindows,
-    inputBranchReason: '在跃击转盘指针进入亮区时短按 E',
+    inputBranchReason: '需在前一跃击的固定续接点短按 E，且蓬松度未满',
   })
-  add('1505_15052011_SelfSkill', cynthiaBasic, {
+  add(CYNTHIA_GROUND_ENHANCED, cynthiaBasic, {
     ...cynthiaEnhanced, skillId: '15052011', name: '强化跃击 · 地面起手', shortName: '地面强化跃击',
     durationTicks: 22, baseValidHitTimeSec: 130 / 60,
   })
-  add('1505_15052010_enhanced_SelfSkill', cynthiaBasic, {
+  add(CYNTHIA_AIR_ENHANCED, cynthiaBasic, {
     ...cynthiaEnhanced, skillId: '15052010', name: '强化跃击 · 跃击中衔接', shortName: '空中强化跃击',
     durationTicks: 14, baseValidHitTimeSec: 79 / 60,
     ...follow('15052010'), followUpWindows: cynthiaLeapWindows,
-    inputBranchReason: '跃击中蓬松度满 100 后，于接键窗口短按 E',
+    inputBranchReason: '需在前一跃击的固定续接点短按 E，且蓬松度已满',
   })
   change('1505_15057001_ChainSkill', { skillId: '15052012', weaponResources: [full(100, 12, 'secondary')] })
   change('1505_15053001_Ultimate', { hitsContinueAfterAction: true, hitTimingEstimated: true })

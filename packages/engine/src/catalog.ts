@@ -10,6 +10,10 @@ import { clamp } from './fixed'
 import { applyExecutionProfile } from './executionDamage'
 import { addAshleySweepVariants, annotateActionTiming, applyReleaseActionResources } from './releaseActionResources'
 import { alfPublicActions } from './alfActions'
+import {
+  CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, cynthiaLeapWindows,
+} from './cynthiaLeaps'
+import { cancelActionTail } from './actionHitSelection'
 import { applyPublicSkillActions } from './publicSkillActions'
 import { getCharacterGrowth, getReleaseTalentAttributes, NORMAL_HIT_BASE_REACTOR } from './talents'
 import type {
@@ -183,8 +187,29 @@ const parryActions = CHARACTERS.map((character): ActionDef => ({
   iconUrl: '',
   sourceIds: [],
 }))
+
+function addCynthiaLeapContinuations(action: ActionDef): ActionDef[] {
+  if (action.id !== CYNTHIA_LEAP && action.id !== CYNTHIA_HIGHLIGHT_LEAP) return [action]
+  const highlight = action.id === CYNTHIA_HIGHLIGHT_LEAP
+  const id = highlight ? CYNTHIA_HIGHLIGHT_CONTINUE : CYNTHIA_LEAP_CONTINUE
+  const durationTicks = cynthiaLeapWindows[id].preferred
+  return [action, {
+    ...cancelActionTail(action, durationTicks), id,
+    name: highlight ? '高亮跃击 · 续接' : '跃击 · 续接',
+    shortName: highlight ? '高亮续接' : '跃击续接',
+    durationTicks, baseValidHitTimeSec: durationTicks / 10,
+    inputGroup: 'cynthia_leap_continue',
+    locksForeground: true,
+    switchTimingEstimated: false,
+    coaxialWindows: undefined,
+    foregroundReleaseTicks: undefined,
+    foregroundSwitchLockTicks: undefined,
+  }]
+}
+
 export const ACTIONS = [...addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources)),
-  ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions].map(annotateActionTiming)
+  ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions]
+  .map(annotateActionTiming).flatMap(addCynthiaLeapContinuations)
 
 export function isPerfectDodgeAction(action: ActionDef): boolean {
   return action.inputKey.startsWith('极限闪避后') || action.id.endsWith('_perfect_dodge')

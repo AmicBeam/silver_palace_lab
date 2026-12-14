@@ -1,3 +1,4 @@
+import { isCynthiaContinuation } from './cynthiaLeaps'
 import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, REACTOR_PIP_COST, canAutoScheduleAction, isBreakRole } from './catalog'
 import { computeTeamStats } from './stats'
 import { canScheduleCatalogAction, canStartCatalogAction, getCharacterComboGuides } from './characterCombos'
@@ -196,6 +197,7 @@ export function canRecommendRotation(
 ): boolean {
   const { timeline } = result
   if (!timeline.events.length || timeline.warnings.length || !withinSearchLimit(result)) return false
+  if (isCynthiaContinuation(timeline.events.at(-1)!.actionId)) return false
   if (!requireRepeatable) return true
   return timeline.rotationBalance?.sustainable === true && teamActionCoverage(timeline.events).overlaps > 0 &&
     (result.holdResourcesForStun !== false || !team || satisfiesMainDamageDealerUltimate(timeline, team))
@@ -1176,7 +1178,8 @@ export function searchTeamRotations(
           for (const action of ACTIONS_BY_CHAR.get(member.characterId!) ?? []) {
             const window = action.followUpWindows?.[last.actionId]
             if (!window) continue
-            const start = Math.max(last.startTick + window.preferred + wait, earliestNextTick)
+            const offset = window.preferred + (isCynthiaContinuation(last.actionId) ? 0 : wait)
+            const start = Math.max(last.startTick + offset, earliestNextTick)
             if (start < earliest && start < last.startTick + window.end) {
               linkedStarts.add(start)
               starts.add(start)
@@ -1411,7 +1414,9 @@ export function searchTeamRotations(
         const goal = applyingSetup ? -3 : alignedCast ? (coreCast ? -2 : -1) : preBreakUltimate(option) ? -1
           : killTick ?? breakTick ?? Number.MAX_SAFE_INTEGER
         const better = rush && goal === Number.MAX_SAFE_INTEGER ? rank(option) * typicalDps + score * 0.01 : score
-        if (!best || goal < best.goal || (goal === best.goal && better > best.score)) best = { step, result, score: better, goal }
+        if (!isCynthiaContinuation(option.action.id) && (!best || goal < best.goal || (goal === best.goal && better > best.score))) {
+          best = { step, result, score: better, goal }
+        }
       }
       if (usesCombos) {
         const paths = new Map<string, { opener: MoveOption; actions: ActionDef[]; score: number; quick: boolean }>()
@@ -1451,6 +1456,7 @@ export function searchTeamRotations(
         const finalists = [...rankedPaths.filter(({ quick }) => quick),
           ...rankedPaths.filter(({ quick }) => !quick).slice(0, compact ? 2 : 3)]
         function considerPath(fork: SearchBranch, opener: MoveOption, ending: number) {
+          if (isCynthiaContinuation(fork.steps.at(-1)!.actionId)) return
           if (budgetsCycle && fork.timeline.stunCount > maxStunCount) return
           if (savesBreakForEnergy && fork.timeline.stunCount > timeline.stunCount) return
           if (!matchesCarried(fork.steps)) return

@@ -77,14 +77,16 @@ it('keeps Cynthia’s Candy Bomb sugar separate from Enhanced Leap fluff', () =>
   expect(leap.buffSpans.find(({ id }) => id === 'cynthia_fluffy')?.summary).toContain('+12%')
 })
 
-it('accepts Cynthia’s airborne chain in the modeled input windows and only settles phases that played', () => {
+it('keeps Cynthia’s landing and continuation durations fixed and settles only the selected phases', () => {
   const team = [createDefaultMemberBuild(0, '1505')]
   const normal = '1505_15052010_SelfSkill'
   const highlight = '1505_15052010_highlight_SelfSkill'
+  const normalContinue = '1505_15052010_continue_SelfSkill'
+  const highlightContinue = '1505_15052010_highlight_continue_SelfSkill'
   const air = '1505_15052010_enhanced_SelfSkill'
-  const sequence = [step(normal), step(highlight, 16), step(highlight, 29), step(air, 42)]
+  const sequence = [step(normalContinue), step(highlightContinue, 16), step(highlightContinue, 29), step(air, 42)]
   for (const timeBasis of [undefined, 'display'] as const) {
-    const result = simulateTimeline(team, sequence.map((part) => ({ ...part, timeBasis })), enemy, formula)
+    const result = simulateTimeline(team, sequence.map((part) => ({ ...part, timeBasis, durationTicksOverride: part.actionId === air ? undefined : 20 })), enemy, formula)
     expect(result.warnings).toEqual([])
     expect(result.events.map(({ durationTicks }) => durationTicks)).toEqual([16, 13, 13, 14])
     expect(result.events.map(({ directHits }) => directHits?.map(({ tick }) => tick))).toEqual([[10], [25], [38], [51]])
@@ -92,12 +94,32 @@ it('accepts Cynthia’s airborne chain in the modeled input windows and only set
     expect(result.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(0)
     expect(result.buffSpans.find(({ id }) => id === 'cynthia_fluffy')?.startTick).toBe(42)
   }
-  const fallback = simulateTimeline(team, sequence.slice(0, 2), enemy, formula)
+  const natural = simulateTimeline(team, [{ ...step(normal), durationTicksOverride: 16 }], enemy, formula)
+  expect(natural.events[0].durationTicks).toBe(34)
+  expect(natural.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(25)
+
+  const fallback = simulateTimeline(team, [step(normalContinue), step(highlight, 16)], enemy, formula)
+  expect(fallback.warnings).toEqual([])
+  expect(fallback.events.map(({ durationTicks }) => durationTicks)).toEqual([16, 50])
   expect(fallback.events[1].directHits?.map(({ tick }) => tick)).toEqual([25, 42])
   expect(fallback.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(75)
-  for (const invalid of [step(highlight, 8), step(highlight, 22), step(air, 16)]) {
-    expect(simulateTimeline(team, [step(normal), invalid], enemy, formula).warnings).toHaveLength(1)
+
+  const opening = getAllowedForegroundActionsAtTick(team, [], enemy, formula, 0, 0)
+  expect(opening.filter(({ action }) => [normal, normalContinue].includes(action.id)).map(({ allowed }) => allowed)).toEqual([true, true])
+  const next = getAllowedForegroundActionsAtTick(team, sequence.slice(0, 1), enemy, formula, 0, 16)
+  expect(next.filter(({ action }) => [highlight, highlightContinue].includes(action.id)).map(({ allowed }) => allowed)).toEqual([true, true])
+  for (const invalid of [step(highlight, 15), step(highlight, 17), step(air, 16)]) {
+    const result = simulateTimeline(team, [step(normalContinue), invalid], enemy, formula)
+    expect(result.warnings).toHaveLength(1)
+    expect(result.events[0].durationTicks).toBe(16)
   }
+  for (const tick of [28, 30]) {
+    expect(simulateTimeline(team, [step(normalContinue), step(highlightContinue, 16), step(highlight, tick)], enemy, formula)
+      .warnings).toHaveLength(1)
+  }
+  expect(simulateTimeline(team, [step(normal), step(highlight, 16)], enemy, formula).events[0].durationTicks).toBe(34)
+  expect(simulateTimeline(team, [step(normalContinue), step(highlight, 16), step(air, 29)], enemy, formula)
+    .events[1].durationTicks).toBe(50)
   const choices = getAllowedForegroundActionsAtTick(team, sequence.slice(0, 3), enemy, formula, 0, 42)
   expect(choices.find(({ action }) => action.id === air)?.allowed).toBe(true)
   expect(choices.find(({ action }) => action.id === enhancedLeap)?.allowed).toBe(false)

@@ -1,4 +1,5 @@
 import { ACTION_MAP, CHARGE_SEGMENT_MAP } from './catalog'
+import { isCynthiaAirborneLeap } from './cynthiaLeaps'
 import type { ActionDef, FormulaConfig, RotationStep, TimelineEventResult, TimeStopInterval } from './types'
 
 export const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2
@@ -16,6 +17,7 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
     const end = segment.nextOffset ?? getEffectiveDurationTicks(segment.source, config, stepOverride)
     return Math.max(1, end - segment.offset)
   }
+  if (isCynthiaAirborneLeap(action.id)) return action.durationTicks
   const minimum = (action.chargeTicks ?? 0) + 1
   if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.max(minimum, Math.round(stepOverride))
   if (action.durationSource === 'measured' || action.durationSource === 'unpacked_clock') return action.durationTicks
@@ -40,7 +42,8 @@ export function getActionFollowUpOffset(
   if (!previous || previous.slot !== slot) return
   const window = action?.followUpWindows?.[previous.actionId]
   const offset = startTick - previous.startTick
-  if (window && offset >= window.start && offset < window.end) return offset
+  if (!window) return
+  if (window.end === window.start + 1 ? offset === window.start : offset >= window.start && offset < window.end) return offset
 }
 
 export function getChargeDurationTicks(action: ActionDef | undefined, durationTicks: number): number {

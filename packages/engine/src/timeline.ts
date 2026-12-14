@@ -1,3 +1,7 @@
+import { cancelActionTail } from './actionHitSelection'
+import {
+  CYNTHIA_GROUND_ENHANCED, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, isCynthiaAirborneLeap, isCynthiaContinuation,
+} from './cynthiaLeaps'
 import { createCharacterTalentEffects } from './characterTalentEffects'
 import { createCatalystEffects } from './catalystEffects'
 import { createReleaseEquipmentEffects } from './releaseEquipmentEffects'
@@ -40,7 +44,7 @@ import {
 } from './stun'
 import { getFiniteEnemyHp } from './enemyKill'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
-import { actionForBattle, cancelActionTail, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
+import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
   alignCoaxialSwitches, getActionFollowUpOffset, getEstimatedDirectHitTimings,
@@ -212,7 +216,7 @@ function stateGateWarning(action: ActionDef, buffs: readonly (Pick<RuntimeBuff, 
 }
 
 function isCynthiaGroundLeap(action: ActionDef) {
-  return action.id === '1505_15052010_SelfSkill' || action.id === '1505_15052011_SelfSkill'
+  return action.id === CYNTHIA_LEAP || action.id === CYNTHIA_LEAP_CONTINUE || action.id === CYNTHIA_GROUND_ENHANCED
 }
 
 function overlapsSameSkill(
@@ -237,10 +241,15 @@ function lastValidActionForSlot(events: readonly TimelineEventResult[], slot: nu
 function followUpInputWarning(action: ActionDef, previous: TimelineEventResult | undefined, slot: number, tick: number) {
   const groundLeap = isCynthiaGroundLeap(action)
   const groundShield = action.id === '1502_15022011_SelfSkill'
-  if (!action.followUpWindows && !groundLeap && !groundShield) return
+  const mustContinue = previous && isCynthiaContinuation(previous.actionId)
+  if (!action.followUpWindows && !groundLeap && !groundShield && !mustContinue) return
   const prior = previous && !previous.warnings.length
     ? { ...previous, startTick: previous.visualStartTick ?? previous.startTick } : undefined
-  if (action.followUpWindows && (getActionFollowUpOffset(action, prior, slot, tick) === undefined ||
+  const offset = getActionFollowUpOffset(action, prior, slot, tick)
+  if (prior && mustContinue && offset === undefined) {
+    return '跃击续接须在动作结束时接高亮或空中强化跃击'
+  }
+  if (action.followUpWindows && (offset === undefined ||
       tick > (prior?.visualEndTick ?? prior?.endTick ?? -1))) {
     return action.inputBranchReason ?? '需在前置动作的接键窗口内衔接'
   }
@@ -249,9 +258,9 @@ function followUpInputWarning(action: ActionDef, previous: TimelineEventResult |
     return 'A5 接键窗口内，E 触发快速流动之盾'
   }
   if (groundLeap &&
-      prior?.slot === slot && ACTION_MAP.get('1505_15052010_highlight_SelfSkill')?.followUpWindows?.[prior.actionId] &&
+      prior?.slot === slot && isCynthiaAirborneLeap(prior.actionId) &&
       tick < (prior.visualEndTick ?? prior.endTick)) {
-    return '仍在跃击中，请在接键窗口使用高亮或空中强化跃击'
+    return '仍在跃击中，须等自然落地。要接下一跳，请选择前一跳的续接版本'
   }
 }
 
@@ -1240,7 +1249,7 @@ export function simulateTimeline(
     const durationTicks = visualSpan ? calculationTick(visualSpan.endTick) - startTick
       : Math.min(followUpOffset ?? Infinity, getEffectiveDurationTicks(catalogAction, formulaConfig, step.durationTicksOverride))
     const cast = actionForBattle(catalogAction, durationTicks, weapon.values.primary[step.slot], teamStamina, build.constellation)
-    const action = followUpOffset === undefined ? cast : cancelActionTail(cast, followUpOffset)
+    const action = followUpOffset === undefined || isCynthiaContinuation(cast.id) ? cast : cancelActionTail(cast, followUpOffset)
     const visualPosition = visualSpan ? { visualStartTick: step.startTick, visualEndTick: visualSpan.endTick } : {}
     const endTick = startTick + durationTicks
     if (endTick > lastEndTick) lastEndTick = endTick

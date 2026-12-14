@@ -237,6 +237,7 @@ function signedResource(value: number): string {
 }
 
 function actionPredecessorNames(action: ActionDef): string[] {
+  if (action.followUpWindows) return Object.keys(action.followUpWindows).map((id) => ACTION_MAP.get(id)?.name ?? id)
   const list = ACTIONS_BY_CHAR.get(action.characterId) ?? []
   const map = new Map(list.map((a) => [a.skillId, a.name]))
   return [...new Set([

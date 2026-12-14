@@ -1,4 +1,7 @@
 import { ACTIONS_BY_CHAR, ACTION_MAP, RELEASE_CHARACTER_COMBOS, canAutoScheduleAction } from './catalog'
+import {
+  CYNTHIA_AIR_ENHANCED, CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE,
+} from './cynthiaLeaps'
 import type { ActionDef, RotationResource } from './types'
 
 export interface CharacterComboGuide {
@@ -180,8 +183,14 @@ const routes: Record<string, CharacterComboGuide[]> = {
       { condition: '满 100 糖分后长按普攻', buffs: ['甜度过量使目标受伤 +15%，本性 I 为 +30%，持续 40 秒'] }),
     route('1505', '奇袭接强化跃击', '15057001_ChainSkill 15052011_SelfSkill',
       { buffs: ['毛茸茸使全队伤害加深 +12%，持续 50 秒'] }),
-    route('1505', '跃击接高亮与强化跃击', '15052010_SelfSkill 15052010_highlight_SelfSkill 15052010_highlight_SelfSkill 15052010_enhanced_SelfSkill',
-      { condition: '转盘亮区内接高亮跃击，蓬松度满后在空中接强化跃击',
+    guideFromActions('跃击自然落地', [CYNTHIA_LEAP], {}),
+    guideFromActions('跃击接高亮后自然落地', [CYNTHIA_LEAP_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP], {}),
+    guideFromActions('蓬松度过半时接空中强化跃击',
+      [CYNTHIA_LEAP_CONTINUE, CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_AIR_ENHANCED],
+      { opening: { secondary: 50 }, condition: '蓬松度 50–99 起手，第一段高亮后接空中强化跃击' }),
+    guideFromActions('跃击接高亮与强化跃击',
+      [CYNTHIA_LEAP_CONTINUE, CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_AIR_ENHANCED],
+      { condition: '普通跃击在 1.6 秒续接，高亮跃击在 1.3 秒续接。蓬松度满后接空中强化跃击',
         buffs: ['毛茸茸使全队伤害加深 +12%，持续 50 秒'] }),
     route('1505', '玩偶家臣普攻五连', '15051011_BasicAttack 15051021_BasicAttack 15051031_BasicAttack 15051041_BasicAttack 15051051_BasicAttack'),
   ],
