@@ -64,7 +64,6 @@ interface SearchBranch {
 export interface BeamSearchStats {
   prefixes: number
   replays: number
-  deadline?: number
   checkOpeningResources?: boolean
   bestDraft?: { dps: number; seconds: number; warning: string }
   onDraft?: (candidate: StrategySimulationResult, team: TeamMemberBuild[]) => void
@@ -1041,7 +1040,6 @@ export function searchTeamRotations(
 
   type UltimateBudget = { net: number; needed: number; spent: number }
   const beamBudgets = new WeakMap<TimelineResult, UltimateBudget[]>()
-  const beamDeadlineReached = () => options?.beamSearch?.deadline !== undefined && performance.now() >= options.beamSearch.deadline
   function simulatePolicy(
     policy: SearchPolicy,
     initial: SearchBranch,
@@ -1160,7 +1158,7 @@ export function searchTeamRotations(
       if (killHp !== undefined && getEnemyKillTick(timeline, killHp) !== undefined) break
       const horizon = searchHorizon()
       const last = timeline.events.at(-1)
-      if (beam && ((last?.endTick ?? 0) >= beam.stopAt || beamDeadlineReached())) break
+      if (beam && (last?.endTick ?? 0) >= beam.stopAt) break
       const previous = last && ACTION_MAP.get(last.actionId)
       const fired = new Set(coordinatesTeam ? timeline.events.filter(({ actionId, warnings }) =>
         !warnings.length && (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0).map(({ slot }) => slot) : [])
@@ -1901,8 +1899,7 @@ export function searchTeamRotations(
     }
     const key = ({ steps }: SearchBranch) => steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
     function assess(candidate: StrategySimulationResult) {
-      if (beamDeadlineReached() || candidate.timeline.totalTicks < 240 ||
-          !satisfiesMainDamageDealerUltimate(candidate.timeline, team)) return
+      if (candidate.timeline.totalTicks < 240 || !satisfiesMainDamageDealerUltimate(candidate.timeline, team)) return
       const signature = key(candidate)
       if (reviewed.has(signature)) return
       reviewed.add(signature)
@@ -1932,7 +1929,6 @@ export function searchTeamRotations(
       } })
     }
     function tryOpeningResources(carriedOpening: CursorHudState) {
-      if (beamDeadlineReached()) return
       const parts = new Map<number, SearchBranch>()
       const draft = simulatePolicy(policy, { steps: [], timeline: opening }, 'team_burst', undefined, 0, undefined, {
         carriedOpening, expandResourceCycle: true, beamSearch: {
@@ -1981,12 +1977,10 @@ export function searchTeamRotations(
       return important.slice(0, 4).map(({ slot, actionId }) => `${slot}:${actionId}`).join('|')
     }
     for (const stopAt of [130, 290, 430, limit]) {
-      if (beamDeadlineReached()) break
       const forks = new Map<string, BeamChoice & Prefix>()
       const endings = new Map<number, { branch: SearchBranch; score: number }>()
       const completed = new Map<string, Prefix & StrategySimulationResult>()
       function continueFrom(prefix: Prefix, collect = false) {
-        if (beamDeadlineReached()) return
         const { openingEnergy } = prefix
         const offer = (choice: BeamChoice) => {
           const slot = `${Number(Boolean(openingEnergy))}:${choice.kind}`

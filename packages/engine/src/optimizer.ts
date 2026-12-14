@@ -823,7 +823,6 @@ export function searchPreparedRepeatableTimeline(
   ] : [team]
   const seen = new Set<string>()
   const candidates = loadouts.flatMap((builds, loadoutIndex) => {
-    if (beamSearch.deadline !== undefined && performance.now() >= beamSearch.deadline) return []
     const key = JSON.stringify(builds)
     if (seen.has(key)) return []
     seen.add(key)
@@ -866,7 +865,7 @@ export function optimizeTimeline(request: TimelineOptimizationRequest, { fastBla
   if (fastBlankSearch && preferredPolicy === 'standard' && objective === 'repeatable' &&
       holdResourcesForStun === false && !request.steps.length) {
     const candidates = searchPreparedRepeatableTimeline(request, {
-      prefixes: 0, replays: 0, deadline: performance.now() + 28_000, checkOpeningResources: true,
+      prefixes: 0, replays: 0, checkOpeningResources: true,
     })
     if (candidates.length) return { current: null, candidates, message: undefined }
   }
