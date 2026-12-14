@@ -12,7 +12,7 @@ import {
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getPendingAshleyFinisherTick,
-  MORGANE_CHANNEL_BUSY,
+  FOREGROUND_OVERLAP, REPEATED_ACTION_OVERLAP,
   normalizeRotationSteps,
   prepareInsertionTick,
   simulateTimeline,
@@ -20,7 +20,7 @@ import {
 import type { InsertableActionItem } from './timeline'
 import { alignCoaxialSwitches, appendVisualStep, buildVisualTimeline, calculationTickFromVisual, FOREGROUND_SWITCH_COOLDOWN_TICKS,
   getComboActionDurationTicks, getEarliestVisualStart, getForegroundReleaseTicks, moveSelectedStepEarlier,
-  toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
+  switchInputReadyTick, toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
 import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
@@ -686,7 +686,8 @@ export function compareOpeningBuffs(
   team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
 ): StrategySimulationResult {
   if (rotation.rotationSettings?.mode !== 'repeatable' || !rotation.steps.length ||
-      rotation.timeline.warnings.some(({ message }) => !message.endsWith(MORGANE_CHANNEL_BUSY))) return rotation
+      rotation.timeline.warnings.some(({ message }) =>
+        !message.endsWith(FOREGROUND_OVERLAP) && !message.endsWith(REPEATED_ACTION_OVERLAP))) return rotation
   const events = new Map(rotation.timeline.events.filter(({ warnings }) => !warnings.length).map((event) => [event.stepId, event]))
   const steps = toVisualRotationSteps(rotation.steps, config).filter(({ id }) => events.has(id))
   if (!steps.length) return rotation
@@ -1133,6 +1134,10 @@ export function searchTeamRotations(
         const switchReady = earliestHud.activeSlot !== member.slot && earliest < (earliestHud.switchReadyTick ?? 0)
           ? getAppendTick(steps, timeline, config, member.slot, earliestHud.switchReadyTick!) : undefined
         if (switchReady !== undefined) starts.add(switchReady)
+        const ultimateReady = switchInputReadyTick(earliestHud.switchReadyTick ?? 0, { skillType: 'Ultimate' })
+        const ultimateEntry = earliestHud.activeSlot !== member.slot && earliest < ultimateReady
+          ? getAppendTick(steps, timeline, config, member.slot, ultimateReady) : undefined
+        if (ultimateEntry !== undefined) starts.add(ultimateEntry)
         const linkedStarts = new Set<number>()
         if (last?.slot === member.slot && !last.warnings.length) {
           for (const action of ACTIONS_BY_CHAR.get(member.characterId!) ?? []) {
@@ -1176,7 +1181,8 @@ export function searchTeamRotations(
               ? Math.min(limit, horizon + item.durationTicks) : horizon
             const previousId = last?.slot === member.slot && start - last.endTick <= 15 ? last.actionId : undefined
             if (!item.allowed || !canStartCatalogAction(action, previousId) || start + item.durationTicks > actionHorizon) continue
-            const delayedEntry = start === switchReady || (start === entryStart && action.skillType === 'ChainSkill')
+            const delayedEntry = start === switchReady || (start === entryStart && action.skillType === 'ChainSkill') ||
+              (start === ultimateEntry && action.skillType === 'Ultimate')
             if (!wantsSetup && start !== earliest && action.skillType !== 'Execution' && !delayedEntry && !linkedStarts.has(start)) continue
             if (action.ultCost > 0 && (savesUltimate || (fundedBurstSlot !== undefined && member.slot !== fundedBurstSlot))) continue
             if (budgetsCycle && action.ultCost > 0 && fired.has(member.slot)) continue
@@ -1311,6 +1317,11 @@ export function searchTeamRotations(
         const quenchAttacks = available.filter(({ slot, start, action }) =>
           slot === ashleySlot && start < finishAt && action.id !== ASHLEY_FINISHER_ID)
         if (quenchAttacks.length) available = quenchAttacks
+      }
+      if (last?.actionId === '1011_10113001_Ultimate') {
+        const a4 = moves.find(({ slot, start, action }) =>
+          slot === last.slot && start === last.endTick && action.id === '1011_10111041_BasicAttack')
+        if (a4) available = [a4]
       }
       const ordered = available.sort((a, b) => rank(b) - rank(a) || b.score - a.score)
       const ranked = ordered.slice(0, compact ? 2 : 4)

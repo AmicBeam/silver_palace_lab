@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { loadPublicPage, upload, uploadData } from '../src/storage/onlinePlaza'
-import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
+import { ACTIONS_BY_CHAR, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
 import { createToyShortShareLink, encodeShareCode, encodeToyShareCode, decodeShareCode, decodeRotationShare, shareLink, toyRotationTitle } from '../src/storage/shareCode'
 import { shareKeyFromLocation, toyShareLink, toyShortSharesEnabled } from '../src/storage/shareLocation'
 import { curatedRotations } from '../src/storage/plazaPreview'
@@ -125,7 +125,7 @@ test('reads anonymous pages without credentials and replays compatible entries',
     expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
       expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
     expect(page).toMatchObject({ before: 25, skipped: 1, items: [{
-      dps: 5342, authorName: '作者', description: '简介', tags: ['破韧爆发'],
+      dps: 5308, authorName: '作者', description: '简介', tags: ['破韧爆发'],
     }] })
   } finally {
     vi.unstubAllGlobals()
@@ -152,8 +152,9 @@ test('preserves the zero-gold detective share with the 0.5s switch cooldown', as
   const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
   expect(copy).toMatchObject({
     title: '0金主角配队', enemyId: 'boss_cinderella_9001', goldCost: 0,
-    totalSeconds: 46.6, totalDamage: 248939, dps: 5342,
+    totalSeconds: 46.9, totalDamage: 248940, dps: 5308,
     team: seed.team, rotationSettings: seed.rotationSettings,
   })
-  expect(copy.steps).toEqual(seed.steps)
+  expect(copy.steps).toEqual(alignCoaxialSwitches(seed.steps, config, seed.team[0].slot).steps)
+  expect(copy.steps.find(({ id }) => id === 'search_13')?.startTick).toBe(162)
 })

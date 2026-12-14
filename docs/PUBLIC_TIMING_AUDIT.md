@@ -6,9 +6,11 @@
 
 表中耗时、切人均以动作起手为零点，单位为秒。时长的「估」表示仍采用估算。切人的「估」表示尚无逐动作确认的合轴窗口，当前按保守规则使用记录时长或既有窗口。确认的脱手窗口在排轴中保留 0.2 秒操作容错。已能定位的配置名列于最后一列，标签列是公测指令中的条件线索。
 
-下表保留首次核查的时序记录。后续从 21 名角色的公测运行配置核到了 159 条动作窗口，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每条记录标明游戏文件和状态。排轴在普通切人窗口开放后 0.2 秒起允许脱手，并继续结算整招的命中与资源。新增动作结合普通切人窗口、禁切状态以及未声明继续的命中、资源和增益任务核定。专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待，包括切回放绝技。当前前台角色释放绝技时，可以清除剩余的切人冷却。
+下表保留首次核查的时序记录。后续从 21 名角色的公测运行配置核到了 159 条动作窗口，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每条记录标明游戏文件和状态。排轴在普通切人窗口开放后 0.2 秒起允许脱手，并继续结算整招的命中与资源。新增动作结合普通切人窗口、禁切状态以及未声明继续的命中、资源和增益任务核定。专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待。切到后台角色放绝技时，遇到 0.5 秒压线按排轴的下一格处理。前台角色的绝技在动作结束时清除切人冷却，时停内等到该绝技的显示末端。
 
 动作条底部的横向虚线标记公测配置明确的起手禁切时段，和竖向的脱手切人点共用「切人标记」开关。法索点按 E 的 `State3` 标记前 30 帧（0.5 秒）禁切。该状态未定义合轴窗口，站内仍按约 0.8 秒收招处理。蓄力动作沿用各自的蓄力和切人规则。蓄力结束后仍要等收招的动作，其竖线标的是蓄力结束。 [法索点按 E 的公测配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json#L37-L49)
+
+模拟和智能排轴共用前台冲突校验。同一时刻由一条动作占用前台，已开放的脱手、动作派生窗口和明确允许的穿插按各自规则判断。旧轴里被拒绝的动作保留提示，伤害、资源和增益均不结算。考狄莱连续两次「骑乘接收尾」时，后一招须等前一招收招，或先完成合法切人。
 
 图鉴蓝字汇总技能声明的额外效果和本条连招实际模拟的增益。资源同时列绝技回能、消耗和净变化，合轴和不合轴分别按各自的前台时长显示每秒回能。
 
@@ -407,6 +409,8 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 | 化解成功 `1010_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 
 ## 考狄莱
+
+公测指令的「大招后-普攻4短按」和「大招后-普攻4长按」均以前置 `10113001` 接 `10111041`。智能排轴在合法的绝技结束点优先衔接 A4。选中自己的绝技后用同一角色的插入按钮，可以在绝技收招处接续动作。 [考狄莱指令表](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cordelia/CommandData/DT_Command_Cordelia.json#L74-L115)
 
 E 骑乘收尾后可直接接 A3。A3 动作的运行配置发放 `101101`，可主动按右键触发特殊化解，再接 A4。特殊化解在第 22 帧结算伤害，恢复 40 点链锯转速和 90 点体力。图鉴和智能排轴使用同一组连招。 [公测指令表](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cordelia/CommandData/DT_Command_Cordelia.json#L272-L299) · [特殊化解运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/SelfSkill/Cordelia_SpecialCharge_Runtime.json)
 E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切人容错。骑乘前台期间每 0.1 秒消耗 4 点体力，切后台时停止该次骑乘的后续体力消耗。 [骑乘窗口与体力任务](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/SelfSkill/Cordelia_SelfSkill_Runtime.json)

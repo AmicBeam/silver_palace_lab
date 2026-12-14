@@ -104,7 +104,7 @@ it('hands off Morgane’s thought channel while keeping the charged pain attack 
   const recast = { ...channel, id: 'recast', actionId: '1507_15074001_thought130_SelfSkill', startTick: 5 }
   const duplicate = simulateTimeline(party, [channel, recast], enemy, opening)
   expect(duplicate.warnings).toEqual([expect.objectContaining({ stepId: recast.id,
-    message: expect.stringContaining('触碰真实仍在引导中') })])
+    message: expect.stringContaining('该动作仍在结算') })])
   expect(duplicate.events[1].damage).toBe(0)
 
   const charge = { ...channel, actionId: '1507_15071071_pain_ChargeAttack' }

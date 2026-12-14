@@ -70,6 +70,7 @@ function switchLockTicks(event: TimelineEventResult): number {
 
 function actionBarTitle(event: TimelineEventResult): string {
   const parts = [`${event.actionName} (${(event.startTick / 10).toFixed(1)}s~${(event.endTick / 10).toFixed(1)}s)`]
+  if (event.warnings.length) return [...parts, ...event.warnings].join(' · ')
   const lock = switchLockTicks(event)
   if (lock) parts.push(`起手 ${(lock / 10).toFixed(1)}s 内锁定切人`)
   const charge = chargeTicks(event)
@@ -231,6 +232,7 @@ interface InsertMenuState {
   open: boolean
   slot: number
   tick: number
+  afterUltimateId?: string
   x: number
   y: number
 }
@@ -329,7 +331,9 @@ const menuInsertableItems = computed(() =>
   insertMenu.value.open
     ? getRotationInsertableActions(
         store.team.value,
-        store.steps.value,
+        insertMenu.value.afterUltimateId
+          ? store.steps.value.filter(({ id, startTick }) => id === insertMenu.value.afterUltimateId || startTick < insertMenu.value.tick)
+          : store.steps.value,
         store.enemy.value,
         store.formulaConfig.value,
         store.rotationEndTick.value,
@@ -590,12 +594,12 @@ function clampPopoverPos(clientX: number, clientY: number) {
   return { x, y }
 }
 
-function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number) {
+function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number, afterUltimateId?: string) {
   if (!store.team.value[slot]?.characterId) return
   const previous = [...releaseSpans.value.values()].reverse().find(({ step }) => step.startTick < tick)
   const ultimateAtCursor = store.steps.value.some(({ startTick, actionId }) =>
     startTick === tick && ACTION_MAP.get(actionId)?.skillType === 'Ultimate')
-  if (ultimateAtCursor || (previous && previous.step.slot !== slot)) {
+  if (!afterUltimateId && (ultimateAtCursor || (previous && previous.step.slot !== slot))) {
     tick = prepareInsertionTick(store.steps.value, store.formulaConfig.value, slot, tick, undefined, store.initialForegroundSlot.value)
   }
   insertSlot.value = slot
@@ -605,6 +609,7 @@ function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: 
     open: true,
     slot,
     tick: Math.max(0, tick),
+    afterUltimateId,
     x: pos.x,
     y: pos.y,
   }
@@ -624,6 +629,11 @@ function onQuickInsertBtn(ev: MouseEvent, slot: number) {
   const cursor = store.cursorTick.value
   const selectedId = store.selectedStepId.value
   const selected = selectedId ? releaseSpans.value.get(selectedId) : undefined
+  if (selected?.step.slot === slot && ACTION_MAP.get(selected.step.actionId)?.skillType === 'Ultimate' &&
+      cursor >= selected.step.startTick && cursor <= selected.endTick) {
+    openInsertMenuAt(slot, selected.endTick, ev.clientX, ev.clientY, selected.step.id)
+    return
+  }
   const afterSelected = selected && selected.step.slot !== slot && selected.releaseTick < selected.endTick &&
     (cursor === selected.step.startTick || cursor === selected.endTick)
   openInsertMenuAt(slot, afterSelected ? selected.releaseTick : cursor, ev.clientX, ev.clientY)
@@ -631,7 +641,7 @@ function onQuickInsertBtn(ev: MouseEvent, slot: number) {
 
 function handleInsertFromMenu(actionId: string) {
   store.cursorTick.value = insertMenu.value.tick
-  store.insertActionAtCursor(insertMenu.value.slot, actionId)
+  store.insertActionAtCursor(insertMenu.value.slot, actionId, insertMenu.value.afterUltimateId)
   insertMenu.value.open = false
 }
 
@@ -1469,7 +1479,7 @@ function exportCsv() {
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick}px`,
                     width: `${barWidth(ev)}px`,
-                    backgroundColor: SKILL_COLORS[ev.skillType],
+                    backgroundColor: ev.warnings.length ? '#64748b' : SKILL_COLORS[ev.skillType],
                   }"
                   :aria-label="ev.actionName"
                   :aria-pressed="(marquee?.rect ? marquee.ids : selectedIds).includes(ev.stepId)"
@@ -1484,13 +1494,13 @@ function exportCsv() {
                   @keydown.enter.stop.prevent="openActionCalculation(ev)"
                 >
                   <span
-                    v-if="releaseMarks.has(ev.stepId)"
+                    v-if="!ev.warnings.length && releaseMarks.has(ev.stepId)"
                     class="action-release-mark"
                     :style="{ left: `${releaseMarks.get(ev.stepId)}px` }"
                     aria-hidden="true"
                   />
                   <span
-                    v-if="showReleaseMarkers && switchLockTicks(ev)"
+                    v-if="!ev.warnings.length && showReleaseMarkers && switchLockTicks(ev)"
                     class="action-switch-lock"
                     :style="{ width: `${switchLockTicks(ev) * pxPerTick}px` }"
                     aria-hidden="true"
@@ -1503,7 +1513,8 @@ function exportCsv() {
                   />
                   <div class="bar-text-col">
                     <span class="bar-name">{{ barLabel(ev) }}</span>
-                    <span v-if="ev.skillType !== 'Parry' && !ev.chargePreparation" class="bar-dmg">
+                    <span v-if="ev.warnings.length" class="bar-dmg">未结算</span>
+                    <span v-else-if="ev.skillType !== 'Parry' && !ev.chargePreparation" class="bar-dmg">
                       {{ (directDamage(ev) / 1000).toFixed(1) }}k
                     </span>
                   </div>

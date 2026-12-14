@@ -184,5 +184,5 @@ export function getRotationInsertableActions(
   if (settings.mode !== 'cycle') return getAllowedForegroundActionsAtTick(team, steps, enemy, config, slot, cursor)
   const prefix = replayRotation(team, steps, enemy, config, endTick, settings, cursor)
   return getAllowedForegroundActionsFromTimeline(team, prefix, enemy, configForRotation(config, settings), slot,
-    calculationTickFromVisual(cursor, prefix.timeStopIntervals))
+    calculationTickFromVisual(cursor, prefix.timeStopIntervals), cursor)
 }

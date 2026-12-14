@@ -404,7 +404,7 @@ export function useLabStore() {
     return true
   }
 
-  function insertActionAtCursor(slot: number, actionId: string) {
+  function insertActionAtCursor(slot: number, actionId: string, afterUltimateId?: string) {
     const act = ACTION_MAP.get(actionId)
     if (!act) return
     pushUndo()
@@ -424,12 +424,19 @@ export function useLabStore() {
         }
       }
     }
-    const startTick = prepareInsertionTick(existing, formulaConfig.value, slot, cursor, actionId, initialForegroundSlot.value)
+    const insertionPrefix = afterUltimateId
+      ? existing.filter((step) => step.id === afterUltimateId || step.startTick < cursor)
+      : existing
+    const startTick = prepareInsertionTick(insertionPrefix, formulaConfig.value, slot, cursor, actionId, initialForegroundSlot.value)
+    const inserted = { id, slot, actionId, startTick, timeBasis: 'display' as const }
     const normalized = normalizeRotationSteps(
-      [...existing, { id, slot, actionId, startTick, timeBasis: 'display' }],
+      afterUltimateId
+        ? [...insertionPrefix, inserted, ...existing.filter((step) => !insertionPrefix.includes(step))]
+        : [...existing, inserted],
       formulaConfig.value,
       [id],
       initialForegroundSlot.value,
+      Boolean(afterUltimateId),
     )
     steps.value = normalized
     selectedStepId.value = id
