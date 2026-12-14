@@ -39,7 +39,7 @@ def apply_ultimate_clock_timing(actions: list[dict[str, Any]], runtimes: dict[st
                 battle_frames += foreground_frames - clock_window * (1 - rate)
             else:
                 battle_frames += foreground_frames
-        action.update(durationTicks=round(battle_frames / 6), durationSource="unpacked_clock",
+        action.update(durationTicks=round(battle_frames / 6), durationSource="unpacked_clock", durationTimingEstimated=True,
                       cinematicPauseSec=round(paused_frames / 60, 7), timeStopMaskTicks=paused_frames // 6)
 
 
@@ -78,6 +78,42 @@ REVIEWED_HIT_STATES = {
 }
 
 
+# Public states with matching ordered hit packets and sufficient switch-frame evidence.
+REVIEWED_ACTION_STATES = {
+    '1001_10011001_BasicAttack': ('Munin/RushAttack/Munin_RushAttack', 'State1', False),
+    '1001_10011031_BasicAttack': ('Munin/Attack/Munin_Attack3', 'State1', False),
+    '1001_10011081_SelfSkill': ('Munin/Attack/Munin_Attack8', 'State3', False),
+    '1002_10021021_BasicAttack': ('Hugin/Attack/Hugin_Attack2', 'State1', False),
+    '1002_10021051_BasicAttack': ('Hugin/Attack/Hugin_Attack5', 'State1', False),
+    '1005_10053002_SelfSkill': ('Grimm/Self/Grimm_Skill_1', 'State1', True),
+    '1007_10071031_BasicAttack': ('Argos/Attack/Argos_Attack3', 'State1', False),
+    '1007_10071141_BasicAttack': ('Argos/Attack/Argos_Attack4-2', 'State2', False),
+    '1008_10081011_BasicAttack': ('Bentham/Attack/Bentham_Attack1', 'State1', False),
+    '1008_10081041_BasicAttack': ('Bentham/Attack/Bentham_Attack4', 'State1', False),
+    '1009_10091001_BasicAttack': ('Lisa/Attack/Lisa_RushAttack', 'State1', False),
+    '1009_10091021_BasicAttack': ('Lisa/Attack/Lisa_Attack2', 'State1', False),
+    '1009_10091031_BasicAttack': ('Lisa/Attack/Lisa_Attack3', 'State1', False),
+    '1009_10091041_BasicAttack': ('Lisa/Attack/Lisa_Attack4', 'State1', False),
+    '1009_10093011_SelfSkill': ('Lisa/SelfSkill/Lisa_SelfSkill_Press', 'State4', False),
+    '1501_15011041_BasicAttack': ('Ashley/Attack/Ashley_Attack4', 'State1', False),
+    '1503_15031011_BasicAttack': ('Rex/Attack/Rex_Attack1', 'State1', False),
+    '1503_15031031_BasicAttack': ('Rex/Attack/Rex_Attack3', 'State1', False),
+    '1503_15031041_BasicAttack': ('Rex/Attack/Rex_Attack4', 'State1', False),
+    '1504_15041001_BasicAttack': ('Rosy/RushAttack/Rosy_RushAttack', 'State1', False),
+    '1010_10101021_BasicAttack': ('Skink/Attack/Skink_Attack2', 'State1', False),
+    '1010_10101031_BasicAttack': ('Skink/Attack/Skink_Attack3', 'State1', False),
+    '1010_10101001_BasicAttack': ('Skink/Attack/Skink_Dodge_Attack', 'State1', False),
+    '1013_10132003_BasicAttack': ('Susan/RushAttack/Susan_PerfectAttack', 'State1', False),
+    '1014_1014101101_BasicAttack': ('Faessy/Attack/Faessy_Attack1', 'State1', False),
+    '1014_1014100101_BasicAttack': ('Faessy/Attack/Faessy_DashAttack', 'State1', False),
+    '1014_1014101103_BasicAttack': ('Faessy/Attack/Faessy_Attack3', 'State1', False),
+    '1014_1014400201_SelfSkill': ('Faessy/Self/Faessy_SelfAttakGp', 'State2', True),
+    '1014_1014400202_SelfSkill': ('Faessy/Self/Faessy_SelfAttakGpFree', 'State2', True),
+    '1014_1014400201_release_SelfSkill': ('Faessy/Self/Faessy_SelfAttakGp', 'State3', True),
+    '1507_15071041_BasicAttack': ('Morgane/Attack/Morgane_NormalAttack4', 'State2', True),
+    '1509_15091201_BasicAttack': ('Tinsley/Attack/Tinsley_CounterAttack', 'State1', True),
+}
+
 def reviewed_hit_ticks(assets: Path, action_id: str, damage_ids: list[int]) -> list[int] | None:
     mapping = REVIEWED_HIT_STATES.get(action_id)
     if mapping is None:
@@ -95,6 +131,42 @@ def reviewed_hit_ticks(assets: Path, action_id: str, damage_ids: list[int]) -> l
             or any(event.get('TickTraceMaxCount', 1) > 1 for event in events)):
         raise ValueError(f'{action_id} no longer matches the reviewed runtime hits')
     return [(runtime_frame(props, 'Start') + 3) // 6 for props in attacks]
+
+
+def reviewed_action_timing(runtime: list[dict], state: str, damage_ids: list[int], use_invalid_frame: bool) -> dict:
+    records = runtime_state_records(runtime, state)
+    attacks = sorted((entry['Properties'] for entry in records if entry['Type'] == 'ANConfigFieldAttack'),
+                     key=lambda props: runtime_frame(props, 'Start'))
+    if [props['AttackEventInfo']['AttackInfoBGID']['NetIndex'] for props in attacks] != damage_ids:
+        raise ValueError(f'{state} no longer matches the reviewed damage packets')
+    blockers = [entry['Properties'] for entry in records
+                if ((entry['Type'] in ('ANConfigFieldAttack', 'ANConfigConsumeDepot', 'ANConfigModifyBuff')
+                     and not entry['Properties'].get('bTaskContinueEnable'))
+                    or (entry['Type'] == 'ANConfigAtomicState' and entry['Properties'].get('bUnSwitchable')))]
+    blocked_until = max((runtime_frame(props, 'End') for props in blockers), default=0)
+    invalid_frames = {runtime_frame(entry['Properties'], 'Start') for entry in records if entry['Type'] == 'ANConfigSetInvalid'}
+    if use_invalid_frame and len(invalid_frames) != 1:
+        raise ValueError(f'{state} has no unique release frame for the recorded duration')
+    action_end = min(invalid_frames, default=None)
+    windows = []
+    for entry in records:
+        props = entry['Properties']
+        if entry['Type'] != 'ANConfigSetCoaxialWindow' or not props.get('bTaskContinueEnable') or props.get('CoaxialWindowType'):
+            continue
+        start = (max(blocked_until, runtime_frame(props, 'Start')) + 5) // 6
+        window_end = runtime_frame(props, 'End')
+        if action_end is not None:
+            window_end = min(action_end, window_end)
+        end = (window_end + 5) // 6
+        if start < end:
+            windows.append([start, end])
+    return {
+        'ticks': [(runtime_frame(props, 'Start') + 3) // 6 for props in attacks],
+        'timingEstimated': False,
+        'coaxialWindows': sorted(set(map(tuple, windows))),
+        **({'clock': {'durationTicks': (action_end + 5) // 6,
+                      'durationSource': 'unpacked_clock'}} if use_invalid_frame else {}),
+    }
 
 
 def execution_clock_integral(progress: float, keys) -> float:

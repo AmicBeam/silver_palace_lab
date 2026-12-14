@@ -14,7 +14,7 @@ const profiles = raw as unknown as Record<string, {
   vitality?: { costValue: number; costIntervalTicks: number; costPulseCount: number; heals: [HealPacket, HealPacket] }
   ticks?: number[]
   timingEstimated?: boolean
-  clock?: Pick<ActionDef, 'durationTicks' | 'durationSource' | 'cinematicPauseSec' | 'timeStopMaskTicks' | 'hitTimingClock' | 'hitsContinueAfterAction'>
+  clock?: Pick<ActionDef, 'durationTicks' | 'durationSource' | 'durationTimingEstimated' | 'cinematicPauseSec' | 'timeStopMaskTicks' | 'hitTimingClock' | 'hitsContinueAfterAction'>
   coaxialWindows?: ActionDef['coaxialWindows']
   sourceIds?: ActionDef['sourceIds']
 }>
@@ -34,20 +34,29 @@ export function annotateActionTiming(action: ActionDef): ActionDef {
   const profile = profiles[action.id]
   // Public runtime frame mappings carry an explicit window array, which can be empty.
   const hasPublicFrames = profile?.coaxialWindows !== undefined
-  const hasSwitchEstimate = !hasPublicFrames && Boolean(action.coaxialWindows?.length ||
-    action.foregroundReleaseTicks !== undefined || action.chargeStages?.length)
   return {
     ...action,
     ...(action.hitCount > 0 && { hitTimingEstimated: profile?.timingEstimated ??
       (action.hitTimingEstimated ?? !hasPublicFrames) }),
-    ...(hasSwitchEstimate && { switchTimingEstimated: true }),
+    switchTimingEstimated: !profile?.coaxialWindows?.length,
   }
 }
 
 export function applyReleaseActionResources(action: ActionDef): ActionDef {
   const profile = profiles[action.id]
-  if (!profile?.hits.length) return action
+  if (!profile) return action
   const { hits, castReactor = 0, ticks, coaxialWindows, sourceIds, timingEstimated, clock } = profile
+  if (!hits.length) {
+    const packets = action.estimatedDirectHits ?? action.directHitTimings
+    const directHitTimings = ticks && packets?.length === ticks.length
+      ? packets.map((packet, index) => ({ ...packet, tick: ticks[index] })) : undefined
+    return {
+      ...action,
+      ...clock,
+      ...(coaxialWindows && { coaxialWindows }),
+      ...(directHitTimings && { directHitTimings, estimatedDirectHits: undefined, hitTimingEstimated: timingEstimated }),
+    }
+  }
   const damageByLevel = (packets: HitResources[]) => action.scalesLv1To20.map((_, level) =>
     packets.reduce((sum, hit) => sum + (hit[5][level] ?? hit[5][0]), 0))
   const previousTimings = ticks?.map((tick) => ({ tick })) ??

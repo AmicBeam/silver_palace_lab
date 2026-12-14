@@ -275,8 +275,13 @@ def faessy(b):
     release = b.action(1014400201,'SelfSkill','释放压力',[1066],1014015,suffix='_release',input_key='派生',
                        resource=(change(track='secondary',min=120,set=0),),
                        shield={'name':'松弛心态','durationTicks':500,'summary':'全队获得护盾 · 50秒'})
-    b.action(1014400201,'SelfSkill','推开烦扰',repeated(1063,4),1014014,input_key='RMB',manual=True,
-             resource=(aim,change(-60,min=60)))
+    push_packets = [1063, 1063, 1063, 1062]
+    push = b.action(1014400201,'SelfSkill','推开烦扰',push_packets,input_key='RMB',
+                    resource=(aim,change(-60,min=60)))
+    free_push = b.action(1014400202,'SelfSkill','免耗推开烦扰',push_packets,input_key='RMB',
+                         resource=(normal,),parents=[1014101103])
+    b.actions[-1].update(followUpWindows={a[2]: {'start':9,'end':15,'preferred':9}},
+                         inputBranchReason='A3 起手后 0.883–1.417 秒内短按化解，不消耗慵懒感')
     b.action(1014100101,'BasicAttack','冲刺攻击',[5303],1014007,input_key='Shift 后 LMB',resource=(normal,change(15)))
     b.action(1014200201,'BasicAttack','化解反击',[1050,1052],1014005,manual=True,resource=(normal,change(30)))
     b.action(1014200101,'BasicAttack','极限闪反',[*repeated(1069,3),1060,1060],1014006,input_key='极限闪避后 LMB',manual=True,
@@ -287,6 +292,8 @@ def faessy(b):
     b.route('普攻四连',a,condition='四段普攻分别回 15／30／30／45 点慵懒感')
     b.route('手雷接点按射击与派生',[e,shot,exit_aim],condition='短按 E 进入射击状态，点按普攻耗 10 点慵懒感并回 20 点小憩时间，再按 E 退出射击')
     b.route('手雷接满仓持续射击',[e,burst,release,exit_aim],opening={'primary':120},condition='以 120 点慵懒感起手，射击中长按普攻转为小憩时间，满 120 点触发释放压力')
+    b.route('手雷接推开烦扰',[e,push],opening={'primary':60},condition='射击状态下，短按化解消耗 60 点慵懒感')
+    b.route('普攻三段接免耗推开烦扰',[*a[:3],free_push],condition='A3 接键窗口内短按化解，不消耗慵懒感')
 
 
 def morgane(b):

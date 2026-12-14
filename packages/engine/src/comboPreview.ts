@@ -70,7 +70,16 @@ export function previewCharacterCombo(
     }
     tick += getComboActionDurationTicks(action, config, guide.actions[index + 1])
     if (options?.fullOnly && index < guide.actions.length - 1) continue
-    const result = simulateTimeline(team, steps, enemy, config, lastLingeringHit, false, replay)
+    let ultimateGain = 0
+    let ultimateCost = 0
+    const result = simulateTimeline(team, steps, enemy, config, lastLingeringHit, false, {
+      ...replay,
+      onUltimateEnergyChange: (slot, delta) => {
+        if (slot !== 0) return
+        ultimateGain += Math.max(0, delta)
+        ultimateCost += Math.max(0, -delta)
+      },
+    })
     const end = result.snapshots.at(-1) ?? opening.snapshots[0]
     const last = result.events.at(-1)
     const releaseTick = last ? last.startTick + getForegroundReleaseTicks(ACTION_MAP.get(last.actionId), last.durationTicks) : 0
@@ -88,6 +97,7 @@ export function previewCharacterCombo(
         multiplierPerSecond: seconds ? skillMultiplier / seconds : 0,
         stunPerSecond: seconds ? stun / seconds : 0,
         resonancePerSecond: seconds ? resonance / seconds : 0,
+        ultimatePerSecond: seconds ? ultimateGain / seconds : 0,
       }
     }
     const warning = result.events.find(({ warnings }) => warnings.length)?.warnings[0]
@@ -98,6 +108,7 @@ export function previewCharacterCombo(
         { label: '合轴', ...ratesAt(releaseTick) },
       ],
       damage: result.totalDamage,
+      ultimateGain, ultimateCost,
       resources: read(end).map(({ name, value }, i) => ({ name, delta: value - initial[i].value }))
         .filter(({ name, delta }) => name && Math.abs(delta) >= 0.005),
       buffs: [...new Set(result.buffSpans.filter(({ id }) => !openingBuffs.has(id)).map(({ summary }) => summary))],

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   ACTIONS_BY_CHAR,
+  ACTION_MAP,
   CATALYSTS,
   CATALYST_MAP,
   CATALYST_PREREQUISITES,
@@ -19,9 +20,11 @@ import {
   createDefaultFormulaConfig,
   createDefaultMemberBuild,
   getCharacterComboGuides,
+  getCharacterActionGuideBuffs,
   getCharacterSingleActionGuides,
   getEffectiveDurationTicks,
   getForegroundReleaseTicks,
+  isActionDurationEstimated,
   getRevelationDisplayName,
   getSkillLevelCap,
   previewCharacterCombo,
@@ -138,6 +141,7 @@ const comboMetrics = [
   { key: 'multiplierPerSecond', label: '每秒倍率', unit: '%' },
   { key: 'stunPerSecond', label: '每秒破韧', unit: '' },
   { key: 'resonancePerSecond', label: '每秒谐振累积', unit: '' },
+  { key: 'ultimatePerSecond', label: '每秒绝技回能', unit: '' },
 ] as const
 type ComboMetric = typeof comboMetrics[number]
 type ComboTiming = ComboPrefix['timing'][number]
@@ -155,6 +159,21 @@ function metricValue(timing: ComboTiming, metric: ComboMetric) {
 }
 function orderedTimings(timing: readonly ComboTiming[] = []) {
   return [...timing].reverse()
+}
+function comboBenefits(guide: CharacterComboGuide) {
+  const known = [...(guide.buffs ?? [])]
+  const normalize = (value: string) => value.replace(/\s|全队|自身/g, '')
+  for (const benefit of comboSummaries.value.get(guide.id)?.buffs ?? []) {
+    const key = normalize(benefit.split('·')[0])
+    if (key && !known.some((entry) => normalize(entry).includes(key))) known.push(benefit)
+  }
+  return known
+}
+
+function ultimateEnergy(preview: ComboPrefix) {
+  const gain = signedResource(preview.ultimateGain)
+  const cost = preview.ultimateCost ? ` · 消耗 ${comboNumberFormat.format(preview.ultimateCost)}` : ''
+  return `绝技回能 ${gain}${cost}`
 }
 function toggleCombo(guide: CharacterComboGuide) {
   expandedCombo.value = expandedCombo.value === guide.id ? null : guide.id
@@ -208,10 +227,19 @@ function signedResource(value: number): string {
   return `${value > 0 ? '+' : ''}${Number(value.toFixed(2))}`
 }
 
-function resolveSkillNames(charId: string, skillIds: string[]): string[] {
-  const list = ACTIONS_BY_CHAR.get(charId) ?? []
+function actionPredecessorNames(action: ActionDef): string[] {
+  const list = ACTIONS_BY_CHAR.get(action.characterId) ?? []
   const map = new Map(list.map((a) => [a.skillId, a.name]))
-  return skillIds.map((sid) => map.get(sid) ?? sid)
+  return [...new Set([
+    ...action.requiredPrevSkillIds.map((id) => map.get(id) ?? id),
+    ...(action.requiredPrevActionIds ?? []).map((id) => ACTION_MAP.get(id)?.name ?? id),
+  ])]
+}
+
+function switchTimingDescription(action: ActionDef, duration: number, release: number) {
+  const recorded = (action.coaxialWindows ?? []).map(([start, end]) => `${(start / 10).toFixed(1)}–${(end / 10).toFixed(1)} 秒`)
+  if (!recorded.length) return release < duration ? '动作起手后最早可切人的时刻' : '当前按收招后可切人计算'
+  return `记录窗口 ${recorded.join('、')}。排轴保留 0.2 秒操作容错。`
 }
 
 </script>
@@ -271,7 +299,11 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
                 <span class="combo-chevron" aria-hidden="true">{{ expandedCombo === cb.id ? '▾' : '▸' }}</span>
               </span>
               <span v-if="cb.condition" class="combo-condition">{{ cb.condition }}</span>
-              <span v-if="cb.buffs?.length" class="combo-effects">{{ cb.buffs.join(' · ') }}</span>
+              <span v-if="comboBenefits(cb).length" class="combo-effects">{{ comboBenefits(cb).join(' · ') }}</span>
+              <span v-if="comboSummaries.get(cb.id) && !comboSummaries.get(cb.id)?.warning" class="combo-energy"
+                title="回能按入账前的产出合计，资源净变化会计入绝技能量上限">
+                {{ ultimateEnergy(comboSummaries.get(cb.id)!) }}
+              </span>
               <span v-if="cb.actions.length > 1" class="combo-seq">
                 <template v-for="(action, index) in cb.actions" :key="index">
                   <span v-if="index" class="muted" aria-hidden="true">→</span>
@@ -298,6 +330,7 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
                       {{ metric.label }} <b class="combo-metric-value">{{ metricValue(timing, metric) }}</b>
                     </span>
                   </div>
+                  <p class="combo-energy" title="回能按入账前的产出合计，资源净变化会计入绝技能量上限">{{ ultimateEnergy(prefix) }}</p>
                   <p class="muted">资源净变动 {{ prefix.resources.length ? prefix.resources.map(({ name, delta }) => name + ' ' + signedResource(delta)).join(' · ') : '无' }}</p>
                   <p v-if="prefix.buffs.length" class="combo-effects">{{ prefix.buffs.join(' · ') }}</p>
                 </template>
@@ -318,7 +351,7 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
             <th>专属资源变化</th>
             <th>命中数</th>
             <th>倍率合计</th>
-            <th>反应釜 / 绝技 / 破韧 / 谐振</th>
+            <th title="动作完整命中的基础值。条件追加与引导档位见蓝字和连招结算。">反应釜 / 绝技 / 破韧 / 谐振</th>
             <th>记录时长</th>
             <th>合轴起始点</th>
           </tr>
@@ -328,11 +361,15 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
             <td><span class="catalog-item"><img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" /><strong>{{ a.name }}</strong></span></td>
             <td><span class="keycap">{{ comboActionInput(a.inputKey) }}</span></td>
             <td>
-              <span v-if="!a.isComboStarter && a.requiredPrevSkillIds.length" class="pill pill-gold">
-                接在 {{ resolveSkillNames(selectedComboChar.id, a.requiredPrevSkillIds).join(' / ') }} 之后
+              <span v-if="!a.isComboStarter && actionPredecessorNames(a).length" class="pill pill-gold">
+                接在 {{ actionPredecessorNames(a).join(' / ') }} 之后
               </span>
-              <span v-else-if="a.requiresEnemyAttack" class="pill pill-gold">{{ a.inputBranchReason ?? '需要敌人攻击触发' }}</span>
-              <span v-else-if="a.comboSource === 'dt_command' && !a.ashleyMode && !a.stateGate && !a.weaponResources?.some((change) => change.min !== undefined || change.max !== undefined || change.maxExclusive !== undefined)" class="pill pill-success">可独立起手</span>
+              <span v-if="a.inputBranchReason || a.requiresEnemyAttack" class="pill pill-gold">{{ a.inputBranchReason ?? '需要敌人攻击触发' }}</span>
+              <span v-if="a.combatUnavailableReason" class="pill pill-gold">{{ a.combatUnavailableReason }}</span>
+              <span v-if="a.reactorCost" class="pill">切人时前台反应釜须满</span>
+              <span v-if="a.ultCost" class="pill">绝技能量 ≥ {{ a.ultCost }}</span>
+              <span v-if="a.requiresStunned" class="pill">敌人可处决</span>
+              <span v-if="a.requiredConstellation" class="pill">本性 ≥ {{ a.requiredConstellation }}</span>
               <span v-if="a.ashleyMode" class="pill pill-gold">{{ a.ashleyMode === 'flare' ? '淬火状态' : '常态' }}</span>
               <span v-if="a.stateGate" class="pill pill-gold">{{ a.stateGate.active ? a.stateGate.name : `无${a.stateGate.name}` }}</span>
               <template v-for="(change, index) in a.weaponResources" :key="index">
@@ -346,6 +383,7 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
             </td>
             <td>
               <div v-for="change in resourceChanges(a)" :key="change.track" :title="change.detail">{{ change.summary }}</div>
+              <div v-for="benefit in getCharacterActionGuideBuffs(a)" :key="benefit" class="combo-effects">{{ benefit }}</div>
             </td>
             <td>{{ a.hitCount || '—' }}</td>
             <td class="action-multiplier">
@@ -354,11 +392,13 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
             <td class="muted action-multiplier">{{ [a.reactorGain, a.ultGain, a.stunGain, resonance].map((value) => comboNumberFormat.format(value)).join(' / ') }}</td>
             <td class="action-multiplier">
               {{ (duration / 10).toFixed(1) }} 秒
-              <small v-if="a.durationSource !== 'measured'" class="muted">估算</small>
+              <small v-if="isActionDurationEstimated(a)" class="muted">估算</small>
             </td>
-            <td class="action-multiplier" :title="release < duration ? '动作开始后最早可切人的时刻' : '动作结束后可切人'">
-              {{ release < duration ? `${(release / 10).toFixed(1)} 秒` : '—' }}
-              <small v-if="release < duration && a.switchTimingEstimated" class="muted">估算</small>
+            <td class="action-multiplier" :title="switchTimingDescription(a, duration, release)">
+              {{ release < duration ? `${(release / 10).toFixed(1)} 秒` : '收招后' }}
+              <small v-if="release >= duration && a.coaxialWindows?.length && !a.locksForeground && a.skillType !== 'Ultimate' && a.skillType !== 'Execution'"
+                class="muted">容错内无提前点</small>
+              <small v-else-if="a.switchTimingEstimated !== false" class="muted">{{ release < duration ? '估算' : '窗口待核' }}</small>
             </td>
           </tr>
         </tbody>
@@ -546,6 +586,7 @@ function resolveSkillNames(charId: string, skillIds: string[]): string[] {
 .combo-chevron { color: var(--text-secondary); }
 .combo-toggle .combo-condition, .combo-toggle .combo-effects { display: block; }
 .combo-effects { color: var(--accent); font-size: 12px; margin: 4px 0 0; }
+.combo-energy { display: block; color: var(--text-secondary); font-size: 12px; margin-top: 4px; }
 .combo-preview { border-top: 1px solid var(--border-subtle); margin-top: 3px; padding-top: 6px; font-size: 12px; }
 .combo-preview p { margin: 3px 0; overflow-wrap: anywhere; }
 .combo-prefix { padding: 6px 0; }

@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, CHARGE_SEGMENTS_BY_ACTION, ENEMY_MAP, buildVisualTimeline,
-  createDefaultFormulaConfig, createDefaultMemberBuild, mergeChargeSteps, simulateTimeline,
+  createDefaultFormulaConfig, createDefaultMemberBuild, getEffectiveDurationTicks, mergeChargeSteps,
+  normalizeRotationSteps, prepareInsertionTick, simulateTimeline,
 } from '../src'
 import type { RotationStep } from '../src'
 
@@ -14,6 +15,18 @@ const charge: RotationStep = {
 const mask: RotationStep = {
   id: 'mask', slot: 1, actionId: '1504_15041005_Ultimate', startTick: 17, timeBasis: 'display',
 }
+
+it.each([
+  ['1502_15023001_Ultimate', '1502_15021011_BasicAttack'],
+  ['1007_10073001_Ultimate', '1007_10071011_BasicAttack'],
+])('keeps an existing opening %s ahead of an attack inserted or moved to its tick', (ultimate, attack) => {
+  const q: RotationStep = { id: 'q', slot: 0, actionId: ultimate, startTick: 0, timeBasis: 'display' }
+  const a: RotationStep = { id: 'a', slot: 0, actionId: attack, startTick: 0, timeBasis: 'display' }
+  const end = getEffectiveDurationTicks(ACTION_MAP.get(ultimate)!, config)
+  expect(prepareInsertionTick([q], config, 0, 0, attack)).toBe(end)
+  expect(normalizeRotationSteps([a, q], config, [a.id])).toEqual([q, { ...a, startTick: end }])
+  expect(normalizeRotationSteps([q, a], config, [a.id])).toEqual([q, { ...a, startTick: end }])
+})
 
 function legacyCharge(step: RotationStep): RotationStep[] {
   return CHARGE_SEGMENTS_BY_ACTION.get(step.actionId)!.map(({ action, offset, nextOffset, level }) => ({

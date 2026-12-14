@@ -9,8 +9,8 @@ from pathlib import Path
 
 from sync_release_loadouts import OUTPUT, Release, read_json
 from sync_release_new_characters import verify_details
-from action_timing import (REVIEWED_HIT_STATES, apply_ultimate_clock_timing, reviewed_hit_ticks,
-                           runtime_frame, runtime_state_records)
+from action_timing import (REVIEWED_ACTION_STATES, REVIEWED_HIT_STATES, apply_ultimate_clock_timing,
+                           reviewed_action_timing, reviewed_hit_ticks, runtime_frame, runtime_state_records)
 
 
 PUBLIC_RUNTIME_STATES = {
@@ -338,6 +338,15 @@ def build_profiles(assets, actions, executions):
                                'ticks': [tick for _, tick in hits],
                                'sourceIds': [str(damage_id) for damage_id, _ in hits],
                                'timingEstimated': False}
+    newcomer_actions = {action['id']: action for entry in read_json(OUTPUT / 'release-new-characters.json')
+                        for action in entry['actions']}
+    for action_id, (runtime, state, use_invalid_frame) in REVIEWED_ACTION_STATES.items():
+        profile = profiles.setdefault(action_id, {'hits': []})
+        damage_ids = [hit[0] for hit in profile['hits']]
+        if not damage_ids:
+            damage_ids = list(map(int, newcomer_actions[action_id]['sourceIds']))
+        profile.update(reviewed_action_timing(read_json(assets / f'SPSkill/{runtime}_Runtime.json'),
+                                             state, damage_ids, use_invalid_frame))
     lisa_press = '1009_10093011_SelfSkill'
     if profiles[lisa_press].get('timingEstimated') is False:
         _, timing = public_timing(assets, damage, REVIEWED_HIT_STATES[lisa_press])

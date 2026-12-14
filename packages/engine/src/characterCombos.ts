@@ -188,8 +188,12 @@ const routes: Record<string, CharacterComboGuide[]> = {
 }
 
 const characterActionBuffs: Record<string, readonly string[]> = {
+  '1001_10014001_SelfSkill': ['自身绝技伤害 +10%，持续 6 秒'],
+  '1002_10024001_SelfSkill': ['自身绝技伤害 +10%，持续 6 秒'],
   '1004_10044002_Ultimate': ['本性 V 提供全队燃烧伤害 +15%，持续 50 秒'],
   '1005_10053001_Ultimate': ['天赋使全队伤害加深 +8%，持续 50 秒', '本性 V 全队电激伤害 +10%，持续 50 秒'],
+  '1005_10053003_SelfSkill': ['敌人受到电激伤害 +10%，本性 I 为 +20%，持续 50 秒'],
+  '1006_10068011_Ultimate': ['本性 V 全队电激伤害 +10%，持续 50 秒'],
   '1007_10073001_Ultimate': ['填满香槟泡沫并进入醉意 10 秒', '本性 III 全队攻击力 +10%，本性 V 全队凝结伤害 +15%，均持续 50 秒'],
   '1016_10163001_Ultimate': ['全队伤害加深 +8%，持续 50 秒', '本性 I 全队谐振暴击倍率 +24%，本性 V 全队攻击力 +10%，均持续 50 秒'],
   '1016_10167001_ChainSkill': ['本性 II 全队伤害 +10%，持续 50 秒'],
@@ -206,10 +210,18 @@ const characterActionBuffs: Record<string, readonly string[]> = {
   '1013_10134001_Ultimate': ['牵引触发天赋，自身伤害 +12%，持续 5 秒', '本性 II 自身绝技最终伤害 +15%'],
   '1013_10132101_ChainSkill': ['牵引触发天赋，自身伤害 +12%，持续 5 秒'],
   '1014_1014400201_release_SelfSkill': ['小憩时间蓄满触发天赋，全队攻击力 +8%，持续 50 秒', '本性 I 全队持续治疗 10 秒', '本性 II 全队攻击力 +10%，持续 50 秒', '本性 III 自身释放压力最终伤害 +40%'],
+  '1014_1014400201_SelfSkill': ['招式期间受击可额外恢复小憩时间 · 敌方交互待模拟'],
+  '1014_1014400202_SelfSkill': ['招式期间受击可额外恢复小憩时间 · 敌方交互待模拟'],
+  '1014_1014400101_burst_SelfSkill': ['每 0.05 秒消耗 6 点慵懒感并回复 6 点小憩时间。动作表按 120 点连射 20 段。'],
   '1014_1014800101_Ultimate': ['本性 V 全队重力伤害 +10%，持续 50 秒', '本性 VI 自身绝技伤害 +200%'],
   '1014_1014700103_ChainSkill': ['奇袭补满 120 点慵懒感', '本性 IV 自身重力伤害 +10%，持续 20 秒'],
+  '1501_15013001_Ultimate': ['进入淬火 12 秒', '本性 V 全队燃烧伤害 +15%，持续 50 秒', '本性 VI 淬火期间无视敌人 55% 防御'],
+  '1502_15023001_Ultimate': ['全队伤害加深 +8%，持续 50 秒'],
   '1504_15041005_Ultimate': ['全队暴击伤害 +40%，每 100 点自身攻击力额外 +1%，额外上限 20%，持续 50 秒', '本性 II 全队忽略防御 +10%，持续 50 秒'],
   '1505_15053001_Ultimate': ['本性 III 全队攻击力 +15%，持续 50 秒'],
+  '1505_15052010_enhanced_SelfSkill': ['毛茸茸使全队伤害加深 +12%，本性 V 额外全队伤害 +15%，持续 50 秒'],
+  '1505_15052011_SelfSkill': ['毛茸茸使全队伤害加深 +12%，本性 V 额外全队伤害 +15%，持续 50 秒'],
+  '1505_15051051_BasicAttack': ['目标处于甜度过量时，A5 额外命中一段并结算该段回能'],
   '1507_15071071_ChargeAttack': ['本性 V 全队谐振暴击倍率 +36%，持续 50 秒'],
   '1507_15071071_pain_ChargeAttack': ['引爆 10 层苦痛触发「思潮起落」，全队谐振暴击 +18%，持续 50 秒', '本性 I 引爆苦痛时全队谐振暴击倍率 +36%，持续 50 秒', '本性 III 自身苦痛引爆最终伤害 +42%', '本性 V 全队谐振暴击倍率 +36%，持续 50 秒'],
   '1507_15074001_short_SelfSkill': ['本性 IV 自身技能最终伤害 +42%'],
@@ -224,12 +236,12 @@ const characterActionBuffs: Record<string, readonly string[]> = {
   '1509_15093001_Ultimate': ['本性 VI 自身绝技最终伤害 +20%'],
 }
 
-function actionBuffs(actions: readonly ActionDef[]): string[] {
-  return [...new Set(actions.flatMap((action) => [
+export function getCharacterActionGuideBuffs(action: ActionDef): readonly string[] {
+  return [
     ...(action.teamBuff ? [action.teamBuff.summary] : []),
     ...(action.teamShield ? [action.teamShield.summary] : []),
     ...(characterActionBuffs[action.skillId === '15093001' ? '1509_15093001_Ultimate' : action.id] ?? []),
-  ]))]
+  ]
 }
 
 function singleActionCondition(action: ActionDef): string | undefined {
@@ -239,6 +251,11 @@ function singleActionCondition(action: ActionDef): string | undefined {
     return layers ? `目标有 ${layers} 层弱点击破时发动，命中引爆全部弱点击破` : '目标无弱点击破时的基础绝技'
   }
   if (action.id === '1011_10114011_BasicAttack') return 'A3 时短按化解，积攒 40 点链锯转速，收招后可直接 A4'
+  if (action.id === '1014_1014400201_SelfSkill') return '射击状态下短按化解，消耗 60 点慵懒感'
+  if (action.id === '1006_10066003_BasicAttack' || action.id === '1006_10066004_BasicAttack') {
+    return '需要前置动作，见角色连招中的摇闪派生'
+  }
+  return action.inputBranchReason
 }
 
 const unresolvedReactiveActions: Readonly<Record<string, string>> = {
@@ -256,19 +273,23 @@ const followers = new Map<string, Set<string>>()
 
 for (const { characterId, combos } of RELEASE_CHARACTER_COMBOS) {
   routes[characterId] = combos.map(({ name, actions, condition, opening }) => {
-    const guide = guideFromActions(name, actions, { condition, opening })
-    return { ...guide, buffs: actionBuffs(guide.actions) }
+    return guideFromActions(name, actions, { condition, opening })
   })
 }
 
 for (const [characterId, guides] of Object.entries(routes)) {
+  for (const guide of guides) {
+    guide.buffs = [...new Set([...(guide.buffs ?? []), ...guide.actions.flatMap(getCharacterActionGuideBuffs)])]
+  }
   const singles = (ACTIONS_BY_CHAR.get(characterId) ?? []).filter((action) =>
     unresolvedReactiveActions[action.id] || (!action.combatUnavailableReason &&
       (action.skillType === 'Ultimate' || action.skillType === 'ChainSkill' ||
         action.skillType === 'Execution' || !canAutoScheduleAction(action))))
     .map((action): CharacterComboGuide => ({
       id: action.id, name: unresolvedReactiveActions[action.id] ?? action.name, actions: [action],
-      buffs: actionBuffs([action]), condition: singleActionCondition(action),
+      buffs: getCharacterActionGuideBuffs(action), condition: singleActionCondition(action),
+      opening: Object.fromEntries((action.weaponResources ?? []).flatMap(({ track, min }) =>
+        min !== undefined ? [[track, min]] : [])),
       ...(canAutoScheduleAction(action) ? {} : { manual: true }),
     }))
   singleActions.set(characterId, singles)

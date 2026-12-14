@@ -22,6 +22,10 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
   return Math.max(2, action.durationTicks + hitstopTicks)
 }
 
+export function isActionDurationEstimated(action: ActionDef): boolean {
+  return action.durationTimingEstimated ?? (action.durationSource === 'placeholder' || action.durationSource === 'unpacked_estimate')
+}
+
 export function getComboActionDurationTicks(action: ActionDef, config: FormulaConfig, nextAction?: ActionDef): number {
   return nextAction?.followUpWindows?.[action.id]?.preferred ?? getEffectiveDurationTicks(action, config)
 }

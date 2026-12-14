@@ -355,5 +355,25 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     change(`${characterId}_${characterId}1001_BasicAttack`, dashAttack)
   }
 
+  // Released command-table predecessors whose corresponding actions are already available.
+  for (const [actionId, ...extras] of [
+    ['1001_10011021_BasicAttack', '10011003'],
+    ['1002_10021021_BasicAttack', '10021003'],
+    ['1003_10031021_BasicAttack', '10031001'],
+    ['1003_10031041_BasicAttack', '10032021'],
+    ['1004_10041021_BasicAttack', '10041001'],
+    ['1005_10051021_BasicAttack', '10051001'],
+    ['1006_10061021_BasicAttack', '10061001'],
+    ['1007_10071021_BasicAttack', '10076301'],
+    ['1007_10071141_BasicAttack', '10072003'],
+    ['1008_10081031_BasicAttack', '10086021'],
+    ['1009_10091021_BasicAttack', '10092004'],
+    ['1501_15011031_BasicAttack', '15016021'],
+    ['1503_15031021_BasicAttack', '15031001'],
+    ['1503_15031041_BasicAttack', '15034021'],
+  ]) {
+    change(actionId, { requiredPrevSkillIds: [...new Set([...byId.get(actionId)!.requiredPrevSkillIds, ...extras])] })
+  }
+
   return [...byId.values(), ...added]
 }

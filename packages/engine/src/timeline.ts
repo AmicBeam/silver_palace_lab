@@ -2107,6 +2107,10 @@ export interface InsertableActionItem {
   reason?: string
 }
 
+function isUltimateStartingAt(step: RotationStep, tick: number) {
+  return step.startTick === tick && ACTION_MAP.get(step.actionId)?.skillType === 'Ultimate'
+}
+
 /**
  * Evaluate which foreground actions for `slot` are currently allowed to be inserted at `cursorTick`,
  * based on exact battle state at `cursorTick` (unpacked DT_Command combo prerequisites, reactor pips,
@@ -2120,7 +2124,9 @@ export function getAllowedForegroundActionsAtTick(
   slot: number,
   cursorTick: number,
 ): InsertableActionItem[] {
-  const priorSteps = steps.filter((step) => step.startTick < cursorTick)
+  const priorSteps = steps.filter((step) => step.startTick < cursorTick ||
+    (isUltimateStartingAt(step, cursorTick) &&
+      getEffectiveDurationTicks(ACTION_MAP.get(step.actionId)!, formulaConfig, step.durationTicksOverride) === 0))
   const sim = simulateTimeline(team, priorSteps, enemy, formulaConfig)
   return getAllowedForegroundActionsFromTimeline(team, sim, enemy, formulaConfig, slot,
     calculationTickFromVisual(cursorTick, sim.timeStopIntervals))
@@ -2378,8 +2384,10 @@ export function prepareInsertionTick(
 ): number {
   const nextAction = actionId ? ACTION_MAP.get(actionId) : undefined
   let tick = Math.max(0, Math.round(targetTick))
+  const existingUltimateAtTick = (step: RotationStep) => isUltimateStartingAt(step, tick) &&
+    nextAction?.skillType !== 'Ultimate'
   if (usesVisualTimeline(steps)) {
-    const prior = steps.filter((step) => step.startTick < tick)
+    const prior = steps.filter((step) => step.startTick < tick || existingUltimateAtTick(step))
     return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot, tick, true, nextAction)
   }
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
@@ -2396,7 +2404,7 @@ export function prepareInsertionTick(
         (act?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'))
       const canLink = s === linkFrom && getActionFollowUpOffset(nextAction, s, slot, tick) !== undefined
       const end = start + (s.slot === slot && !canWeave && !canLink ? dur : getForegroundLockTicks(act, dur))
-      if (start < tick && tick < end) {
+      if ((start < tick || existingUltimateAtTick(s)) && tick < end) {
         tick = end
         pushed = true
       }
@@ -2433,6 +2441,7 @@ export function normalizeRotationSteps(
   const prioritySet = new Set(priorityStepIds)
   const originalStartTicks = new Map(cloned.map((s) => [s.id, s.startTick]))
   const visual = usesVisualTimeline(steps)
+  const resolvedOrder = new Map<RotationStep, number>()
 
   const cmpSteps = (a: RotationStep, b: RotationStep) => {
     const dt = a.startTick - b.startTick
@@ -2444,6 +2453,7 @@ export function normalizeRotationSteps(
   }
 
   const applyOrder = (ordered: RotationStep[]) => {
+    ordered.forEach((step, index) => resolvedOrder.set(step, index))
     if (visual) {
       const layout = buildVisualTimeline([], formulaConfig)
       for (const step of ordered) {
@@ -2515,11 +2525,12 @@ export function normalizeRotationSteps(
       return
     }
     const prioMin = Math.min(...prioSteps.map((s) => s.startTick))
+    const insertAfterUltimate = ACTION_MAP.get(prioSteps[0].actionId)?.skillType !== 'Ultimate'
     const pre: RotationStep[] = []
     const post: RotationStep[] = []
     for (const s of cloned) {
       if (prioritySet.has(s.id)) continue
-      if (s.startTick < prioMin) pre.push(s)
+      if (s.startTick < prioMin || (insertAfterUltimate && isUltimateStartingAt(s, prioMin))) pre.push(s)
       else post.push(s)
     }
     pre.sort(cmpSteps)
@@ -2555,7 +2566,7 @@ export function normalizeRotationSteps(
     if (after === before) break
   }
 
-  return cloned.sort(cmpSteps)
+  return cloned.sort((a, b) => a.startTick - b.startTick || resolvedOrder.get(a)! - resolvedOrder.get(b)!)
 }
 
 /** Compact steps sequentially from t=0 eliminating empty gaps (like NTE 「前移」). */

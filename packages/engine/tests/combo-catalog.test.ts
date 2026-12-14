@@ -2,13 +2,44 @@ import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
   createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getComboActionDurationTicks, getEffectiveDurationTicks, getDefaultEnemy,
-  getCharacterComboGuides, getCharacterSingleActionGuides, previewCharacterCombo, replayRotation, simulateTimeline,
+  getCharacterComboGuides, getCharacterSingleActionGuides, getForegroundReleaseTicks, previewCharacterCombo, replayRotation, simulateTimeline,
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
 import { resolveHitFlat } from '../src/executionDamage'
 
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
+
+it('uses the public hit-clock windows that were missing for Faessy A1 and Grimm’s explosive news', () => {
+  const a1 = ACTION_MAP.get('1014_1014101101_BasicAttack')!
+  expect(a1.coaxialWindows).toEqual([[3, 7]])
+  expect(a1.directHitTimings?.[0].tick).toBe(2)
+  expect(a1.switchTimingEstimated).toBe(false)
+  expect(getForegroundReleaseTicks(a1, getEffectiveDurationTicks(a1, formula))).toBe(5)
+  const news = ACTION_MAP.get('1005_10053002_SelfSkill')!
+  expect(getEffectiveDurationTicks(news, formula)).toBe(12)
+  expect(news.directHitTimings?.map(({ tick }) => tick)).toEqual([7, 7])
+  expect(getForegroundReleaseTicks(news, 12)).toBe(11)
+})
+
+it('previews Faessy’s free and paid push branches and separates gross blue energy from spending', () => {
+  const member = createDefaultMemberBuild(0, '1014')
+  const guides = getCharacterComboGuides('1014')
+  const free = guides.find(({ name }) => name === '普攻三段接免耗推开烦扰')!
+  const paid = guides.find(({ name }) => name === '手雷接推开烦扰')!
+  const freeResult = previewCharacterCombo(free, member, enemy, formula).prefixes.at(-1)!
+  const paidResult = previewCharacterCombo(paid, member, enemy, formula).prefixes.at(-1)!
+  expect(freeResult.warning).toBeUndefined()
+  expect(paidResult.warning).toBeUndefined()
+  expect(freeResult.ultimateGain).toBeGreaterThan(0)
+  expect(paidResult.ultimateCost).toBe(0)
+  expect(paidResult.resources).toContainEqual({ name: '慵懒感', delta: -60 })
+  expect(freeResult.resources.some(({ name, delta }) => name === '慵懒感' && delta < 0)).toBe(false)
+  const q = getCharacterSingleActionGuides('1014').find(({ actions }) => actions[0].skillType === 'Ultimate')!
+  const result = previewCharacterCombo(q, member, enemy, formula).prefixes.at(-1)!
+  expect(result.ultimateCost).toBe(q.actions[0].ultCost)
+  expect(result.ultimateGain).toBeGreaterThanOrEqual(0)
+})
 
 it('previews the public Gratia Level 2 charge into A4, A5 and the fast shield', () => {
   const member = createDefaultMemberBuild(0, '1502')

@@ -557,8 +557,10 @@ function clampPopoverPos(clientX: number, clientY: number) {
 function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number) {
   if (!store.team.value[slot]?.characterId) return
   const previous = [...releaseSpans.value.values()].reverse().find(({ step }) => step.startTick < tick)
-  if (previous && previous.step.slot !== slot && tick < previous.endTick &&
-    ACTION_MAP.get(previous.step.actionId)?.coaxialWindows?.length) {
+  const ultimateAtCursor = store.steps.value.some(({ startTick, actionId }) =>
+    startTick === tick && ACTION_MAP.get(actionId)?.skillType === 'Ultimate')
+  if (ultimateAtCursor || (previous && previous.step.slot !== slot && tick < previous.endTick &&
+    ACTION_MAP.get(previous.step.actionId)?.coaxialWindows?.length)) {
     tick = prepareInsertionTick(store.steps.value, store.formulaConfig.value, slot, tick)
   }
   insertSlot.value = slot

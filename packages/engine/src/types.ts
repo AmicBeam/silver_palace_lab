@@ -272,6 +272,7 @@ export interface ActionDef {
   baseValidHitTimeSec: number
   hitstopSec: number
   durationSource: 'unpacked_estimate' | 'unpacked_clock' | 'placeholder' | 'measured'
+  durationTimingEstimated?: boolean
   reactorCost: number
   ultCost: number
   staminaCost: number

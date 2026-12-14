@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ACTIONS_BY_CHAR, CHARACTERS, createDefaultFormulaConfig, getEffectiveDurationTicks, type ActionDef } from '@sp-lab/engine'
+import { ACTIONS_BY_CHAR, CHARACTERS, createDefaultFormulaConfig, getEffectiveDurationTicks, isActionDurationEstimated, type ActionDef } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 
 const emit = defineEmits<{ close: [] }>()
@@ -9,11 +9,10 @@ const dataNotes = ref<HTMLDialogElement>()
 onMounted(() => dataNotes.value?.showModal())
 const estimateCharacterId = ref('')
 const defaultFormula = createDefaultFormulaConfig()
-const isDurationEstimated = (action: ActionDef) => action.durationSource !== 'measured'
 const isHitEstimated = (action: ActionDef) => Boolean(action.hitCount && (action.estimatedDirectHits?.length || action.hitTimingEstimated))
 function estimatedTiming(action: ActionDef): string {
   const fields = []
-  if (isDurationEstimated(action)) fields.push(`默认耗时 ${(getEffectiveDurationTicks(action, defaultFormula) / 10).toFixed(1)} 秒`)
+  if (isActionDurationEstimated(action)) fields.push(`默认耗时 ${(getEffectiveDurationTicks(action, defaultFormula) / 10).toFixed(1)} 秒`)
   if (action.hitstopSec || action.timeStopMaskTicks) fields.push('顿帧或时停')
   if (isHitEstimated(action)) fields.push('命中时点')
   if (action.switchTimingEstimated) fields.push('切人时点')
@@ -24,7 +23,7 @@ const estimateCharacters = computed(() => CHARACTERS.filter(({ id }) =>
   ((id !== '1001' && id !== '1002') || id === store.activeDetectiveId.value) && ACTIONS_BY_CHAR.get(id)?.some(isEstimated)))
 const estimatedActions = computed(() => (ACTIONS_BY_CHAR.get(estimateCharacterId.value) ?? []).filter(isEstimated))
 const pendingMechanics = [
-  ['动作时长与命中', '公测未公开的动作时序沿用现有估算。缺少专用时点时，单段暂放在有效动作时长的 50%，多段均匀分布在 25% 到 75%。蓄力招式从松手后计算。新增角色缺少切人窗口时，暂按动作结束可切人。'],
+  ['动作时长与命中', '已定位公测帧的动作按 0.1 秒刻结算。缺少可对齐的命中时点时，单段暂放在有效动作时长的 50%，多段均匀分布在 25% 到 75%。蓄力招式从松手后计算。切人窗口待核时沿用现有估算，缺少估算则暂按动作结束可切人。'],
   ['法索', '长按技能的扣血字段为 5。单位和扣血下限待实测，暂按每次消耗 5% 生命上限，并保留至少 1 点生命。'],
   ['阿芙', '散弹暂按同刻命中，切人时清除零号霰弹状态。绝技沿用已有走表时长和时停上限。拙稚的一击后的自动走火缺少计时和命中数据。实际切人后的状态保留情况仍待实测。'],
   ['红蔷薇、古科', '单目标按生成数量结算。深红烂漫暂在收招时生成花朵，飞萤暂在古科收招时命中。绝技飞萤暂用战技飞萤的倍率，技能 Lv.1 每只为攻击力的 10%。实际覆盖和到达时间仍待实测。'],

@@ -184,7 +184,7 @@ const parryActions = CHARACTERS.map((character): ActionDef => ({
   sourceIds: [],
 }))
 export const ACTIONS = [...addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources)),
-  ...newReleases.flatMap(({ actions }) => actions), ...parryActions].map(annotateActionTiming)
+  ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions].map(annotateActionTiming)
 
 export function isPerfectDodgeAction(action: ActionDef): boolean {
   return action.inputKey.startsWith('极限闪避后') || action.id.endsWith('_perfect_dodge')
