@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import {
-  ACTIONS_BY_CHAR,
-  ACTION_MAP,
   CATALYSTS,
   CATALYST_MAP,
   CATALYST_PREREQUISITES,
@@ -20,23 +18,18 @@ import {
   createDefaultFormulaConfig,
   createDefaultMemberBuild,
   getCharacterComboGuides,
-  getCharacterActionGuideBuffs,
   getCharacterSingleActionGuides,
-  getEffectiveDurationTicks,
-  getForegroundReleaseTicks,
-  isActionDurationEstimated,
   getRevelationDisplayName,
   getSkillLevelCap,
   previewCharacterCombo,
   formatGearAttribute,
   isBreakRole,
-  type ActionDef,
   type CharacterComboGuide,
-  type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
 import CatalogCharacterProfile from './CatalogCharacterProfile.vue'
+import CatalogActionTables from './CatalogActionTables.vue'
 
 const store = useLabStore()
 const tab = ref<'combos' | 'actions' | 'characters' | 'motives' | 'suits' | 'revelations' | 'catalysts'>('combos')
@@ -91,7 +84,6 @@ const filteredCatalysts = computed(() => CATALYSTS.filter(({ element }) => !cata
 const catalogFormula = createDefaultFormulaConfig()
 const catalogEnemy = { ...ENEMY_MAP.get('dummy_zero_def')!, maxStun: 1_000_000, resonanceThreshold: 1_000_000 }
 const maxSkillLevel = getSkillLevelCap({ level: 80 })
-const multiplierFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 watch(
   () => store.activeDetectiveId.value,
@@ -182,64 +174,8 @@ function comboActionInput(input: string) {
   return input.replaceAll('LMB', '左键').replaceAll('RMB', '右键')
 }
 
-const basicAttackOrder = ({ shortName }: ActionDef) => Number(/^A(\d+)$/.exec(shortName)?.[1] ?? Number.MAX_SAFE_INTEGER)
-
-const selectedCharActions = computed(() => [...(ACTIONS_BY_CHAR.get(selectedCharacterId.value) ?? [])]
-  .sort((a, b) => basicAttackOrder(a) - basicAttackOrder(b))
-  .map((action) => {
-    const duration = getEffectiveDurationTicks(action, catalogFormula)
-    const release = getForegroundReleaseTicks(action, duration)
-    const levelIndex = maxSkillLevel - 1
-    const scale = action.scalesLv1To20[levelIndex] ?? action.scalesLv1To20.at(-1) ?? 0
-    const resonance = action.resonanceByHitLevel?.reduce((sum, curve) => sum + (curve[levelIndex] ?? curve[0] ?? 0), 0)
-      ?? action.resonanceGain
-    return { action, duration, release, scale, resonance }
-  }))
-
-function resourceName(track: WeaponResourceTrack): string {
-  const resource = selectedComboChar.value?.weaponResource
-  if (track === 'secondary') return resource?.secondaryName ?? ''
-  if (track === 'reserve') return resource?.reserveName ?? ''
-  if (track === 'auxiliary') return resource?.auxiliaryName ?? ''
-  return resource?.name ?? ''
-}
-
-function resourceChanges(action: ActionDef) {
-  const resources = new Map<WeaponResourceTrack, { replacement?: string; delta: number; events: string[] }>()
-  for (const { track, set, delta, tick } of action.weaponResources ?? []) {
-    if (!resourceName(track)) continue
-    if (set === undefined && !delta) continue
-    const resource = resources.get(track) ?? { delta: 0, events: [] }
-    const change = set === 0 ? '清空' : set !== undefined ? `设为 ${set}` : signedResource(delta ?? 0)
-    if (set !== undefined) resource.replacement = change
-    resource.delta += delta ?? 0
-    resource.events.push(`${((tick ?? 0) / 10).toFixed(1)} 秒 ${change}`)
-    resources.set(track, resource)
-  }
-  return [...resources].map(([track, { replacement, delta, events }]) => ({
-    track,
-    summary: [resourceName(track), replacement, delta ? signedResource(delta) : ''].filter(Boolean).join(' '),
-    detail: events.join('\n'),
-  }))
-}
-
 function signedResource(value: number): string {
   return `${value > 0 ? '+' : ''}${Number(value.toFixed(2))}`
-}
-
-function actionPredecessorNames(action: ActionDef): string[] {
-  const list = ACTIONS_BY_CHAR.get(action.characterId) ?? []
-  const map = new Map(list.map((a) => [a.skillId, a.name]))
-  return [...new Set([
-    ...action.requiredPrevSkillIds.map((id) => map.get(id) ?? id),
-    ...(action.requiredPrevActionIds ?? []).map((id) => ACTION_MAP.get(id)?.name ?? id),
-  ])]
-}
-
-function switchTimingDescription(action: ActionDef, duration: number, release: number) {
-  const recorded = (action.coaxialWindows ?? []).map(([start, end]) => `${(start / 10).toFixed(1)}–${(end / 10).toFixed(1)} 秒`)
-  if (!recorded.length) return release < duration ? '动作起手后最早可切人的时刻' : '当前按收招后可切人计算'
-  return `记录窗口 ${recorded.join('、')}。排轴保留 0.2 秒操作容错。`
 }
 
 </script>
@@ -341,69 +277,8 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
       </section>
     </div>
 
-    <div v-else-if="tab === 'actions' && selectedComboChar" class="catalog-table-scroll">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>动作</th>
-            <th>按键</th>
-            <th>起手 / 前置连段</th>
-            <th>专属资源变化</th>
-            <th>命中数</th>
-            <th>倍率合计</th>
-            <th title="动作完整命中的基础值。条件追加与引导档位见蓝字和连招结算。">反应釜 / 绝技 / 破韧 / 谐振</th>
-            <th>记录时长</th>
-            <th>合轴起始点</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="{ action: a, duration, release, scale, resonance } in selectedCharActions" :key="a.id">
-            <td><span class="catalog-item"><img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" /><strong>{{ a.name }}</strong></span></td>
-            <td><span class="keycap">{{ comboActionInput(a.inputKey) }}</span></td>
-            <td>
-              <span v-if="!a.isComboStarter && actionPredecessorNames(a).length" class="pill pill-gold">
-                接在 {{ actionPredecessorNames(a).join(' / ') }} 之后
-              </span>
-              <span v-if="a.inputBranchReason || a.requiresEnemyAttack" class="pill pill-gold">{{ a.inputBranchReason ?? '需要敌人攻击触发' }}</span>
-              <span v-if="a.combatUnavailableReason" class="pill pill-gold">{{ a.combatUnavailableReason }}</span>
-              <span v-if="a.reactorCost" class="pill">切人时前台反应釜须满</span>
-              <span v-if="a.ultCost" class="pill">绝技能量 ≥ {{ a.ultCost }}</span>
-              <span v-if="a.requiresStunned" class="pill">敌人可处决</span>
-              <span v-if="a.requiredConstellation" class="pill">本性 ≥ {{ a.requiredConstellation }}</span>
-              <span v-if="a.ashleyMode" class="pill pill-gold">{{ a.ashleyMode === 'flare' ? '淬火状态' : '常态' }}</span>
-              <span v-if="a.stateGate" class="pill pill-gold">{{ a.stateGate.active ? a.stateGate.name : `无${a.stateGate.name}` }}</span>
-              <template v-for="(change, index) in a.weaponResources" :key="index">
-                <span v-if="change.min !== undefined || change.max !== undefined || change.maxExclusive !== undefined" class="pill">
-                  {{ resourceName(change.track) }}
-                  <template v-if="change.min !== undefined">{{ change.min === 0.001 ? '> 0' : `≥ ${change.min}` }}</template>
-                  <template v-if="change.maxExclusive !== undefined"> &lt; {{ change.maxExclusive }}</template>
-                  <template v-else-if="change.max !== undefined"> ≤ {{ change.max }}</template>
-                </span>
-              </template>
-            </td>
-            <td>
-              <div v-for="change in resourceChanges(a)" :key="change.track" :title="change.detail">{{ change.summary }}</div>
-              <div v-for="benefit in getCharacterActionGuideBuffs(a)" :key="benefit" class="combo-effects">{{ benefit }}</div>
-            </td>
-            <td>{{ a.hitCount || '—' }}</td>
-            <td class="action-multiplier">
-              {{ a.hitCount ? `${multiplierFormat.format(scale * 100)}%` : '—' }}
-            </td>
-            <td class="muted action-multiplier">{{ [a.reactorGain, a.ultGain, a.stunGain, resonance].map((value) => comboNumberFormat.format(value)).join(' / ') }}</td>
-            <td class="action-multiplier">
-              {{ (duration / 10).toFixed(1) }} 秒
-              <small v-if="isActionDurationEstimated(a)" class="muted">估算</small>
-            </td>
-            <td class="action-multiplier" :title="switchTimingDescription(a, duration, release)">
-              {{ release < duration ? `${(release / 10).toFixed(1)} 秒` : '收招后' }}
-              <small v-if="release >= duration && a.coaxialWindows?.length && !a.locksForeground && a.skillType !== 'Ultimate' && a.skillType !== 'Execution'"
-                class="muted">容错内无提前点</small>
-              <small v-else-if="a.switchTimingEstimated !== false" class="muted">{{ release < duration ? '估算' : '窗口待核' }}</small>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <CatalogActionTables v-else-if="tab === 'actions' && selectedComboChar" :key="selectedComboChar.id"
+      :character="selectedComboChar" :max-skill-level="maxSkillLevel" />
 
     <CatalogCharacterProfile v-else-if="tab === 'characters' && selectedProfile" :key="selectedProfile.id" :character="selectedProfile"
       :simulation="selectedComboChar" :guide-stats="selectedProfileStats" @open-motive="openMotive" />
@@ -529,7 +404,6 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
 .catalog-table-scroll { overflow-x: auto; }
 .catalog-motive-focused td { background: var(--accent-soft); }
-.action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .combo-char-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .combo-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .combo-panel, .catalyst-card { min-width: 0; padding: 12px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
@@ -642,14 +516,5 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
   border-radius: 7px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-subtle);
-}
-.keycap {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  color: var(--text-secondary);
 }
 </style>
