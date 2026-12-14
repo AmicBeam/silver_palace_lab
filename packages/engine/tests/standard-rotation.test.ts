@@ -35,6 +35,10 @@ it('hands off a normal action 0.2s after opening, hides an immediate marker and 
   expect(valid.events[0].directHits?.map(({ tick }) => tick)).toEqual([13, 19])
   expect(valid.events[0].damage).toBe(soloCast.events[0].damage)
   expect(valid.events[0].ultAfter).toBe(soloCast.events[0].ultAfter)
+  const layout = buildTimelineCardLayout(valid.events)
+  const card = layout.cards.get(lisaE.id)!
+  expect(card.start + card.width).toBe(layout.toCanvas(valid.events[0].visualEndTick!, -Infinity))
+  expect(card.start + card.width).toBeGreaterThan(layout.cards.get(ashleyA1.id)!.start)
   const tooEarly = simulateTimeline(team, [lisaE, { ...ashleyA1, startTick: 1 }], enemy, config)
   expect(tooEarly.events[1].warnings.join(' ')).toContain('合轴窗口')
 })
@@ -101,7 +105,7 @@ it('allows a Q from the current foreground to clear the remaining switch cooldow
   expect(swallowed.events.map(({ startTick }) => startTick)).toEqual([0, 2, qTick, qTick])
 })
 
-it('waits after an opening switch and draws detached cards without covering the return action', () => {
+it('waits after an opening switch and keeps the return action clear on the same track', () => {
   const q = action('lisa-q', 0, '1009_10094001_Ultimate', 6)
   const withEnergy = { ...config, initialRotationResources: { '1009': { ultimate: 120 } } }
   const prepared = prepareInsertionTick([ashleyA1], config, 0, 6, q.actionId, 0)
@@ -115,8 +119,7 @@ it('waits after an opening switch and draws detached cards without covering the 
   const layout = buildTimelineCardLayout(withoutOverlap.events)
   const opener = layout.cards.get(lisaE.id)!
   expect(opener.start + opener.width).toBeLessThanOrEqual(layout.cards.get(q.id)!.start)
-  expect(opener.start + opener.width + (opener.detachedTail ?? 0))
-    .toBe(layout.toCanvas(withoutOverlap.events[0].visualEndTick!, -Infinity))
+  expect(opener.start + opener.width).toBeGreaterThan(layout.cards.get(ashleyA1.id)!.start)
 })
 
 it('carries unresolved switch cooldown into the next round', () => {

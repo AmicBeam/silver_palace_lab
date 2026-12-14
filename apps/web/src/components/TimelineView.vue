@@ -70,7 +70,6 @@ function switchLockTicks(event: TimelineEventResult): number {
 
 function actionBarTitle(event: TimelineEventResult): string {
   const parts = [`${event.actionName} (${(event.startTick / 10).toFixed(1)}s~${(event.endTick / 10).toFixed(1)}s)`]
-  if (detachedTailWidth(event)) parts.push('切人后继续结算')
   const lock = switchLockTicks(event)
   if (lock) parts.push(`起手 ${(lock / 10).toFixed(1)}s 内锁定切人`)
   const charge = chargeTicks(event)
@@ -79,10 +78,6 @@ function actionBarTitle(event: TimelineEventResult): string {
     ? `反应釜 +${Number((event.reactorAfter - event.reactorBefore).toFixed(1))}`
     : `伤害 ${directDamage(event).toLocaleString()}`)
   return parts.join(' · ')
-}
-
-function detachedTailWidth(event: TimelineEventResult): number {
-  return (cardLayout.value.cards.get(event.stepId)?.detachedTail ?? 0) * pxPerTick.value
 }
 
 function barLabel(event: TimelineEventResult): string {
@@ -1442,20 +1437,6 @@ function exportCsv() {
                   @click.stop
                 />
 
-                <template v-for="ev in store.timelineResult.value.events.filter((event) => event.slot === m.slot)" :key="ev.stepId">
-                  <span
-                    v-if="detachedTailWidth(ev)"
-                    class="action-detached-tail"
-                    :data-tail-step-id="ev.stepId"
-                    :style="{
-                      left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick + barWidth(ev)}px`,
-                      width: `${detachedTailWidth(ev)}px`,
-                      color: SKILL_COLORS[ev.skillType],
-                    }"
-                    aria-hidden="true"
-                  />
-                </template>
-
                 <!-- Draggable Action Bars (centered cleanly in fixed 108px row) -->
                 <button
                   v-for="ev in store.timelineResult.value.events.filter((event) => event.slot === m.slot)"
@@ -2410,17 +2391,6 @@ function exportCsv() {
   white-space: nowrap;
   z-index: 8;
   user-select: none;
-}
-.action-detached-tail {
-  position: absolute;
-  top: 70px;
-  height: 12px;
-  border-block: 1px dashed currentColor;
-  border-right: 1px dashed currentColor;
-  border-radius: 0 4px 4px 0;
-  background: color-mix(in srgb, currentColor 15%, transparent);
-  pointer-events: none;
-  z-index: 7;
 }
 .action-switch-lock {
   position: absolute;

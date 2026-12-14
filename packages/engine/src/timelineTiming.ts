@@ -261,7 +261,8 @@ export function visualEndTickForBattleDuration(steps: RotationStep[], config: Fo
 
 /** Reserve readable card space without adding any combat time or time-stop intervals. */
 export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) {
-  const bounds = new Array<{ start: number; end: number; fullEnd: number }>(events.length)
+  const bounds = new Array<{ start: number; end: number }>(events.length)
+  const nextStartBySlot = new Map<number, number>()
   let next: TimelineEventResult | undefined
   let nextSwitch: TimelineEventResult | undefined
   for (let order = events.length - 1; order >= 0; order--) {
@@ -272,14 +273,17 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
     if (!event.warnings.length) {
       if (next && next.slot !== event.slot) nextSwitch = next
       const action = ACTION_MAP.get(event.actionId)
-      if (nextSwitch && hasDetachedTail(action)) {
+      const nextOnTrack = nextStartBySlot.get(event.slot)
+      // A teammate uses another track; only leave space for the next card on this track.
+      if (nextOnTrack !== undefined && nextOnTrack < fullEnd && nextSwitch && hasDetachedTail(action)) {
         const switchTick = nextSwitch.visualStartTick ?? nextSwitch.startTick
         const offset = switchTick - start
-        if (switchTick < fullEnd && getForegroundReleaseTicks(action, fullEnd - start, offset) <= offset) end = switchTick
+        if (switchTick <= nextOnTrack && getForegroundReleaseTicks(action, fullEnd - start, offset) <= offset) end = nextOnTrack
       }
       next = event
     }
-    bounds[order] = { start, end, fullEnd }
+    nextStartBySlot.set(event.slot, start)
+    bounds[order] = { start, end }
   }
   const padding = bounds.flatMap(({ start, end }, order) => {
     const width = MIN_ACTION_CARD_TICKS - (end - start)
@@ -298,13 +302,10 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
     return canvasTick - offset
   }
   const cards = new Map(events.map((event, order) => {
-    const { start: startTick, end: endTick, fullEnd } = bounds[order]
+    const { start: startTick, end: endTick } = bounds[order]
     const start = toCanvas(startTick, order)
     const end = toCanvas(endTick, -Infinity)
-    const width = Math.max(MIN_ACTION_CARD_TICKS, end - start)
-    const detachedTail = endTick < fullEnd
-      ? Math.max(0, toCanvas(fullEnd, -Infinity) - start - width) : 0
-    return [event.stepId, { start, width, ...(detachedTail > 0 ? { detachedTail } : {}) }]
+    return [event.stepId, { start, width: Math.max(MIN_ACTION_CARD_TICKS, end - start) }]
   }))
   return { cards, toCanvas, fromCanvas }
 }
