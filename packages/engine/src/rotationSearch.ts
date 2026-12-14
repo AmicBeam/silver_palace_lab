@@ -12,7 +12,7 @@ import {
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getPendingAshleyFinisherTick,
-  FOREGROUND_OVERLAP, REPEATED_ACTION_OVERLAP,
+  EXECUTION_OVERLAP, FOREGROUND_OVERLAP, REPEATED_ACTION_OVERLAP,
   normalizeRotationSteps,
   prepareInsertionTick,
   simulateTimeline,
@@ -59,12 +59,12 @@ interface SearchBranch {
   timeline: TimelineResult
 }
 
-function getAppendTick(steps: RotationStep[], timeline: TimelineResult, config: FormulaConfig, slot: number, requested: number) {
+function getAppendTick(steps: RotationStep[], timeline: TimelineResult, config: FormulaConfig, slot: number, requested: number, actionId?: string) {
   const last = timeline.events.at(-1)
   const earliest = last && last.slot !== slot
     ? last.startTick + getForegroundReleaseTicks(ACTION_MAP.get(last.actionId), last.durationTicks)
     : last?.endTick ?? 0
-  return prepareInsertionTick(steps, config, slot, Math.max(requested, earliest))
+  return prepareInsertionTick(steps, config, slot, Math.max(requested, earliest), actionId)
 }
 
 interface TeamBuffAction {
@@ -451,13 +451,15 @@ export function compareCatalogInsertions(
             start += getComboActionDurationTicks(action, config, actions[offset + 1])
             return step
           })
-          const ready = getEarliestVisualStart(layout, next.slot, next.startTick)
+          const ready = getEarliestVisualStart(layout, next.slot, next.startTick, true, nextAction)
           const delay = Math.max(0, ready - next.startTick)
           if (delay > 0 && (!isSupport || !allowSupportDelay || delay > 40)) continue
           const score = actions.reduce((sum, action) =>
             sum + (action.scalesLv1To20[0] ?? 0) + action.stunGain / Math.max(1, enemy.maxStun), 0)
           const suffix = delay > 0 ? steps.slice(index).map((step) => ({ ...step, startTick: step.startTick + delay })) : steps.slice(index)
-          local.push({ steps: [...steps.slice(0, index), ...inserted, ...suffix],
+          const trial = [...steps.slice(0, index), ...inserted, ...suffix]
+          if (alignCoaxialSwitches(trial, config).delay) continue
+          local.push({ steps: trial,
             score: (score + (isSupport ? 1 : 0)) / (1 + delay / 10), support: isSupport })
         }
       }
@@ -687,17 +689,18 @@ export function compareOpeningBuffs(
 ): StrategySimulationResult {
   if (rotation.rotationSettings?.mode !== 'repeatable' || !rotation.steps.length ||
       rotation.timeline.warnings.some(({ message }) =>
-        !message.endsWith(FOREGROUND_OVERLAP) && !message.endsWith(REPEATED_ACTION_OVERLAP))) return rotation
+        ![FOREGROUND_OVERLAP, REPEATED_ACTION_OVERLAP, EXECUTION_OVERLAP].some((reason) => message.endsWith(reason)))) return rotation
   const events = new Map(rotation.timeline.events.filter(({ warnings }) => !warnings.length).map((event) => [event.stepId, event]))
   const steps = toVisualRotationSteps(rotation.steps, config).filter(({ id }) => events.has(id))
   if (!steps.length) return rotation
   const teamStats = computeTeamStats(team, enemy)
   let best = rotation
   function consider(trial: RotationStep[]) {
-    const timeline = replayRotation(team, trial, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
+    const aligned = alignCoaxialSwitches(trial, config).steps
+    const timeline = replayRotation(team, aligned, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
     const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
     const candidate = {
-      ...rotation, steps: trial, timeline,
+      ...rotation, steps: aligned, timeline,
       stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks,
       strategy: { ...rotation.strategy, targetDurationSec: timeline.totalSeconds },
     }
@@ -992,6 +995,7 @@ export function searchTeamRotations(
     const action = ACTION_MAP.get(step.actionId)
     if (!action || !canScheduleCatalogAction(action)) return
     const steps = [...branch.steps, step]
+    if (alignCoaxialSwitches(steps, config).delay) return
     const timeline = replay(steps)
     const event = timeline.events.find(({ stepId }) => stepId === step.id)
     if (!event || event.warnings.length) return
@@ -1120,6 +1124,8 @@ export function searchTeamRotations(
       const carriedPrefix = simulateCarried(steps)
       const moves: MoveOption[] = []
       const probes: MoveOption[] = []
+      const actionEnd = compareExecution ? timeline.events.reduce((end, event) =>
+        event.warnings.length ? end : Math.max(end, event.endTick), 0) : 0
       for (const member of members) {
         if (timing?.onlySlot !== undefined && member.slot !== timing.onlySlot) continue
         const switches = Boolean(last && last.slot !== member.slot)
@@ -1138,6 +1144,9 @@ export function searchTeamRotations(
         const ultimateEntry = earliestHud.activeSlot !== member.slot && earliest < ultimateReady
           ? getAppendTick(steps, timeline, config, member.slot, ultimateReady) : undefined
         if (ultimateEntry !== undefined) starts.add(ultimateEntry)
+        const executionEntry = earliest < actionEnd && (earliestHud.enemyStunned || timeline.stunCount)
+          ? getAppendTick(steps, timeline, config, member.slot, actionEnd) : undefined
+        if (executionEntry !== undefined) starts.add(executionEntry)
         const linkedStarts = new Set<number>()
         if (last?.slot === member.slot && !last.warnings.length) {
           for (const action of ACTIONS_BY_CHAR.get(member.characterId!) ?? []) {
@@ -1329,12 +1338,12 @@ export function searchTeamRotations(
         const overlapOptions = coordinatesTeam && beforeBreak
           ? fieldOptions.filter((option) => option.action.ultCost === 0 && (!savesBreakForEnergy || !canBreak(option))) : fieldOptions
         const partners = new Set<number>()
-        const legalOverlaps = overlapOptions.filter((option) => option.slot !== last.slot && option.start < last.endTick)
+        const handoffs = overlapOptions.filter((option) => option.slot !== last.slot && option.start < last.endTick)
           .sort((a, b) => rank(b) - rank(a) || b.score - a.score)
-        for (const overlap of legalOverlaps) {
-          if (partners.has(overlap.slot)) continue
-          partners.add(overlap.slot)
-          if (!ranked.includes(overlap)) ranked.push(overlap)
+        for (const handoff of handoffs) {
+          if (partners.has(handoff.slot)) continue
+          partners.add(handoff.slot)
+          if (!ranked.includes(handoff)) ranked.push(handoff)
           if (compact && partners.size >= 2) break
         }
       }
@@ -1353,7 +1362,9 @@ export function searchTeamRotations(
       const openerKey = ({ slot, actionId, startTick }: RotationStep) => `${slot}:${actionId}:${startTick}`
       for (const option of ranked) {
         const step = makeStep(steps.length, option.slot, option.action.id, option.start)
-        const result = simulateBranch([...steps, step])
+        const trial = [...steps, step]
+        if (alignCoaxialSwitches(trial, config, timing?.openingSlot).delay) continue
+        const result = simulateBranch(trial)
         if (usesCombos) openerReplays.set(openerKey(step), result)
         const event = result.events.at(-1)
         if (!event || event.warnings.length || (budgetsCycle && result.stunCount > maxStunCount) ||
@@ -1448,6 +1459,7 @@ export function searchTeamRotations(
             })
             if (start > horizon || (finishAt !== undefined && start > finishAt)) continue
             const trial = [...steps, ...added]
+            if (alignCoaxialSwitches(trial, config, timing?.openingSlot).delay) continue
             const result = simulateBranch(trial)
             if (!result.warnings.length) considerPath({ steps: trial, timeline: result }, opener, start)
             continue
@@ -1513,13 +1525,15 @@ export function searchTeamRotations(
           const inserted = { ...makeStep(steps.length, option.slot, option.action.id, option.start), id: `overlap_${steps.length + 1}` }
           const prefix = extend({ steps, timeline }, inserted, simulateBranch)
           if (!prefix) continue
-          const shiftedStart = getAppendTick(prefix.steps, prefix.timeline, config, nextStep.slot, nextStep.startTick)
+          const shiftedStart = getAppendTick(prefix.steps, prefix.timeline, config, nextStep.slot, nextStep.startTick, nextStep.actionId)
           const delay = shiftedStart - nextStep.startTick
           const coveredTicks = Math.max(0, (last?.endTick ?? 0) - option.start)
           if (delay > coveredTicks || (finishAt !== undefined && delay > 0)) continue
           const continuation = (best.linkedSteps ?? [best.step]).map((step) => ({ ...step, startTick: step.startTick + delay }))
           if (continuation.at(-1)!.startTick >= horizon) continue
-          const replay = simulateBranch([...prefix.steps, ...continuation])
+          const trial = [...prefix.steps, ...continuation]
+          if (alignCoaxialSwitches(trial, config, timing?.openingSlot).delay) continue
+          const replay = simulateBranch(trial)
           const breakTick = replay.snapshots.at(-1)?.enemyStunStartTick ?? -1
           if (replay.warnings.length || (carried && !matchesCarried([...prefix.steps, ...continuation])) ||
             (untilRecovery && replay.stunCount > maxStunCount) ||
@@ -1552,7 +1566,7 @@ export function searchTeamRotations(
         // Keep exploring for broader coverage before ending an unfinished search early.
         if (ultimates === members.length && overlaps > 0) {
           nextCycleCheck = timeline.totalTicks + 10
-          const projected = toVisualRotationSteps(steps, config)
+          const projected = alignCoaxialSwitches(toVisualRotationSteps(steps, config), config, timing?.openingSlot).steps
           const end = visualEndTickForBattleDuration(projected, config, timeline.totalTicks)
           const checked = replayRotation(team, projected, enemy, config, end, { mode: 'repeatable' }, undefined, { teamStats })
           if (checked.rotationBalance?.sustainable && (withoutStunWindow || (checked.stunCount >= 1 && checked.stunCount <= maxStunCount))) break
@@ -1596,7 +1610,7 @@ export function searchTeamRotations(
   }
 
   function projectResult(result: StrategySimulationResult): StrategySimulationResult {
-    let steps = toVisualRotationSteps(result.steps, config)
+    let steps = alignCoaxialSwitches(toVisualRotationSteps(result.steps, config), config).steps
     const projected = simulate(steps)
     if (killHp !== undefined) {
       const included = new Set(projected.events.filter((event) => event.startTick <= limit).map(({ stepId }) => stepId))

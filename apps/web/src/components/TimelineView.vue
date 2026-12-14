@@ -74,7 +74,8 @@ function actionBarTitle(event: TimelineEventResult): string {
   const lock = switchLockTicks(event)
   if (lock) parts.push(`起手 ${(lock / 10).toFixed(1)}s 内锁定切人`)
   const charge = chargeTicks(event)
-  if (charge) parts.push(`蓄力约 ${(charge / 10).toFixed(1)}s`, ACTION_MAP.get(event.actionId)?.locksForeground ? '虚线为蓄力结束，收招后可切人' : '出招后可切人')
+  if (charge) parts.push(`蓄力约 ${(charge / 10).toFixed(1)}s`)
+  if (ACTION_MAP.get(event.actionId)?.locksForeground) parts.push('收招后可切人')
   parts.push(event.skillType === 'Parry'
     ? `反应釜 +${Number((event.reactorAfter - event.reactorBefore).toFixed(1))}`
     : `伤害 ${directDamage(event).toLocaleString()}`)
@@ -466,8 +467,7 @@ const releaseMarks = computed(() => {
     const end = event.visualEndTick ?? event.endTick
     const span = event.visualStartTick === undefined ? undefined : releaseSpans.value.get(event.stepId)
     const duration = span?.duration ?? event.durationTicks
-    const markerTicks = getForegroundReleaseMarkTicks(action, duration) ??
-      (action.locksForeground ? getChargeDurationTicks(action, duration) : 0)
+    const markerTicks = getForegroundReleaseMarkTicks(action, duration)
     if (!markerTicks) continue
     const release = (span ? span.endTick - span.duration : start) + markerTicks
     if (release < start || release >= end) continue

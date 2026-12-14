@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { ACTION_MAP, ENEMY_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, getAllowedForegroundActionsAtTick,
-  getEffectiveDurationTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+  getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = ENEMY_MAP.get('dummy_zero_def')!
 const formula = createDefaultFormulaConfig()
@@ -42,6 +42,7 @@ it('spends Cynthia’s sugar at Candy Bomb release and applies Sweetness on impa
   const team = [createDefaultMemberBuild(0, '1505'), createDefaultMemberBuild(1, '1005')]
   const action = ACTION_MAP.get(candyBomb)!
   const charge = action.chargeTicks!
+  const duration = getEffectiveDurationTicks(action, formula)
   expect(action).toMatchObject({ shortName: '糖果炸弹', requiredPrevSkillIds: [], isComboStarter: true })
   const full = simulateTimeline(team, [step(candyBomb)], enemy, formula)
   expect(full.warnings).toEqual([])
@@ -51,6 +52,8 @@ it('spends Cynthia’s sugar at Candy Bomb release and applies Sweetness on impa
   expect(full.buffSpans.find(({ id }) => id === 'cynthia_sweetness')?.startTick).toBe(full.events[0].directHits![0].tick)
   const blocked = simulateTimeline(team, [step(candyBomb), step(grimmBasic, 3, 1)], enemy, formula)
   expect(blocked.events[1].warnings[0]).toContain('蓄力')
+  expect(getForegroundReleaseMarkTicks(action, duration)).toBeUndefined()
+  expect(prepareInsertionTick([step(candyBomb)], formula, 1, charge, grimmBasic, 0)).toBe(duration)
   expect(getEffectiveDurationTicks(action, formula, 1)).toBeGreaterThan(action.chargeTicks!)
 })
 

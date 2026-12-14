@@ -43,7 +43,7 @@ import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } f
 import { actionForBattle, cancelActionTail, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
-  getActionFollowUpOffset, getEstimatedDirectHitTimings,
+  alignCoaxialSwitches, getActionFollowUpOffset, getEstimatedDirectHitTimings,
   getEarliestVisualStart, getForegroundReleaseTicks, hasDetachedTail, isPersistentChannel, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
   switchInputReadyTick,
   usesVisualTimeline, visualTickFromCalculation,
@@ -73,6 +73,7 @@ import type {
 
 export const FOREGROUND_OVERLAP = '前一动作仍占用前台，尚未到合轴窗口'
 export const REPEATED_ACTION_OVERLAP = '该动作仍在结算'
+export const EXECUTION_OVERLAP = '处决须等当前动作收招'
 
 function overlapsForeground(
   previous: TimelineEventResult | undefined, action: ActionDef, slot: number, tick: number, displayTick?: number,
@@ -722,6 +723,7 @@ export function simulateTimeline(
   const events: TimelineEventResult[] = []
   const latestChannelBySlot = new Map<number, TimelineEventResult>()
   let lastForegroundEvent: TimelineEventResult | undefined
+  let latestActionEndTick = 0
   const warnings: Array<{ tick: number; stepId?: string; message: string }> = []
   const slotDamage: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0 }
 
@@ -1275,7 +1277,9 @@ export function simulateTimeline(
     const displayTick = visualSpan && step.startTick
     if (!blockedReason && !previewWeaponResources) {
       const previousCast = isPersistentChannel(action) ? latestChannelBySlot.get(step.slot) : lastForegroundEvent
-      if (overlapsSameSkill(previousCast, action, step.slot, startTick, displayTick)) {
+      if (action.skillType === 'Execution' && (displayTick ?? startTick) < latestActionEndTick) {
+        blockedReason = EXECUTION_OVERLAP
+      } else if (overlapsSameSkill(previousCast, action, step.slot, startTick, displayTick)) {
         blockedReason = REPEATED_ACTION_OVERLAP
       } else if (overlapsForeground(lastForegroundEvent, action, step.slot, startTick, displayTick)) {
         blockedReason = FOREGROUND_OVERLAP
@@ -1698,6 +1702,7 @@ export function simulateTimeline(
     }
     events.push(event)
     if (!stepWarnings.length) {
+      latestActionEndTick = Math.max(latestActionEndTick, visualPosition.visualEndTick ?? endTick)
       if (isPersistentChannel(action)) latestChannelBySlot.set(step.slot, event)
       const weavesIntoBasic = action.canWeaveIntoBasic && lastForegroundEvent?.slot === step.slot &&
         lastForegroundEvent.skillType === 'BasicAttack' && (displayTick ?? startTick) <
@@ -2259,6 +2264,12 @@ export function getAllowedForegroundActionsFromTimeline(
       : lastEvent.startTick + (prevAction.chargeTicks ?? 0)
     : 0
   const displayTick = lastEvent?.visualStartTick === undefined ? undefined : inputTick
+  const executionBlocked = hud?.enemyStunned && sim.events.some((event) => {
+    if (event.warnings.length) return false
+    const start = displayTick === undefined ? event.startTick : event.visualStartTick ?? event.startTick
+    const end = displayTick === undefined ? event.endTick : event.visualEndTick ?? event.endTick
+    return start <= inputTick && inputTick < end
+  })
   let latestChannel: TimelineEventResult | undefined
   if (charId === '1507') {
     for (let i = sim.events.length - 1; i >= 0; i--) {
@@ -2304,6 +2315,9 @@ export function getAllowedForegroundActionsFromTimeline(
     }
     if (cursorTick < chargeEnd) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '前一动作仍在蓄力' }
+    }
+    if (executionBlocked && action.skillType === 'Execution') {
+      return { action, durationTicks, allowed: false, isComboFollowUp, reason: EXECUTION_OVERLAP }
     }
     if (overlapsSameSkill(isPersistentChannel(action) ? latestChannel : lastEvent, action, slot, cursorTick, displayTick)) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: REPEATED_ACTION_OVERLAP }
@@ -2522,7 +2536,7 @@ export function prepareInsertionTick(
       const released = hasDetachedTail(act) && successor && successor.slot !== s.slot &&
         getForegroundReleaseTicks(act, dur, successor.startTick - start) <= successor.startTick - start
       const repeat = isPersistentChannel(nextAction) && nextAction?.skillId === act?.skillId
-      const end = start + (s.slot === slot && !canWeave && !canLink
+      const end = start + (nextAction?.skillType === 'Execution' ? dur : s.slot === slot && !canWeave && !canLink
         ? released && !repeat ? Math.min(dur, successor.startTick - start) : dur : getForegroundLockTicks(act, dur))
       if ((start < tick || existingUltimateAtTick(s)) && tick < end) {
         tick = end
@@ -2579,7 +2593,7 @@ export function normalizeRotationSteps(
     if (visual) {
       const layout = buildVisualTimeline([], formulaConfig, initialSlot)
       for (const step of ordered) {
-        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, prioritySet.size > 0, ACTION_MAP.get(step.actionId))
+        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, true, ACTION_MAP.get(step.actionId))
         appendVisualStep(layout, step, formulaConfig)
       }
       return
@@ -2591,11 +2605,13 @@ export function normalizeRotationSteps(
     let previous: RotationStep | undefined
     let prevDuration = 0
     let switchReady = 0
+    let latestEnd = 0
 
     for (const step of ordered) {
       const act = ACTION_MAP.get(step.actionId)
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, step.durationTicksOverride) : 10
       let start = Math.max(0, step.startTick)
+      if (act?.skillType === 'Execution') start = Math.max(start, latestEnd)
 
       // 1. Same-slot overlap push-out
       const canLink = getActionFollowUpOffset(act, previous, step.slot, start) !== undefined
@@ -2624,6 +2640,7 @@ export function normalizeRotationSteps(
       step.startTick = start
       switchReady = nextSwitchReadyTick(switchReady, start, switched, act)
       const end = start + dur
+      latestEnd = Math.max(latestEnd, end)
       const block = act?.canWeaveIntoBasic ? slotWeaveBlockingEnd
         : act?.skillType === 'BasicAttack' ? slotBasicBlockingEnd : slotBlockingEnd
       block.set(step.slot, end)
@@ -2688,7 +2705,8 @@ export function normalizeRotationSteps(
     if (after === before) break
   }
 
-  return cloned.sort((a, b) => a.startTick - b.startTick || resolvedOrder.get(a)! - resolvedOrder.get(b)!)
+  const ordered = cloned.sort((a, b) => a.startTick - b.startTick || resolvedOrder.get(a)! - resolvedOrder.get(b)!)
+  return alignCoaxialSwitches(ordered, formulaConfig, initialSlot).steps
 }
 
 /** Compact steps sequentially from t=0 eliminating empty gaps (like NTE 「前移」). */

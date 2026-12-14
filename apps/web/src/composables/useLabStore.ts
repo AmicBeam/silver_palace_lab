@@ -148,16 +148,8 @@ function availableSteps(steps: RotationStep[]): RotationStep[] {
 
 function prepareLoadedSteps(imported: RotationStep[]) {
   const config = formulaConfig.value
-  const initialSlot = initialForegroundSlot.value
   const visual = toVisualRotationSteps(mergeChargeSteps(availableSteps(imported)), config)
-  if (visual.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)) {
-    let lockedUntil = 0
-    for (const { step, endTick } of buildVisualTimeline(visual, config).spans.values()) {
-      if (step.startTick < lockedUntil) return alignCoaxialSwitches(normalizeRotationSteps(visual, config, [], initialSlot), config, initialSlot)
-      if (ACTION_MAP.get(step.actionId)?.locksForeground) lockedUntil = endTick
-    }
-  }
-  return alignCoaxialSwitches(visual, config, initialSlot)
+  return alignCoaxialSwitches(visual, config, initialForegroundSlot.value)
 }
 
 function persistWorkspace() {
@@ -193,16 +185,12 @@ function restoreWorkspace() {
     enemyId.value = saved.enemyId
     team.value = saved.team.map(clearUnsupportedRevelation)
     lastCommittedTeamJson = JSON.stringify(team.value)
-    const imported = availableSteps(saved.steps)
-    const merged = mergeChargeSteps(imported)
-    const needsTimingUpdate = merged === imported && imported.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)
-    const initialSlot = initialForegroundSlot.value
-    const aligned = needsTimingUpdate ? prepareLoadedSteps(merged) : alignCoaxialSwitches(merged, formulaConfig.value, initialSlot)
+    const aligned = prepareLoadedSteps(saved.steps)
     steps.value = aligned.steps
     setRotationObjective(saved.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     rotationEndTick.value = Number.isFinite(saved.endTick) && saved.endTick > 0 ? saved.endTick + aligned.delay : 0
     selectedStepId.value = steps.value.find(({ id }) => id === saved.selected)?.id ?? steps.value[0]?.id ?? null
-    const cursorWasAtSelection = merged.find(({ id }) => id === saved.selected)?.startTick === saved.cursor
+    const cursorWasAtSelection = saved.steps.find((step: RotationStep) => step.id === saved.selected)?.startTick === saved.cursor
     cursorTick.value = cursorWasAtSelection ? steps.value.find(({ id }) => id === saved.selected)?.startTick ?? 0
       : Number.isFinite(saved.cursor) ? Math.max(0, saved.cursor) : 0
   } catch {
@@ -469,7 +457,9 @@ export function useLabStore() {
     if (!stepIds.length) return
     const removed = new Set(stepIds)
     pushUndo()
-    steps.value = steps.value.filter((s) => !removed.has(s.id))
+    const aligned = alignCoaxialSwitches(steps.value.filter((s) => !removed.has(s.id)), formulaConfig.value, initialForegroundSlot.value)
+    steps.value = aligned.steps
+    if (rotationEndTick.value > 0) rotationEndTick.value += aligned.delay
     if (selectedStepId.value !== null && removed.has(selectedStepId.value)) selectedStepId.value = steps.value[0]?.id ?? null
   }
 
@@ -677,9 +667,10 @@ export function useLabStore() {
       const builds: TeamMemberBuild[] = JSON.parse(JSON.stringify(sim.team))
       team.value = builds.map(clearUnsupportedRevelation)
     }
-    steps.value = toVisualRotationSteps(mergeChargeSteps(sim.steps), formulaConfig.value)
+    const aligned = prepareLoadedSteps(sim.steps)
+    steps.value = aligned.steps
     setRotationObjective(sim.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
-    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, sim.timeline.totalTicks)
+    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, sim.timeline.totalTicks) + aligned.delay
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     strategyModalOpen.value = false
@@ -748,10 +739,11 @@ export function useLabStore() {
     planNote.value = ''
     team.value = JSON.parse(JSON.stringify(roster.map(clearUnsupportedRevelation)))
     pushUndo()
-    steps.value = toVisualRotationSteps(mergeChargeSteps(replacement?.steps ?? cand.steps), formulaConfig.value)
+    const aligned = prepareLoadedSteps(replacement?.steps ?? cand.steps)
+    steps.value = aligned.steps
     setRotationObjective(cand.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
     rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value,
-      replacement?.totalTicks ?? cand.timeline.totalTicks)
+      replacement?.totalTicks ?? cand.timeline.totalTicks) + aligned.delay
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo

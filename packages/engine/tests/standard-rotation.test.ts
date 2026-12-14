@@ -64,8 +64,34 @@ it('rejects a second ride from the same foreground before the first finishes', (
   expect(cards.get(ride.id)!.start + cards.get(ride.id)!.width).toBeLessThanOrEqual(cards.get(duplicate.id)!.start)
 
   const start = valid.events[0].visualEndTick!
+  expect(alignCoaxialSwitches([ride, duplicate], config).steps[1].startTick).toBe(start)
   const fresh = simulateTimeline(party, [ride, ashleyA1, { ...duplicate, startTick: start }], enemy, config)
   expect(fresh.warnings).toEqual([])
+})
+
+it('keeps execution after the completed sweep even when the shooter has already switched out', () => {
+  const party = [createDefaultMemberBuild(0, '1501'), createDefaultMemberBuild(1, '1011')]
+  const setup = { ...config, initialRotationResources: { '1501': { auxiliary: 25 } } }
+  const sweep = action('sweep', 0, '1501_15014101_SelfSkill', 0)
+  const switchIn = action('switch-in', 1, '1011_10111011_BasicAttack', 5)
+  const execution = action('execution', 0, '1501_15015001_Execution', 13)
+  const replay = { startInStun: true }
+  for (const timeBasis of [undefined, 'display'] as const) {
+    const steps = [sweep, switchIn, execution].map((step) => ({ ...step, timeBasis }))
+    const prefix = simulateTimeline(party, steps.slice(0, 2), enemy, setup, 0, false, replay)
+    expect(prefix.warnings).toEqual([])
+    const sweepEnd = prefix.events[0].visualEndTick ?? prefix.events[0].endTick
+    expect(sweepEnd).toBeGreaterThan(execution.startTick)
+    expect(getAllowedForegroundActionsFromTimeline(party, prefix, enemy, setup, 0, execution.startTick)
+      .find(({ action }) => action.id === execution.actionId)).toMatchObject({ allowed: false, reason: '处决须等当前动作收招' })
+    expect(prepareInsertionTick(steps.slice(0, 2), setup, 0, execution.startTick, execution.actionId, 0)).toBe(sweepEnd)
+    expect(normalizeRotationSteps(steps, setup, [execution.id], 0)[2].startTick).toBe(sweepEnd)
+    const aligned = alignCoaxialSwitches(steps, setup, 0).steps
+    expect(aligned[2].startTick).toBe(sweepEnd)
+    const unsafe = simulateTimeline(party, steps, enemy, setup, 0, false, replay)
+    expect(unsafe.events[2]).toMatchObject({ damage: 0, warnings: ['处决须等当前动作收招'] })
+    expect(simulateTimeline(party, aligned, enemy, setup, 0, false, replay).warnings).toEqual([])
+  }
 })
 
 it('rejects overlaps with unreleased foreground actions in both timeline clocks', () => {
@@ -96,8 +122,7 @@ it('hands off a normal action 0.2s after opening, hides an immediate marker and 
   expect(valid.events[0].ultAfter).toBe(soloCast.events[0].ultAfter)
   const layout = buildTimelineCardLayout(valid.events)
   const card = layout.cards.get(lisaE.id)!
-  expect(card.start + card.width).toBe(layout.toCanvas(valid.events[0].visualEndTick!, -Infinity))
-  expect(card.start + card.width).toBeGreaterThan(layout.cards.get(ashleyA1.id)!.start)
+  expect(card.start + card.width).toBe(layout.cards.get(ashleyA1.id)!.start)
   const tooEarly = simulateTimeline(team, [lisaE, { ...ashleyA1, startTick: 1 }], enemy, config)
   expect(tooEarly.events[1].warnings.join(' ')).toContain('合轴窗口')
 })
@@ -174,6 +199,11 @@ it('clears the cooldown only after the active character’s Q and its pause end'
   expect(qTick).toBeLessThan(7)
   expect(swallowed.warnings).toEqual([])
   expect(swallowed.events.map(({ visualStartTick }) => visualStartTick)).toEqual([0, 2, qTick, finished])
+  const crowded = [...prefix, { ...lisaA1, startTick: qTick + 1 }]
+  const placed = alignCoaxialSwitches(crowded, withEnergy, 0)
+  expect(placed.steps.at(-1)?.startTick).toBe(finished)
+  expect(alignCoaxialSwitches(placed.steps, withEnergy, 0).delay).toBe(0)
+  expect(simulateTimeline(team, placed.steps, enemy, withEnergy).warnings).toEqual([])
 })
 
 it('waits after an opening switch and keeps the return action clear on the same track', () => {
@@ -189,8 +219,7 @@ it('waits after an opening switch and keeps the return action clear on the same 
   expect(withoutOverlap.events[0].directHits?.map(({ tick }) => tick)).toEqual([13, 19])
   const layout = buildTimelineCardLayout(withoutOverlap.events)
   const opener = layout.cards.get(lisaE.id)!
-  expect(opener.start + opener.width).toBeLessThanOrEqual(layout.cards.get(q.id)!.start)
-  expect(opener.start + opener.width).toBeGreaterThan(layout.cards.get(ashleyA1.id)!.start)
+  expect(opener.start + opener.width).toBe(layout.cards.get(ashleyA1.id)!.start)
 })
 
 it('carries unresolved switch cooldown into the next round', () => {
