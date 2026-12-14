@@ -1012,7 +1012,6 @@ export function searchTeamRotations(
       const probes: MoveOption[] = []
       for (const member of members) {
         if (timing?.onlySlot !== undefined && member.slot !== timing.onlySlot) continue
-        if (expiry !== undefined && member.slot !== ashleySlot) continue
         const switches = Boolean(last && last.slot !== member.slot)
         const release = switches && last
           ? last.startTick + getForegroundReleaseTicks(previous, last.durationTicks)
@@ -1194,6 +1193,11 @@ export function searchTeamRotations(
           (action.skillType !== 'BasicAttack' && action.skillType !== 'ChargeAttack')
         available = available.filter(keepsMove)
         fieldOptions = moves.filter(keepsMove)
+      }
+      if (finishAt !== undefined) {
+        const quenchAttacks = available.filter(({ slot, start, action }) =>
+          slot === ashleySlot && start < finishAt && action.id !== ASHLEY_FINISHER_ID)
+        if (quenchAttacks.length) available = quenchAttacks
       }
       const ordered = available.sort((a, b) => rank(b) - rank(a) || b.score - a.score)
       const ranked = ordered.slice(0, compact ? 2 : 4)

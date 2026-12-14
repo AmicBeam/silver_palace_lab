@@ -350,6 +350,17 @@ const visibleMenuActions = computed(() => {
 const selectedEvent = computed(() =>
   store.timelineResult.value.events.find((e) => e.stepId === store.selectedStepId.value) ?? null,
 )
+const selectedHandoff = computed(() => {
+  const event = selectedEvent.value
+  if (!event || event.warnings.length) return
+  const events = store.timelineResult.value.events
+  const next = events.slice(events.indexOf(event) + 1).find((entry) => !entry.warnings.length)
+  if (!next || next.slot === event.slot) return
+  const start = event.visualStartTick ?? event.startTick
+  const switchAt = next.visualStartTick ?? next.startTick
+  const end = event.visualEndTick ?? event.endTick
+  if (switchAt > start && switchAt < end) return actionTime(switchAt - start)
+})
 const actionCalculationEvent = ref<TimelineEventResult | null>(null)
 const selectedActionPanel = computed(() => {
   const event = selectedEvent.value
@@ -1594,6 +1605,7 @@ function exportCsv() {
             <div class="stat-tile">
               <span>动作耗时</span>
               <strong>{{ actionTime(selectedEvent.durationTicks) }}</strong>
+              <small v-if="selectedHandoff" class="muted">起手后 {{ selectedHandoff }} 切出</small>
             </div>
             <div class="stat-tile">
               <span>开始时刻</span>

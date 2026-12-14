@@ -10,6 +10,15 @@ import { resolveHitFlat } from '../src/executionDamage'
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
 
+it('lets Ashley restart the burst normals after A4 without an opening sweep', () => {
+  const guide = getCharacterComboGuides('1501').find(({ name }) => name === '淬火普攻接强化重击')!
+  const [quench, a1, , , a4] = guide.actions
+  expect(quench.id).toBe('1501_15013001_Ultimate')
+  expect(canStartCatalogAction(a1, a4.id)).toBe(true)
+  expect(previewCharacterCombo(guide, createDefaultMemberBuild(0, '1501'), enemy, formula)
+    .prefixes.at(-1)?.warning).toBeUndefined()
+})
+
 it('preserves the public hit clocks when Faessy A1 and Grimm’s explosive news detach earlier', () => {
   const a1 = ACTION_MAP.get('1014_1014101101_BasicAttack')!
   expect(a1.coaxialWindows).toEqual([[0, 7]])

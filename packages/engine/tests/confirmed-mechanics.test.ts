@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+import { createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -113,6 +113,22 @@ it('extends Cynthia’s constellation ultimate and sweet debuff through the eigh
   const result = simulateTimeline([{ ...cynthia, constellation: 2 }], [q], enemy, config, 90)
   expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80])
   expect(result.buffSpans.filter(({ id }) => id === 'cynthia_sweetness').at(-1)?.endTick).toBe(480)
+})
+
+it('keeps Cynthia in the leap branch after handing off to a teammate', () => {
+  const party = [createDefaultMemberBuild(0, '1505'), createDefaultMemberBuild(1, '1501')]
+  const leap = { ...action('1505_15052010_SelfSkill', 0), timeBasis: 'display' } as const
+  const ally = { ...action('1501_15011011_BasicAttack', 2, 1), timeBasis: 'display' } as const
+  const prefix = simulateTimeline(party, [leap, ally], enemy, config, 40)
+  expect(prefix.warnings).toEqual([])
+  expect(prefix.events[0]).toMatchObject({ durationTicks: 34, visualEndTick: 34 })
+  expect(prefix.events[0].directHits?.map(({ tick }) => tick)).toEqual([10])
+  const groundLeapAt = (tick: number) => getAllowedForegroundActionsFromTimeline(party, prefix, enemy, config, 0, tick)
+    .find(({ action: item }) => item.id === leap.actionId)
+  expect(groundLeapAt(12)).toMatchObject({ allowed: false, reason: expect.stringContaining('仍在跃击中') })
+  expect(groundLeapAt(34)?.allowed).toBe(true)
+  const replay = simulateTimeline(party, [leap, ally, { ...leap, id: 'duplicate-leap', startTick: 12 }], enemy, config)
+  expect(replay.warnings).toEqual([expect.objectContaining({ stepId: 'duplicate-leap', message: expect.stringContaining('仍在跃击中') })])
 })
 
 it('switches away after Morgane’s ultimate and detonates on the first return', () => {

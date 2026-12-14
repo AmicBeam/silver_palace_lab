@@ -126,8 +126,8 @@ const routes: Record<string, CharacterComboGuide[]> = {
     }),
   ],
   '1501': [
-    route('1501', '完整扫射接淬火爆发', '15014002_SelfSkill 15013001_Ultimate 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack 15014102_ChargeAttack',
-      { condition: '满 80 复仇之火可完整扫射，热能达到 120 才能追加强化重击' }),
+    route('1501', '淬火普攻接强化重击', '15013001_Ultimate 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack 15014102_ChargeAttack',
+      { condition: '热能达到 120 后接强化重击' }),
     route('1501', '战技装填', '15011011_BasicAttack 15011021_BasicAttack 15011031_BasicAttack 15011041_BasicAttack 15014103_SelfSkill'),
     route('1501', '普攻五连', '15011011_BasicAttack 15011021_BasicAttack 15011031_BasicAttack 15011041_BasicAttack 15011051_BasicAttack'),
     route('1501', '淬火普攻四连', '15013001_Ultimate 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack'),
@@ -320,5 +320,7 @@ export function canScheduleCatalogAction(action: ActionDef): boolean {
 }
 
 export function canStartCatalogAction(action: ActionDef, previous?: string): boolean {
-  return canScheduleCatalogAction(action) && (starts.has(action.id) || Boolean(previous && followers.get(previous)?.has(action.id)))
+  return canScheduleCatalogAction(action) && (starts.has(action.id) ||
+    (action.ashleyMode === 'flare' && action.isComboStarter) ||
+    Boolean(previous && followers.get(previous)?.has(action.id)))
 }
