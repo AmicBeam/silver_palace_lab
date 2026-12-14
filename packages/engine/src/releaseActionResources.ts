@@ -36,7 +36,9 @@ export const cynthiaFinisherSweetnessHit = profiles['1505_15051051_BasicAttack']
 
 export function annotateActionTiming(action: ActionDef): ActionDef {
   const profile = profiles[action.id]
-  const windowId = /^1501_15014101_\d+shots_SelfSkill$/.test(action.id) ? '1501_15014101_SelfSkill' : action.id
+  const windowId = /^1501_15014101_\d+shots_SelfSkill$/.test(action.id) ? '1501_15014101_SelfSkill'
+    : action.characterId === '1507' && action.skillId === '15074001' ? '1507_15074001_SelfSkill'
+      : action.id
   const timing = windowProfiles[windowId]
   const windows: ActionDef['coaxialWindows'] = timing?.windows?.map(([start, end]) => [start, end])
   // Public runtime frame mappings carry an explicit window array, which can be empty.

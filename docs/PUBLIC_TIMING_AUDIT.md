@@ -6,9 +6,9 @@
 
 表中耗时、切人均以动作起手为零点，单位为秒。时长的「估」表示仍采用估算。切人的「估」表示尚无逐动作确认的合轴窗口，当前按保守规则使用记录时长或既有窗口。确认的脱手窗口在排轴中保留 0.2 秒操作容错。已能定位的配置名列于最后一列，标签列是公测指令中的条件线索。
 
-下表保留首次核查的时序记录。后续从 21 名角色的公测运行配置核到了 158 条动作窗口，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每条记录标明游戏文件和状态。排轴在普通切人窗口开放后 0.2 秒起允许脱手，并继续结算整招的命中与资源。新增动作结合普通切人窗口、禁切状态以及未声明继续的命中、资源和增益任务核定。专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待，包括切回放绝技。当前前台角色释放绝技时，可以清除剩余的切人冷却。
+下表保留首次核查的时序记录。后续从 21 名角色的公测运行配置核到了 159 条动作窗口，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每条记录标明游戏文件和状态。排轴在普通切人窗口开放后 0.2 秒起允许脱手，并继续结算整招的命中与资源。新增动作结合普通切人窗口、禁切状态以及未声明继续的命中、资源和增益任务核定。专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待，包括切回放绝技。当前前台角色释放绝技时，可以清除剩余的切人冷却。
 
-动作条底部的横向虚线标记公测配置明确的起手禁切时段，和竖向的脱手切人点共用「切人标记」开关。法索点按 E 的 `State3` 标记前 30 帧（0.5 秒）禁切。该状态未定义合轴窗口，站内仍按约 0.8 秒收招处理。蓄力动作沿用各自的蓄力和切人规则。 [法索点按 E 的公测配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json#L37-L49)
+动作条底部的横向虚线标记公测配置明确的起手禁切时段，和竖向的脱手切人点共用「切人标记」开关。法索点按 E 的 `State3` 标记前 30 帧（0.5 秒）禁切。该状态未定义合轴窗口，站内仍按约 0.8 秒收招处理。蓄力动作沿用各自的蓄力和切人规则。蓄力结束后仍要等收招的动作，其竖线标的是蓄力结束。 [法索点按 E 的公测配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json#L37-L49)
 
 图鉴蓝字汇总技能声明的额外效果和本条连招实际模拟的增益。资源同时列绝技回能、消耗和净变化，合轴和不合轴分别按各自的前台时长显示每秒回能。
 
@@ -361,6 +361,8 @@
 
 ## 馨西亚二世
 
+A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判定，单次最多 18 段。提前松手接 A5 时按实际滚动时长截断。牵引任务没有独立伤害倍率。 [A4 公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json#L323-L360)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 冲刺攻击 `1505_15051001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Cynthia_RushAttack` |
@@ -472,6 +474,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 摩戈
 
+「触碰真实」各思绪档由同一技能处理。常规起手在第 14 帧转入带继续结算窗口的引导状态，站内按 0.1 秒步长向后对齐，再加 0.2 秒容错，因此 0.5 秒可切。蓄力引爆苦痛的运行窗口没有继续结算标记，站内保留收招后可切，竖线标出约 0.7 秒的蓄力结束点。 [触碰真实](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json) · [蓄力攻击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 普攻 A1 `1507_15071011_BasicAttack` | 0.8 估 | 收招 估 | 按键见图鉴 | `Morgane_NormalAttack1` |
@@ -481,17 +485,17 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 普攻 A5 `1507_15071051_BasicAttack` | 1.1 估 | 收招 估 | 前置 `15071041`/`15071073` | `Morgane_NormalAttack5` |
 | 蓄力攻击 `1507_15071071_ChargeAttack` | 1.5 估 | 收招 估 | 蓄力 0.7 秒 · `secondary` ＜ 10 | `Morgane_HeavyAttack1` |
 | 蓄力引爆苦痛 `1507_15071071_pain_ChargeAttack` | 1.8 估 | 收招 估 | 蓄力 0.7 秒 · `secondary` ≥ 10 | `Morgane_HeavyAttack1` |
-| 触碰真实·50思绪 `1507_15074001_short_SelfSkill` | 1.3 估 | 收招 估 | `primary` ≥ 50 · `primary` ＜ 60 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·60思绪 `1507_15074001_thought60_SelfSkill` | 1.5 估 | 收招 估 | `primary` ≥ 60 · `primary` ＜ 70 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·70思绪 `1507_15074001_thought70_SelfSkill` | 1.7 估 | 收招 估 | `primary` ≥ 70 · `primary` ＜ 80 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·80思绪 `1507_15074001_thought80_SelfSkill` | 1.9 估 | 收招 估 | `primary` ≥ 80 · `primary` ＜ 90 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·90思绪 `1507_15074001_thought90_SelfSkill` | 2.1 估 | 收招 估 | `primary` ≥ 90 · `primary` ＜ 100 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·100思绪 `1507_15074001_thought100_SelfSkill` | 2.3 估 | 收招 估 | `primary` ≥ 100 · `primary` ＜ 110 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·110思绪 `1507_15074001_thought110_SelfSkill` | 2.5 估 | 收招 估 | `primary` ≥ 110 · `primary` ＜ 120 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·120思绪 `1507_15074001_thought120_SelfSkill` | 2.7 估 | 收招 估 | `primary` ≥ 120 · `primary` ＜ 130 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·130思绪 `1507_15074001_thought130_SelfSkill` | 2.9 估 | 收招 估 | `primary` ≥ 130 · `primary` ＜ 140 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·140思绪 `1507_15074001_thought140_SelfSkill` | 3.1 估 | 收招 估 | `primary` ≥ 140 · `primary` ＜ 150 · 解包标签 `502` | `Morgane_Skill` |
-| 触碰真实·满思绪 `1507_15074001_SelfSkill` | 3.6 估 | 收招 估 | `primary` ≥ 150 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·50思绪 `1507_15074001_short_SelfSkill` | 1.3 估 | 0.5 | `primary` ≥ 50 · `primary` ＜ 60 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·60思绪 `1507_15074001_thought60_SelfSkill` | 1.5 估 | 0.5 | `primary` ≥ 60 · `primary` ＜ 70 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·70思绪 `1507_15074001_thought70_SelfSkill` | 1.7 估 | 0.5 | `primary` ≥ 70 · `primary` ＜ 80 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·80思绪 `1507_15074001_thought80_SelfSkill` | 1.9 估 | 0.5 | `primary` ≥ 80 · `primary` ＜ 90 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·90思绪 `1507_15074001_thought90_SelfSkill` | 2.1 估 | 0.5 | `primary` ≥ 90 · `primary` ＜ 100 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·100思绪 `1507_15074001_thought100_SelfSkill` | 2.3 估 | 0.5 | `primary` ≥ 100 · `primary` ＜ 110 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·110思绪 `1507_15074001_thought110_SelfSkill` | 2.5 估 | 0.5 | `primary` ≥ 110 · `primary` ＜ 120 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·120思绪 `1507_15074001_thought120_SelfSkill` | 2.7 估 | 0.5 | `primary` ≥ 120 · `primary` ＜ 130 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·130思绪 `1507_15074001_thought130_SelfSkill` | 2.9 估 | 0.5 | `primary` ≥ 130 · `primary` ＜ 140 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·140思绪 `1507_15074001_thought140_SelfSkill` | 3.1 估 | 0.5 | `primary` ≥ 140 · `primary` ＜ 150 · 解包标签 `502` | `Morgane_Skill` |
+| 触碰真实·满思绪 `1507_15074001_SelfSkill` | 3.6 估 | 0.5 | `primary` ≥ 150 · 解包标签 `502` | `Morgane_Skill` |
 | 冲刺攻击 `1507_15071001_BasicAttack` | 0.8 估 | 收招 估 | 解包标签 `4`/`150702` | `Morgane_RushAttack` |
 | 极限闪反 `1507_15071061_BasicAttack` | 0.7 估 | 收招 估 | 敌方动作 · 前置 `15074001`/`15074002`/`15076001`/`15076004` · 解包标签 `150701` | `Morgane_PerfectDodgeAttack` |
 | 化解反击 `1507_15071081_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · 前置 `15076101`/`15076102`/`15076103`/`15076104`/`15076105`/`15076106`/`15076201` | `Morgane_CounterAttack` |

@@ -156,6 +156,7 @@
     "1507_15071011_BasicAttack": {"source":"SPSkill/Morgane/Attack/Morgane_NormalAttack1_Runtime.json","state":"State3","windows":[[3,7]]},
     "1507_15071021_BasicAttack": {"source":"SPSkill/Morgane/Attack/Morgane_NormalAttack2_Runtime.json","state":"State2","windows":[[4,8]]},
     "1507_15071041_BasicAttack": {"source":"SPSkill/Morgane/Attack/Morgane_NormalAttack4_Runtime.json","state":"State2","windows":[[14,15]]},
+    "1507_15074001_SelfSkill": {"source":"SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json","state":"State1 → State2","windows":[[3,49]]},
     "1509_15091101_BasicAttack": {"source":"SPSkill/Tinsley/Attack/Tinsley_RushAttack_Runtime.json","state":"State1","windows":[[0,9]]},
     "1509_15091201_BasicAttack": {"source":"SPSkill/Tinsley/Attack/Tinsley_CounterAttack_Runtime.json","state":"State1","windows":[[0,14]]},
     "1509_15094011_SelfSkill": {"source":"SPSkill/Tinsley/Skill/Tinsley_Eskill_Attack01_Runtime.json","state":"State7","windows":[[5,8]]},

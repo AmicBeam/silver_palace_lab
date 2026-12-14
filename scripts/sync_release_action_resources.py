@@ -130,7 +130,6 @@ PUBLIC_SKILL_PACKETS = {
     '1007_perfect_dodge': ([4418], [5]),
     '1504_15041005_Ultimate': ([1833], [0]),
     '1505_15051031_BasicAttack': ([952] * 5, [1, 2, 3, 4, 5]),
-    '1505_15051041_BasicAttack': ([937] * 50, [1 + i // 2 for i in range(50)]),
     '1505_15051051_BasicAttack': ([938], [6]),
     '1505_15051101_ChargeAttack': ([954] + [955] * 5, [10, 11, 12, 13, 14, 15]),
     '1505_15053001_Ultimate': ([959] + [960] * 5, [0, 10, 20, 30, 40, 50]),
@@ -161,6 +160,24 @@ PUBLIC_REVIEWED_PACKETS = {
     '1505_15051001_BasicAttack': ([962] * 6, [1, 2, 3, 4, 5, 6]),
     '1505_15051003_BasicAttack': ([968], None),
 }
+
+def cynthia_roll_hits(runtime):
+    preparation = next(record['Properties'] for record in runtime_state_records(runtime, 'State1')
+                       if record['Type'] == 'ANConfigSkillStateTimeOut'
+                       and record['Properties'].get('TargetState') == 'ESkillState::State2')
+    attack = next(record['Properties'] for record in runtime_state_records(runtime, 'State2')
+                  if record['Type'] == 'ANConfigFieldAttack'
+                  and record['Properties']['AttackEventInfo'].get('AttackInfoBGID'))
+    event = attack['AttackEventInfo']
+    start = runtime_frame(attack, 'Start')
+    width = runtime_frame(attack, 'End') - start
+    interval = event['TraceInterval'] * 60
+    preparation_frames = runtime_frame(preparation, 'End')
+    assert interval > 0
+    ticks = [round((preparation_frames + start + index * interval) / 6)
+             for index in range(event['TickTraceMaxCount']) if index * interval < width]
+    return event['AttackInfoBGID']['NetIndex'], ticks
+
 
 def cynthia_leap_hits(runtime, enhanced_runtime):
     def state(runtime, key):
@@ -330,6 +347,14 @@ def build_profiles(assets, actions, executions):
         ticks = reviewed_hit_ticks(assets, action_id, [hit[0] for hit in profile['hits']])
         if ticks is not None:
             profile.update(ticks=ticks, timingEstimated=False)
+    cynthia_roll = read_json(assets / 'SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json')
+    roll_damage_id, roll_ticks = cynthia_roll_hits(cynthia_roll)
+    profiles['1505_15051041_BasicAttack'] = {
+        'hits': packets([damage[roll_damage_id]] * len(roll_ticks)),
+        'ticks': roll_ticks,
+        'sourceIds': [str(roll_damage_id)] * len(roll_ticks),
+        'timingEstimated': False,
+    }
     cynthia = assets / 'SPSkill/Cynthia/Skill'
     leap_hits = cynthia_leap_hits(read_json(cynthia / 'Cynthia_Skill_Runtime.json'),
                                  read_json(cynthia / 'Cynthia_Skill_Enhanced_Runtime.json'))

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getHudStateAtTick, simulateTimeline } from '../src/index'
+import { createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -73,8 +73,11 @@ it('stops Cynthia’s rolling damage and sugar when A5 follows an early release'
   const result = simulateTimeline(party, [action('1505_15051031_BasicAttack', 0),
     action('1505_15051041_BasicAttack', 6, 0, 8), action('1505_15051051_BasicAttack', 14)], enemy, opening, 25)
   expect(result.warnings).toEqual([])
-  expect(result.events[1].directHits).toHaveLength(16)
-  expect(result.events[1].directHits?.at(-1)?.tick).toBe(14)
+  expect(result.events[1].directHits?.map(({ tick }) => tick)).toEqual([12, 13, 14])
+  const full = simulateTimeline(party, [action('1505_15051031_BasicAttack', 0),
+    action('1505_15051041_BasicAttack', 6), action('1505_15051051_BasicAttack', 31)], enemy, opening, 45)
+  expect(full.warnings).toEqual([])
+  expect(full.events[1].directHits?.map(({ tick }) => tick)).toEqual(Array.from({ length: 18 }, (_, i) => i + 12))
   // The rolled 20 points are in addition to the passive 2.5 points per second.
   expect(getHudStateAtTick(result, 14)?.slotResource[0]).toBe(23.5)
 })
@@ -87,6 +90,21 @@ it('routes Lorin’s ordinary sway to each corresponding attack and applies the 
   expect(result.warnings).toEqual([])
   expect(result.events[2].activeBuffs?.some(({ id }) => id === 'constellation_1006_3_100607_0')).toBe(true)
   expect(result.events[4].activeBuffs?.some(({ id }) => id === 'constellation_1006_3_100607_0')).toBe(true)
+})
+
+it('hands off Morgane’s thought channel while keeping the charged pain attack locked through recovery', () => {
+  const party = [createDefaultMemberBuild(0, '1507'), createDefaultMemberBuild(1, '1501')]
+  const opening = { ...config, initialRotationResources: { '1507': { primary: 150, secondary: 10 } } }
+  const channel = { ...action('1507_15074001_SelfSkill', 0), timeBasis: 'display' } as const
+  const ally = { ...action('1501_15011011_BasicAttack', 5, 1), timeBasis: 'display' } as const
+  expect(prepareInsertionTick([channel], opening, 1, 4, ally.actionId, 0)).toBe(5)
+  const overlapped = simulateTimeline(party, [channel, ally], enemy, opening)
+  expect(overlapped.warnings).toEqual([])
+  expect(overlapped.events[0].directHits).toHaveLength(16)
+
+  const charge = { ...channel, actionId: '1507_15071071_pain_ChargeAttack' }
+  const alone = simulateTimeline(party, [charge], enemy, opening)
+  expect(prepareInsertionTick([charge], opening, 1, 7, ally.actionId, 0)).toBe(alone.events[0].visualEndTick)
 })
 
 it('extends Cynthia’s constellation ultimate and sweet debuff through the eighth second', () => {
