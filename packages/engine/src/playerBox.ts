@@ -15,6 +15,17 @@ export function createBoxRevelation(id: string, rarity: number, uid: string): Ow
   return { uid, revelationId: book?.id ?? id, studyLevels: getMaxRevelationStudyLevels(book) }
 }
 
+export function resolveOwnedRevelationAtRarity(
+  item: OwnedRevelationItem,
+  rarity: number | undefined,
+  mode: PlayerBoxSnapshot['mode'],
+): OwnedRevelationItem | undefined {
+  if (rarity === undefined || REVELATION_MAP.get(item.revelationId)?.rarity === rarity) return item
+  if (mode === 'exact' || item.fixedRarity) return undefined
+  const variant = getStandardRevelation(item.revelationId, rarity)
+  return variant && { ...item, revelationId: variant.id, studyLevels: getMaxRevelationStudyLevels(variant) }
+}
+
 export function normalizeBoxRevelations(box: PlayerBoxSnapshot): PlayerBoxSnapshot {
   const rarity = GEAR_RARITIES.find((grade) => grade === box.quickGearRarity) ?? DEFAULT_BOX_GEAR_RARITY
   const research = box.revelationResearchLevel

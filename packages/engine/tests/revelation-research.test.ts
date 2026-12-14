@@ -102,17 +102,18 @@ it('models all five qualities and one fixed substat for each normal revelation',
 it('retains research while selecting the configured quality', () => {
   const box = createStarterPlayerBox()
   const research = [{ id: 'flatAtk', level: 4 }]
-  const old: typeof box = { ...box, schemaVersion: 2, revelations: [
+  const old: typeof box = { ...box, id: 'box_migration_test', schemaVersion: 2, revelations: [
     { uid: 'r_all_72500026', revelationId: '72500026', studyLevels: [4, 2, 3], research },
     { uid: 'current', revelationId: '72500025', studyLevels: [5, 0, 0], research },
   ] }
   const migrated = ensureDefaultBoxOwnership(old)
-  expect(migrated.schemaVersion).toBe(3)
+  expect(migrated.schemaVersion).toBe(box.schemaVersion)
   expect(box.quickGearRarity).toBe(3)
   expect(box.quickGearLevel).toBe(60)
   expect(box.revelationResearchLevel).toBeNull()
-  expect(box.revelations).toHaveLength(29)
-  expect(box.revelations.every(({ revelationId, studyLevels }) =>
+  const catalogue = box.revelations.filter(({ fixedRarity }) => !fixedRarity)
+  expect(catalogue).toHaveLength(29)
+  expect(catalogue.every(({ revelationId, studyLevels }) =>
     REVELATION_MAP.get(revelationId)?.rarity === 3 && studyLevels[0] === 5)).toBe(true)
   expect(migrated.revelations).toEqual([
     { ...old.revelations[0], revelationId: '72300026', studyLevels: [5, 0, 0] },
@@ -167,6 +168,26 @@ it('locks revelation rankings and automatic recommendations to the equipped qual
   expect(result.revelations.every(({ rarity }) => rarity === 3)).toBe(true)
   expect(result.revelations.find(({ id }) => id === equipped.revelationId)).toMatchObject({ isCurrent: true })
   expect(REVELATION_MAP.get(result.bestLoadout.revelationId!)?.rarity).toBe(3)
+})
+
+it('uses the equipped rarity for owned catalogue families in a quick warehouse', () => {
+  const equipped = { ...member, revelationId: '72500009' }
+  const studyLevels: OwnedRevelationItem['studyLevels'] = [5, 0, 0]
+  const ownedRevelations = [
+    { uid: 'family', revelationId: '72300026', studyLevels },
+    { uid: 'fixed', revelationId: '72300025', studyLevels, fixedRarity: true },
+  ]
+  const input = {
+    team: [equipped], slot: 0, steps, enemy, formulaConfig: config, endTick: 40, ownedRevelations,
+    suitInventory: { mode: 'quick' as const, availableSuitIds: [], exactGears: [] },
+  }
+  const quick = rankLoadoutForSlot(input)!
+  expect(quick.revelations.find(({ id }) => id === '72500026')).toMatchObject({
+    rarity: 5, stockIssue: undefined, studyLevels,
+  })
+  expect(quick.revelations.find(({ id }) => id === '72500025')?.stockIssue).toBeDefined()
+  const exact = rankLoadoutForSlot({ ...input, suitInventory: { ...input.suitInventory, mode: 'exact' } })!
+  expect(exact.revelations.find(({ id }) => id === '72500026')?.stockIssue).toBeDefined()
 })
 
 it('ranks research replacements at the occupied slots’ current levels and replays the displayed result', () => {
@@ -225,6 +246,8 @@ it('shows unowned equipment as a trial and excludes it from automatic selection'
 
 it('searches with the warehouse note enhancement, gear quality, and refinement', () => {
   const box = createStarterPlayerBox()
+  box.revelations = box.revelations.filter(({ fixedRarity }) => !fixedRarity)
+  box.loadoutPresets = []
   box.characters = box.characters.filter(({ characterId }) => characterId === '1001')
   box.motives = box.motives.slice(0, 1)
   box.availableSuitIds = box.availableSuitIds.slice(0, 1)

@@ -15,6 +15,7 @@ import { compareRotationResults } from './rotationSearch'
 import { getFiniteEnemyHp } from './enemyKill'
 import { getFirstStunRecoveryEndTick } from './stun'
 import { withMaxUnlockedTalents } from './talents'
+import { resolveOwnedRevelationAtRarity } from './playerBox'
 import {
   formatRevelationResearchRank, getRevelationResearchEffects, revelationResearchAlternatives, revelationResearchSignature,
 } from './revelationResearch'
@@ -291,7 +292,14 @@ export function rankLoadoutForSlot(params: {
 
   const currentBook = REVELATION_MAP.get(member.revelationId ?? '')
   const currentRarity = currentBook?.rarity ?? 5
-  const sameRarity = ownedRevelations?.filter(({ revelationId }) => REVELATION_MAP.get(revelationId)?.rarity === currentRarity)
+  const ownedByRevelation = new Map<string, OwnedRevelationItem[]>()
+  for (const item of ownedRevelations ?? []) {
+    const copy = resolveOwnedRevelationAtRarity(item, currentRarity, suitInventory?.mode ?? 'exact')
+    if (!copy) continue
+    const copies = ownedByRevelation.get(copy.revelationId) ?? []
+    copies.push(copy)
+    ownedByRevelation.set(copy.revelationId, copies)
+  }
   const revIds = REVELATIONS.flatMap(({ id }) => {
     const variant = getStandardRevelation(id, currentRarity)
     return variant ? [variant.id] : []
@@ -301,7 +309,7 @@ export function rankLoadoutForSlot(params: {
     const r = id ? REVELATION_MAP.get(id) : undefined
     if (!r) return []
     const isEquipped = currentBook?.id === r.id
-    const copies = sameRarity?.filter(({ revelationId }) => REVELATION_MAP.get(revelationId)?.id === r.id) ?? []
+    const copies = ownedByRevelation.get(r.id) ?? []
     const choices = copies.map(({ studyLevels, research }) => ({
       studyLevels, research: warehouseResearchLevel !== undefined ? member.revelationResearch : research,
     }))

@@ -14,8 +14,6 @@ import {
   clearUnsupportedRevelation,
   computeTeamCatalystPower,
   getDefaultEnemy,
-  getMaxRevelationStudyLevels,
-  getStandardRevelation,
   getTeamCatalystPowerLimit,
   isBreakRole,
 } from './catalog'
@@ -56,7 +54,7 @@ import type {
 
 import {
   DEFAULT_BOX_GEAR_LEVEL, DEFAULT_BOX_GEAR_RARITY, DEFAULT_OPTIMIZER_TOP_K, ensureDefaultBoxOwnership,
-  getBoxCharacterLevelLimit, normalizeBoxRevelations,
+  getBoxCharacterLevelLimit, normalizeBoxRevelations, resolveOwnedRevelationAtRarity,
 } from './playerBox'
 
 export { createBoxRevelation, createStarterPlayerBox, DEFAULT_OPTIMIZER_TOP_K,
@@ -493,10 +491,7 @@ type GearSearchOptions = Pick<OptimizerRequest, 'box' | 'formulaConfig'> & GearE
 
 function revelationForBuild(build: TeamMemberBuild, item: OwnedRevelationItem, box: PlayerBoxSnapshot) {
   const rarity = REVELATION_MAP.get(build.revelationId ?? '')?.rarity
-  if (rarity === undefined || REVELATION_MAP.get(item.revelationId)?.rarity === rarity) return item
-  if (box.mode === 'exact' || item.fixedRarity) return undefined
-  const variant = getStandardRevelation(item.revelationId, rarity)
-  return variant && { ...item, revelationId: variant.id, studyLevels: getMaxRevelationStudyLevels(variant) }
+  return resolveOwnedRevelationAtRarity(item, rarity, box.mode)
 }
 
 function visitOwnedMotiveAlternatives(
