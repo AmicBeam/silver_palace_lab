@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAllowedForegroundActionsFromTimeline, optimizeTimeline, replayRotation, searchTeamRotations, simulateTimeline, teamActionCoverage,
+  getAllowedForegroundActionsFromTimeline, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
+  searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
 import {
-  buildVisualTimeline, getEffectiveDurationTicks, getEarliestVisualStart, getForegroundReleaseMarkTicks,
+  buildTimelineCardLayout, buildVisualTimeline, getEffectiveDurationTicks, getEarliestVisualStart, getForegroundReleaseMarkTicks,
   getForegroundReleaseTicks,
 } from '../src/timelineTiming'
 import type { RotationStep, TeamMemberBuild } from '../src'
@@ -56,7 +57,7 @@ it.each([
   expect(switched.events[0].damage).toBeGreaterThan(0)
 })
 
-it('limits successive switches to once per second and allows a zero-duration Q to clear the switch cooldown', () => {
+it('enforces the switch cooldown for regular actions and an off-field ultimate', () => {
   const early = simulateTimeline(team, [lisaE, ashleyA1, gratiaA1], enemy, config)
   expect(early.events[2].warnings.join(' ')).toContain('切人冷却中')
   const prior = simulateTimeline(team, [lisaE, ashleyA1], enemy, config)
@@ -69,11 +70,43 @@ it('limits successive switches to once per second and allows a zero-duration Q t
   expect(simulateTimeline(team, aligned.steps, enemy, config).warnings).toEqual([])
 
   const q = action('gratia-q', 2, '1502_15023001_Ultimate', 8)
-  const lisaA1 = action('lisa-a1', 0, '1009_10091011_BasicAttack', 8)
   const withEnergy = { ...config, initialRotationResources: { '1502': { ultimate: 100 } } }
-  const swallowed = simulateTimeline(team, [lisaE, ashleyA1, q, lisaA1], enemy, withEnergy)
+  const attempted = simulateTimeline(team, [lisaE, ashleyA1, q], enemy, withEnergy)
+  expect(attempted.events[2].warnings.join(' ')).toContain('切人冷却中')
+  expect(attempted.events[2].damage).toBe(0)
+  expect(getAllowedForegroundActionsFromTimeline(team, prior, enemy, withEnergy, 2, 8)
+    .find(({ action }) => action.id === q.actionId)?.reason).toBe('切人冷却中')
+  expect(prepareInsertionTick([lisaE, ashleyA1], config, 2, 8, q.actionId, 0)).toBe(12)
+  expect(normalizeRotationSteps([lisaE, ashleyA1, q], config, [q.id], 0)[2].startTick).toBe(12)
+  expect(alignCoaxialSwitches([lisaE, ashleyA1, q], config, 0).steps[2].startTick).toBe(12)
+})
+
+it('allows a Q from the current foreground to clear the remaining switch cooldown', () => {
+  const first = { ...gratiaA1, startTick: 2 }
+  const qTick = 2 + getEffectiveDurationTicks(ACTION_MAP.get(first.actionId)!, config)
+  const q = action('gratia-q', 2, '1502_15023001_Ultimate', qTick)
+  const lisaA1 = action('lisa-a1', 0, '1009_10091011_BasicAttack', qTick)
+  const withEnergy = { ...config, initialRotationResources: { '1502': { ultimate: 100 } } }
+  const swallowed = simulateTimeline(team, [lisaE, first, q, lisaA1], enemy, withEnergy)
+  expect(qTick).toBeLessThan(12)
   expect(swallowed.warnings).toEqual([])
-  expect(swallowed.events.map(({ startTick }) => startTick)).toEqual([0, 2, 8, 8])
+  expect(swallowed.events.map(({ startTick }) => startTick)).toEqual([0, 2, qTick, qTick])
+})
+
+it('waits after an opening switch and draws detached cards without covering the return action', () => {
+  const q = action('lisa-q', 0, '1009_10094001_Ultimate', 8)
+  const withEnergy = { ...config, initialRotationResources: { '1009': { ultimate: 120 } } }
+  const prepared = prepareInsertionTick([ashleyA1], config, 0, 8, q.actionId, 0)
+  expect(prepared).toBe(12)
+  const attempted = simulateTimeline(team, [lisaE, ashleyA1, q], enemy, withEnergy)
+  expect(attempted.events[2].warnings.join(' ')).toContain('切人冷却中')
+  const withoutOverlap = simulateTimeline(team, [lisaE, ashleyA1, { ...q, startTick: 12 }], enemy, withEnergy)
+  expect(withoutOverlap.warnings).toEqual([])
+  expect(withoutOverlap.events[0].damage).toBeGreaterThan(0)
+  expect(withoutOverlap.events[0].directHits?.map(({ tick }) => tick)).toEqual([13, 19])
+  const layout = buildTimelineCardLayout(withoutOverlap.events)
+  const opener = layout.cards.get(lisaE.id)!
+  expect(opener.start + opener.width).toBeLessThanOrEqual(layout.cards.get(q.id)!.start)
 })
 
 it('carries unresolved switch cooldown into the next round', () => {

@@ -86,6 +86,7 @@ const planNote = ref('')
 const clipboardSteps = ref<RotationStep[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
+const initialForegroundSlot = computed(() => team.value.find(({ characterId }) => characterId)?.slot)
 const teamUndoStack = ref<string[]>([])
 const teamRedoStack = ref<string[]>([])
 let lastCommittedTeamJson = JSON.stringify(team.value)
@@ -147,12 +148,12 @@ function availableSteps(steps: RotationStep[]): RotationStep[] {
 
 function prepareLoadedSteps(imported: RotationStep[]) {
   const config = formulaConfig.value
-  const initialSlot = team.value.find(({ characterId }) => characterId)?.slot
+  const initialSlot = initialForegroundSlot.value
   const visual = toVisualRotationSteps(mergeChargeSteps(availableSteps(imported)), config)
   if (visual.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)) {
     let lockedUntil = 0
     for (const { step, endTick } of buildVisualTimeline(visual, config).spans.values()) {
-      if (step.startTick < lockedUntil) return alignCoaxialSwitches(normalizeRotationSteps(visual, config), config, initialSlot)
+      if (step.startTick < lockedUntil) return alignCoaxialSwitches(normalizeRotationSteps(visual, config, [], initialSlot), config, initialSlot)
       if (ACTION_MAP.get(step.actionId)?.locksForeground) lockedUntil = endTick
     }
   }
@@ -195,7 +196,7 @@ function restoreWorkspace() {
     const imported = availableSteps(saved.steps)
     const merged = mergeChargeSteps(imported)
     const needsTimingUpdate = merged === imported && imported.some(({ actionId }) => ACTION_MAP.get(actionId)?.locksForeground)
-    const initialSlot = team.value.find(({ characterId }) => characterId)?.slot
+    const initialSlot = initialForegroundSlot.value
     const aligned = needsTimingUpdate ? prepareLoadedSteps(merged) : alignCoaxialSwitches(merged, formulaConfig.value, initialSlot)
     steps.value = aligned.steps
     setRotationObjective(saved.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
@@ -423,11 +424,12 @@ export function useLabStore() {
         }
       }
     }
-    const startTick = prepareInsertionTick(existing, formulaConfig.value, slot, cursor, actionId)
+    const startTick = prepareInsertionTick(existing, formulaConfig.value, slot, cursor, actionId, initialForegroundSlot.value)
     const normalized = normalizeRotationSteps(
       [...existing, { id, slot, actionId, startTick, timeBasis: 'display' }],
       formulaConfig.value,
       [id],
+      initialForegroundSlot.value,
     )
     steps.value = normalized
     selectedStepId.value = id
@@ -437,7 +439,7 @@ export function useLabStore() {
   function insertComboAtCursor(slot: number, actionIds: string[]) {
     if (!actionIds.length) return
     pushUndo()
-    let tick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value, actionIds[0])
+    let tick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value, actionIds[0], initialForegroundSlot.value)
     const added: RotationStep[] = []
     for (const [index, actionId] of actionIds.entries()) {
       const act = ACTION_MAP.get(actionId)
@@ -448,7 +450,7 @@ export function useLabStore() {
       tick += dur
     }
     const addedIds = added.map((a) => a.id)
-    const normalized = normalizeRotationSteps([...steps.value, ...added], formulaConfig.value, addedIds)
+    const normalized = normalizeRotationSteps([...steps.value, ...added], formulaConfig.value, addedIds, initialForegroundSlot.value)
     steps.value = normalized
     if (added.length) {
       selectedStepId.value = added[added.length - 1].id
@@ -470,6 +472,7 @@ export function useLabStore() {
       steps.value.map((s) => (s.id === stepId ? { ...s, ...patch } : s)),
       formulaConfig.value,
       [stepId],
+      initialForegroundSlot.value,
     )
   }
 
@@ -480,6 +483,7 @@ export function useLabStore() {
       steps.value.map((s) => (s.id === stepId ? { ...s, startTick: clamped } : s)),
       formulaConfig.value,
       [stepId],
+      initialForegroundSlot.value,
     )
     cursorTick.value = steps.value.find((step) => step.id === stepId)?.startTick ?? clamped
   }
@@ -502,12 +506,14 @@ export function useLabStore() {
       first.slot,
       cursorTick.value,
       first.actionId,
+      initialForegroundSlot.value,
     )
     const prefix = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const pasted = mergeChargeSteps(clipboardSteps.value).map((step, index): RotationStep => ({
       ...step, id: `${prefix}_${index}`, startTick: startTick + step.startTick - first.startTick, timeBasis: 'display',
     }))
-    const normalized = normalizeRotationSteps([...steps.value, ...pasted], formulaConfig.value, pasted.map(({ id }) => id))
+    const normalized = normalizeRotationSteps([...steps.value, ...pasted], formulaConfig.value,
+      pasted.map(({ id }) => id), initialForegroundSlot.value)
     const id = pasted.at(-1)!.id
     steps.value = normalized
     selectedStepId.value = id
@@ -566,7 +572,7 @@ export function useLabStore() {
   }
 
   function compactSteps(): boolean {
-    const result = moveSelectedStepEarlier(steps.value, formulaConfig.value, selectedStepId.value)
+    const result = moveSelectedStepEarlier(steps.value, formulaConfig.value, selectedStepId.value, initialForegroundSlot.value)
     if (!result) return false
     pushUndo()
     const selected = steps.value.find((step) => step.id === selectedStepId.value)!
@@ -850,6 +856,7 @@ export function useLabStore() {
     redo,
     cursorTick,
     selectedStepId,
+    initialForegroundSlot,
     timelineResult,
     rotationSettings,
     rotationObjective,

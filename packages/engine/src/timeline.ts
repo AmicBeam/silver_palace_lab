@@ -1242,8 +1242,7 @@ export function simulateTimeline(
       isOutsideSwitchWindow(events.at(-1), step.slot, startTick, visualSpan ? step.startTick : undefined)) {
       blockedReason = '前一动作当前不在合轴窗口'
     }
-    if (!blockedReason && !previewWeaponResources && activeSlot !== step.slot &&
-      action.skillType !== 'Ultimate' && startTick < switchReadyTick) {
+    if (!blockedReason && !previewWeaponResources && activeSlot !== step.slot && startTick < switchReadyTick) {
       blockedReason = `切人冷却中（剩 ${((switchReadyTick - startTick) / 10).toFixed(1)}s）`
     }
     if (!blockedReason && !previewWeaponResources && action.skillType !== 'ChainSkill' &&
@@ -2226,7 +2225,7 @@ export function getAllowedForegroundActionsFromTimeline(
     if (switchWindowBlocked) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '前一动作当前不在合轴窗口' }
     }
-    if (hud && hud.activeSlot !== slot && action.skillType !== 'Ultimate' && cursorTick < (hud.switchReadyTick ?? 0)) {
+    if (hud && hud.activeSlot !== slot && cursorTick < (hud.switchReadyTick ?? 0)) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '切人冷却中' }
     }
 
@@ -2397,6 +2396,7 @@ export function prepareInsertionTick(
   slot: number,
   targetTick: number,
   actionId?: string,
+  initialSlot?: number,
 ): number {
   const nextAction = actionId ? ACTION_MAP.get(actionId) : undefined
   let tick = Math.max(0, Math.round(targetTick))
@@ -2404,11 +2404,11 @@ export function prepareInsertionTick(
     nextAction?.skillType !== 'Ultimate'
   if (usesVisualTimeline(steps)) {
     const prior = steps.filter((step) => step.startTick < tick || existingUltimateAtTick(step))
-    return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig), slot, tick, true, nextAction)
+    return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig, initialSlot), slot, tick, true, nextAction)
   }
   const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
-  if (nextAction && nextAction.skillType !== 'Ultimate') {
-    let previousSlot: number | undefined
+  for (let pass = 0; pass <= sorted.length; pass++) {
+    let previousSlot = initialSlot
     let switchReady = 0
     for (const step of sorted) {
       if (step.startTick > tick || (step.startTick === tick && !existingUltimateAtTick(step))) break
@@ -2416,7 +2416,8 @@ export function prepareInsertionTick(
         previousSlot !== undefined && previousSlot !== step.slot, ACTION_MAP.get(step.actionId))
       previousSlot = step.slot
     }
-    if (previousSlot !== undefined && previousSlot !== slot) tick = Math.max(tick, switchReady)
+    if (previousSlot === undefined || previousSlot === slot || tick >= switchReady) break
+    tick = switchReady
   }
   for (let pass = 0; pass < sorted.length + 1; pass++) {
     let pushed = false
@@ -2465,6 +2466,7 @@ export function normalizeRotationSteps(
   steps: RotationStep[],
   formulaConfig: FormulaConfig,
   priorityStepIds: string[] = [],
+  initialSlot?: number,
 ): RotationStep[] {
   if (steps.length <= 1) {
     return steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
@@ -2487,7 +2489,7 @@ export function normalizeRotationSteps(
   const applyOrder = (ordered: RotationStep[]) => {
     ordered.forEach((step, index) => resolvedOrder.set(step, index))
     if (visual) {
-      const layout = buildVisualTimeline([], formulaConfig)
+      const layout = buildVisualTimeline([], formulaConfig, initialSlot)
       for (const step of ordered) {
         step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, prioritySet.size > 0, ACTION_MAP.get(step.actionId))
         appendVisualStep(layout, step, formulaConfig)
@@ -2522,9 +2524,10 @@ export function normalizeRotationSteps(
       }
 
       // 3. Minimum stagger between different characters' action starts
-      const switched = previous !== undefined && previous.slot !== step.slot
+      const fromSlot = previous?.slot ?? initialSlot
+      const switched = fromSlot !== undefined && fromSlot !== step.slot
       if (previous && switched) {
-        if (act?.skillType !== 'Ultimate') start = Math.max(start, switchReady)
+        start = Math.max(start, switchReady)
         if (prevDuration > 0) start = Math.max(start, previous.startTick + MIN_FOREGROUND_SWITCH_GAP_TICKS)
         // Preserve the recorded timing of legacy axes, checking the runtime window for edited pairs.
         if (prioritySet.has(step.id) || prioritySet.has(previous.id)) {
@@ -2619,7 +2622,7 @@ export function compactRotationSteps(
     const duration = action ? getEffectiveDurationTicks(action, formulaConfig, step.durationTicksOverride) : 10
     let startTick = slotEnds.get(step.slot) ?? 0
     if (previous && previous.step.slot !== step.slot) {
-      if (action?.skillType !== 'Ultimate') startTick = Math.max(startTick, switchReady)
+      startTick = Math.max(startTick, switchReady)
       const offset = startTick - previous.step.startTick
       startTick = previous.step.startTick + getForegroundReleaseTicks(previous.action, previous.duration, offset)
     }

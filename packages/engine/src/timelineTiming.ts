@@ -103,6 +103,12 @@ export interface VisualTimeline {
   spans: Map<string, VisualSpan>
   intervals: TimeStopInterval[]
   lastSpan?: VisualSpan
+  initialSlot?: number
+}
+
+function hasDetachedTail(action?: ActionDef): boolean {
+  return Boolean(action?.coaxialWindows?.length && action.skillType !== 'ChargeAttack' &&
+    !action.chargeTicks && !action.chargeStages?.length)
 }
 
 export function usesVisualTimeline(steps: readonly RotationStep[]): boolean {
@@ -117,8 +123,7 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
   if (previous && previous.step.slot !== step.slot && start < previous.endTick) {
     const previousAction = ACTION_MAP.get(previous.step.actionId)
     const offset = start - (previous.endTick - previous.duration)
-    if (previousAction?.coaxialWindows?.length && previousAction.skillType !== 'ChargeAttack' &&
-      !previousAction.chargeTicks && !previousAction.chargeStages?.length &&
+    if (hasDetachedTail(previousAction) &&
       getForegroundReleaseTicks(previousAction, previous.duration, offset) <= offset) {
       previous.foregroundEndTick = start
     }
@@ -157,8 +162,8 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
   return span
 }
 
-export function buildVisualTimeline(steps: readonly RotationStep[], config: FormulaConfig): VisualTimeline {
-  const layout: VisualTimeline = { spans: new Map(), intervals: [] }
+export function buildVisualTimeline(steps: readonly RotationStep[], config: FormulaConfig, initialSlot?: number): VisualTimeline {
+  const layout: VisualTimeline = { spans: new Map(), intervals: [], initialSlot }
   const ordered = [...steps].sort((a, b) => a.startTick - b.startTick)
   ordered.forEach((step, index) => appendVisualStep(layout, step, config, ordered[index + 1]?.startTick))
   return layout
@@ -179,7 +184,7 @@ export function alignCoaxialSwitches(steps: RotationStep[], config: FormulaConfi
     const switched = from !== undefined && from !== step.slot
     if (previous && switched) {
       const priorAction = ACTION_MAP.get(previous.actionId)
-      if (action?.skillType !== 'Ultimate' && switchReadyTick > 0) {
+      if (switchReadyTick > 0) {
         const ready = visualTickFromCalculation(switchReadyTick, alignedLayout.intervals)
         delay = Math.max(delay, ready - step.startTick)
       }
@@ -252,9 +257,27 @@ export function visualEndTickForBattleDuration(steps: RotationStep[], config: Fo
 
 /** Reserve readable card space without adding any combat time or time-stop intervals. */
 export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) {
-  const padding = events.flatMap((event, order) => {
+  const bounds = new Array<{ start: number; end: number }>(events.length)
+  let next: TimelineEventResult | undefined
+  let nextSwitch: TimelineEventResult | undefined
+  for (let order = events.length - 1; order >= 0; order--) {
+    const event = events[order]
     const start = event.visualStartTick ?? event.startTick
-    const end = event.visualEndTick ?? event.endTick
+    const fullEnd = event.visualEndTick ?? event.endTick
+    let end = fullEnd
+    if (!event.warnings.length) {
+      if (next && next.slot !== event.slot) nextSwitch = next
+      const action = ACTION_MAP.get(event.actionId)
+      if (nextSwitch && hasDetachedTail(action)) {
+        const switchTick = nextSwitch.visualStartTick ?? nextSwitch.startTick
+        const offset = switchTick - start
+        if (switchTick < fullEnd && getForegroundReleaseTicks(action, fullEnd - start, offset) <= offset) end = switchTick
+      }
+      next = event
+    }
+    bounds[order] = { start, end }
+  }
+  const padding = bounds.flatMap(({ start, end }, order) => {
     const width = MIN_ACTION_CARD_TICKS - (end - start)
     return width > 0 ? [{ tick: end, width, order }] : []
   }).sort((a, b) => a.tick - b.tick || a.order - b.order)
@@ -271,8 +294,8 @@ export function buildTimelineCardLayout(events: readonly TimelineEventResult[]) 
     return canvasTick - offset
   }
   const cards = new Map(events.map((event, order) => {
-    const start = toCanvas(event.visualStartTick ?? event.startTick, order)
-    const end = toCanvas(event.visualEndTick ?? event.endTick, -Infinity)
+    const start = toCanvas(bounds[order].start, order)
+    const end = toCanvas(bounds[order].end, -Infinity)
     const width = Math.max(MIN_ACTION_CARD_TICKS, end - start)
     return [event.stepId, { start, width }]
   }))
@@ -286,8 +309,9 @@ export function getEarliestVisualStart(layout: VisualTimeline, slot: number, req
   const last = nextAction?.followUpWindows ? [...layout.spans.values()].at(-1) : undefined
   for (const span of layout.spans.values()) {
     const priorAction = ACTION_MAP.get(span.step.actionId)
+    const fromSlot = previous?.step.slot ?? layout.initialSlot
     if (priorAction?.skillType === 'Ultimate') switchReadyTick = 0
-    else if (previous && previous.step.slot !== span.step.slot) {
+    else if (fromSlot !== undefined && fromSlot !== span.step.slot) {
       switchReadyTick = calculationTickFromVisual(span.step.startTick, layout.intervals) + FOREGROUND_SWITCH_COOLDOWN_TICKS
     }
     const sameSlot = span.step.slot === slot
@@ -301,7 +325,7 @@ export function getEarliestVisualStart(layout: VisualTimeline, slot: number, req
     }
     previous = span
   }
-  if (previous && previous.step.slot !== slot && nextAction && nextAction.skillType !== 'Ultimate' && switchReadyTick > 0) {
+  if (previous && previous.step.slot !== slot && switchReadyTick > 0) {
     earliest = Math.max(earliest, visualTickFromCalculation(switchReadyTick, layout.intervals))
   }
   if (useCoaxialWindows && previous && previous.step.slot !== slot && earliest < previous.endTick) {
@@ -315,7 +339,7 @@ export function getEarliestVisualStart(layout: VisualTimeline, slot: number, req
 }
 
 export function moveSelectedStepEarlier(
-  steps: RotationStep[], config: FormulaConfig, selectedId: string | null,
+  steps: RotationStep[], config: FormulaConfig, selectedId: string | null, initialSlot?: number,
 ): { steps: RotationStep[]; shift: number; startTick: number; endShift: number } | null {
   if (!selectedId) return null
   const ordered = [...steps].sort((a, b) => a.startTick - b.startTick)
@@ -323,7 +347,7 @@ export function moveSelectedStepEarlier(
   if (index < 0) return null
   const selected = ordered[index]
   const prefix = ordered.slice(0, index)
-  const layout = buildVisualTimeline(prefix, config)
+  const layout = buildVisualTimeline(prefix, config, initialSlot)
   const startTick = getEarliestVisualStart(layout, selected.slot, 0, true, ACTION_MAP.get(selected.actionId))
   const shift = selected.startTick - startTick
   if (shift <= 0) return null

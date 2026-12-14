@@ -559,9 +559,8 @@ function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: 
   const previous = [...releaseSpans.value.values()].reverse().find(({ step }) => step.startTick < tick)
   const ultimateAtCursor = store.steps.value.some(({ startTick, actionId }) =>
     startTick === tick && ACTION_MAP.get(actionId)?.skillType === 'Ultimate')
-  if (ultimateAtCursor || (previous && previous.step.slot !== slot && tick < previous.endTick &&
-    ACTION_MAP.get(previous.step.actionId)?.coaxialWindows?.length)) {
-    tick = prepareInsertionTick(store.steps.value, store.formulaConfig.value, slot, tick)
+  if (ultimateAtCursor || (previous && previous.step.slot !== slot)) {
+    tick = prepareInsertionTick(store.steps.value, store.formulaConfig.value, slot, tick, undefined, store.initialForegroundSlot.value)
   }
   insertSlot.value = slot
   store.cursorTick.value = Math.max(0, tick)
