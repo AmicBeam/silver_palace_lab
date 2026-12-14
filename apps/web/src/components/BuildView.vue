@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   CATALYSTS,
   CATALYST_MAP,
@@ -59,6 +59,61 @@ const showLoadoutRank = ref(false)
 const exportModalOpen = ref(false)
 const comparisonOpen = ref(false)
 const selectedMetric = ref<PanelMetric | null>(null)
+const slotList = ref<HTMLElement | null>(null)
+const slotDrag = ref<{ pointerId: number; fromSlot: number; x: number; y: number; active: boolean; targetSlot?: number }>()
+let suppressSlotClick = false
+
+watch(store.team, (next, previous) => {
+  if (next.length !== previous.length || previous.some(({ characterId }) =>
+    !next.some((member) => member.characterId === characterId))) return
+  for (const selection of [activeSlot, reactorTargetSlot]) {
+    const characterId = previous.find(({ slot }) => slot === selection.value)?.characterId
+    if (characterId) selection.value = next.find((member) => member.characterId === characterId)?.slot ?? selection.value
+  }
+})
+
+function startSlotDrag(event: PointerEvent, fromSlot: number, handle = false) {
+  suppressSlotClick = false
+  if (!event.isPrimary || event.button !== 0 || (event.pointerType === 'touch' && !handle)) return
+  const target = event.currentTarget as HTMLElement
+  target.setPointerCapture(event.pointerId)
+  slotDrag.value = { pointerId: event.pointerId, fromSlot, x: event.clientX, y: event.clientY, active: false }
+}
+
+function moveSlotDrag(event: PointerEvent) {
+  const drag = slotDrag.value
+  if (!drag || event.pointerId !== drag.pointerId) return
+  if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return
+  drag.active = true
+  const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-team-slot]')
+  drag.targetSlot = row && slotList.value?.contains(row) ? Number(row.dataset.teamSlot) : undefined
+}
+
+function finishSlotDrag(event: PointerEvent) {
+  const drag = slotDrag.value
+  if (!drag || event.pointerId !== drag.pointerId) return
+  slotDrag.value = undefined
+  if (!drag.active || event.type !== 'pointerup') return
+  suppressSlotClick = true
+  if (drag.targetSlot !== undefined) store.reorderTeamMember(drag.fromSlot, drag.targetSlot)
+}
+
+function onSlotClick(event: MouseEvent, slot: number) {
+  if (suppressSlotClick && event.detail !== 0) {
+    suppressSlotClick = false
+    return
+  }
+  void selectMemberSlot(slot)
+}
+
+async function moveSlotWithKeyboard(event: KeyboardEvent, slot: number, direction: number) {
+  const handle = event.currentTarget as HTMLButtonElement
+  const index = store.team.value.findIndex((member) => member.slot === slot)
+  const target = store.team.value[index + direction]
+  if (!target || !store.reorderTeamMember(slot, target.slot)) return
+  await nextTick()
+  handle.focus()
+}
 
 async function selectMemberSlot(slot: number) {
   if (centerPanelMode.value === 'member' && activeSlot.value === slot) {
@@ -519,57 +574,87 @@ function clearAllTeamCatalysts() {
           <span>4 人小队总览</span>
         </h2>
 
-        <div class="slot-list">
-          <button
+        <div
+          ref="slotList"
+          class="slot-list"
+          @pointermove="moveSlotDrag"
+          @pointerup="finishSlotDrag"
+          @pointercancel="finishSlotDrag"
+          @lostpointercapture="finishSlotDrag"
+        >
+          <div
             v-for="m in store.team.value"
-            :key="m.slot"
-            type="button"
-            class="slot-card"
-            :class="{ active: centerPanelMode === 'member' && activeSlot === m.slot }"
-            @click="selectMemberSlot(m.slot)"
+            :key="m.characterId ?? `empty-${m.slot}`"
+            :data-team-slot="m.slot"
+            class="slot-order-row"
+            @dragstart.prevent
+            :class="{
+              'slot-dragging': slotDrag?.active && slotDrag.fromSlot === m.slot,
+              'slot-drop-before': slotDrag?.active && slotDrag.targetSlot === m.slot && slotDrag.fromSlot > m.slot,
+              'slot-drop-after': slotDrag?.active && slotDrag.targetSlot === m.slot && slotDrag.fromSlot < m.slot,
+            }"
           >
-            <div class="slot-avatar-wrap">
-              <img
-                v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
-                :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
-                class="avatar"
-                alt=""
-              />
-              <div v-else class="avatar avatar-empty">+</div>
-            </div>
-            <div class="slot-info">
-              <div class="slot-head">
-                <strong>{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `槽位 ${m.slot + 1}（空）` }}</strong>
-                <div v-if="m.characterId && CHARACTER_MAP.get(m.characterId)" class="icon-badge-row">
-                  <img
-                    v-if="CHARACTER_MAP.get(m.characterId)!.elementIconUrl"
-                    :src="CHARACTER_MAP.get(m.characterId)!.elementIconUrl"
-                    class="mini-badge-icon"
-                    :title="CHARACTER_MAP.get(m.characterId)!.element"
-                    alt=""
-                  />
-                  <img
-                    v-if="CHARACTER_MAP.get(m.characterId)!.professionIconUrl"
-                    :src="CHARACTER_MAP.get(m.characterId)!.professionIconUrl"
-                    class="mini-badge-icon"
-                    :title="CHARACTER_MAP.get(m.characterId)!.profession"
-                    alt=""
-                  />
-                  <span class="pill" :class="`elem-${CHARACTER_MAP.get(m.characterId)!.element}`">
-                    {{ CHARACTER_MAP.get(m.characterId)!.element }}
+            <button
+              type="button"
+              class="slot-card"
+              :class="{ active: centerPanelMode === 'member' && activeSlot === m.slot }"
+              @pointerdown="startSlotDrag($event, m.slot)"
+              @click="onSlotClick($event, m.slot)"
+            >
+              <div class="slot-avatar-wrap">
+                <img
+                  v-if="m.characterId && CHARACTER_MAP.get(m.characterId)"
+                  :src="CHARACTER_MAP.get(m.characterId)!.avatarUrl"
+                  class="avatar"
+                  alt=""
+                />
+                <div v-else class="avatar avatar-empty">+</div>
+              </div>
+              <div class="slot-info">
+                <div class="slot-head">
+                  <strong>{{ m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `槽位 ${m.slot + 1}（空）` }}</strong>
+                  <div v-if="m.characterId && CHARACTER_MAP.get(m.characterId)" class="icon-badge-row">
+                    <img
+                      v-if="CHARACTER_MAP.get(m.characterId)!.elementIconUrl"
+                      :src="CHARACTER_MAP.get(m.characterId)!.elementIconUrl"
+                      class="mini-badge-icon"
+                      :title="CHARACTER_MAP.get(m.characterId)!.element"
+                      alt=""
+                    />
+                    <img
+                      v-if="CHARACTER_MAP.get(m.characterId)!.professionIconUrl"
+                      :src="CHARACTER_MAP.get(m.characterId)!.professionIconUrl"
+                      class="mini-badge-icon"
+                      :title="CHARACTER_MAP.get(m.characterId)!.profession"
+                      alt=""
+                    />
+                    <span class="pill" :class="`elem-${CHARACTER_MAP.get(m.characterId)!.element}`">
+                      {{ CHARACTER_MAP.get(m.characterId)!.element }}
+                    </span>
+                  </div>
+                </div>
+                <div class="muted" v-if="store.teamStats.value.members.get(m.slot)">
+                  攻 {{ store.teamStats.value.members.get(m.slot)!.displayPanel.atk }} · 暴
+                  {{ (store.teamStats.value.members.get(m.slot)!.stats.critRate * 100).toFixed(1) }}% /
+                  {{ (store.teamStats.value.members.get(m.slot)!.stats.critDmg * 100).toFixed(0) }}%
+                  <span v-if="(m.catalystIds?.length ?? 0) > 0">
+                    · 釜 {{ m.catalystIds!.map((id) => CATALYST_MAP.get(id)?.name).filter(Boolean).join('/') }}
                   </span>
                 </div>
               </div>
-              <div class="muted" v-if="store.teamStats.value.members.get(m.slot)">
-                攻 {{ store.teamStats.value.members.get(m.slot)!.displayPanel.atk }} · 暴
-                {{ (store.teamStats.value.members.get(m.slot)!.stats.critRate * 100).toFixed(1) }}% /
-                {{ (store.teamStats.value.members.get(m.slot)!.stats.critDmg * 100).toFixed(0) }}%
-                <span v-if="(m.catalystIds?.length ?? 0) > 0">
-                  · 釜 {{ m.catalystIds!.map((id) => CATALYST_MAP.get(id)?.name).filter(Boolean).join('/') }}
-                </span>
-              </div>
-            </div>
-          </button>
+            </button>
+            <button
+              type="button"
+              class="slot-reorder-handle"
+              :aria-label="`调整${m.characterId ? CHARACTER_MAP.get(m.characterId)?.name : `槽位 ${m.slot + 1}`}的顺序`"
+              title="按住拖动调整顺序，也可用上下方向键"
+              @pointerdown="startSlotDrag($event, m.slot, true)"
+              @keydown.up.prevent="moveSlotWithKeyboard($event, m.slot, -1)"
+              @keydown.down.prevent="moveSlotWithKeyboard($event, m.slot, 1)"
+            >
+              <span aria-hidden="true">⠿</span>
+            </button>
+          </div>
 
           <!-- 5th Row: Dedicated 4-Character Reactor Catalyst Configuration Entry -->
           <button
@@ -1283,6 +1368,58 @@ function clearAllTeamCatalysts() {
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   cursor: pointer;
+}
+.slot-order-row {
+  position: relative;
+}
+.slot-order-row .slot-card {
+  padding-right: 40px;
+  user-select: none;
+}
+.slot-reorder-handle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  cursor: grab;
+  touch-action: none;
+}
+.slot-reorder-handle:hover,
+.slot-reorder-handle:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.slot-reorder-handle:active {
+  cursor: grabbing;
+}
+.slot-dragging {
+  opacity: 0.55;
+}
+.slot-drop-before::after,
+.slot-drop-after::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+  pointer-events: none;
+}
+.slot-drop-before::after {
+  top: -5px;
+}
+.slot-drop-after::after {
+  bottom: -5px;
 }
 .slot-card.active {
   border-color: var(--accent);

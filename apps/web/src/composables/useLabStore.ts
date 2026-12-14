@@ -87,28 +87,38 @@ const clipboardSteps = ref<RotationStep[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
 const initialForegroundSlot = computed(() => team.value.find(({ characterId }) => characterId)?.slot)
-const teamUndoStack = ref<string[]>([])
-const teamRedoStack = ref<string[]>([])
+interface TeamHistoryEntry {
+  teamJson: string
+  slotMap?: Map<number, number>
+}
+
+const teamUndoStack = ref<TeamHistoryEntry[]>([])
+const teamRedoStack = ref<TeamHistoryEntry[]>([])
 let lastCommittedTeamJson = JSON.stringify(team.value)
-let suppressTeamHistory = false
-let teamHistoryTimer: ReturnType<typeof setTimeout> | null = null
+let teamHistoryTimer: ReturnType<typeof setTimeout> | undefined
+
+function recordTeamEdit(entry: TeamHistoryEntry) {
+  teamUndoStack.value.push(entry)
+  if (teamUndoStack.value.length > 50) teamUndoStack.value.shift()
+  teamRedoStack.value = []
+}
+
+function commitPendingTeamEdit() {
+  clearTimeout(teamHistoryTimer)
+  teamHistoryTimer = undefined
+  const currentJson = JSON.stringify(team.value)
+  if (currentJson === lastCommittedTeamJson) return
+  recordTeamEdit({ teamJson: lastCommittedTeamJson })
+  lastCommittedTeamJson = currentJson
+}
 
 watch(
   team,
-  (val) => {
-    if (suppressTeamHistory) return
-    const nextJson = JSON.stringify(val)
-    if (nextJson === lastCommittedTeamJson) return
-    if (teamHistoryTimer) clearTimeout(teamHistoryTimer)
-    const snapshotBefore = lastCommittedTeamJson
-    teamHistoryTimer = setTimeout(() => {
-      const currentJson = JSON.stringify(team.value)
-      if (currentJson === snapshotBefore) return
-      teamUndoStack.value.push(snapshotBefore)
-      if (teamUndoStack.value.length > 50) teamUndoStack.value.shift()
-      teamRedoStack.value = []
-      lastCommittedTeamJson = currentJson
-    }, 180)
+  () => {
+    clearTimeout(teamHistoryTimer)
+    if (JSON.stringify(team.value) !== lastCommittedTeamJson) {
+      teamHistoryTimer = setTimeout(commitPendingTeamEdit, 180)
+    }
   },
   { deep: true },
 )
@@ -357,38 +367,66 @@ export function useLabStore() {
     rotationSettings.value = next.settings
   }
 
-  function undoTeam(): boolean {
-    if (teamHistoryTimer) {
-      clearTimeout(teamHistoryTimer)
-      teamHistoryTimer = null
-      const cur = JSON.stringify(team.value)
-      if (cur !== lastCommittedTeamJson) {
-        teamUndoStack.value.push(lastCommittedTeamJson)
-        lastCommittedTeamJson = cur
+  function remapRotationSlots(slotMap: Map<number, number>) {
+    const remap = (entries: RotationStep[]) => entries.map((step) => {
+      const slot = slotMap.get(step.slot)
+      return slot === undefined || slot === step.slot ? step : { ...step, slot }
+    })
+    steps.value = remap(steps.value)
+    clipboardSteps.value = remap(clipboardSteps.value)
+    // Each team snapshot marks the boundary of the current lineup's timeline history.
+    for (const history of [undoStack.value, redoStack.value]) {
+      for (let index = history.length - 1; index >= 0; index--) {
+        const snapshot = history[index]
+        if (snapshot.team) break
+        snapshot.steps = remap(snapshot.steps)
       }
     }
-    const prevJson = teamUndoStack.value.pop()
-    if (!prevJson) return false
-    teamRedoStack.value.push(JSON.stringify(team.value))
-    suppressTeamHistory = true
-    team.value = JSON.parse(prevJson)
-    lastCommittedTeamJson = prevJson
-    setTimeout(() => {
-      suppressTeamHistory = false
-    }, 0)
+  }
+
+  function reorderTeamMember(fromSlot: number, toSlot: number): boolean {
+    const ordered = [...team.value]
+    const from = ordered.findIndex(({ slot }) => slot === fromSlot)
+    const to = ordered.findIndex(({ slot }) => slot === toSlot)
+    if (from < 0 || to < 0 || from === to) return false
+    commitPendingTeamEdit()
+    const [member] = ordered.splice(from, 1)
+    ordered.splice(to, 0, member)
+    const slotMap = new Map(ordered.map(({ slot }, index) => [slot, index]))
+    recordTeamEdit({ teamJson: lastCommittedTeamJson, slotMap: invertSlotMap(slotMap) })
+    team.value = ordered.map((build, slot) => ({ ...build, slot }))
+    lastCommittedTeamJson = JSON.stringify(team.value)
+    remapRotationSlots(slotMap)
+    return true
+  }
+
+  function invertSlotMap(slotMap: Map<number, number>) {
+    return new Map(Array.from(slotMap, ([from, to]) => [to, from]))
+  }
+
+  function restoreTeamEdit(entry: TeamHistoryEntry, destination: TeamHistoryEntry[]) {
+    destination.push({
+      teamJson: lastCommittedTeamJson,
+      slotMap: entry.slotMap && invertSlotMap(entry.slotMap),
+    })
+    team.value = JSON.parse(entry.teamJson)
+    lastCommittedTeamJson = entry.teamJson
+    if (entry.slotMap) remapRotationSlots(entry.slotMap)
+  }
+
+  function undoTeam(): boolean {
+    commitPendingTeamEdit()
+    const entry = teamUndoStack.value.pop()
+    if (!entry) return false
+    restoreTeamEdit(entry, teamRedoStack.value)
     return true
   }
 
   function redoTeam(): boolean {
-    const nextJson = teamRedoStack.value.pop()
-    if (!nextJson) return false
-    teamUndoStack.value.push(JSON.stringify(team.value))
-    suppressTeamHistory = true
-    team.value = JSON.parse(nextJson)
-    lastCommittedTeamJson = nextJson
-    setTimeout(() => {
-      suppressTeamHistory = false
-    }, 0)
+    commitPendingTeamEdit()
+    const entry = teamRedoStack.value.pop()
+    if (!entry) return false
+    restoreTeamEdit(entry, teamUndoStack.value)
     return true
   }
 
@@ -863,6 +901,7 @@ export function useLabStore() {
     team,
     teamUndoStack,
     teamRedoStack,
+    reorderTeamMember,
     undoTeam,
     redoTeam,
     enemyId,
