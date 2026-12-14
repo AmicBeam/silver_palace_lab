@@ -41,6 +41,28 @@ it('keeps timing estimates separate from the public action packets', () => {
   for (const id of ['1001', '1002', '1504']) expect(ACTION_MAP.has(`${id}_perfect_dodge`)).toBe(false)
 })
 
+it('applies public release hit frames and updated Argos break values', () => {
+  for (const [id, ticks] of [
+    ['1004_10041031_BasicAttack', [3, 8]],
+    ['1007_10071141_BasicAttack', [0, 2, 6]],
+    ['1010_10102022_BasicAttack', [3, 5, 7]],
+    ['1507_15071021_BasicAttack', [2, 4]],
+  ] as const) {
+    const action = ACTION_MAP.get(id)!
+    expect(action.hitTimingEstimated, id).toBe(false)
+    expect(action.directHitTimings?.map(hit => hit.tick), id).toEqual(ticks)
+  }
+  for (const [id, stun] of [
+    ['1007_10072101_ChainSkill', 742],
+    ['1007_10073001_Ultimate', 560],
+    ['1007_10074001_SelfSkill', 334],
+    ['1007_10074002_SelfSkill', 62],
+    ['1007_10074003_SelfSkill', 400],
+  ] as const) {
+    expect(ACTION_MAP.get(id)?.stunGain, id).toBe(stun)
+  }
+})
+
 it('clips Dark Star and Decay at one second from filling the gauge', () => {
   expect(RESONANCE_SPECS.重力).toMatchObject({ durationSec: 1, hits: [[2, 1.87263], [6, 1.4044725]] })
   expect(RESONANCE_SPECS.辐射).toMatchObject({ durationSec: 1, hits: [[4, 0.936315], [7, 0.936315], [9, 0.936315]] })

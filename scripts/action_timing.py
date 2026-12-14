@@ -1,5 +1,7 @@
 """Timing helpers for public runtime records and execution timing references."""
 
+import json
+from pathlib import Path
 from typing import Any
 
 
@@ -52,6 +54,45 @@ def runtime_state_records(runtime: list[dict], state_key: str) -> list[dict]:
     by_name = {entry["Name"]: entry for entry in runtime}
     records = [by_name.get(ref["ObjectName"].rsplit(":", 1)[-1].rstrip("'")) for ref in state.get("ConfigList", [])]
     return records if all(record is not None for record in records) else []
+
+
+# Entry states checked against the public skill data and ordered damage rows.
+REVIEWED_HIT_STATES = {
+    '1003_10032010_SelfSkill': ('Firtho/Self/Firtho_SelfSkill', 'State3'),
+    '1004_10041031_BasicAttack': ('Alf/Attack/Alf_Attack3', 'State2'),
+    '1007_10071141_BasicAttack': ('Argos/Attack/Argos_Attack4-2', 'State2'),
+    '1008_10084001_SelfSkill': ('Bentham/Strafe/Bentham_Strafe', 'State4'),
+    '1008_10084002_SelfSkill': ('Bentham/Strafe/Bentham_Strafe_2', 'State3'),
+    '1009_10093011_SelfSkill': ('Lisa/SelfSkill/Lisa_SelfSkill_Press', 'State4'),
+    '1010_10102021_BasicAttack': ('Skink/Attack/Skink_CounterAttack', 'State4'),
+    '1010_10102022_BasicAttack': ('Skink/Attack/Skink_PerfectDodgeAttack', 'State4'),
+    '1501_15011031_BasicAttack': ('Ashley/Attack/Ashley_Attack3', 'State2'),
+    '1501_15011111_BasicAttack': ('Ashley/FlareAttack/Ashley_FlareAttack1', 'State2'),
+    '1502_15022011_SelfSkill': ('Gratia/Self/Gratia_SelfSkill', 'State2'),
+    '1504_15041041_BasicAttack': ('Rosy/Attack/Rosy_Attack4', 'State2'),
+    '1507_15071011_BasicAttack': ('Morgane/Attack/Morgane_NormalAttack1', 'State3'),
+    '1507_15071021_BasicAttack': ('Morgane/Attack/Morgane_NormalAttack2', 'State2'),
+    '1507_15071061_BasicAttack': ('Morgane/Attack/Morgane_PerfectDodgeAttack', 'State2'),
+}
+
+
+def reviewed_hit_ticks(assets: Path, action_id: str, damage_ids: list[int]) -> list[int] | None:
+    mapping = REVIEWED_HIT_STATES.get(action_id)
+    if mapping is None:
+        return None
+    path, state = mapping
+    source = assets / f'SPSkill/{path}_Runtime.json'
+    if not source.is_file():
+        return None
+    runtime = json.loads(source.read_text(encoding='utf-8-sig'))
+    records = runtime_state_records(runtime, state)
+    attacks = sorted((record['Properties'] for record in records if record['Type'] == 'ANConfigFieldAttack'),
+                     key=lambda props: runtime_frame(props, 'Start'))
+    events = [props['AttackEventInfo'] for props in attacks]
+    if ([event['AttackInfoBGID']['NetIndex'] for event in events] != damage_ids
+            or any(event.get('TickTraceMaxCount', 1) > 1 for event in events)):
+        raise ValueError(f'{action_id} no longer matches the reviewed runtime hits')
+    return [(runtime_frame(props, 'Start') + 3) // 6 for props in attacks]
 
 
 def execution_clock_integral(progress: float, keys) -> float:

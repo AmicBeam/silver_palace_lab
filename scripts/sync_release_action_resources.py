@@ -9,7 +9,8 @@ from pathlib import Path
 
 from sync_release_loadouts import OUTPUT, Release, read_json
 from sync_release_new_characters import verify_details
-from action_timing import apply_ultimate_clock_timing, runtime_frame, runtime_state_records
+from action_timing import (REVIEWED_HIT_STATES, apply_ultimate_clock_timing, reviewed_hit_ticks,
+                           runtime_frame, runtime_state_records)
 
 
 PUBLIC_RUNTIME_STATES = {
@@ -306,6 +307,14 @@ def build_profiles(assets, actions, executions):
         profiles[action_id] = {**profiles.get(action_id, {}), 'hits': packets([damage[damage_id] for damage_id in damage_ids]),
                                'sourceIds': list(map(str, damage_ids)), 'timingEstimated': True,
                                **({'ticks': ticks} if ticks is not None else {})}
+    for action_id, profile in profiles.items():
+        ticks = reviewed_hit_ticks(assets, action_id, [hit[0] for hit in profile['hits']])
+        if ticks is not None:
+            profile.update(ticks=ticks, timingEstimated=False)
+    lisa_press = '1009_10093011_SelfSkill'
+    if profiles[lisa_press].get('timingEstimated') is False:
+        _, timing = public_timing(assets, damage, REVIEWED_HIT_STATES[lisa_press])
+        profiles[lisa_press]['coaxialWindows'] = timing['coaxialWindows']
     quench_tick = damage[624]
     assert str(quench_tick['ID']) in attack_ids['1501']
     profiles['1501_15013001_Ultimate']['quenchHit'] = packets([quench_tick])[0]

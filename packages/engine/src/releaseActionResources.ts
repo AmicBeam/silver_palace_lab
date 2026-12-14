@@ -39,7 +39,7 @@ export function annotateActionTiming(action: ActionDef): ActionDef {
   return {
     ...action,
     ...(action.hitCount > 0 && { hitTimingEstimated: profile?.timingEstimated ??
-      (action.hitTimingEstimated || !hasPublicFrames) }),
+      (action.hitTimingEstimated ?? !hasPublicFrames) }),
     ...(hasSwitchEstimate && { switchTimingEstimated: true }),
   }
 }

@@ -8,6 +8,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+from action_timing import reviewed_hit_ticks
 from sync_game_icons import unpacked_icon_url
 from sync_release_loadouts import OUTPUT, Release, read_json
 
@@ -152,6 +153,10 @@ class Builder:
             **({'teamBuff': buff} if buff else {}),
             **({'teamShield': shield} if shield else {}),
         }
+        ticks = reviewed_hit_ticks(self.release.root, action['id'], damage_ids)
+        if ticks is not None:
+            action['hitTimingEstimated'] = False
+            offsets = ticks
         if offsets is not None:
             assert len(offsets) == len(packets) and offsets == sorted(offsets)
             action.update(directHitTimings=[{'tick': tick, **packet} for tick, packet in zip(offsets, packets)],
@@ -367,7 +372,7 @@ def update_doc(results, roster):
     ]
     for result in results:
         for a in result['actions']:
-            pending = '走表时间、命中帧、合轴起点'
+            pending = '走表时间、命中帧、合轴起点' if a['hitTimingEstimated'] else '走表时间、合轴起点'
             if a.get('chargeTicks'):
                 pending += f'、蓄力门槛（暂用 {a["chargeTicks"]/10:g} 秒）'
             if not a['hitCount']:

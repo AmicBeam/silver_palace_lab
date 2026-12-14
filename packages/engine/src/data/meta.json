@@ -1,9 +1,9 @@
 {
-  "gameVersion": "1.0.0.17",
+  "gameVersion": "1.0.0.25",
   "guideRevision": "v3.0",
-  "syncedAt": "2026-12-12T23:55:35+08:00",
+  "syncedAt": "2026-12-14T10:01:48+08:00",
   "sources": [
     "《白银之城数据机制导论》v3.0（公测 1.0.0.17）",
-    "https://github.com/mc-ctrl/SilverPalaceAssets/tree/f164abebcc3d9ffc311f4da05f8e5cbe313076c6"
+    "https://github.com/mc-ctrl/SilverPalaceAssets/tree/fd299c5944a52d3df91e98c2eec291ad60c697be"
   ]
 }

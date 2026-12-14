@@ -767,24 +767,24 @@ describe('verified skill hits and state', () => {
     const pump: RotationStep = { id: 'pump', slot: 0, actionId: '1009_10093011_SelfSkill', startTick: 0, timeBasis: 'display' }
     const swap: RotationStep = { id: 'swap', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 35, timeBasis: 'display' }
     const action = ACTION_MAP.get(pump.actionId)!
-    expect(action.coaxialWindows).toEqual([[24, 27]])
+    expect(action.coaxialWindows).toEqual([[21, 27]])
     expect(action.buildupHitTicks).toEqual([13, 19])
     const end = getEffectiveDurationTicks(action, config)
     for (const timeBasis of ['display', undefined] as const) {
       const prior = [{ ...pump, timeBasis }]
-      expect(prepareInsertionTick(prior, config, 1, 19)).toBe(26)
-      expect(prepareInsertionTick(prior, config, 1, 24)).toBe(26)
+      expect(prepareInsertionTick(prior, config, 1, 19)).toBe(23)
+      expect(prepareInsertionTick(prior, config, 1, 24)).toBe(24)
       expect(prepareInsertionTick(prior, config, 1, 26)).toBe(26)
       expect(prepareInsertionTick(prior, config, 1, 27)).toBe(end)
       expect(prepareInsertionTick(prior, config, 0, 24)).toBe(end)
     }
     expect(normalizeRotationSteps([pump, { ...swap, startTick: 27 }], config, [swap.id])[1].startTick).toBe(end)
     const move = moveSelectedStepEarlier([pump, swap], config, swap.id)!
-    expect(move.steps.map(({ startTick }) => startTick)).toEqual([0, 26])
+    expect(move.steps.map(({ startTick }) => startTick)).toEqual([0, 23])
     const simulation = simulateTimeline(team, move.steps, getDefaultEnemy(), config)
     expect(simulation.warnings).toEqual([])
     expect([12, 13, 18, 19].map((tick) => getHudStateAtTick(simulation, tick)?.slotResource[0]))
-      .toEqual([30, 60, 60, 75])
+      .toEqual([30, 30, 30, 90])
     const shortSwap = { ...swap, startTick: 24, durationTicksOverride: 2 }
     expect(prepareInsertionTick([pump, shortSwap], config, 2, 27)).toBe(27)
   })
