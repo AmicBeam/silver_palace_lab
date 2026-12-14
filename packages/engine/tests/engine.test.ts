@@ -598,7 +598,7 @@ it('spreads field resonance over its configured ticks and credits only landed pu
 it.each([
   { element: '重力', name: '暗星', offsets: [2, 6], scales: [1.87263, 1.4044725] },
   { element: '腐化', name: '解离', offsets: [2, 6, 10, 10], scales: [0.62421, 0.62421, 0.62421, 4.36947] },
-  { element: '纯化', name: '净化', offsets: [0, 11], scales: [1.560525, 1.560525] },
+  { element: '纯化', name: '净化', offsets: [1, 11], scales: [1.560525, 1.560525] },
 ] as const)('settles $name at its scheduled offsets and clips hits past the rotation', ({ element, name, offsets, scales }) => {
   const team = [createDefaultMemberBuild(0, '1004')]
   const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 30 }

@@ -1008,7 +1008,7 @@ export function simulateTimeline(
       if (!current.catalystMods.blockStunAndResonance) {
         const gain = getHitResonanceGain(resonanceLevels[level] ?? resonanceLevels[0],
           getResonanceEfficiencyMultiplier((current.stats.resonanceEfficiency ?? 0) + current.catalystMods.resonanceRateBonus),
-          stunned ? enemyPursuit : 1)
+          1)
         hit.resonanceGain = gain
         const warmup = { ...entry, slot: grimmSlot, characterId: '1005', characterName: '格林',
           element: '电激' as const, damage: 0, resonanceBuildup: undefined, triggeredResonance: undefined }
@@ -1477,16 +1477,17 @@ export function simulateTimeline(
         : 1
       for (const [index, [pursuit, baseResonance, weight]] of buildupHits.entries()) {
         const resonance = resonanceAtLevel(index, baseResonance)
+        const targetRate = isStunned && action.pipeline === 'followup_direct' ? actionPursuit : 1
         const resonanceGain = canBuildResonance && resonance > 0
-          ? getHitResonanceGain(resonance, resonanceMultiplier, isStunned ? actionPursuit : 1) : 0
+          ? getHitResonanceGain(resonance, resonanceMultiplier, targetRate) : 0
         if (canDischargeOverload || resonanceGain > 0) {
           fallbackHits.push({ resonanceGain, hasDamageScale: weight > 0 })
         }
-        actionPursuit = addPursuit(actionPursuit, liveStats.breakBoost, pursuit)
         if (isStunned) {
           weightedDefenseLoss += actionPursuit * weight
           hitWeight += weight
         }
+        actionPursuit = addPursuit(actionPursuit, liveStats.breakBoost, pursuit)
       }
       enemyPursuit = actionPursuit
     }
@@ -1697,7 +1698,9 @@ export function simulateTimeline(
           const { scale, pursuit, resonance, timing } = hit
           const { reactorGain = 0, ultGain = 0, stunGain = 0 } = timing
           const stunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
-          const targetRate = stunned ? enemyPursuit : 1
+          const pipeline = timing.pipeline ?? hitInput.pipeline
+          const defenseLossBeforeHit = enemyPursuit
+          const targetRate = stunned && pipeline === 'followup_direct' ? defenseLossBeforeHit : 1
           if (canBuildPursuit) enemyPursuit = addPursuit(enemyPursuit, current.stats.breakBoost, pursuit)
           const motiveStats = motiveBuffs.hitStats(step.slot, tick, current.stats, activeSlot,
             catalysts.getHealthRatio(step.slot, tick))
@@ -1715,9 +1718,9 @@ export function simulateTimeline(
             enemy: enemyWithResistanceDebuffs(effectAction.element, tick),
             stats: morganePainBonus ? { ...hitStats, finalDmgPct: (hitStats.finalDmgPct ?? 0) + morganePainBonus } : hitStats,
             skillType: effectAction.skillType, isAssistantAttack: effectAction.isAssistantAttack,
-            pipeline: timing.pipeline ?? hitInput.pipeline, sourceStat: resolveHitSource(timing.source, hitStats, enemy),
+            pipeline, sourceStat: resolveHitSource(timing.source, hitStats, enemy),
             baseScale: scale, flatSkillDamage: resolveHitFlat(timing, skillLevelIndex, build.level),
-            isStunned: stunned, targetDefenseLoss: enemyPursuit,
+            isStunned: stunned, targetDefenseLoss: defenseLossBeforeHit,
             targetDamageTakenPct: current.targetDamageTakenPct }
           const damage = calculateHitDamage(directHitInput)
           if (canDischargeOverload && damage.expectedDamage > 0) {

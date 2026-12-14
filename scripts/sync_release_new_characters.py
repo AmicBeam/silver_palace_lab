@@ -218,6 +218,8 @@ def cordelia(b):
     b.actions[-1]['staminaCost'] = 24
     b.actions[-1]['locksForeground'] = True
     b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',resource=(change(10),),suppress=True)
+    # Cordelia_RushAttack_Runtime: ANConfigTeamResourcesModify at action start.
+    b.actions[-1]['staminaCost'] = -10
     b.action(10114011,'BasicAttack','特殊化解',[903],1011006,manual=True,input_key='RMB',
              resource=(change(40),),suppress=True)
     b.action(10111032,'BasicAttack','化解接三段',repeated(873,4),1011010,manual=True,

@@ -2,7 +2,7 @@
 
 > A team DPS calculator, timeline rotation simulator, strategy-driven auto-scheduler, and local roster optimizer for Silver Palace.
 
-白银之城四人队排轴与寻优工具。常规战斗计算以《白银之城数据机制导论》v3.0 和公测 1.0.0.25 数据为基准。
+白银之城四人队排轴与寻优工具。常规战斗计算以《白银之城数据机制导论》v3.1 和公测 1.0.0.25 数据为基准。
 
 ## 核心特性
 

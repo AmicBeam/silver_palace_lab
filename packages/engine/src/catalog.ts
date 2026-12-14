@@ -269,7 +269,7 @@ export const ZERO_DEGREE_HIT_COUNT = 5
 export const SUPERCONDUCT_HIT_SCALE = 0.936315
 export const SUPERCONDUCT_HIT_LIMIT = 5
 
-/** v3.0 §3.4. Dark Star and Decay are clipped at 1 s after filling the gauge. */
+/** v3.1 §3.4. Dark Star and Decay are clipped at 1 s after filling the gauge. */
 export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   燃烧: {
     element: '燃烧',
@@ -311,9 +311,9 @@ export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   纯化: {
     element: '纯化',
     name: '净化',
-    hits: [[0, 1.560525], [11, 1.560525]],
+    hits: [[1, 1.560525], [11, 1.560525]],
     durationSec: 1.1,
-    description: '无生成前摇，循环内首段及销毁时各结算一次，每段基础倍率 156.0525%。',
+    description: '满槽后第 0.1 秒和第 1.1 秒各结算一次，每段基础倍率 156.0525%。',
   },
   腐化: {
     element: '腐化',
