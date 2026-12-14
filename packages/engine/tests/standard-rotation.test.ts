@@ -20,7 +20,7 @@ const team = ['1009', '1501', '1502'].map((id, slot) => createDefaultMemberBuild
 const action = (id: string, slot: number, actionId: string, startTick: number): RotationStep =>
   ({ id, slot, actionId, startTick, timeBasis: 'display' })
 
-it('moves a team buff ahead of Ashley’s burst and closes the real gap without retaining the duplicate channel', () => {
+it('leaves an old Ashley rotation with overlapping sweeps out of the recommendations', () => {
   const party = ashleyOpening.team as TeamMemberBuild[]
   const steps = ashleyOpening.steps as RotationStep[]
   const target = ENEMY_MAP.get(ashleyOpening.enemyId)!
@@ -31,18 +31,11 @@ it('moves a team buff ahead of Ashley’s burst and closes the real gap without 
     steps, rotationSettings, ruleHits: {}, holdResourcesForStun: false, searchLimitTicks: 600,
     strategy: { id: 'opening', name: 'Opening', description: '', archetype: 'custom', targetDurationSec: 60, rules: [] },
   }
-  const candidate = compareOpeningBuffs(party, original, target, config)
-  expect(candidate).not.toBe(original)
-  expect(canRecommendRotation(candidate, true, party)).toBe(true)
-  expect(teamActionCoverage(candidate.timeline.events).ultimates).toBe(4)
-  const burst = candidate.timeline.events.find(({ actionId }) => actionId === '1501_15013001_Ultimate')!
-  expect(burst.activeBuffs.some(({ id }) => id === 'motive_12056001_1505021_team')).toBe(true)
-  let coveredUntil = 0
-  for (const event of candidate.timeline.events) {
-    expect(event.startTick).toBeLessThanOrEqual(coveredUntil)
-    coveredUntil = Math.max(coveredUntil, event.endTick)
+  for (const id of ['search_19', 'search_49']) {
+    expect(original.timeline.events.find(({ stepId }) => stepId === id))
+      .toMatchObject({ damage: 0, warnings: ['该动作仍在结算'] })
   }
-  expect(coveredUntil).toBe(candidate.timeline.totalTicks)
+  expect(canRecommendRotation(compareOpeningBuffs(party, original, target, config), true, party)).toBe(false)
 })
 const lisaE = action('lisa-e', 0, '1009_10093011_SelfSkill', 0)
 const ashleyA1 = action('ashley-a1', 1, '1501_15011011_BasicAttack', 2)
@@ -67,6 +60,29 @@ it('rejects a second ride from the same foreground before the first finishes', (
   expect(alignCoaxialSwitches([ride, duplicate], config).steps[1].startTick).toBe(start)
   const fresh = simulateTimeline(party, [ride, ashleyA1, { ...duplicate, startTick: start }], enemy, config)
   expect(fresh.warnings).toEqual([])
+})
+
+it.each([undefined, 'display'] as const)('prevents Ashley from overlapping sweep variants after a handoff (%s)', (timeBasis) => {
+  const party = [team[1], team[0]].map((member, slot) => ({ ...member, slot }))
+  const opening = { ...config, initialRotationResources: { '1501': { auxiliary: 80 } } }
+  const sweep = { ...action('full-sweep', 0, '1501_15014002_SelfSkill', 0), timeBasis }
+  const ally = { ...action('ally-e', 1, lisaE.actionId, 5), timeBasis }
+  const second = { ...action('partial-sweep', 0, '1501_15014101_12shots_SelfSkill', 10), timeBasis }
+  const prefix = [sweep, ally]
+  const first = simulateTimeline(party, prefix, enemy, opening)
+  expect(first.warnings).toEqual([])
+  expect(first.events[0].directHits).toHaveLength(21)
+  const end = first.events[0].visualEndTick ?? first.events[0].endTick
+  expect(end).toBeGreaterThan(second.startTick)
+  expect(getAllowedForegroundActionsFromTimeline(party, first, enemy, opening, 0, second.startTick,
+    timeBasis === 'display' ? second.startTick : undefined).find(({ action: definition }) => definition.id === second.actionId))
+    .toMatchObject({ allowed: false, reason: '该动作仍在结算' })
+  expect(prepareInsertionTick(prefix, opening, 0, second.startTick, second.actionId, 0)).toBe(end)
+  const steps = [...prefix, second]
+  expect(alignCoaxialSwitches(steps, opening, 0).steps.at(-1)?.startTick).toBe(end)
+  expect(normalizeRotationSteps(steps, opening, [], 0).at(-1)?.startTick).toBeGreaterThanOrEqual(end)
+  expect(simulateTimeline(party, steps, enemy, opening).events.at(-1))
+    .toMatchObject({ damage: 0, warnings: ['该动作仍在结算'] })
 })
 
 it('keeps execution off an occupied foreground and lets an already detached sweep finish', () => {

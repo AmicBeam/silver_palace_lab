@@ -120,7 +120,9 @@ export interface VisualTimeline {
 }
 
 export function isPersistentChannel(action?: ActionDef): boolean {
-  return action?.characterId === '1507' && action.skillId === '15074001'
+  // Ashley's full sweep and every partial sweep use the same normalized skill ID.
+  return (action?.characterId === '1501' && action.skillId === '15014101') ||
+    (action?.characterId === '1507' && action.skillId === '15074001')
 }
 
 export function usesVisualTimeline(steps: readonly RotationStep[]): boolean {

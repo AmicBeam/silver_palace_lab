@@ -2269,8 +2269,9 @@ export function getAllowedForegroundActionsFromTimeline(
       : lastEvent.startTick + (prevAction.chargeTicks ?? 0)
     : 0
   const displayTick = lastEvent?.visualStartTick === undefined ? undefined : inputTick
+  const actions = ACTIONS_BY_CHAR.get(charId) ?? []
   let latestChannel: TimelineEventResult | undefined
-  if (charId === '1507') {
+  if (actions.some(isPersistentChannel)) {
     for (let i = sim.events.length - 1; i >= 0; i--) {
       const event = sim.events[i]
       if (event.slot === slot && !event.warnings.length && event.startTick <= cursorTick &&
@@ -2297,7 +2298,6 @@ export function getAllowedForegroundActionsFromTimeline(
   const validTeamCount = team.filter((m) => m.characterId).length
   const mustEnterWithChain = hud && requiresChainSkillOnSwitch(hud.activeSlot, slot, hud.slotReactor[hud.activeSlot])
   const canAutoFinishAshley = charId === '1501' && getPendingAshleyFinisherTick(sim.events, slot) === cursorTick
-  const actions = ACTIONS_BY_CHAR.get(charId) ?? []
   const skillIdToName = new Map<string, string>()
   for (const a of actions) {
     if (!skillIdToName.has(a.skillId)) skillIdToName.set(a.skillId, a.name)
