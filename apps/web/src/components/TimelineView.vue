@@ -21,6 +21,8 @@ import {
 } from '@sp-lab/engine'
 import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import { toyShortSharesEnabled } from '../storage/shareLocation'
+import { toyRotationTitle } from '../storage/shareCode'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
@@ -959,10 +961,11 @@ function exportCsv() {
     <section class="card hud-combat">
       <div class="boss-hud-stage">
         <div class="boss-hud-left">
-          <label class="hud-plan-field">
+          <label v-if="!toyShortSharesEnabled" class="hud-plan-field">
             <span>轴名称</span>
             <input v-model="store.planTitle.value" class="field-input" type="text" maxlength="60" />
           </label>
+          <strong v-else>{{ toyRotationTitle(store.team.value) }}</strong>
           <div class="hud-quick-stats">
             <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
             <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
@@ -1084,7 +1087,7 @@ function exportCsv() {
         </div>
 
         <div class="boss-hud-right">
-          <label class="hud-plan-field">
+          <label v-if="!toyShortSharesEnabled" class="hud-plan-field">
             <span>轴备注</span>
             <input v-model="store.planNote.value" class="field-input" type="text" maxlength="280" />
           </label>

@@ -1,14 +1,48 @@
 import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, computeTeamInvestmentCost, replayRotation, visualEndTickForBattleDuration } from '@sp-lab/engine'
 import type { FormulaConfig } from '@sp-lab/engine'
 import type { PlazaRotationItem } from './plazaAdapter'
-import { shareKeyFromLocation, shortSharesEnabled } from './shareLocation'
+import { shareKeyFromLocation, shortSharesEnabled, toyShareLink, toyShortSharesEnabled } from './shareLocation'
 
 const limit = 256 * 1024
 const prefix = 'SP1-'
 const shortToken = /^[A-Za-z0-9_-]{24}$/
 const shareEndpoint = '/api/rotation-shares'
+const toyShareEndpoint = 'https://amicbeam.fun/silver-palace/rotation-shares'
 export type Snapshot = Pick<PlazaRotationItem,
   'title' | 'description' | 'authorName' | 'enemyId' | 'team' | 'steps' | 'rotationSettings' | 'totalSeconds'>
+type RotationData = Omit<Snapshot, 'title' | 'description' | 'authorName' | 'steps'> & {
+  steps: Omit<Snapshot['steps'][number], 'id' | 'matchedRuleId' | 'matchedRuleLabel' | 'comboId'>[]
+}
+
+export function toyRotationTitle(team: Snapshot['team']): string {
+  return team.flatMap(({ characterId }) => {
+    const character = characterId && CHARACTER_MAP.get(characterId)
+    return character ? [character.name] : []
+  }).join(' / ') || '排轴分享'
+}
+
+function rotationData({ enemyId, team, steps, rotationSettings, totalSeconds }: Snapshot): RotationData {
+  return {
+    enemyId, team, rotationSettings, totalSeconds,
+    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride }) =>
+      ({ slot, actionId, startTick, timeBasis, durationTicksOverride })),
+  }
+}
+
+function toySnapshot(data: RotationData): Snapshot {
+  const { enemyId, team, steps, rotationSettings, totalSeconds } = data
+  return {
+    enemyId, team, rotationSettings, totalSeconds,
+    title: toyRotationTitle(team), description: '', authorName: '匿名侦探',
+    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride }, index) =>
+      ({ id: `share_${index}`, slot, actionId, startTick, timeBasis, durationTicksOverride })),
+  }
+}
+
+export function encodeToyShareCode(item: Snapshot): Promise<string> {
+  const snapshot = toySnapshot(rotationData(item))
+  return encodeShareCode(snapshot, snapshot.authorName)
+}
 
 function validate(snapshot: Snapshot) {
   const { team, steps, totalSeconds, title, description, authorName, rotationSettings } = snapshot
@@ -96,7 +130,7 @@ function shareKey(input: string): string {
 
 async function requestShare(path: string, options?: RequestInit): Promise<unknown> {
   const response = await fetch(path, {
-    ...options, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000),
+    ...options, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000),
   })
   if (response.status === 404) throw new Error('这条排轴分享链接已失效或不属于本站。')
   if (!response.ok) throw new Error('短链接服务暂不可用。')
@@ -111,8 +145,22 @@ export async function createShortShareLink(code: string): Promise<string> {
   return shareLink(result.token)
 }
 
+export async function createToyShortShareLink(item: Snapshot): Promise<string> {
+  const result = await requestShare(toyShareEndpoint, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rotationData(item)),
+  }) as { token?: string } | null
+  if (typeof result?.token !== 'string' || !shortToken.test(result.token)) throw new Error('未收到有效的排轴短链接。')
+  return toyShareLink(result.token)
+}
+
 export async function decodeRotationShare(input: string, config: FormulaConfig): Promise<PlazaRotationItem> {
   const key = shareKey(input)
+  if (toyShortSharesEnabled) {
+    const data = shortToken.test(key)
+      ? await requestShare(`${toyShareEndpoint}/${key}`) as RotationData
+      : rotationData(await decodeSnapshot(key))
+    return replaySnapshot(toySnapshot(data), config)
+  }
   if (!shortSharesEnabled) return decodeShareCode(key, config)
   if (!shortToken.test(key)) throw new Error('请输入本站生成的排轴分享链接。')
   const result = await requestShare(`${shareEndpoint}/${key}`) as { code?: string } | null

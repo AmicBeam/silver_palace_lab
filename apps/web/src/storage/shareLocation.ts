@@ -1,4 +1,5 @@
 export const shortSharesEnabled = import.meta.env.VITE_SHORT_SHARES === '1'
+export const toyShortSharesEnabled = import.meta.env.VITE_TOY_SHORT_SHARES === '1'
 
 const toyPage = 'https://www.bilibili.com/toy/silver-palace-lab/index.html'
 const maxToyLinkLength = 4000

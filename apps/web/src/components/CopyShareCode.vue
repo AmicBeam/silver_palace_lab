@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
 import type { PlazaRotationItem } from '../storage/plazaAdapter'
-import { createShortShareLink, encodeShareCode } from '../storage/shareCode'
-import { shortSharesEnabled, toyShareLink } from '../storage/shareLocation'
+import { createShortShareLink, createToyShortShareLink, encodeShareCode, encodeToyShareCode } from '../storage/shareCode'
+import { shortSharesEnabled, toyShareLink, toyShortSharesEnabled } from '../storage/shareLocation'
 
 const props = defineProps<{ item: PlazaRotationItem; author: string; disabled: boolean }>()
 const code = ref('')
 const link = ref('')
 const creating = ref(false)
 const onToy = window.location.hostname === 'www.bilibilitoy.com'
-const toyLink = computed(() => onToy && !shortSharesEnabled ? toyShareLink(code.value) : '')
-const shareLabel = computed(() => shortSharesEnabled || toyLink.value ? '分享链接' : '分享码')
+const toyLink = computed(() => onToy && !shortSharesEnabled && !toyShortSharesEnabled ? toyShareLink(code.value) : '')
+const shareLabel = computed(() => shortSharesEnabled || toyShortSharesEnabled || toyLink.value ? '分享链接' : '分享码')
 const error = ref('')
 const copied = ref(false)
 const manualValue = ref('')
@@ -28,7 +28,8 @@ watchEffect((onCleanup) => {
   manualValue.value = ''
   copied.value = false
   if (!props.item.steps.length) return
-  encodeShareCode(props.item, props.author).then(value => {
+  const prepared = toyShortSharesEnabled ? encodeToyShareCode(props.item) : encodeShareCode(props.item, props.author)
+  prepared.then(value => {
     if (active) code.value = value
   }, reason => {
     if (active) error.value = reason instanceof Error ? reason.message : '生成分享码失败'
@@ -58,17 +59,20 @@ async function copy() {
   const preparedCode = code.value
   if (!preparedCode || creating.value) return
   let value = link.value || toyLink.value || preparedCode
-  if (shortSharesEnabled && !link.value) {
+  if ((shortSharesEnabled || toyShortSharesEnabled) && !link.value) {
     creating.value = true
     error.value = ''
     try {
-      const created = await createShortShareLink(preparedCode)
+      const created = await (toyShortSharesEnabled ? createToyShortShareLink(props.item) : createShortShareLink(preparedCode))
       if (preparedCode !== code.value) return
       link.value = value = created
     } catch {
       if (preparedCode !== code.value) return
-      error.value = '短链接暂不可用，请稍后重试。'
-      return
+      if (shortSharesEnabled) {
+        error.value = '短链接暂不可用，请稍后重试。'
+        return
+      }
+      error.value = '短链接暂不可用，已改用分享码。'
     } finally {
       creating.value = false
     }
@@ -99,7 +103,8 @@ async function copy() {
   <span v-if="error" class="muted" role="status">{{ error }}</span>
   <label v-if="manualValue" class="manual-copy">
     请手动复制
-    <input :value="manualValue" class="field-input" readonly :aria-label="shareLabel" @focus="($event.target as HTMLInputElement).select()" />
+    <input :value="manualValue" class="field-input" readonly
+      :aria-label="manualValue.startsWith('SP1-') ? '分享码' : '分享链接'" @focus="($event.target as HTMLInputElement).select()" />
   </label>
 </template>
 

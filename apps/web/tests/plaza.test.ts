@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest'
 import { loadPublicPage, upload, uploadData } from '../src/storage/onlinePlaza'
 import { ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
-import { encodeShareCode, decodeShareCode, decodeRotationShare, shareLink } from '../src/storage/shareCode'
-import { shareKeyFromLocation, toyShareLink } from '../src/storage/shareLocation'
+import { createToyShortShareLink, encodeShareCode, encodeToyShareCode, decodeShareCode, decodeRotationShare, shareLink, toyRotationTitle } from '../src/storage/shareCode'
+import { shareKeyFromLocation, toyShareLink, toyShortSharesEnabled } from '../src/storage/shareLocation'
 import { curatedRotations } from '../src/storage/plazaPreview'
 import retired from '../../plaza-seeds/retired.json'
 import zeroGold from './fixtures/zero-gold-detective.json'
@@ -34,7 +34,9 @@ test('opens a self-contained share code from a link without reading a remote hos
   expect(link).toBe(`https://example.com/site/#share=${code}`)
   const fetcher = vi.spyOn(globalThis, 'fetch')
   try {
-    await expect(decodeRotationShare(link, config)).resolves.toMatchObject({ title: plan.title, steps: plan.steps })
+    const preview = await decodeRotationShare(link, config)
+    expect(preview.title).toBe(toyShortSharesEnabled ? toyRotationTitle(team) : plan.title)
+    expect(preview.steps).toMatchObject([{ ...plan.steps[0], id: toyShortSharesEnabled ? 'share_0' : 'step-1' }])
     expect(fetcher).not.toHaveBeenCalled()
   } finally {
     fetcher.mockRestore()
@@ -46,8 +48,33 @@ test('opens Toy links through the query forwarded by the public wrapper', async 
   const link = toyShareLink(code)
   expect(link).toBe(`https://www.bilibili.com/toy/silver-palace-lab/index.html?share=${code}`)
   expect(shareKeyFromLocation(new URL(link))).toBe(code)
-  await expect(decodeRotationShare(link, config)).resolves.toMatchObject({ title: plan.title, steps: plan.steps })
+  const preview = await decodeRotationShare(link, config)
+  expect(preview.title).toBe(toyShortSharesEnabled ? toyRotationTitle(team) : plan.title)
+  expect(preview.steps).toMatchObject([{ ...plan.steps[0], id: toyShortSharesEnabled ? 'share_0' : 'step-1' }])
   expect(toyShareLink('SP1-' + 'a'.repeat(4000))).toBe('')
+})
+
+test('Toy short links and fallback codes omit authored metadata and local action labels', async () => {
+  const item = {
+    ...plan, authorName: '自填署名', description: '私人备注',
+    steps: [{ ...plan.steps[0], matchedRuleLabel: '本地标签' }],
+  }
+  const token = 'a'.repeat(24)
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({ token }))
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    await expect(createToyShortShareLink(item)).resolves.toBe(toyShareLink(token))
+    const [path, options] = fetcher.mock.calls[0]
+    expect(path).toBe('https://amicbeam.fun/silver-palace/rotation-shares')
+    const body = JSON.parse(String(options?.body))
+    expect(Object.keys(body).sort()).toEqual(['enemyId', 'steps', 'team', 'totalSeconds'])
+    expect(body.steps).toEqual([{ actionId, slot: 0, startTick: 0 }])
+    const preview = await decodeShareCode(await encodeToyShareCode(item), config)
+    expect(preview).toMatchObject({ title: toyRotationTitle(team), authorName: '匿名侦探', description: '' })
+    expect(preview.steps[0]).toEqual({ id: 'share_0', actionId, slot: 0, startTick: 0 })
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 test('rejects old tokens, malformed codes and excessive timelines', async () => {
