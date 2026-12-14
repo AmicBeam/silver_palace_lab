@@ -4,20 +4,46 @@ import {
   getAllowedForegroundActionsFromTimeline, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
   retryRepeatableRotations, searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
-import { canRecommendRotation, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
+import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
 import {
   buildTimelineCardLayout, buildVisualTimeline, getEffectiveDurationTicks, getEarliestVisualStart, getForegroundReleaseMarkTicks,
-  getForegroundReleaseTicks,
+  getForegroundReleaseTicks, visualEndTickForBattleDuration,
 } from '../src/timelineTiming'
-import type { RotationStep, TeamMemberBuild } from '../src'
+import type { RotationStep, StrategySimulationResult, TeamMemberBuild } from '../src'
 import zeroGold from '../../../apps/web/tests/fixtures/zero-gold-detective.json'
 import ashleyRotation from './fixtures/ashley-repeatable.json'
+import ashleyOpening from './fixtures/ashley-support-opening.json'
 
 const config = createDefaultFormulaConfig()
 const enemy = ENEMY_MAP.get('dummy_zero_def')!
 const team = ['1009', '1501', '1502'].map((id, slot) => createDefaultMemberBuild(slot, id))
 const action = (id: string, slot: number, actionId: string, startTick: number): RotationStep =>
   ({ id, slot, actionId, startTick, timeBasis: 'display' })
+
+it('moves a team buff ahead of Ashley’s burst and closes the real gap without retaining the duplicate channel', () => {
+  const party = ashleyOpening.team as TeamMemberBuild[]
+  const steps = ashleyOpening.steps as RotationStep[]
+  const target = ENEMY_MAP.get(ashleyOpening.enemyId)!
+  const rotationSettings = { mode: 'repeatable' } as const
+  const original: StrategySimulationResult = {
+    timeline: replayRotation(party, steps, target, config,
+      visualEndTickForBattleDuration(steps, config, ashleyOpening.totalSeconds * 10), rotationSettings),
+    steps, rotationSettings, ruleHits: {}, holdResourcesForStun: false, searchLimitTicks: 600,
+    strategy: { id: 'opening', name: 'Opening', description: '', archetype: 'custom', targetDurationSec: 60, rules: [] },
+  }
+  const candidate = compareOpeningBuffs(party, original, target, config)
+  expect(candidate).not.toBe(original)
+  expect(canRecommendRotation(candidate, true, party)).toBe(true)
+  expect(teamActionCoverage(candidate.timeline.events).ultimates).toBe(4)
+  const burst = candidate.timeline.events.find(({ actionId }) => actionId === '1501_15013001_Ultimate')!
+  expect(burst.activeBuffs.some(({ id }) => id === 'motive_12056001_1505021_team')).toBe(true)
+  let coveredUntil = 0
+  for (const event of candidate.timeline.events) {
+    expect(event.startTick).toBeLessThanOrEqual(coveredUntil)
+    coveredUntil = Math.max(coveredUntil, event.endTick)
+  }
+  expect(coveredUntil).toBe(candidate.timeline.totalTicks)
+})
 const lisaE = action('lisa-e', 0, '1009_10093011_SelfSkill', 0)
 const ashleyA1 = action('ashley-a1', 1, '1501_15011011_BasicAttack', 2)
 const gratiaA1 = action('gratia-a1', 2, '1502_15021011_BasicAttack', 8)

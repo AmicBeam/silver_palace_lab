@@ -18,7 +18,7 @@ import {
   isBreakRole,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
-import { canRecommendRotation, compareCatalogInsertions, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STANDARD_ROTATION_LIMIT_SEC, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
+import { canRecommendRotation, compareCatalogInsertions, compareOpeningBuffs, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STANDARD_ROTATION_LIMIT_SEC, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
 import type { RotationImprovementRequest } from './rotationSearch'
 import { configForRotation, replayRotation, resourceShortfall, rotationSettingsForObjective } from './rotationModes'
 import { getFiniteEnemyHp } from './enemyKill'
@@ -845,9 +845,10 @@ export function optimizeTimeline(request: TimelineOptimizationRequest) {
       }
     }
     if (best.team.every((member, index) => member === team[index])) return
+    const sim = compareOpeningBuffs(best.team, best.sim, enemy, formulaConfig)
     return {
-      ...best.sim, team: best.team,
-      strategy: { ...best.sim.strategy, id: `${best.sim.strategy.id}_gear`, name: `${best.sim.strategy.name} · 调整配装` },
+      ...sim, team: best.team,
+      strategy: { ...sim.strategy, id: `${sim.strategy.id}_gear`, name: `${sim.strategy.name} · 调整配装` },
     }
   })
 }
@@ -1206,8 +1207,11 @@ export function optimizeFromPlayerBox(
       ? finalAxis : improveGearFromBox(finalAxis.equipped, finalAxis.sim, enemy, { ...req, box }, true)
     const qualified = [result, finalAxis, { team: initialTeam, sim: initial, equipped }]
       .filter(({ sim, team }) => canRecommendRotation(sim, requireRepeatable, team))
-    if (qualified.length) return qualified.sort((a, b) => requireRepeatable
-      ? compareTeamPlans(a.sim, b.sim, initialTeam) : compareRotationResults(a.sim, b.sim))[0]
+    if (qualified.length) {
+      const best = qualified.sort((a, b) => requireRepeatable
+        ? compareTeamPlans(a.sim, b.sim, initialTeam) : compareRotationResults(a.sim, b.sim))[0]
+      return { ...best, sim: compareOpeningBuffs(best.team, best.sim, enemy, searchConfig) }
+    }
     onDraft?.(result)
     if (result !== finalAxis) onDraft?.(finalAxis)
     if (requireRepeatable && !req.twoTeams &&

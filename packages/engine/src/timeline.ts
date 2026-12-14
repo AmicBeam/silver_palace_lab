@@ -205,6 +205,17 @@ function isCynthiaGroundLeap(action: ActionDef) {
   return action.id === '1505_15052010_SelfSkill' || action.id === '1505_15052011_SelfSkill'
 }
 
+function isMorganeChannel(action: ActionDef | undefined) {
+  return action?.characterId === '1507' && action.skillId === '15074001'
+}
+
+export const MORGANE_CHANNEL_BUSY = '触碰真实仍在引导中'
+
+function morganeChannelInProgress(events: readonly TimelineEventResult[], slot: number, tick: number) {
+  return events.some((event) => event.slot === slot && event.startTick <= tick && tick < event.endTick &&
+    !event.warnings.length && isMorganeChannel(ACTION_MAP.get(event.actionId)))
+}
+
 function lastValidActionForSlot(events: readonly TimelineEventResult[], slot: number, throughTick = Infinity) {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]
@@ -1264,7 +1275,9 @@ export function simulateTimeline(
       const precedingInput = isCynthiaGroundLeap(action)
         ? lastValidActionForSlot(events, step.slot)
         : events.at(-1)
-      blockedReason = followUpInputWarning(action, precedingInput, step.slot, step.startTick) ??
+      blockedReason = (isMorganeChannel(action) && morganeChannelInProgress(events, step.slot, startTick)
+        ? MORGANE_CHANNEL_BUSY : undefined) ??
+        followUpInputWarning(action, precedingInput, step.slot, step.startTick) ??
         stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
         primary: weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
@@ -2209,6 +2222,7 @@ export function getAllowedForegroundActionsFromTimeline(
   const lastCynthiaAction = charId === '1505'
     ? lastValidActionForSlot(sim.events, slot, cursorTick)
     : undefined
+  const morganeBusy = charId === '1507' && morganeChannelInProgress(sim.events, slot, cursorTick)
   const inputTick = lastEvent?.visualStartTick === undefined ? cursorTick : visualTickFromCalculation(cursorTick, sim.timeStopIntervals)
   const chargeEnd = lastEvent && prevAction?.chargeStages?.length
     ? lastEvent.visualStartTick !== undefined
@@ -2270,7 +2284,8 @@ export function getAllowedForegroundActionsFromTimeline(
     }
 
     if (hud && !(action.id === ASHLEY_FINISHER_ID && canAutoFinishAshley)) {
-      reason = followUpInputWarning(action, isCynthiaGroundLeap(action) ? lastCynthiaAction : lastEvent, slot, inputTick) ??
+      reason = (morganeBusy && isMorganeChannel(action) ? MORGANE_CHANNEL_BUSY : undefined) ??
+        followUpInputWarning(action, isCynthiaGroundLeap(action) ? lastCynthiaAction : lastEvent, slot, inputTick) ??
         stateGateWarning(action, hud.activeBuffs, slot, cursorTick) ?? weaponResourceWarning(action, {
         primary: hud.slotResource[slot],
         secondary: hud.slotSecondaryResource[slot],

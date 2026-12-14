@@ -12,6 +12,7 @@ import {
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getPendingAshleyFinisherTick,
+  MORGANE_CHANNEL_BUSY,
   normalizeRotationSteps,
   prepareInsertionTick,
   simulateTimeline,
@@ -676,7 +677,76 @@ export function searchRotationCandidates(
   if (candidates[0] && !checkedUltimates.has(candidates[0])) {
     candidates[0] = checkUltimates(team, candidates[0], enemy, formulaConfig).best
   }
+  if (candidates[0]) candidates[0] = compareOpeningBuffs(team, candidates[0], enemy, formulaConfig)
   return candidates
+}
+
+/** Reorder existing support casts and close idle gaps before comparing complete replays. */
+export function compareOpeningBuffs(
+  team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
+): StrategySimulationResult {
+  if (rotation.rotationSettings?.mode !== 'repeatable' || !rotation.steps.length ||
+      rotation.timeline.warnings.some(({ message }) => !message.endsWith(MORGANE_CHANNEL_BUSY))) return rotation
+  const events = new Map(rotation.timeline.events.filter(({ warnings }) => !warnings.length).map((event) => [event.stepId, event]))
+  const steps = toVisualRotationSteps(rotation.steps, config).filter(({ id }) => events.has(id))
+  if (!steps.length) return rotation
+  const teamStats = computeTeamStats(team, enemy)
+  let best = rotation
+  function consider(trial: RotationStep[]) {
+    const timeline = replayRotation(team, trial, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
+    const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
+    const candidate = {
+      ...rotation, steps: trial, timeline,
+      stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks,
+      strategy: { ...rotation.strategy, targetDurationSec: timeline.totalSeconds },
+    }
+    if (canRecommendRotation(candidate, true, team) && compareTeamPlans(candidate, best, team) < 0) best = candidate
+  }
+  if (steps.length !== rotation.steps.length) consider(steps)
+
+  const burst = steps.find((step) => {
+    const action = ACTION_MAP.get(step.actionId)
+    return action && action.ultCost > 0 && isBurstDamageDealer(action.characterId)
+  })
+  const support = new Map<number, RotationStep>()
+  if (burst) {
+    for (const step of steps.slice(steps.indexOf(burst) + 1)) {
+      const event = events.get(step.id)!
+      if (step.slot === burst.slot || support.has(step.slot) || event.skillType === 'Execution') continue
+      if (rotation.timeline.buffSpans.some(({ sourceSlot, targetSlot, startTick }) =>
+        sourceSlot === step.slot && targetSlot === 'team' && startTick >= event.startTick && startTick <= event.endTick)) {
+        support.set(step.slot, step)
+      }
+    }
+  }
+  const idleBefore = new Map<string, number>()
+  let idle = 0
+  let coveredUntil = 0
+  for (const step of steps) {
+    const event = events.get(step.id)!
+    idle += Math.max(0, step.startTick - coveredUntil)
+    idleBefore.set(step.id, idle)
+    coveredUntil = Math.max(coveredUntil, event.visualEndTick ?? event.endTick)
+  }
+  const castOrder = [...support.values()]
+  const openings = castOrder.map((step) => [step])
+  if (castOrder.length > 1) openings.push(castOrder)
+  if (idle > 0) openings.push([])
+  for (const setup of openings) {
+    const order = [...setup, ...steps.filter((step) => !setup.includes(step))]
+    const layout = buildVisualTimeline([], config)
+    const trial: RotationStep[] = []
+    for (const [index, step] of order.entries()) {
+      const floor = trial.at(-1)?.startTick ?? 0
+      const desired = index < setup.length ? floor : Math.max(floor, step.startTick - idleBefore.get(step.id)!)
+      const startTick = getEarliestVisualStart(layout, step.slot, desired, true, ACTION_MAP.get(step.actionId))
+      const move = { ...step, startTick }
+      trial.push(move)
+      appendVisualStep(layout, move, config)
+    }
+    consider(trial)
+  }
+  return best
 }
 
 export function retryRepeatableRotations(
@@ -701,15 +771,33 @@ export function findRotationImprovements({
   const canSearch = !requireRepeatable || team.filter(({ characterId }) => characterId).length === 4
   const rotationSettings = rotationSettingsForObjective(duration)
   const timeline = steps.length ? replayRotation(team, steps, enemy, formulaConfig, endTick, rotationSettings) : undefined
+  const recovery = timeline ? getFirstStunRecoveryEndTick(timeline.snapshots) : 0
+  const current = timeline ? {
+    timeline,
+    stunCycleCompleted: requireRepeatable && teamUsesStunWindow(team)
+      ? recovery > 0 && recovery <= timeline.totalTicks : undefined,
+  } satisfies ComparableRotation : null
+  const reference: StrategySimulationResult | undefined = current ? {
+    ...current, steps, rotationSettings, ruleHits: {}, holdResourcesForStun,
+    ...(preferredPolicy === 'standard' && { searchLimitTicks: STANDARD_ROTATION_LIMIT_SEC * 10 }),
+    strategy: {
+      id: 'current_ultimate', name: '当前轴 · 优化衔接', description: '比较上拐顺序、动作衔接和循环收益。',
+      archetype: 'custom', targetDurationSec: current.timeline.totalSeconds, rules: [],
+    },
+  } : undefined
+  const prepared = canSearch && reference ? compareOpeningBuffs(team, reference, enemy, formulaConfig) : undefined
+  const repaired = prepared !== reference && prepared && canRecommendRotation(prepared, requireRepeatable, team)
+    ? prepared : undefined
   const retry = (builds: TeamMemberBuild[]) => retryRepeatableRotations(builds, enemy, formulaConfig, preferredPolicy, {
     holdResourcesForStun, ...(preferredPolicy === 'standard' && { withoutStunWindow: true as const }),
   })
   // An axis with rejected actions is a poor starting point for gear or local timing changes.
-  const initialRetry = canSearch && requireRepeatable && preferredPolicy === 'standard' && timeline?.warnings.length
+  const initialRetry = !repaired && canSearch && requireRepeatable && preferredPolicy === 'standard' && timeline?.warnings.length
     ? retry(team) : undefined
   const closedRetry = initialRetry?.filter((candidate) => canRecommendRotation(candidate, true, team)) ?? []
-  const candidates = closedRetry.length ? closedRetry : canSearch
-    ? searchRotationCandidates(team, enemy, formulaConfig, duration, preferredPolicy, { holdResourcesForStun }) : []
+  const candidates = repaired && timeline?.warnings.length ? [repaired] : closedRetry.length ? closedRetry
+    : canSearch ? searchRotationCandidates(team, enemy, formulaConfig, duration, preferredPolicy, { holdResourcesForStun }) : []
+  if (repaired && !candidates.includes(repaired)) candidates.push(repaired)
   const byTeamPlan = (a: StrategySimulationResult, b: StrategySimulationResult) => compareTeamPlans(a, b, team)
   const finish = (current: Pick<StrategySimulationResult, 'timeline' | 'stunCycleCompleted'> | null,
     reference?: StrategySimulationResult) => {
@@ -741,31 +829,16 @@ export function findRotationImprovements({
           ? '本次未找到有合轴且通过循环自检的候选轴。' : undefined,
     }
   }
-  if (!timeline) return finish(null)
-  const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
-  const current = {
-    timeline,
-    stunCycleCompleted: duration === 'repeatable' && teamUsesStunWindow(team)
-      ? recovery > 0 && recovery <= timeline.totalTicks : undefined,
-  } satisfies ComparableRotation
-  const currentResult: StrategySimulationResult = {
-    ...current, steps, rotationSettings, ruleHits: {}, holdResourcesForStun,
-    ...(preferredPolicy === 'standard' && { searchLimitTicks: STANDARD_ROTATION_LIMIT_SEC * 10 }),
-    strategy: {
-      id: 'current_ultimate', name: '当前轴 · 优化衔接', description: '沿用当前动作顺序，比较补入动作和全队增益后的收益。',
-      archetype: 'custom', targetDurationSec: timeline.totalSeconds, rules: [],
-    },
-  }
-  if (!canSearch) return finish(current, currentResult)
-  const { best: shortened, shortest } = compareCycleEndings(team, currentResult, enemy, formulaConfig)
+  if (!reference || !canSearch || (repaired && timeline?.warnings.length)) return finish(current, reference)
+  const { best: shortened, shortest } = compareCycleEndings(team, reference, enemy, formulaConfig)
   const withUltimate = compareUltimateInsertions(team, shortened, enemy, formulaConfig).best
   const tuned = compareCatalogInsertions(team, withUltimate, enemy, formulaConfig, 6)
-  if (tuned !== currentResult) candidates.push(tuned)
+  if (tuned !== reference) candidates.push(tuned)
   if (shortest && shortest !== tuned) candidates.push({ ...shortest,
     strategy: { ...shortest.strategy, id: 'current_compact', name: '当前轴 · 紧凑收尾' },
   })
   candidates.sort(byTeamPlan)
-  return finish(current, currentResult)
+  return finish(current, reference)
 }
 
 /** Search every member's currently legal actions against the same engine used by the manual axis. */
