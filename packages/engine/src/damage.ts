@@ -224,7 +224,7 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   let stage2Mult = 1.0
   if (!isContinuous) {
     if (isStunned) {
-      stage2Mult = (1 + targetStunVulnerability) * (usesDefense ? targetDefenseLoss : 1)
+      stage2Mult = (1 + targetStunVulnerability) * (pipeline === 'followup_direct' ? targetDefenseLoss : 1)
     } else if (unStunnedDmgReducePct > 0) {
       stage2Mult = Math.max(0, 1 - unStunnedDmgReducePct)
     }

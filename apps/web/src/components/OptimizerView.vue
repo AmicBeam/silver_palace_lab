@@ -94,6 +94,10 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
         <input v-model="store.optimizerOptions.requireSurvivalSlot" type="checkbox" :disabled="store.optimizerRunning.value" />
         <span>必带一名生存位</span>
       </label>
+      <label class="two-team-toggle" title="每支队伍最多一名压制角色，允许零名">
+        <input v-model="store.optimizerOptions.limitBreakerSlots" type="checkbox" :disabled="store.optimizerRunning.value" />
+        <span>至多一名压制</span>
+      </label>
       <button
         type="button"
         class="btn btn-primary"

@@ -516,6 +516,7 @@ export interface ActiveBuffInfo {
 }
 
 export interface TimelineDirectHit {
+  pipeline: DamagePipeline
   sourceSlot?: number
   sourceName?: string
   sourceElement?: ElementType
@@ -885,6 +886,8 @@ export interface OptimizerRequest {
   twoTeams?: boolean
   /** Each team must contain exactly one character with a healing combat tag. */
   requireSurvivalSlot?: boolean
+  /** Each team may contain at most one character with a breaker combat tag. Defaults to true. */
+  limitBreakerSlots?: boolean
   /** Existing callers that omit the scope retain automatic fallback. */
   searchScope?: 'templates' | 'other'
   rotationPolicy?: RotationSearchPolicy

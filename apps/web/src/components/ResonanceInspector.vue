@@ -31,7 +31,7 @@ const stats = computed(() => {
     entries.push({
       label: '额外晕眩易伤乘数',
       value: multiplier(1 + panel.stunVulnerability),
-      title: '谐振命中晕眩目标时采用的独立乘数。1.000× 表示没有额外增幅。防御损耗影响直伤，谐振累积速率影响槽值。',
+      title: '谐振命中晕眩目标时采用的独立乘数。1.000× 表示没有额外增幅。防御损耗仅提高追击直伤，谐振累积速率影响槽值。',
     })
   }
   if (panel.unstunnedDamageReduction && hits.some(({ isStunned }) => !isStunned)) {

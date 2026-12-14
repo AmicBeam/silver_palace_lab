@@ -988,11 +988,12 @@ export function simulateTimeline(
         targetDamageTakenPct: current.targetDamageTakenPct, isCrit: 'expected' }
       const damage = calculateHitDamage(input)
       const hit: TimelineDirectHit = { sourceSlot: grimmSlot, sourceName: '格林·预热摄制', sourceElement: '电激', tick, visualTick, damage: damage.expectedDamage,
+        pipeline: damage.pipeline,
         effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage, isStunned: stunned,
         ...(formulaConfig.captureActionDetails && { calculation: actionDamageCalculation(input, damage, current.activeInfos) }) }
       if (!entry.directHits) {
         const base = entry.breakdown
-        entry.directHits = [{ tick: cast, visualTick: entry.visualStartTick ?? cast, damage: base.expectedDamage,
+        entry.directHits = [{ tick: cast, visualTick: entry.visualStartTick ?? cast, damage: base.expectedDamage, pipeline: base.pipeline,
           effectiveScale: base.effectiveScale, nonCritDamage: base.nonCritDamage, critDamage: base.critDamage, isStunned: entry.isStunnedHit }]
       }
       entry.directHits.push(hit)
@@ -1722,7 +1723,7 @@ export function simulateTimeline(
           if (canDischargeOverload && damage.expectedDamage > 0) {
             overloadEvents.push({ tick, visualTick, order: overloadOrder++ })
           }
-          hits.push({ tick, visualTick, damage: damage.expectedDamage, isStunned: stunned,
+          hits.push({ tick, visualTick, damage: damage.expectedDamage, isStunned: stunned, pipeline: damage.pipeline,
             effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage,
             ...(formulaConfig.captureActionDetails && {
               calculation: actionDamageCalculation(directHitInput, damage, current.activeInfos),

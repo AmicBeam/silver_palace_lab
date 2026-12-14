@@ -102,7 +102,7 @@ test('the zero-gold detective share replays the original Cinderella rotation', a
   const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
   expect(copy).toMatchObject({
     title: '0金主角配队', enemyId: 'boss_cinderella_9001', goldCost: 0,
-    totalSeconds: 46.6, totalDamage: 290607, dps: 6236,
+    totalSeconds: 46.6, totalDamage: 276511, dps: 5934,
     team: seed.team, steps: seed.steps, rotationSettings: seed.rotationSettings,
   })
   for (const field of ['dps', 'totalDamage', 'directDamage', 'resonanceDamage', 'stunWindowDamage', 'slotShare'] as const) {

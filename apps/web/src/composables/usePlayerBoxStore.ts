@@ -25,6 +25,7 @@ const optimizerOptions = reactive({
   disallowDuplicateMotives: true,
   twoTeams: false,
   requireSurvivalSlot: true,
+  limitBreakerSlots: true,
   rotationPolicy: 'damage' as RotationSearchPolicy,
   topK: DEFAULT_OPTIMIZER_TOP_K,
 })

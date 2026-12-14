@@ -181,6 +181,39 @@ it('enforces the survival slot in template teams, alternative teams, and idle re
   }
 }, 30_000)
 
+it('allows a direct team with zero breakers and applies the default cap during expanded search', () => {
+  const enemy = { ...getDefaultEnemy(), id: 'warehouse-breaker-cap', maxHp: 1 }
+  const noBreaker = ['1001', '1505', '1005', '1003']
+  const twoBreakers = ['1001', '1009', '1011', '1003']
+  const offTemplate = ['1001', '1501', '1009', '1011']
+  const box = {
+    ...createStarterPlayerBox(), motives: [], revelations: [], availableSuitIds: [], availableCatalystIds: [],
+    characters: [...new Set([...noBreaker, ...twoBreakers, ...offTemplate])].map((characterId) =>
+      ({ characterId, level: 60, constellation: 0, skillLevel: 10 })),
+  }
+  const request = {
+    box, enemyId: enemy.id, formulaConfig: createDefaultFormulaConfig(), duration: 'kill' as const,
+    enforceUniqueGear: false, topK: 1, bannedCharacterIds: [],
+  }
+  ENEMY_MAP.set(enemy.id, enemy)
+  try {
+    const withoutBreaker = optimizeFromPlayerBox({ ...request, lockedCharacterIds: noBreaker, searchScope: 'templates' })
+    expect(withoutBreaker.evaluatedTeams).toBe(1)
+    expect(withoutBreaker.candidates.map(({ team }) => new Set(team.map(({ characterId }) => characterId))))
+      .toEqual([new Set(noBreaker)])
+    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: twoBreakers, searchScope: 'templates' }))
+      .toMatchObject({ evaluatedTeams: 0, candidates: [] })
+    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: twoBreakers, searchScope: 'templates', limitBreakerSlots: false }))
+      .toMatchObject({ evaluatedTeams: 1 })
+    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: offTemplate, searchScope: 'other' }))
+      .toMatchObject({ evaluatedTeams: 0, candidates: [] })
+    expect(optimizeFromPlayerBox({ ...request, lockedCharacterIds: offTemplate, searchScope: 'other', limitBreakerSlots: false }))
+      .toMatchObject({ evaluatedTeams: 1 })
+  } finally {
+    ENEMY_MAP.delete(enemy.id)
+  }
+}, 30_000)
+
 it('deduplicates motive types without reserving other gear, including across a two-team result', () => {
   const enemy = { ...getDefaultEnemy(), id: 'warehouse-distinct-motives', maxHp: 1 }
   const motiveId = MOTIVES.find(({ profession }) => profession === '护卫')!.id
@@ -218,7 +251,7 @@ it('deduplicates motive types without reserving other gear, including across a t
   }
 }, 30_000)
 
-it('counts only template teams before screening, with locks, bans, and distinct Detectives', () => {
+it.each([true, false])('counts template teams with locks, bans, distinct Detectives and breaker cap %s', (limitBreakerSlots) => {
   const box = createStarterPlayerBox()
   box.characters.push({ ...box.characters.find(({ characterId }) => characterId === '1001')!, characterId: '1002' })
   const bannedCharacterIds = ['1014']
@@ -238,8 +271,8 @@ it('counts only template teams before screening, with locks, bans, and distinct 
         const breakers = roles.filter(isBreakRole).length
         const survival = roles.filter((role) => role?.endsWith('治疗')).length
         const support = roles.filter((role) => role?.endsWith('支援')).length
-        if (survival <= 1 && direct + resonance + breakers + survival + support === 4 &&
-          ((direct === 1 && resonance === 0 && breakers > 0) || (direct === 0 && resonance >= 1 && resonance <= 2))) expected++
+        if (survival <= 1 && (!limitBreakerSlots || breakers <= 1) && direct + resonance + breakers + survival + support === 4 &&
+          ((direct === 1 && resonance === 0) || (direct === 0 && resonance >= 1 && resonance <= 2))) expected++
       }
     }
   }
@@ -247,7 +280,7 @@ it('counts only template teams before screening, with locks, bans, and distinct 
   const stop = new Error('Finished enumerating')
   expect(() => optimizeFromPlayerBox({
     box, lockedCharacterIds, bannedCharacterIds, enemyId: getDefaultEnemy().id, duration: 'repeatable',
-    searchScope: 'templates', topK: 3, enforceUniqueGear: false, formulaConfig: createDefaultFormulaConfig(),
+    searchScope: 'templates', topK: 3, enforceUniqueGear: false, formulaConfig: createDefaultFormulaConfig(), limitBreakerSlots,
   }, (event) => {
     if (event.phase !== 'matching') throw stop
     progress.push(event)

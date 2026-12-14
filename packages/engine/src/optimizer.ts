@@ -120,9 +120,13 @@ function isWarehouseSurvival(characterId: string): boolean {
   return warehouseRole(characterId) === 'survival'
 }
 
+function isWarehouseBreaker(characterId: string): boolean {
+  return warehouseRole(characterId) === 'breaker'
+}
+
 function warehouseTeamType({ direct, resonance, breaker: breakers, survival, support }: Record<WarehouseRole, number>): WarehouseTeamType | undefined {
   if (survival > 1 || direct + resonance + breakers + survival + support !== 4) return
-  if (direct === 1 && resonance === 0 && breakers >= 1) return 'direct'
+  if (direct === 1 && resonance === 0) return 'direct'
   if (direct === 0 && resonance >= 1 && resonance <= 2) return 'resonance'
 }
 
@@ -136,7 +140,8 @@ function countWarehouseRoles(squad: OwnedCharacterItem[]): Record<WarehouseRole,
 }
 
 function templateWarehouseSquads(
-  free: OwnedCharacterItem[], locked: OwnedCharacterItem[], valid: (squad: OwnedCharacterItem[]) => boolean, requireSurvival: boolean,
+  free: OwnedCharacterItem[], locked: OwnedCharacterItem[], valid: (squad: OwnedCharacterItem[]) => boolean,
+  requireSurvival: boolean, maxBreakers: number,
 ) {
   const fixed = countWarehouseRoles(locked)
   if (warehouseRoles.reduce((total, role) => total + fixed[role], 0) !== locked.length) return []
@@ -168,7 +173,7 @@ function templateWarehouseSquads(
   }
   for (const [direct, resonance] of [[1, 0], [0, 1], [0, 2]]) {
     for (let survival = Number(requireSurvival); survival <= 1; survival++) {
-      for (let breaker = 0; breaker <= 4 - direct - resonance - survival; breaker++) {
+      for (let breaker = 0; breaker <= Math.min(maxBreakers, 4 - direct - resonance - survival); breaker++) {
         const support = 4 - direct - resonance - survival - breaker
         const counts = { direct, resonance, breaker, survival, support }
         const teamType = warehouseTeamType(counts)
@@ -186,15 +191,23 @@ function templateWarehouseSquads(
 }
 
 function countValidWarehouseSquads(
-  free: OwnedCharacterItem[], locked: OwnedCharacterItem[], needFree: number, requireSurvival: boolean,
+  free: OwnedCharacterItem[], locked: OwnedCharacterItem[], needFree: number, requireSurvival: boolean, limitBreakers: boolean,
 ): number {
   if (requireSurvival) {
     const lockedSurvival = locked.filter(({ characterId }) => isWarehouseSurvival(characterId)).length
     if (lockedSurvival > 1) return 0
     const others = free.filter(({ characterId }) => !isWarehouseSurvival(characterId))
-    if (lockedSurvival === 1) return countValidWarehouseSquads(others, locked, needFree, false)
+    if (lockedSurvival === 1) return countValidWarehouseSquads(others, locked, needFree, false, limitBreakers)
     return free.filter(({ characterId }) => isWarehouseSurvival(characterId)).reduce((total, survival) =>
-      total + countValidWarehouseSquads(others, [...locked, survival], needFree - 1, false), 0)
+      total + countValidWarehouseSquads(others, [...locked, survival], needFree - 1, false, limitBreakers), 0)
+  }
+  if (limitBreakers) {
+    const lockedBreakers = locked.filter(({ characterId }) => isWarehouseBreaker(characterId)).length
+    if (lockedBreakers > 1) return 0
+    const others = free.filter(({ characterId }) => !isWarehouseBreaker(characterId))
+    const withoutExtraBreaker = countValidWarehouseSquads(others, locked, needFree, false, false)
+    return lockedBreakers || needFree === 0 ? withoutExtraBreaker : withoutExtraBreaker +
+      (free.length - others.length) * countValidWarehouseSquads(others, locked, needFree - 1, false, false)
   }
   const men = free.filter(({ characterId }) => characterId === '1002').length
   const women = free.filter(({ characterId }) => characterId === '1001').length
@@ -919,6 +932,8 @@ export function optimizeFromPlayerBox(
     ? rotationSettingsForObjective(duration) : req.rotationSettings
   const requireRepeatable = settings?.mode === 'repeatable'
   const requireSurvival = req.requireSurvivalSlot === true
+  const limitBreakers = req.limitBreakerSlots !== false
+  const maxBreakers = limitBreakers ? 1 : 4
   const searchConfig = configForRotation(req.formulaConfig, settings)
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
@@ -939,7 +954,8 @@ export function optimizeFromPlayerBox(
     .filter((c) => CHARACTER_MAP.has(c.characterId) && !banned.has(c.characterId))
     .map((c) => ({ ...c, level: Math.min(c.level, levelLimit) }))
   const validTeam = (sq: OwnedCharacterItem[]) =>
-    !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002'))
+    !(sq.some((c) => c.characterId === '1001') && sq.some((c) => c.characterId === '1002')) &&
+    (!limitBreakers || sq.filter(({ characterId }) => isWarehouseBreaker(characterId)).length <= 1)
   const validSurvival = (sq: OwnedCharacterItem[]) =>
     !requireSurvival || sq.filter(({ characterId }) => isWarehouseSurvival(characterId)).length === 1
   let evaluatedStrategies = 0
@@ -1147,7 +1163,10 @@ export function optimizeFromPlayerBox(
         team: team.filter((member) => member.slot !== slot),
         equipped: equipped.filter(({ build }) => build.slot !== slot),
       }, req)
+      const breakerSlotAvailable = !limitBreakers ||
+        !team.some((member) => member.slot !== slot && isWarehouseBreaker(member.characterId ?? ''))
       return substitutes.flatMap((owned): OptimizerIdleReplacement[] => {
+        if (!breakerSlotAvailable && isWarehouseBreaker(owned.characterId)) return []
         if (requireSurvival && isWarehouseSurvival(owned.characterId) !== isWarehouseSurvival(characterId)) return []
         const [{ build }] = assignBestGearFromBox([owned], available, req)
         const profession = CHARACTER_MAP.get(owned.characterId)?.profession
@@ -1212,12 +1231,17 @@ export function optimizeFromPlayerBox(
       return { candidates: [], pairs: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
         message: '双队各需一名生存位，请确认至少有两名可用生存位，并最多锁定两名。' }
     }
+    if (limitBreakers && characters.filter(({ characterId }) => lockedKeys.has(characterKey(characterId)) &&
+        isWarehouseBreaker(characterId)).length > 2) {
+      return { candidates: [], pairs: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
+        message: '每队至多带一名压制角色，双队最多锁定两名压制角色。' }
+    }
     const bitByCharacter = new Map(characters.map(({ characterId }, i) => [characterKey(characterId), 1 << i]))
     const lockedMask = [...locked].reduce((mask, id) => mask | bitByCharacter.get(characterKey(id))!, 0)
     type Group = { squad: OwnedCharacterItem[]; teamType?: WarehouseTeamType; mask: number; score: number }
     function makeGroups(preferred: boolean, reportProgress = true): Group[] {
-      const entries = preferred ? templateWarehouseSquads(characters, [], validTeam, requireSurvival) :
-        combinations(characters, 4, (sq) => validSurvival(sq) ? { sq, teamType: warehouseTeamType(countWarehouseRoles(sq)) } : undefined)
+      const entries = preferred ? templateWarehouseSquads(characters, [], validTeam, requireSurvival, maxBreakers) :
+        combinations(characters, 4, (sq) => validTeam(sq) && validSurvival(sq) ? { sq, teamType: warehouseTeamType(countWarehouseRoles(sq)) } : undefined)
           .filter((entry) => entry !== undefined)
       const matchedGroup = reportProgress ? trackMatching(entries.length, 'teams') : undefined
       return entries.map(({ sq: squad, teamType }) => {
@@ -1355,8 +1379,12 @@ export function optimizeFromPlayerBox(
     return { candidates: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
       message: '每队需要一名生存位，请在仓库启用一名生存位，并检查必带角色。' }
   }
+  if (limitBreakers && lockedItems.filter(({ characterId }) => isWarehouseBreaker(characterId)).length > 1) {
+    return { candidates: [], evaluatedTeams: 0, evaluatedStrategies, elapsedMs: elapsed(),
+      message: '每队至多带一名压制角色，请检查必带角色。' }
+  }
   const templateSquads = req.searchScope === 'other' || squadSize !== 4
-    ? [] : templateWarehouseSquads(freeItems, lockedItems, validTeam, requireSurvival)
+    ? [] : templateWarehouseSquads(freeItems, lockedItems, validTeam, requireSurvival, maxBreakers)
   type Squad = { sq: OwnedCharacterItem[]; teamType?: WarehouseTeamType; score: number }
   const matchedTemplate = req.searchScope === 'other' ? undefined : trackMatching(templateSquads.length, 'teams')
   const squads: Squad[] = templateSquads.map(({ sq, teamType }) => {
@@ -1465,7 +1493,7 @@ export function optimizeFromPlayerBox(
   ranked.sort(compareSquads)
   const results = ranked.slice(0, topK)
   const canSearchMore = !results.length && req.searchScope === 'templates' &&
-    countValidWarehouseSquads(freeItems, lockedItems, needFree, requireSurvival) > templateSquads.length
+    countValidWarehouseSquads(freeItems, lockedItems, needFree, requireSurvival, limitBreakers) > templateSquads.length
   if (results.length) onProgress?.({ phase: 'ranking', completed: 0, total: results.length })
   const candidates = results.map((entry, index) => {
     const candidate = toCandidate(entry, index + 1, { includeHints: index < 3 })

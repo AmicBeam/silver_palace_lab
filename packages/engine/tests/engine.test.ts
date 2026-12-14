@@ -1049,7 +1049,11 @@ describe('Damage calculations from 《白银之城数据机制导论》 v3.0', (
       nonBreakCoefficient: 1, targetDefenseLoss: 1.5,
     } as const
     expect(calculateHitDamage(input)).toMatchObject({ nonCritDamage: 3000, critDamage: 5250 })
-    expect(calculateHitDamage({ ...input, isStunned: true }).nonCritDamage).toBe(3900)
+    const stunned = { ...input, isStunned: true, skillType: 'Execution' } as const
+    expect(calculateHitDamage(stunned).nonCritDamage).toBe(2600)
+    expect(calculateHitDamage({ ...stunned, pipeline: 'followup_direct' }).nonCritDamage).toBe(3900)
+    expect(calculateHitDamage({ ...stunned, pipeline: 'followup_direct', stats: { ...input.stats, execDmg: 0.2 } })
+      .nonCritDamage).toBe(4680)
     expect(calculateHitDamage({ ...input, isStunned: true, pipeline: 'element_abnormal' }).nonCritDamage).toBe(2600)
     expect(addPursuit(1, 100, 200_000)).toBeCloseTo(1.2)
     expect(addPursuit(1, 300, 395_830)).toBe(1.5)
@@ -1106,7 +1110,7 @@ describe('Damage calculations from 《白银之城数据机制导论》 v3.0', (
     expect(result.nonCritDamage).toBe(expected)
   })
 
-  it('matches the non-break, critical and stunned damage in Guide example 2.2', () => {
+  it('matches Guide example 2.2 for non-break damage and uses the tested defense-loss scope during stun', () => {
     const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, def: 1300, stunVulnerability: 0.30,
       resistances: { ...createZeroElemMap(), 电激: 0.10 } }
     const input = {
@@ -1117,7 +1121,7 @@ describe('Damage calculations from 《白银之城数据机制导论》 v3.0', (
     } as const
     const normal = calculateHitDamage(input)
     expect(normal).toMatchObject({ defenseRatio: 0.5235, nonCritDamage: 20429, critDamage: 30380 })
-    expect(calculateHitDamage({ ...input, isCrit: true, isStunned: true }).critDamage).toBe(32340)
+    expect(calculateHitDamage({ ...input, isCrit: true, isStunned: true }).critDamage).toBe(21560)
   })
 
   it('keeps true fixed damage outside the ordinary bonuses and target defense', () => {
@@ -1593,7 +1597,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     })
   })
 
-  it('enforces single execution per stun window and preserves post-execution stun vulnerability', () => {
+  it('enforces single execution per stun window and preserves post-execution defense loss', () => {
     const team = createDefaultTeam()
     const enemy = { ...getDefaultEnemy(), maxStun: 190, stunDurationSec: 5.0 }
     const config = createDefaultFormulaConfig()
@@ -1621,17 +1625,19 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const withExec = [...prefixBreakSteps, { id: 'ex1', slot: 0, actionId: execAction.action.id, startTick: delayedExecTick }]
     const simExec = simulateTimeline(team, withExec, enemy, config)
     const afterExecTick = delayedExecTick + execAction.durationTicks
-    // During Execution: stun bar MUST be locked and frozen at 4.0s remaining!
+    const stunStartTick = getHudStateAtTick(simBreak, execTick)!.enemyStunStartTick
+    const remainingAtExecution = (stunStartTick + enemy.stunDurationSec * 10 - delayedExecTick) / 10
     const hudDuringExec = getHudStateAtTick(simExec, delayedExecTick)
     expect(hudDuringExec?.enemyStunned).toBe(true)
     expect(hudDuringExec?.enemyStunLocked).toBe(true)
-    expect(hudDuringExec?.enemyStunRemainSec).toBe(4.0)
-    // The remaining stun and this build's direct-hit vulnerability persist after execution.
+    expect(hudDuringExec?.enemyStunRemainSec).toBe(remainingAtExecution)
+    // The remaining stun and accumulated defense loss persist after execution.
     const hudAfterExec = getHudStateAtTick(simExec, afterExecTick)
     expect(hudAfterExec?.enemyStunned).toBe(true)
     expect(hudAfterExec?.enemyStunLocked).toBe(false)
-    expect(hudAfterExec?.enemyStunRemainSec).toBe(4.0)
-    expect(hudAfterExec?.enemyVulnerabilityPct).toBeCloseTo(simExec.events.at(-1)!.breakdown.stage2Mult * 100)
+    expect(hudAfterExec?.enemyStunRemainSec).toBe(remainingAtExecution)
+    expect(hudDuringExec!.enemyVulnerabilityPct).toBeGreaterThan(100)
+    expect(hudAfterExec!.enemyVulnerabilityPct).toBeGreaterThanOrEqual(hudDuringExec!.enemyVulnerabilityPct)
     // A second Execution in the same stun window MUST be blocked!
     const allowedAfterExec = getAllowedForegroundActionsAtTick(team, withExec, enemy, config, 0, afterExecTick)
     expect(allowedAfterExec.find((i) => i.action.id === execAction.action.id)?.allowed).toBe(false)
@@ -1896,8 +1902,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(switched.enemyStunLocked).toBe(false)
     expect(switched.enemyStunRemainSec).toBe((stunEnd - nextHitStart - 1) / 10)
     const hitTick = result.events[3].directHits?.[0]?.tick ?? nextHitStart
-    expect(getHudStateAtTick(result, hitTick)!.enemyVulnerabilityPct / 100)
-      .toBeGreaterThanOrEqual(result.events[3].breakdown.stage2Mult - 1e-9)
+    expect(getHudStateAtTick(result, hitTick)!.enemyVulnerabilityPct).toBeGreaterThan(100)
+    expect(result.events[3].breakdown.stage2Mult).toBe(1)
     expect(switched.enemyVulnerabilityPct).toBeGreaterThanOrEqual(lock.enemyVulnerabilityPct)
     expect(result.events[4].breakdown.stage2Mult).toBeGreaterThanOrEqual(result.events[3].breakdown.stage2Mult)
     expect(getHudStateAtTick(result, stunEnd + 5)).toMatchObject({

@@ -719,6 +719,8 @@ export function searchTeamRotations(
   const stunGain = (action: InsertableActionItem['action'], slot: number) =>
     estimateActionStunGain(action, computedMembers.get(slot)?.stats.stunGainRate ?? 0, enemy)
   const actionDamage = new Map<string, number>()
+  const pursuitDamage = new Map<string, number>()
+  const defenseLossBonus = (key: string, defenseLossPct: number) => (pursuitDamage.get(key) ?? 0) * (defenseLossPct / 100 - 1)
   const buildsSecondaryResource = new Set<string>()
   const followUpDamage = new Map<string, number>()
   const modeFollowUpDamage = new Map<number, number>()
@@ -748,6 +750,11 @@ export function searchTeamRotations(
           : simulate([previewStep], 0, true)
       const key = `${member.slot}:${action.id}`
       actionDamage.set(key, sample.totalDamage)
+      const event = sample.events[0]
+      const pursuit = event?.directHits?.reduce((sum, hit) =>
+        sum + (hit.pipeline === 'followup_direct' ? hit.damage : 0), 0) ??
+        (event?.breakdown.pipeline === 'followup_direct' ? event.damage : 0)
+      if (pursuit > 0) pursuitDamage.set(key, pursuit)
       const buffIds = sample.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
         !(action.teamShield && buff.id === action.id) &&
         buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0)).map((buff) => buff.id)
@@ -928,7 +935,9 @@ export function searchTeamRotations(
               const isFinisher = action.id === ASHLEY_FINISHER_ID
               if (isFinisher ? start !== finishAt : start + item.durationTicks > finishAt || start >= finishAt) continue
             }
-            const direct = actionDamage.get(`${member.slot}:${action.id}`) ?? 0
+            const damageKey = `${member.slot}:${action.id}`
+            const direct = (actionDamage.get(damageKey) ?? 0) +
+              (hud.enemyStunned ? defenseLossBonus(damageKey, hud.enemyVulnerabilityPct) : 0)
             const startsStunBlock = action.skillType === 'ChainSkill' && blockingCatalystSlots.has(member.slot)
             const gain = hud.enemyStunned || stunBlocked || startsStunBlock ? 0 : stunGain(action, member.slot)
             const breakValue = breakWeight * gain / Math.max(1, enemy.maxStun)
@@ -964,7 +973,7 @@ export function searchTeamRotations(
               ? 0 : (actionDamage.get(`${member.slot}:${gunaCharge.id}`) ?? 0) * (plan === 'practice' ? 2 : 0.5) *
                 (action.id === gunaCharge.id && plan === 'practice' ? 1 : Math.min(researchRemaining, gunaGain) / 300)
             const ultimateBurst = action.ultCost > 0 && hud.enemyStunned ? typicalDps * (alignsBurst ? 0.6 : 0.25) : 0
-            const score = (direct * (hud.enemyStunned ? hud.enemyVulnerabilityPct / 100 : 1) +
+            const score = (direct +
               extra + researchValue + ultimateBurst) / (0.3 + durationSec)
             const spendsResource = wantsSetup && !resourceRound && !hud.enemyStunned && (
               action.ultCost > 0 ||
@@ -1084,7 +1093,8 @@ export function searchTeamRotations(
         if (!event || event.warnings.length || (budgetsCycle && result.stunCount > maxStunCount)) continue
         const elapsed = (event.endTick - (last?.startTick ?? 0)) / 10 + 0.3
         const vulnerability = getHudStateAtTick(timeline, event.startTick)?.enemyVulnerabilityPct ?? 100
-        const preview = (actionDamage.get(`${step.slot}:${step.actionId}`) ?? 0) * (event.isStunnedHit ? vulnerability / 100 : 1)
+        const damageKey = `${step.slot}:${step.actionId}`
+        const preview = (actionDamage.get(damageKey) ?? 0) + (event.isStunnedHit ? defenseLossBonus(damageKey, vulnerability) : 0)
         const energy = energyWeight && option.action.ultCost === 0
           ? replayedUltimateProgress(timeline, result) - option.ultProgress + cycleProgress(result) - option.cycleEnergy : 0
         const score = option.score + (event.damage - preview + typicalDps * energyWeight * energy) / elapsed

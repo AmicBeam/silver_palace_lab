@@ -1076,7 +1076,7 @@ function exportCsv() {
             <div
               class="boss-vulnerability"
               :class="{ active: store.cursorHud.value.enemyStunned }"
-              :title="`谐振累积速率 ${defenseLossPct}%。晕眩和回韧期间生效。`"
+              :title="`谐振累积速率 ${defenseLossPct}%。晕眩和回韧期间，防御损耗提高追击直伤，谐振累积速率提高槽值。`"
             >
               <span>防御损耗 {{ defenseLossPct }}%</span>
             </div>
