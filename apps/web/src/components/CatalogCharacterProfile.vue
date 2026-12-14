@@ -5,6 +5,7 @@ import {
   RELEASE_CHARACTER_MOTIVES, ACTIONS_BY_CHAR,
   type CharacterDef, type GUIDE_ROSTER, type ReleaseCharacterInfo,
 } from '@sp-lab/engine'
+import CatalogActionTables from './CatalogActionTables.vue'
 
 const props = defineProps<{
   character: ReleaseCharacterInfo
@@ -28,6 +29,9 @@ const weapons = computed(() => {
 })
 const growth = getCharacterGrowth({ level: 80 })
 const maxSkillLevel = getSkillLevelCap({ level: 80 })
+const hasSkillTables = computed(() => Boolean(
+  props.simulation && ACTIONS_BY_CHAR.get(props.simulation.id)?.length,
+))
 const stats = computed(() => [
   { name: '生命', value: props.guideStats?.hp ?? props.character.rawBase.hp * growth[0] },
   { name: '攻击', value: props.guideStats?.atk ?? props.character.rawBase.atk * growth[1] },
@@ -58,28 +62,33 @@ const skillCategories = ['普攻', '技能', '绝技', '奇袭技']
     <div class="wiki-columns">
       <section class="wiki-main">
         <h3>技能</h3>
-        <details v-for="skill in tree.skills" :key="skill.nodeId" class="wiki-entry">
-          <summary><span class="pill">{{ skillCategories[skill.nodeId - 1] }}</span> {{ skill.name }}</summary>
-          <p>{{ skill.description }}</p>
-          <div class="wiki-table">
-            <table class="data-table">
-              <thead><tr><th>目标等级</th><th>角色突破</th><th>盎司</th></tr></thead>
-              <tbody>
-                <template v-for="level in maxSkillLevel - 1" :key="level">
-                  <tr v-if="getSkillUpgradeCost(character.id, skill.nodeId, level + 1)">
-                    <td>Lv.{{ level + 1 }}</td>
-                    <td>{{ getSkillUpgradeCost(character.id, skill.nodeId, level + 1)?.breakStage }} 阶</td>
-                    <td>{{ getSkillUpgradeCost(character.id, skill.nodeId, level + 1)?.money.toLocaleString() }}</td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
-        </details>
-        <details v-for="skill in tree.skills.length ? [] : (character.skills ?? [])" :key="skill.category" class="wiki-entry">
-          <summary><span class="pill">{{ skill.category }}</span> {{ skill.name }}</summary>
-          <p>{{ skill.description }}</p>
-        </details>
+        <CatalogActionTables v-if="hasSkillTables && simulation" :character="simulation" :max-skill-level="maxSkillLevel" />
+        <component :is="hasSkillTables ? 'details' : 'div'" v-if="tree.skills.length || character.skills?.length"
+          :class="{ 'wiki-entry wiki-skill-reference': hasSkillTables }">
+          <summary v-if="hasSkillTables">{{ tree.skills.length ? '技能说明与升级费用' : '技能说明' }}</summary>
+          <details v-for="skill in tree.skills" :key="skill.nodeId" class="wiki-entry">
+            <summary><span class="pill">{{ skillCategories[skill.nodeId - 1] }}</span> {{ skill.name }}</summary>
+            <p>{{ skill.description }}</p>
+            <div class="wiki-table">
+              <table class="data-table">
+                <thead><tr><th>目标等级</th><th>角色突破</th><th>盎司</th></tr></thead>
+                <tbody>
+                  <template v-for="level in maxSkillLevel - 1" :key="level">
+                    <tr v-if="getSkillUpgradeCost(character.id, skill.nodeId, level + 1)">
+                      <td>Lv.{{ level + 1 }}</td>
+                      <td>{{ getSkillUpgradeCost(character.id, skill.nodeId, level + 1)?.breakStage }} 阶</td>
+                      <td>{{ getSkillUpgradeCost(character.id, skill.nodeId, level + 1)?.money.toLocaleString() }}</td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <details v-for="skill in tree.skills.length ? [] : (character.skills ?? [])" :key="skill.category" class="wiki-entry">
+            <summary><span class="pill">{{ skill.category }}</span> {{ skill.name }}</summary>
+            <p>{{ skill.description }}</p>
+          </details>
+        </component>
 
         <h3>天赋</h3>
         <details v-if="passive?.passive" class="wiki-entry" open>
@@ -152,6 +161,9 @@ const skillCategories = ['普攻', '技能', '绝技', '奇袭技']
 .wiki-entry { margin: 0 0 6px; padding: 9px 11px; border: 1px solid var(--border-subtle); border-radius: 8px; }
 .wiki-entry summary { cursor: pointer; font-weight: 650; }
 .wiki-entry p { white-space: pre-line; line-height: 1.6; margin: 8px 0; }
+.wiki-skill-reference { margin-top: 10px; }
+.wiki-skill-reference > summary { margin-bottom: 0; }
+.wiki-skill-reference[open] > summary { margin-bottom: 8px; }
 .wiki-constellations { margin-top: 12px; }
 .wiki-facts { padding: 14px; border-radius: 10px; background: var(--bg-subtle); }
 .wiki-facts h3 { font-size: 15px; }
