@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild, getEffectiveDurationTicks,
-  getAllowedForegroundActionsFromTimeline, prepareInsertionTick, searchTeamRotations, simulateTimeline,
+  getAllowedForegroundActionsFromTimeline, getCharacterComboGuides, prepareInsertionTick, previewCharacterCombo, searchTeamRotations, simulateTimeline,
 } from '../src'
 import type { ActionDef } from '../src'
 import { getForegroundReleaseMarkTicks, getForegroundReleaseTicks } from '../src/timelineTiming'
@@ -68,6 +68,30 @@ it.each([['1001', 60], ['1002', 80]] as const)(
   },
 )
 
+it.each(['1001', '1002'])('catalogs the direct revolver chain into a quick charge with legal early stops for detective %s', (id) => {
+  const guide = getCharacterComboGuides(id).find(({ name }) => name === '左轮三连接快速二级蓄力')!
+  expect(guide.actions.map(({ shortName }) => shortName)).toEqual(['射击1', '射击2', '射击3', '蓄力2级·快'])
+  const member = createDefaultMemberBuild(0, id)
+  const { prefixes } = previewCharacterCombo(guide, member, enemy, config)
+  expect(prefixes.map(({ warning }) => warning)).toEqual([undefined, undefined, undefined, undefined])
+  expect(prefixes.map(({ resources }) => resources.find(({ name }) => name === '子弹')?.delta))
+    .toEqual([-1, -2, -3, -1])
+})
+
+it('schedules a legal revolver prefix when the quick charge cannot fit', () => {
+  const team = [{ ...createDefaultMemberBuild(0, '1001'), level: 60 }]
+  const target = { ...enemy, maxStun: 100_000, initialFullUlt: false }
+  const limited = { ...config, initialRotationResources: { '1001': { secondary: 3, ultimate: 0 } } }
+  const search = (seconds: number) => searchTeamRotations(team, target, limited, seconds, true, 'damage', { screenOnly: true })[0].timeline
+  const short = search(5)
+  const full = search(7)
+  expect(short.warnings).toEqual([])
+  expect(full.warnings).toEqual([])
+  expect(short.events.slice(0, 3).map(({ shortName }) => shortName)).toEqual(['射击1', '射击2', '射击3'])
+  expect(short.events.some(({ shortName }) => shortName === '蓄力2级·快')).toBe(false)
+  expect(full.events.slice(0, 4).map(({ shortName }) => shortName)).toEqual(['射击1', '射击2', '射击3', '蓄力2级·快'])
+})
+
 it.each(['1001', '1002'])('resolves the actual quick second charge after E3 for detective %s', (id) => {
   const actions = ACTIONS_BY_CHAR.get(id)!
   const byName = (shortName: string) => actions.find((action) => action.shortName === shortName)!
@@ -122,7 +146,7 @@ it.each(['1001', '1002'])('finds a repeating detective %s rotation with the full
   expect(result.timeline.warnings).toEqual([])
   expect(result.timeline.rotationBalance?.sustainable).toBe(true)
   const names = result.steps.map(({ actionId }) => ACTION_MAP.get(actionId)?.shortName)
-  expect(names.join('|')).toContain('射击1|射击2|A5|射击3|蓄力2级·快')
+  expect(names.join('|')).toMatch(/射击1\|射击2\|(?:A5\|)?射击3\|蓄力2级·快/)
   expect(names).toContain('蓄力强化 E')
   const normal = ACTIONS_BY_CHAR.get(id)!.find(({ shortName }) => shortName === '蓄力2级')!
   const count = Math.floor(result.timeline.totalTicks / getEffectiveDurationTicks(normal, config))

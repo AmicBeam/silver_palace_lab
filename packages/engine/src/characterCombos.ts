@@ -34,6 +34,8 @@ function detective(id: string) {
   const e3 = female ? '10011071_SelfSkill' : '10021081_SelfSkill'
   const quick = female ? '10012002_ChargeAttack' : '10022103_ChargeAttack'
   return [
+    route(id, '左轮三连接快速二级蓄力', `${e} ${e3} ${quick}`,
+      { opening: { secondary: 3 }, condition: '起手至少 3 发子弹，连按 E 三次后短按普攻' }),
     route(id, '左轮连段接快速二级蓄力', `${e} ${a5} ${e3} ${quick}`,
       { condition: 'E1、E2 和 E3 各耗 1 发，穿插 A5 装填 2 发' }),
     route(id, '左轮三连', `${e} ${e3}`),
