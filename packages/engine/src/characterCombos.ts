@@ -39,7 +39,7 @@ function detective(id: string) {
     route(id, '左轮三连', `${e} ${e3}`),
     route(id, '普攻五连', `${id}1011_BasicAttack ${id}1021_BasicAttack ${id}1031_BasicAttack ${id}1041_BasicAttack ${a5}`),
     route(id, '奇袭接左轮三连', `${id}7001_ChainSkill ${e} ${e3}`, { condition: '奇袭装填子弹' }),
-    route(id, '蓄力强化 E', `${id}4001_SelfSkill`, { opening: { primary: 100 }, condition: '重力势能满 100', buffs: ['自身绝技伤害 +10%，持续 6 秒'] }),
+    route(id, '蓄力强化 E', `${id}4001_SelfSkill`, { opening: { primary: 100 }, condition: '重力势能满 100' }),
     route(id, '蓄力一级', `${id}2101_ChargeAttack`),
     route(id, '蓄力二级', `${id}2102_ChargeAttack`),
   ]
@@ -197,8 +197,6 @@ const routes: Record<string, CharacterComboGuide[]> = {
 }
 
 const characterActionBuffs: Record<string, readonly string[]> = {
-  '1001_10014001_SelfSkill': ['自身绝技伤害 +10%，持续 6 秒'],
-  '1002_10024001_SelfSkill': ['自身绝技伤害 +10%，持续 6 秒'],
   '1004_10044002_Ultimate': ['本性 V 提供全队燃烧伤害 +15%，持续 50 秒'],
   '1005_10053001_Ultimate': ['天赋使全队伤害加深 +8%，持续 50 秒', '本性 V 全队电激伤害 +10%，持续 50 秒'],
   '1005_10053003_SelfSkill': ['敌人受到电激伤害 +10%，本性 I 为 +20%，持续 50 秒'],

@@ -842,7 +842,10 @@ export function refineBlankRotation(
       const activatesBuff = event && baseline.timeline.buffSpans.some(({ sourceSlot, startTick, targetSlot }) =>
         sourceSlot === step.slot && targetSlot === 'team' && startTick >= event.startTick && startTick <= event.endTick)
       if (step.startTick > 65 && action.ultCost === 0 && action.skillType !== 'Execution' && !activatesBuff) continue
-      for (let target = Math.max(0, index - range); target < Math.min(steps.length, index + range + 1); target++) {
+      // The main damage dealer can benefit from waiting through a full setup chain before casting.
+      const latest = range === 9 && rotation.holdResourcesForStun === false && action.ultCost > 0 &&
+        isBurstDamageDealer(action.characterId) ? index + 18 : index + range
+      for (let target = Math.max(0, index - range); target <= Math.min(steps.length - 1, latest); target++) {
         if (target === index) continue
         const order = steps.slice()
         order.splice(index, 1)
