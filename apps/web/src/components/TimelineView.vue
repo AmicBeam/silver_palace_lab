@@ -523,8 +523,6 @@ const teamElements = computed<ElementType[]>(() => {
   }
   return Array.from(set)
 })
-const sameElementResonances = computed(() => store.teamStats.value.elementResonances.filter((resonance) => resonance.isSameElementGroup))
-
 // Real Boss HP (if finite maxHp configured) OR cumulative dealt damage vs total rotation damage!
 const bossBarMetrics = computed(() => {
   const dealt = getDamageAtVisualTick(store.timelineResult.value, store.cursorTick.value)
@@ -1222,16 +1220,6 @@ function exportCsv() {
                 </div>
                 <span class="res-val">{{ Math.round(store.cursorHud.value.enemyResonance[el] ?? 0) }}</span>
               </div>
-            </div>
-            <div v-if="sameElementResonances.length" class="boss-mult-badges">
-              <span
-                v-for="er in sameElementResonances"
-                :key="er.element"
-                class="mult-tag mult-same"
-                :title="`${er.element}同色 ×${er.count}：${er.effectName} 按满槽贡献加权`"
-              >
-                {{ er.element }}×{{ er.count }}·{{ er.effectName }}
-              </span>
             </div>
             <div
               class="boss-vulnerability"
@@ -1933,7 +1921,6 @@ function exportCsv() {
 }
 .boss-bar-center {
   grid-area: boss;
-  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -2014,23 +2001,12 @@ function exportCsv() {
 }
 .boss-sub-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
-  grid-template-areas: 'resonance multipliers vulnerability';
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center;
   gap: 8px;
   margin-top: 2px;
 }
-@container (max-width: 460px) {
-  .boss-sub-row {
-    grid-template-columns: minmax(0, 1fr) max-content;
-    grid-template-areas: 'resonance vulnerability' 'multipliers multipliers';
-  }
-  .boss-sub-row:not(:has(.boss-mult-badges)) {
-    grid-template-areas: 'resonance vulnerability';
-  }
-}
 .boss-res-icons {
-  grid-area: resonance;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2069,21 +2045,7 @@ function exportCsv() {
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
 }
-.boss-mult-badges {
-  grid-area: multipliers;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 5px;
-}
-.mult-tag {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 6px;
-}
 .boss-vulnerability {
-  grid-area: vulnerability;
   justify-self: end;
   white-space: nowrap;
   color: #555b64;
@@ -2107,10 +2069,6 @@ function exportCsv() {
 :global([data-theme='dark'] .boss-vulnerability.active) {
   color: #e3b372;
   background: #3c2c1e;
-}
-.mult-same {
-  background: rgba(234, 88, 12, 0.14);
-  color: #c2410c;
 }
 
 /* Spacious 2-Column Workspace */
