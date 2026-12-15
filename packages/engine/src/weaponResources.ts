@@ -93,7 +93,10 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
       const before = values[track][next.slot]
       const after = clamp(set ?? before + delta, 0, maxima[track][next.slot])
       values[track][next.slot] = after
-      if (next.slot === tinsleySlot && track === 'primary' && before < 3 && after === 3) values.reserve[next.slot] = 1
+      if (next.slot === tinsleySlot && track === 'primary') {
+        if (before < 3 && after === 3) values.reserve[next.slot] = 1
+        if (after === 0 && values.reserve[next.slot] === 0) clearTrack(next.slot, 'auxiliary')
+      }
       if (next.slot === alfSlot && track === 'primary' && after === 0) clearTrack(next.slot, 'auxiliary')
       if (before !== after) onChange?.(next.slot, track, next.tick, before, after)
       snapshot?.(next.tick)
@@ -162,6 +165,7 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
 
   function setActiveSlot(activeSlot: number) {
     if (alfSlot !== undefined && currentSlot === alfSlot && activeSlot !== alfSlot) clearTrack(alfSlot, 'auxiliary')
+    if (tinsleySlot !== undefined && currentSlot === tinsleySlot && activeSlot !== tinsleySlot) clearTrack(tinsleySlot, 'auxiliary')
     if (faessySlot !== undefined && currentSlot === faessySlot && activeSlot !== faessySlot) rates.primary[faessySlot] = 0
     currentSlot = activeSlot
     rates.auxiliary = auxiliaryBackstage.map((rate, slot) => slot === activeSlot ? auxiliaryForeground[slot] : rate)

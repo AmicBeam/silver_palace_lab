@@ -15,12 +15,13 @@ const enter = (tick: number): WeaponResourceChange[] => [outsideShotgun,
 
 type AlfAction = Pick<ActionDef, 'skillId' | 'name' | 'shortName' | 'skillType' | 'inputKey' | 'durationTicks' | 'weaponResources'> &
   Partial<Pick<ActionDef, 'requiresEnemyAttack' | 'requiredPrevSkillIds' | 'chargeTicks' | 'locksForeground' |
-    'iconUrl' | 'baseValidHitTimeSec' | 'hitstopSec'>>
+    'foregroundSwitchLockTicks' | 'iconUrl' | 'baseValidHitTimeSec' | 'hitstopSec' | 'durationSource'>>
 
 const shotgun = (skillId: string, inputKey: string, shortName: string, durationTicks: number,
   weaponResources: WeaponResourceChange[], requiredPrevSkillIds?: string[]): AlfAction => ({
   skillId, name: `零号霰弹 · ${shortName}`, shortName, durationTicks, inputKey,
-  skillType: 'SelfSkill', weaponResources, requiredPrevSkillIds,
+  skillType: 'SelfSkill', weaponResources, requiredPrevSkillIds, locksForeground: true, foregroundSwitchLockTicks: durationTicks,
+  ...(skillId === '10042001' && { durationSource: 'unpacked_clock' }),
 })
 
 export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
@@ -29,12 +30,12 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
     const original = templates.get(ref(template))!
     const prev = data.requiredPrevSkillIds ?? []
     return {
-      ...original, ...data, id: ref(id), comboSource: 'dt_command', durationSource: 'unpacked_estimate',
+      ...original, durationSource: 'unpacked_estimate', ...data, id: ref(id), comboSource: 'dt_command',
       requiredPrevSkillIds: prev, isComboStarter: prev.length === 0, enforceCombo: prev.length > 0,
       requiresEnemyAttack: data.requiresEnemyAttack ?? false,
       cooldownTicks: data.skillId === '10044001' ? original.cooldownTicks : 0,
       chargeTicks: data.chargeTicks, locksForeground: data.locksForeground,
-      directHitTimings: undefined, estimatedDirectHits: undefined, hitTimingEstimated: true,
+      directHitTimings: undefined, estimatedDirectHits: undefined, hitTimingEstimated: data.skillId !== '10042001',
       buildupHitTicks: undefined,
       teamBuff: undefined, combatUnavailableReason: undefined,
       foregroundReleaseTicks: undefined, coaxialWindows: undefined,
@@ -62,8 +63,8 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
     create('10044001_SelfSkill', '10044001_SelfSkill', shotgun('10044001', 'E', '滑铲射击', 8, enter(5))),
     create('10041041_SelfSkill', '10044001_SelfSkill', shotgun('10041041', 'LMB', 'A3 衔接霰弹', 6, enter(3), ['10041031', '10041002'])),
     create('10042003_SelfSkill', '10044001_SelfSkill', shotgun('10042003', '长按 LMB', '长按进入霰弹', 8, enter(4))),
-    create('10042001_SelfSkill', '10044001_SelfSkill', shotgun('10042001', 'LMB / E', '连续射击', 5,
-      [insideShotgun, ...fire(3)], ['10044001', '10041041', '10042003', '10042001'])),
+    create('10042001_SelfSkill', '10044001_SelfSkill', shotgun('10042001', 'LMB / E', '连续射击', 4,
+      [insideShotgun, ...fire(1)], ['10044001', '10041041', '10042003', '10042001'])),
     create('10042005_BasicAttack', '10044001_SelfSkill', headbutt),
     create('10042002_ChargeAttack', '10041001_BasicAttack', charge),
     create('10042004_ChargeAttack', '10041001_BasicAttack', {

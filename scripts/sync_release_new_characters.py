@@ -349,13 +349,31 @@ def tinsley(b):
     z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=7,resource=(axe,))
     z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=7,resource=(axe,))
     z3 = b.action(15091031,'ChargeAttack','蓄力三段',[2036],1509009,charge=7,resource=(axe,change(1)))
-    e = b.action(15094001,'SelfSkill','切换枪炮',[],seconds=0.6,resource=(axe,change(min=1),change(track='auxiliary',set=1)))
-    cut = b.action(15094011,'SelfSkill','派生斩击',[5110],1509019,
-                   resource=(axe,change(track='auxiliary',set=1)))
-    bullet = b.action(15094001,'SelfSkill','发射三发钢弹',[2041,2043,2043],1509017,suffix='_shot',input_key='LMB',
-                      resource=(change(track='auxiliary',min=1,set=0),change(-1,min=1),change(track='reserve',max=0),change(3,'secondary')))
-    heavy = b.action(15094001,'SelfSkill','发射多合金重弹',[2042],1509018,suffix='_heavy',input_key='LMB',
-                     resource=(change(track='auxiliary',min=1,set=0),change(-1,'reserve',min=1),change(3,'secondary')))
+    aimed = change(track='auxiliary',min=1)
+    enter_aim = change(track='auxiliary',set=1)
+    leave_aim = change(track='auxiliary',set=0)
+
+    def gun_action(skill, label, damage, detail=None, *, windows=None, **options):
+        action_id = b.action(skill,'SelfSkill',label,damage,detail,**options)
+        action = b.actions[-1]
+        action.update(durationSource='unpacked_clock',hitTimingEstimated=False)
+        if windows:
+            action['coaxialWindows'] = windows
+        else:
+            action.update(locksForeground=True,foregroundSwitchLockTicks=action['durationTicks'])
+        return action_id
+
+    e = gun_action(15094001,'切换枪炮',[],seconds=0.8,resource=(axe,change(min=1),enter_aim))
+    cuts = [gun_action(skill, label, [packet], 1509019, seconds=seconds, offsets=[hit],
+                       windows=[window], resource=(axe,enter_aim))
+            for skill, label, packet, seconds, hit, window in ((15094011,'派生斩击',5110,1.3,4,[5,8]),
+                (15094021,'A2 派生斩击',5112,1.4,3,[4,8]),(15094031,'A3 派生斩击',5114,1.5,4,[5,10]))]
+    bullet = gun_action(15094001,'发射三发钢弹',[2041,2043,2043],1509017,suffix='_shot',input_key='LMB',
+                        seconds=1.2,offsets=[0,3,7],
+                        resource=(aimed,change(-1,min=1),change(track='reserve',max=0),change(3,'secondary')))
+    heavy = gun_action(15094001,'发射多合金重弹',[2042],1509018,suffix='_heavy',input_key='LMB',
+                       seconds=2.6,offsets=[16],
+                       resource=(aimed,leave_aim,change(-1,'reserve',min=1),change(3,'secondary',tick=16)))
     b.action(15091101,'BasicAttack','冲刺攻击',[5025],1509006,input_key='Shift 后 LMB',resource=(axe,))
     b.action(15091201,'BasicAttack','化解反击',[5022,5023],1509004,manual=True,resource=(axe,))
     b.action(15096301,'BasicAttack','极限闪反',[2052],1509005,input_key='极限闪避后 LMB',manual=True,resource=(axe,change(1)))
@@ -364,15 +382,17 @@ def tinsley(b):
                  1509020 if not layers else None,seconds=1.6,
                  name='调试实验' if not layers else f'调试实验 · {layers} 层弱点击破',
                  suffix=f'_{layers}' if layers else '',
-                 resource=(change(track='secondary',min=layers,max=layers,set=0),))
-    b.action(15097001,'ChainSkill','奇袭',[2038,2039],1509022,resource=(change(1),))
-    b.action(15095001,'Execution','处决',[*repeated(2045,2),2046],1509013,name='处决技')
+                 resource=(change(track='secondary',min=layers,max=layers,set=0),leave_aim))
+    b.action(15097001,'ChainSkill','奇袭',[2038,2039],1509022,resource=(change(1),leave_aim))
+    b.action(15095001,'Execution','处决',[*repeated(2045,2),2046],1509013,name='处决技',resource=(leave_aim,))
     b.route('普攻三连',a,condition='A3 命中获得 1 颗钢弹')
     b.route('普攻一段接二段蓄力',[a[0],z2],condition='A1 后长按普攻，进入二段蓄力')
     b.route('两段普攻接三段蓄力',[*a[:2],z3],condition='A2 后长按普攻，三段蓄力命中获得 1 颗钢弹')
     b.route('蓄力一段',[z1],condition='斧形态下长按普攻起手')
-    b.route('普攻装弹接钢弹',[*a,e,bullet],condition='A3 装弹后按 E 切枪炮，点按普攻发射钢弹并附加 3 层弱点击破')
-    b.route('满弹派生斩击接重弹',[a[0],cut,heavy],opening={'primary':3},condition='备满 3 颗钢弹时在普攻中按 E 派生斩击，切枪炮后点按普攻发射重弹并附加 3 层弱点击破')
+    b.route('满弹派生斩击接重弹',[a[0],cuts[0],heavy],opening={'primary':3},condition='备满 3 颗钢弹时在普攻中按 E 派生斩击，切枪炮后点按普攻发射重弹并附加 3 层弱点击破')
+    b.route('A2 派生斩击接钢弹',[*a[:2],cuts[1],bullet],opening={'primary':1},condition='A2 后按 E 派生斩击并进入枪炮，每次点按单独发射')
+    b.route('普攻装弹接钢弹',[*a,cuts[2],bullet],condition='A3 装弹后按 E 派生斩击并进入枪炮，点按普攻发射钢弹并附加 3 层弱点击破')
+    b.route('瞄准连续发射钢弹',[e,bullet,bullet],opening={'primary':2},condition='备有两份钢弹，每隔 1.2 秒可再次点按，切人结束瞄准')
 
 
 def update_doc(results, roster):
@@ -389,6 +409,8 @@ def update_doc(results, roster):
     ]
     for result in results:
         for a in result['actions']:
+            if a['durationSource'] == 'unpacked_clock':
+                continue
             pending = '走表时间、命中帧、合轴起点' if a['hitTimingEstimated'] else '走表时间、合轴起点'
             if a.get('chargeTicks'):
                 pending += f'、蓄力门槛（暂用 {a["chargeTicks"]/10:g} 秒）'
@@ -403,7 +425,7 @@ def update_doc(results, roster):
              '- 梭闪。特约专送暂用与普通素白信笺相同的三段。A4 后免耗窗口、技能牵引目标数量、联动命中帧待核。',
              '- 菲斯。持续射击按当前慵懒感和动作时长结算，每 0.05 秒消耗 6 点慵懒感并回复 6 点小憩时间。松弛心态按释放压力的估算命中时点触发护盾及相关增益。本性 I 按 10 次治疗结算，A2 至 A4 后的空档按每秒 15 点恢复慵懒感。摸鱼起始帧、形态切人、护盾吸收和松手时最后一发的有效判定待核。',
              '- 摩戈。E 收录 50 至 150 点思绪，以 10 点一档逐 0.2 秒结算。中档命中与收招时点为估算。绝技接续切到下一位队友，回场或到期引爆，结算独立爆炸伤害及增益。周期伤害暂按原设半秒间隔，和回场同刻时先结算该跳。实际走表节奏待核。',
-             '- 汀思黎。满 3 颗钢弹时补充重弹。当前分别记录两种弹药，先切枪炮再开火。两类弹各附 3 层弱点击破。绝技按 0、3、6、9、12 层消耗并结算。受击触发蓄力派生、特殊处决、枪炮形态切换、满钢弹时游戏是否同步扣弹待核。',
+             '- 汀思黎。满 3 颗钢弹时补充重弹。当前分别记录两种弹药，先切枪炮再开火。两类弹各附 3 层弱点击破。绝技按 0、3、6、9、12 层消耗并结算。受击触发蓄力派生、空中和特殊处决、满钢弹时游戏是否同步扣弹待核。瞄准和开火间隔见公测动作时序审计。',
              '- 六位角色的位移、聚怪、多目标计数、未解析的天赋及条件本性仍需运行时状态。', '', end]
     content = DOC.read_text()
     if intro in content:

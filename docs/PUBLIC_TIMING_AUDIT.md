@@ -110,6 +110,8 @@
 
 ## 阿芙
 
+零号霰弹的单次输入只结算一发霰弹的七颗弹丸。连续射击状态第 3 帧开火，第 23 帧回到可射击状态，站内按 0.1 秒步长向上对齐为 0.4 秒一发。每发使用通用切人锁，切出会退出零号霰弹形态，备用弹药保留。 [连续射击运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Alf/SelfSkill/Alf_SelfSkillNew_Runtime.json)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 冲刺攻击 `1004_10041001_BasicAttack` | 1.5 估 | 收招 估 | 解包标签 `4` | `Alf_RushAttack` |
@@ -123,7 +125,7 @@
 | 极限闪反 `1004_perfect_dodge` | 1.5 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `100401` | `Alf_DodgeAttack` |
 | 零号霰弹 · A3 衔接霰弹 `1004_10041041_SelfSkill` | 0.6 估 | 收招 估 | 前置 `10041031`/`10041002` · `auxiliary` ≤ 0 · `primary` ≥ 1 | `Alf_Attack4` |
 | 零号霰弹 · 长按进入霰弹 `1004_10042003_SelfSkill` | 0.8 估 | 收招 估 | `auxiliary` ≤ 0 · `primary` ≥ 1 | `Alf_SelfSkillPre` |
-| 零号霰弹 · 连续射击 `1004_10042001_SelfSkill` | 0.5 估 | 收招 估 | 前置 `10044001`/`10041041`/`10042003`/`10042001` · `auxiliary` ≥ 1 · `primary` ≥ 1 · 解包标签 `10044001` | `Alf_SelfSkillNew` |
+| 零号霰弹 · 连续射击 `1004_10042001_SelfSkill` | 0.4 | 单发结束 | 前置 `10044001`/`10041041`/`10042003`/`10042001` · `auxiliary` ≥ 1 · `primary` ≥ 1 · 解包标签 `10044001` | `Alf_SelfSkillNew` State3 |
 | 空仓头槌 `1004_10042005_BasicAttack` | 1.2 估 | 收招 估 | `primary` ≤ 0 | `Alf_SelfSkillPreFD` |
 | 拙稚的一击 `1004_10042002_ChargeAttack` | 2.3 估 | 收招 估 | 蓄力 1.0 秒 · `secondary` ≥ 6 | `Alf_BlastAttack` |
 | 空仓蓄力射击 `1004_10042004_ChargeAttack` | 1.9 估 | 收招 估 | 蓄力 1.0 秒 · `primary` ≤ 0 · `secondary` ＜ 6 | `Alf_BlastAttackLow` |
@@ -514,6 +516,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 汀思黎
 
+枪炮起手第 43 帧可接开火。点按钢弹的三段判定从第 0、16、43 帧开始，第 72 帧可以再次按普攻。重弹第 92 帧出伤，第 155 帧可接续。站内分别按 0.8、1.2、2.6 秒记首发准备、钢弹间隔和重弹占用。每次开火使用通用切人锁，切出结束瞄准并保留剩余弹药。 [枪炮运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Tinsley/Skill/Tinsley_Eskill_idle_Runtime.json)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 普攻 A1 `1509_15091013_BasicAttack` | 0.8 估 | 收招 估 | `auxiliary` ≤ 0 | `Tinsley_Attack01_First` |
@@ -522,10 +526,12 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 蓄力一段 `1509_15091011_ChargeAttack` | 1.6 估 | 收招 估 | 蓄力 0.7 秒 · `auxiliary` ≤ 0 | `Tinsley_Attack01` |
 | 蓄力二段 `1509_15091021_ChargeAttack` | 1.5 估 | 收招 估 | 蓄力 0.7 秒 · 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02` |
 | 蓄力三段 `1509_15091031_ChargeAttack` | 1.6 估 | 收招 估 | 蓄力 0.7 秒 · 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03` |
-| 切换枪炮 `1509_15094001_SelfSkill` | 0.6 估 | 收招 估 | `auxiliary` ≤ 0 · `primary` ≥ 1 | `Tinsley_Eskill_idle` |
-| 派生斩击 `1509_15094011_SelfSkill` | 1.1 估 | 收招 估 | 前置 `15091011`/`15091012`/`15091013`/`15091101` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack01` |
-| 发射三发钢弹 `1509_15094001_shot_SelfSkill` | 1.1 估 | 收招 估 | `auxiliary` ≥ 1 · `primary` ≥ 1 · `reserve` ≤ 0 | `Tinsley_Eskill_idle` |
-| 发射多合金重弹 `1509_15094001_heavy_SelfSkill` | 0.9 估 | 收招 估 | `auxiliary` ≥ 1 · `reserve` ≥ 1 | `Tinsley_Eskill_idle` |
+| 切换枪炮 `1509_15094001_SelfSkill` | 0.8 | 收招 | 斧形态，至少有一份钢弹或重弹 | `Tinsley_Eskill_idle` State1 |
+| 派生斩击 `1509_15094011_SelfSkill` | 1.3 | 0.7 | 前置 `15091011`/`15091012`/`15091013`/`15091101` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack01` State7 |
+| A2 派生斩击 `1509_15094021_SelfSkill` | 1.4 | 0.6 | 前置 `15091021`/`15091022`/`15096301`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack02` State1 |
+| A3 派生斩击 `1509_15094031_SelfSkill` | 1.5 | 0.7 | 前置 `15091031`/`15091032` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack03` State1 |
+| 发射三发钢弹 `1509_15094001_shot_SelfSkill` | 1.2 | 单次开火结束 | `auxiliary` ≥ 1 · `primary` ≥ 1 · `reserve` ≤ 0 | `Tinsley_Eskill_idle` State4 |
+| 发射多合金重弹 `1509_15094001_heavy_SelfSkill` | 2.6 | 单次开火结束 | `auxiliary` ≥ 1 · `reserve` ≥ 1 | `Tinsley_Eskill_idle` State6 |
 | 冲刺攻击 `1509_15091101_BasicAttack` | 0.7 估 | 收招 估 | `auxiliary` ≤ 0 · 解包标签 `4` | `Tinsley_RushAttack` |
 | 化解反击 `1509_15091201_BasicAttack` | 1.4 | 1.1 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15091201` | `Tinsley_CounterAttack` State1 |
 | 极限闪反 `1509_15096301_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15096301` | `Tinsley_PerfectDodgeAttack` |

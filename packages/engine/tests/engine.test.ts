@@ -2143,9 +2143,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       { id: 'alf-shot-2', slot: 2, actionId: '1004_10042001_SelfSkill', startTick: 22 },
     ], enemy, config)
     expect(alfCombo.warnings).toEqual([])
-    expect(getHudStateAtTick(alfCombo, 24)?.slotResource[2]).toBe(4)
-    expect(getHudStateAtTick(alfCombo, 25)?.slotResource[2]).toBe(3)
-    expect(getHudStateAtTick(alfCombo, 25)?.slotSecondaryResource[2]).toBe(3)
+    expect(getHudStateAtTick(alfCombo, 22)?.slotResource[2]).toBe(4)
+    expect(getHudStateAtTick(alfCombo, 23)?.slotResource[2]).toBe(3)
+    expect(getHudStateAtTick(alfCombo, 23)?.slotSecondaryResource[2]).toBe(3)
 
     const timeline = simulateTimeline(team, [
       { id: 'alf-e', slot: 2, actionId: '1004_10044001_SelfSkill', startTick: 0 },
@@ -2154,8 +2154,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       { id: 'ashley-q', slot: 1, actionId: '1501_15013001_Ultimate', startTick: 50 },
       { id: 'ashley-q2', slot: 1, actionId: '1501_15013002_Ultimate', startTick: 90 },
     ], enemy, config)
-    expect(getHudStateAtTick(timeline, 12)?.slotResource[2]).toBe(5)
-    expect(getHudStateAtTick(timeline, 13)?.slotResource[2]).toBe(4)
+    expect(getHudStateAtTick(timeline, 10)?.slotResource[2]).toBe(5)
+    expect(getHudStateAtTick(timeline, 11)?.slotResource[2]).toBe(4)
     expect(getHudStateAtTick(timeline, 24)?.slotResource[2]).toBe(4)
     expect(getHudStateAtTick(timeline, 24)?.slotSecondaryResource[2]).toBe(6)
     expect(getHudStateAtTick(timeline, 70)?.slotResource[1]).toBeCloseTo(10.3)

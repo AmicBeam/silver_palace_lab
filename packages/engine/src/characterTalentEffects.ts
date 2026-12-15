@@ -78,7 +78,7 @@ export function createCharacterTalentEffects(
           `全队伤害加深+${p[0]}%`, { target: 'team' })
         break
       case '1509':
-        if (action.id === '1509_15094001_SelfSkill' || action.skillId === '15094011') {
+        if (action.weaponResources?.some(({ track, set }) => track === 'auxiliary' && set === 1)) {
           add(slot, tick, 'talent_tinsley_gun', p[4], { stunDmgBonus: p[3] / 100 }, `破势伤害+${p[3]}%`)
         }
         break

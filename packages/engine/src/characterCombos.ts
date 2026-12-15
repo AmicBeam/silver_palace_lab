@@ -238,7 +238,6 @@ const characterActionBuffs: Record<string, readonly string[]> = {
   '1507_15072012_ChainSkill': ['本性 II 全队谐振抗性穿透 +7.5%，持续 50 秒'],
   '1507_15073001_Ultimate': ['绝技切至下一位队友，巨花到期或摩戈回场时引爆', '本性 III 直面真实改为施放绝技时立即生效', '本性 VI 自身绝技最终伤害 +47%'],
   '1509_15094001_SelfSkill': ['进入枪炮形态触发天赋，自身破势伤害 +12%，持续 20 秒', '本性 III 自身伤害 +15%，持续 15 秒'],
-  '1509_15094011_SelfSkill': ['进入枪炮形态触发天赋，自身破势伤害 +12%，持续 20 秒', '本性 III 自身伤害 +15%，持续 15 秒'],
   '1509_15094001_shot_SelfSkill': ['本性 I 施加弱点击破使自身伤害 +8%，最多 2 层，持续 20 秒'],
   '1509_15094001_heavy_SelfSkill': ['本性 I 施加弱点击破使自身伤害 +8%，最多 2 层，持续 20 秒', '本性 V 全队纯化伤害 +15%，持续 50 秒'],
   '1509_15097001_ChainSkill': ['奇袭获得 1 颗钢弹，可直接 A3 或三段蓄力', '本性 IV 自身攻击力 +15%，持续 20 秒'],
@@ -246,10 +245,13 @@ const characterActionBuffs: Record<string, readonly string[]> = {
 }
 
 export function getCharacterActionGuideBuffs(action: ActionDef): readonly string[] {
+  const guideId = action.skillId === '15093001' ? '1509_15093001_Ultimate' :
+    action.characterId === '1509' && action.weaponResources?.some(({ track, set }) => track === 'auxiliary' && set === 1)
+      ? '1509_15094001_SelfSkill' : action.id
   return [
     ...(action.teamBuff ? [action.teamBuff.summary] : []),
     ...(action.teamShield ? [action.teamShield.summary] : []),
-    ...(characterActionBuffs[action.skillId === '15093001' ? '1509_15093001_Ultimate' : action.id] ?? []),
+    ...(characterActionBuffs[guideId] ?? []),
   ]
 }
 

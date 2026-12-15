@@ -243,12 +243,35 @@ it('spends Tinsley’s reserved heavy round independently of the steel rounds', 
   const team = [{ ...createDefaultMemberBuild(0, '1509'), constellation: 5 }]
   const setup = { ...config, initialRotationResources: { '1509': { primary: 3 } } }
   const result = simulateTimeline(team, [action('1509_15094001_SelfSkill', 0),
-    action('1509_15094001_heavy_SelfSkill', 20), action('1509_15094001_SelfSkill', 40),
+    action('1509_15094001_heavy_SelfSkill', 20), action('1509_15094001_SelfSkill', 50),
     action('1509_15094001_shot_SelfSkill', 60)], enemy, setup)
   expect(result.warnings).toEqual([])
   expect(result.snapshots.at(-1)?.slotReserveResource[0]).toBe(0)
   expect(result.snapshots.at(-1)?.slotResource[0]).toBe(2)
 })
+
+it.each([
+  ['1004', '1004_10044001_SelfSkill', '1004_10042001_SelfSkill', 8, 4, 3, [1, 1, 1, 1, 1, 1, 1]],
+  ['1509', '1509_15094001_SelfSkill', '1509_15094001_shot_SelfSkill', 8, 12, 2, [0, 3, 7]],
+] as const)('runs each aimed shot for %s only on input and locks switching until it can finish',
+  (characterId, aimId, shotId, firstTick, interval, primary, hitOffsets) => {
+    const team = [createDefaultMemberBuild(0, characterId), createDefaultMemberBuild(1, '1501')]
+    const setup = { ...config, initialRotationResources: { [characterId]: { primary } } }
+    const aim = { ...action(aimId, 0), timeBasis: 'display' } as const
+    const shot = { ...action(shotId, firstTick), timeBasis: 'display' } as const
+    const nextShot = { ...action(shotId, firstTick + interval), timeBasis: 'display' } as const
+    const ally = { ...action('1501_15011011_BasicAttack', firstTick + interval, 1), timeBasis: 'display' } as const
+    expect(prepareInsertionTick([aim, shot], setup, 1, firstTick + 1, ally.actionId, 0)).toBe(ally.startTick)
+    const uninterrupted = simulateTimeline(team, [aim, shot, nextShot], enemy, setup)
+    expect(uninterrupted.warnings).toEqual([])
+    expect(uninterrupted.events[1].directHits?.map(({ tick }) => tick - uninterrupted.events[1].startTick)).toEqual(hitOffsets)
+    expect(uninterrupted.events[2].damage).toBeGreaterThan(0)
+
+    const switched = simulateTimeline(team, [aim, shot, ally], enemy, setup, 70)
+    expect(switched.warnings).toEqual([])
+    expect(switched.events.filter(({ actionId }) => actionId === shotId)).toHaveLength(1)
+    expect(switched.snapshots.at(-1)?.slotAuxiliaryResource[0]).toBe(0)
+  })
 
 it('replays an intermediate Morgane cast and a partial Ashley sweep as distinct hit packets', () => {
   const morgane = simulateTimeline([createDefaultMemberBuild(0, '1507')],
