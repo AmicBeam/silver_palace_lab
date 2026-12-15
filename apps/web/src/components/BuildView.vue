@@ -950,7 +950,7 @@ function clearAllTeamCatalysts() {
         <!-- Row 1: Character (Visual Picker), Level, 本性 (0–6 阶) -->
         <div class="form-row-char">
           <div>
-            <span class="field-label">角色（含属性 / 职业贴图）</span>
+            <span class="field-label">角色（含属性 / 身份贴图）</span>
             <AssetPicker
               :key="activeSlot"
               ref="characterPicker"
@@ -1008,16 +1008,16 @@ function clearAllTeamCatalysts() {
             </div>
           </div>
 
-          <!-- Motive (Strictly profession-locked visual picker!) -->
+          <!-- Motive picker filtered by character identity -->
           <div class="form-row-picker">
             <div>
               <span class="field-label">
-                动机（严格匹配「{{ currentChar.profession }}」职业 · 可选 {{ matchingMotives.length }} 件）
+                动机（身份须匹配「{{ currentChar.profession }}」· 可选 {{ matchingMotives.length }} 件）
               </span>
               <AssetPicker
                 :model-value="currentMember.motiveId"
                 :options="motivePickerOptions"
-                placeholder="选择同职业动机"
+                placeholder="选择同身份动机"
                 @update:model-value="changeMotive"
               />
             </div>

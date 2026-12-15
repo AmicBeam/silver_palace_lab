@@ -102,7 +102,7 @@ const selectedProfileStats = computed(() => {
 
 const motiveProfession = ref('')
 const allProfessions = [...new Map(MOTIVES.map((motive) => [motive.profession, motive.professionIconUrl])).entries()]
-const motiveOptions = [{ id: '', name: '全部职业' }, ...allProfessions.map(([name, avatarUrl]) => ({ id: name, name, avatarUrl }))]
+const motiveOptions = [{ id: '', name: '全部身份' }, ...allProfessions.map(([name, avatarUrl]) => ({ id: name, name, avatarUrl }))]
 const filteredMotives = computed(() => MOTIVES.filter(({ profession }) => !motiveProfession.value || profession === motiveProfession.value))
 const motiveSources: Partial<Record<string, string[]>> = motiveAcquisition.sources
 const focusedMotiveId = ref('')
@@ -302,7 +302,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
     <template v-if="isCharacterTab">
       <div class="character-catalog-filters">
         <CatalogFilterStrip v-model="filterElement" label="属性" :options="elementOptions" show-label />
-        <CatalogFilterStrip v-model="filterProfession" label="职业" :options="professionOptions" show-label />
+        <CatalogFilterStrip v-model="filterProfession" label="身份" :options="professionOptions" show-label />
         <CatalogFilterStrip v-model="filterPosition" label="定位" :options="positionOptions" show-label />
         <CatalogFilterStrip v-model="filterRoleTag" label="作战标签" :options="roleOptions" show-label />
       </div>
@@ -447,12 +447,12 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
       :simulation="selectedComboChar" :guide-stats="selectedProfileStats" @open-motive="openMotive" @open-action="openAction" />
 
     <div v-else-if="tab === 'motives'" class="catalog-table-scroll">
-      <CatalogFilterStrip v-model="motiveProfession" label="动机职业" :options="motiveOptions" />
+      <CatalogFilterStrip v-model="motiveProfession" label="动机身份" :options="motiveOptions" />
       <table class="data-table">
         <thead>
           <tr>
             <th>动机</th>
-            <th>星级 / 职业</th>
+            <th>星级 / 身份</th>
             <th scope="col" :title="`公测 ${motiveAcquisition.version} 配置与活动公告`">获取途径</th>
             <th>Lv.80 生命 / 攻击</th>
             <th>共感 1 阶效果</th>

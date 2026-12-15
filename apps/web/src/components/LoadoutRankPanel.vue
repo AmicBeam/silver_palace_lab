@@ -173,7 +173,7 @@ watch(
         <thead>
           <tr>
             <th>#</th>
-            <th>同职业动机</th>
+            <th>同身份动机</th>
             <th>星级 / Lv.80 攻</th>
             <th>{{ dpsHeading }}</th>
             <th>相对当前 / 校验</th>

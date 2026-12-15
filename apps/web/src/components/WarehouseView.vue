@@ -411,7 +411,7 @@ async function importBoxJson() {
         {{ r.label }}
       </button>
       <select v-model="motiveProfFilter" class="field-select" style="width: auto; padding: 3px 8px; font-size: 12px">
-        <option v-for="prof in motiveProfessions" :key="prof" :value="prof">职业：{{ prof }}</option>
+        <option v-for="prof in motiveProfessions" :key="prof" :value="prof">身份：{{ prof }}</option>
       </select>
     </div>
 
