@@ -94,7 +94,7 @@ function resourceValue(gain: number, cost = 0) {
         </thead>
         <tbody>
           <tr v-for="{ action: a, scale, resonance, hitDetails, varyingScaleSources, scaleSource } in rows" :key="a.id">
-            <td><span class="catalog-item"><img v-if="a.iconUrl" :src="a.iconUrl" class="skill-ic" alt="" /><strong>{{ a.name }}</strong></span></td>
+            <td><strong>{{ a.name }}</strong></td>
             <td class="action-multiplier" :title="hitDetails">
               {{ !a.hitCount ? '—' : varyingScaleSources ? '逐击倍率' : formatMultiplier(scale, scaleSource) }}
               <small v-if="a.hitCount" class="muted">· {{ a.hitCount }} 击</small>
@@ -124,8 +124,6 @@ function resourceValue(gain: number, cost = 0) {
   margin: 8px 0; padding: 7px 10px; border-radius: 6px; background: var(--bg-subtle);
 }
 .catalog-table-scroll { overflow-x: auto; }
-.catalog-item { display: inline-flex; align-items: center; gap: 7px; }
-.skill-ic { width: 22px; height: 22px; object-fit: contain; }
 .skill-group-table th, .skill-group-table td { padding: 5px 8px; white-space: nowrap; }
 .action-multiplier { font-variant-numeric: tabular-nums; }
 </style>
