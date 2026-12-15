@@ -138,7 +138,8 @@ function motiveEffectParts({ refinements }: MotiveDef) {
 
   return firstParts.map((part, index) => {
     const changes = index % 2 === 1 && part !== fifthParts[index]
-    return { text: changes ? `${part} / ${fifthParts[index]}` : part, changes }
+    const space = changes && /\p{Script=Han}$/u.test(firstParts[index - 1]) ? ' ' : ''
+    return { text: changes ? `${space}${part} / ${fifthParts[index]}` : part, changes }
   })
 }
 
