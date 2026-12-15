@@ -461,9 +461,11 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
         <tbody>
           <tr v-for="m in filteredMotives" :id="`catalog-motive-${m.id}`" :key="m.id" tabindex="-1"
             :class="{ 'catalog-motive-focused': focusedMotiveId === m.id }">
-            <td style="display: flex; align-items: center; gap: 8px">
-              <img :src="m.iconUrl" class="item-ic" alt="" loading="lazy" />
-              <strong>{{ m.name }}</strong>
+            <td>
+              <span class="catalog-item">
+                <img :src="m.iconUrl" class="item-ic" alt="" loading="lazy" />
+                <strong>{{ m.name }}</strong>
+              </span>
             </td>
             <td>
               <div style="display: flex; align-items: center; gap: 5px">
