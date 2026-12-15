@@ -33,6 +33,7 @@ import {
   isBreakRole,
   type ActionDef,
   type CharacterComboGuide,
+  type MotiveDef,
   type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
@@ -122,6 +123,26 @@ function matchesMotiveSource(id: string) {
 const filteredMotives = computed(() => MOTIVES.filter(({ id, profession }) =>
   (!motiveProfession.value || profession === motiveProfession.value) && matchesMotiveSource(id),
 ))
+
+function motiveEffectParts({ refinements }: MotiveDef) {
+  const first = refinements.find(({ level }) => level === 1)?.desc ?? ''
+  const fifth = refinements.find(({ level }) => level === 5)?.desc
+  if (!fifth) return [{ text: first, changes: false }]
+
+  const valuePattern = /([+-]?\d+(?:\.\d+)?[%％]?)/
+  const firstParts = first.split(valuePattern)
+  const fifthParts = fifth.split(valuePattern)
+  const sameWording = firstParts.length === fifthParts.length &&
+    firstParts.every((part, index) => index % 2 === 1 || part === fifthParts[index])
+  if (!sameWording) return [{ text: first, changes: false }]
+
+  return firstParts.map((part, index) => {
+    const changes = index % 2 === 1 && part !== fifthParts[index]
+    return { text: changes ? `${part} / ${fifthParts[index]}` : part, changes }
+  })
+}
+
+const motiveEffects = new Map(MOTIVES.map((motive) => [motive.id, motiveEffectParts(motive)]))
 
 async function openMotive(id: string) {
   const motive = MOTIVE_MAP.get(id)
@@ -475,7 +496,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
             <th>星级 / 身份</th>
             <th scope="col" :title="`公测 ${motiveAcquisition.version} 配置与活动公告`">获取途径</th>
             <th>Lv.80 生命 / 攻击</th>
-            <th>共感 1 阶效果</th>
+            <th>共感效果（1 / 5 阶）</th>
           </tr>
         </thead>
         <tbody>
@@ -503,7 +524,12 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
               <span v-else class="muted">{{ unconfirmedSource }}</span>
             </td>
             <td>{{ m.statsLv80.hp }} / {{ m.statsLv80.atk }}</td>
-            <td class="muted">{{ m.refinements[0]?.desc }}</td>
+            <td class="muted">
+              <template v-for="(part, index) in motiveEffects.get(m.id)" :key="index">
+                <span v-if="part.changes" class="motive-refinement-value">{{ part.text }}</span>
+                <template v-else>{{ part.text }}</template>
+              </template>
+            </td>
           </tr>
           <tr v-if="!filteredMotives.length">
             <td colspan="5" class="muted">没有符合筛选条件的动机</td>
@@ -605,6 +631,11 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 .motive-filters :deep(.catalog-filter) { margin: 0; }
 .motive-source-cell { min-width: 10rem; }
 .motive-source-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.motive-refinement-value {
+  color: var(--success);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .combo-char-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .combo-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
