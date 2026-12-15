@@ -15,6 +15,7 @@ import {
   ENEMY_MAP,
   MOTIVES,
   MOTIVE_MAP,
+  PROFESSION_ICON_MAP,
   REVELATIONS,
   SUITS,
   createDefaultFormulaConfig,
@@ -43,14 +44,18 @@ const tab = ref<'combos' | 'actions' | 'characters' | 'motives' | 'suits' | 'rev
 const isCharacterTab = computed(() => tab.value === 'combos' || tab.value === 'actions' || tab.value === 'characters')
 const preferredCharacterId = ref(store.activeDetectiveId.value)
 const filterElement = ref('')
+const filterProfession = ref('')
 const filterPosition = ref('')
 const filterRoleTag = ref('')
 const filterOptions = (names: readonly string[]) => [{ id: '', name: '全部' }, ...names.map((name) => ({ id: name, name }))]
 const elementOptions = filterOptions(ELEMENTS)
+const professionOptions = filterOptions(Object.keys(PROFESSION_ICON_MAP)).map((option) =>
+  ({ ...option, avatarUrl: PROFESSION_ICON_MAP[option.id] }))
 const positionOptions = filterOptions(['输出', '压制', '支援', '治疗'])
 const roleOptions = filterOptions(COMBAT_ROLE_TAGS)
-const filteredRoster = computed(() => ORDERED_RELEASE_ROSTER.filter(({ element, roleTags }) =>
+const filteredRoster = computed(() => ORDERED_RELEASE_ROSTER.filter(({ element, profession, roleTags }) =>
   (!filterElement.value || element === filterElement.value) &&
+  (!filterProfession.value || profession === filterProfession.value) &&
   (!filterPosition.value || roleTags.some((role) => role.endsWith(filterPosition.value))) &&
   (!filterRoleTag.value || roleTags.some((role) => role === filterRoleTag.value)),
 ))
@@ -272,6 +277,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
     <template v-if="isCharacterTab">
       <div class="character-catalog-filters">
         <CatalogFilterStrip v-model="filterElement" label="属性" :options="elementOptions" show-label />
+        <CatalogFilterStrip v-model="filterProfession" label="职业" :options="professionOptions" show-label />
         <CatalogFilterStrip v-model="filterPosition" label="定位" :options="positionOptions" show-label />
         <CatalogFilterStrip v-model="filterRoleTag" label="作战标签" :options="roleOptions" show-label />
       </div>
