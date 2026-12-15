@@ -39,8 +39,28 @@ import { useLabStore } from '../composables/useLabStore'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
 import CatalogCharacterProfile from './CatalogCharacterProfile.vue'
 
+const catalogTabs = ['combos', 'actions', 'characters', 'motives', 'suits', 'revelations', 'catalysts'] as const
+type CatalogTab = typeof catalogTabs[number]
+const catalogTabKey = 'sp-lab-catalog-tab'
+
+function loadCatalogTab(): CatalogTab {
+  try {
+    const saved = localStorage.getItem(catalogTabKey)
+    return catalogTabs.find((entry) => entry === saved) ?? 'combos'
+  } catch {
+    return 'combos'
+  }
+}
+
 const store = useLabStore()
-const tab = ref<'combos' | 'actions' | 'characters' | 'motives' | 'suits' | 'revelations' | 'catalysts'>('combos')
+const tab = ref(loadCatalogTab())
+watch(tab, (entry) => {
+  try {
+    localStorage.setItem(catalogTabKey, entry)
+  } catch {
+    // Catalog navigation works even when browser storage is unavailable.
+  }
+}, { flush: 'sync' })
 const isCharacterTab = computed(() => tab.value === 'combos' || tab.value === 'actions' || tab.value === 'characters')
 const preferredCharacterId = ref(store.activeDetectiveId.value)
 const filterElement = ref('')
