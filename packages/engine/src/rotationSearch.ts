@@ -8,6 +8,7 @@ import { measureRotationResources, replayRotation, resourceShortfall, rotationSe
 import {
   ASHLEY_FINISHER_ID,
   ASHLEY_QUENCH_ACTION_ID,
+  canResumeComboFrom,
   getAllowedForegroundActionsFromTimeline,
   getAshleyQuenchEndTick,
   getEffectiveDurationTicks,
@@ -458,7 +459,8 @@ export function compareCatalogInsertions(
         const previousId = last?.slot === slot && tick - last.endTick <= 15 ? last.actionId : undefined
         const insertionState = tick === calculationTickFromVisual(next.startTick, intervals)
           ? beforeBoundary ??= simulate(steps.slice(0, index)) : baseline.timeline
-        const available = getAllowedForegroundActionsFromTimeline(team, insertionState, enemy, config, slot, tick)
+        const available = getAllowedForegroundActionsFromTimeline(team, insertionState, enemy, config, slot, tick,
+          undefined, rotation.allowComboResumes ?? false)
           .filter((item) => item.allowed && (rotation.allowComboResumes || !item.resumesCombo) &&
             canStartCatalogAction(item.action, item.comboPredecessorId ?? previousId))
         const supportRoutes = support.filter((entry) => entry.slot === slot && (allowSupportDelay || startTick < beforeNext))
@@ -655,7 +657,8 @@ function compareCycleEndings(
       const startTick = getEarliestVisualStart(layout, slot, previous.startTick + 1)
       if (startTick >= endTick) continue
       const tick = calculationTickFromVisual(startTick, layout.intervals)
-      const actions = getAllowedForegroundActionsFromTimeline(team, ending.timeline, enemy, config, slot, tick)
+      const actions = getAllowedForegroundActionsFromTimeline(team, ending.timeline, enemy, config, slot, tick,
+        undefined, rotation.allowComboResumes ?? false)
       for (const { action, allowed, durationTicks, comboPredecessorId, resumesCombo } of actions) {
         if (!allowed || !canScheduleCatalogAction(action) || startTick + durationTicks > endTick ||
             (resumesCombo && !rotation.allowComboResumes) ||
@@ -1117,7 +1120,8 @@ export function searchTeamRotations(
   function extend(branch: SearchBranch, step: RotationStep, replay = simulate): SearchBranch | undefined {
     const action = ACTION_MAP.get(step.actionId)
     if (!action || !canScheduleCatalogAction(action)) return
-    if (!getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, step.slot, step.startTick)
+    if (!getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, step.slot, step.startTick,
+      undefined, allowComboResumes)
       .some((item) => item.allowed && (allowComboResumes || !item.resumesCombo) && item.action.id === step.actionId)) return
     const steps = [...branch.steps, step]
     const timeline = replay(steps)
@@ -1293,7 +1297,7 @@ export function searchTeamRotations(
         const linkedStarts = new Set<number>()
         const comboLead = last?.slot === member.slot ? last : allowComboResumes
           ? [...timeline.events].reverse().find((event) => event.slot === member.slot && !event.warnings.length) : undefined
-        if (comboLead && !comboLead.warnings.length) {
+        if (comboLead && !comboLead.warnings.length && (comboLead === last || canResumeComboFrom(comboLead.actionId))) {
           for (const action of ACTIONS_BY_CHAR.get(member.characterId!) ?? []) {
             const window = action.followUpWindows?.[comboLead.actionId]
             if (!window) continue
@@ -1326,9 +1330,10 @@ export function searchTeamRotations(
             buffIds.some((id) => !timeline.buffSpans.some((buff) => buff.sourceSlot === member.slot &&
               buff.id === id && buff.endTick >= Math.min(horizon, start + 50))))
           const carriedActions = carriedPrefix && carriedConfig && new Set(getAllowedForegroundActionsFromTimeline(
-            team, carriedPrefix, enemy, carriedConfig, member.slot, start,
+            team, carriedPrefix, enemy, carriedConfig, member.slot, start, undefined, allowComboResumes,
           ).filter(({ allowed }) => allowed).map(({ action }) => action.id))
-          for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig, member.slot, start)) {
+          for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig,
+            member.slot, start, undefined, allowComboResumes)) {
             const action = item.action
             if (carriedActions && !carriedActions.has(action.id)) continue
             if (item.resumesCombo && !allowComboResumes) continue
@@ -1648,7 +1653,8 @@ export function searchTeamRotations(
             const nextAt = start + getComboActionDurationTicks(action, config, actions[index + 1])
             if (nextAt > horizon || (finishAt !== undefined && nextAt > finishAt)) break
             if (index) {
-              const item = getAllowedForegroundActionsFromTimeline(team, fork.timeline, enemy, planningConfig, slot, start)
+              const item = getAllowedForegroundActionsFromTimeline(team, fork.timeline, enemy, planningConfig,
+                slot, start, undefined, allowComboResumes)
                 .find((candidate) => candidate.action.id === action.id)
               if (!item?.allowed || (item.resumesCombo && !allowComboResumes)) break
             }
@@ -1891,7 +1897,8 @@ export function searchTeamRotations(
         const followUpIds = starter === direct && !needsSetup ? [] : [action.id]
         for (const actionId of followUpIds) {
           const start = prepareInsertionTick(branch.steps, config, slot, branch.timeline.events.at(-1)!.endTick)
-          const follow: InsertableActionItem | undefined = getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, slot, start)
+          const follow: InsertableActionItem | undefined = getAllowedForegroundActionsFromTimeline(team, branch.timeline,
+            enemy, config, slot, start, undefined, allowComboResumes)
             .find((item) => item.action.id === actionId)
           branch = follow?.allowed && (allowComboResumes || !follow.resumesCombo) && start + follow.durationTicks <= horizon
             ? extend(branch, makeStep(branch.steps.length, slot, actionId, start))

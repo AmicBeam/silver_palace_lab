@@ -134,6 +134,20 @@ it('keeps Cynthia in the leap branch after handing off to a teammate', () => {
   expect(groundLeapAt(34)?.allowed).toBe(true)
   const replay = simulateTimeline(party, [leap, ally, { ...leap, id: 'duplicate-leap', startTick: 12 }], enemy, config)
   expect(replay.warnings).toEqual([expect.objectContaining({ stepId: 'duplicate-leap', message: expect.stringContaining('仍在跃击中') })])
+  const highlight = { ...leap, id: 'highlight', actionId: '1505_15052010_highlight_SelfSkill', startTick: 16 }
+  const choices = getAllowedForegroundActionsFromTimeline(party, prefix, enemy, config, 0, 16, 16)
+  expect(choices.find(({ action: item }) => item.id === highlight.actionId)).toMatchObject({
+    allowed: false, reason: '跃击切人后不能续接，须等自然落地',
+  })
+  expect(simulateTimeline(party, [leap, ally, highlight], enemy, config).events.at(-1)).toMatchObject({
+    damage: 0, warnings: ['跃击切人后不能续接，须等自然落地'],
+  })
+
+  const continuation = { ...leap, actionId: '1505_15052010_continue_SelfSkill' }
+  expect(simulateTimeline(party, [continuation, highlight], enemy, config).warnings).toEqual([])
+  expect(simulateTimeline(party, [continuation, { ...ally, startTick: 16 }], enemy, config).events.at(-1)).toMatchObject({
+    damage: 0, warnings: ['跃击续接须保持前台，接完后才可切人'],
+  })
 })
 
 it('switches away after Morgane’s ultimate and detonates on the first return', () => {

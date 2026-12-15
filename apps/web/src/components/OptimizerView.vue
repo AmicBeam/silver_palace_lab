@@ -99,7 +99,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
         <input v-model="store.optimizerOptions.holdResourcesForStun" type="checkbox" :disabled="store.optimizerRunning.value" />
         <span>保留资源到晕眩期</span>
       </label>
-      <label class="two-team-toggle" title="允许搜索在动作脱手后切出，再在有效连段窗口内切回续段。">
+      <label class="two-team-toggle" title="允许搜索常规动作脱手后切出，并在有效窗口内切回续段。馨西亚二世的跃击须连续在场衔接。">
         <input v-model="store.optimizerOptions.allowComboResumes" type="checkbox" :disabled="store.optimizerRunning.value" />
         <span>允许切回续段</span>
       </label>

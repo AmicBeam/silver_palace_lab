@@ -365,7 +365,7 @@
 
 A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判定，单次最多 18 段。提前松手接 A5 时按实际滚动时长截断。牵引任务没有独立伤害倍率。 [A4 公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json#L323-L360)
 
-普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。起跳状态的合轴任务允许切出后继续结算。队友插入期间，二世的跃击状态继续保留，回场时不能把尚未结束的跃击重新当作地面起手。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json)
+普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。选择自然落地时，切出后跃击继续结算，回场须等落地才可重新起跳。高亮跃击和空中强化跃击须由二世留在前台连续衔接。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |

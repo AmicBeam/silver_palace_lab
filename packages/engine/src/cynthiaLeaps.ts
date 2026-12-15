@@ -20,3 +20,7 @@ export function isCynthiaContinuation(actionId: string): boolean {
 export function isCynthiaAirborneLeap(actionId: string): boolean {
   return actionId === CYNTHIA_LEAP || actionId === CYNTHIA_HIGHLIGHT_LEAP || isCynthiaContinuation(actionId)
 }
+
+export function isCynthiaLeap(actionId: string): boolean {
+  return isCynthiaAirborneLeap(actionId) || actionId === CYNTHIA_AIR_ENHANCED || actionId === CYNTHIA_GROUND_ENHANCED
+}

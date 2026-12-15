@@ -1,6 +1,6 @@
 import { cancelActionTail } from './actionHitSelection'
 import {
-  CYNTHIA_GROUND_ENHANCED, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, isCynthiaAirborneLeap, isCynthiaContinuation,
+  CYNTHIA_GROUND_ENHANCED, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, isCynthiaAirborneLeap, isCynthiaContinuation, isCynthiaLeap,
 } from './cynthiaLeaps'
 import { createCharacterTalentEffects } from './characterTalentEffects'
 import { createCatalystEffects } from './catalystEffects'
@@ -240,10 +240,13 @@ function lastValidActionForSlot(events: readonly TimelineEventResult[], slot: nu
   }
 }
 
+export function canResumeComboFrom(actionId: string): boolean {
+  const action = ACTION_MAP.get(actionId)
+  return Boolean(action && !isCynthiaLeap(actionId) && !isAtomicForegroundLock(action))
+}
+
 function comboPredecessor(foreground: TimelineEventResult | undefined, personal: TimelineEventResult | undefined) {
-  if (!personal || personal === foreground || personal.slot === foreground?.slot) return personal
-  return getForegroundReleaseTicks(ACTION_MAP.get(personal.actionId), personal.durationTicks) < personal.durationTicks
-    ? personal : undefined
+  if (!personal || personal.slot === foreground?.slot || canResumeComboFrom(personal.actionId)) return personal
 }
 
 function continuesCombo(action: ActionDef, previous: TimelineEventResult | undefined, tick: number, inputTick: number) {
@@ -255,9 +258,19 @@ function continuesCombo(action: ActionDef, previous: TimelineEventResult | undef
     matchesComboPredecessor(action, prior))
 }
 
-function followUpInputWarning(action: ActionDef, previous: TimelineEventResult | undefined, slot: number, tick: number) {
+function followUpInputWarning(action: ActionDef, foreground: TimelineEventResult | undefined,
+  personal: TimelineEventResult | undefined, slot: number, tick: number, allowComboResumes = true) {
   const groundLeap = isCynthiaGroundLeap(action)
   const groundShield = action.id === '1502_15022011_SelfSkill'
+  if (foreground && foreground.slot !== slot && !foreground.warnings.length && isCynthiaContinuation(foreground.actionId)) {
+    return '跃击续接须保持前台，接完后才可切人'
+  }
+  if (foreground?.slot !== slot && personal && isCynthiaLeap(personal.actionId) &&
+      isCynthiaLeap(action.id) && action.followUpWindows) {
+    return '跃击切人后不能续接，须等自然落地'
+  }
+  const previous = groundLeap ? personal : allowComboResumes || foreground?.slot === slot
+    ? comboPredecessor(foreground, personal) : undefined
   const mustContinue = previous && isCynthiaContinuation(previous.actionId)
   if (!action.followUpWindows && !groundLeap && !groundShield && !mustContinue) return
   const prior = previous && !previous.warnings.length
@@ -1313,12 +1326,11 @@ export function simulateTimeline(
     }
     let resumedComboFrom: string | undefined
     if (!blockedReason && !previewWeaponResources && !autoFinisher) {
-      const foreground = events.at(-1)
+      const foreground = lastForegroundEvent
       const priorInput = lastValidActionForSlot(events, step.slot, startTick, step.startTick)
       const priorBasic = ch.id === '1007' && action.skillType === 'BasicAttack'
         ? lastValidActionForSlot(events, step.slot, startTick, step.startTick, true) : priorInput
-      const precedingInput = isCynthiaGroundLeap(action) ? priorInput : comboPredecessor(foreground, priorInput)
-      blockedReason = followUpInputWarning(action, precedingInput, step.slot, step.startTick) ??
+      blockedReason = followUpInputWarning(action, foreground, priorInput, step.slot, step.startTick) ??
         stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
         primary: weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
@@ -2234,6 +2246,7 @@ export function getAllowedForegroundActionsFromTimeline(
   slot: number,
   cursorTick: number,
   cursorVisualTick?: number,
+  allowComboResumes = true,
 ): InsertableActionItem[] {
   const member = team.find((m) => m.slot === slot)
   if (!member?.characterId) return []
@@ -2266,8 +2279,9 @@ export function getAllowedForegroundActionsFromTimeline(
     : cursorVisualTick ?? visualTickFromCalculation(cursorTick, sim.timeStopIntervals)
   const personal = lastValidActionForSlot(sim.events, slot, cursorTick, inputTick)
   const basic = charId === '1007' ? lastValidActionForSlot(sim.events, slot, cursorTick, inputTick, true) : personal
-  const precedingInput = comboPredecessor(lastEvent, personal)
-  const precedingBasic = comboPredecessor(lastEvent, basic)
+  const usePersonalCombo = allowComboResumes || lastEvent?.slot === slot
+  const precedingInput = usePersonalCombo ? comboPredecessor(lastEvent, personal) : undefined
+  const precedingBasic = usePersonalCombo ? comboPredecessor(lastEvent, basic) : undefined
   const chargeEnd = lastEvent && prevAction?.chargeStages?.length
     ? lastEvent.visualStartTick !== undefined
       ? calculationTickFromVisual(lastEvent.visualStartTick + (prevAction.chargeTicks ?? 0), sim.timeStopIntervals)
@@ -2335,7 +2349,7 @@ export function getAllowedForegroundActionsFromTimeline(
     }
 
     if (hud && !(action.id === ASHLEY_FINISHER_ID && canAutoFinishAshley)) {
-      reason = followUpInputWarning(action, isCynthiaGroundLeap(action) ? personal : precedingInput, slot, inputTick) ??
+      reason = followUpInputWarning(action, lastEvent, personal, slot, inputTick, allowComboResumes) ??
         stateGateWarning(action, hud.activeBuffs, slot, cursorTick) ?? weaponResourceWarning(action, {
         primary: hud.slotResource[slot],
         secondary: hud.slotSecondaryResource[slot],

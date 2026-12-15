@@ -50,6 +50,24 @@ it('only searches for switch-back combo links when the option is enabled', () =>
   expect(withResumes.timeline.warnings).toEqual([])
 })
 
+it('can resume Cordelia’s heavy after finishing Q and A4 and switching out', () => {
+  const party = ['1011', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const target = { ...enemy, initialFullUlt: true }
+  const q = action('cordelia-q', 0, '1011_10113001_Ultimate', 0)
+  const a4 = action('cordelia-a4', 0, '1011_10111041_BasicAttack', 20)
+  const ally = action('ashley-a1', 1, '1501_15011011_BasicAttack', 30)
+  const heavy = action('cordelia-heavy', 0, '1011_10112011_ChargeAttack', 35)
+  const prefix = simulateTimeline(party, [q, a4, ally], target, config)
+  expect(prefix.warnings).toEqual([])
+  const select = (allow: boolean) => getAllowedForegroundActionsFromTimeline(party, prefix, target, config, 0,
+    heavy.startTick, heavy.startTick, allow).find(({ action: def }) => def.id === heavy.actionId)
+  expect(select(true)).toMatchObject({ allowed: true, resumesCombo: true })
+  expect(select(false)).toMatchObject({ allowed: false })
+  const replay = simulateTimeline(party, [q, a4, ally, heavy], target, config)
+  expect(replay.warnings).toEqual([])
+  expect(replay.events.at(-1)).toMatchObject({ resumedComboFrom: a4.id })
+})
+
 it('leaves an old Ashley rotation with overlapping sweeps out of the recommendations', () => {
   const party = ashleyOpening.team as TeamMemberBuild[]
   const steps = ashleyOpening.steps as RotationStep[]
