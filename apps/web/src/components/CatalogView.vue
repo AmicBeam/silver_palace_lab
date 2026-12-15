@@ -39,16 +39,24 @@ import { useLabStore } from '../composables/useLabStore'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
 import CatalogCharacterProfile from './CatalogCharacterProfile.vue'
 
-const catalogTabs = ['combos', 'actions', 'characters', 'motives', 'suits', 'revelations', 'catalysts'] as const
-type CatalogTab = typeof catalogTabs[number]
+const catalogTabs = [
+  { id: 'characters', label: '角色信息和天赋' },
+  { id: 'combos', label: '角色连招与派生链' },
+  { id: 'actions', label: '动作详细信息' },
+  { id: 'motives', label: '动机' },
+  { id: 'suits', label: '行装套装' },
+  { id: 'revelations', label: '启示' },
+  { id: 'catalysts', label: '催化剂' },
+] as const
+type CatalogTab = typeof catalogTabs[number]['id']
 const catalogTabKey = 'sp-lab-catalog-tab'
 
 function loadCatalogTab(): CatalogTab {
   try {
     const saved = localStorage.getItem(catalogTabKey)
-    return catalogTabs.find((entry) => entry === saved) ?? 'combos'
+    return catalogTabs.find(({ id }) => id === saved)?.id ?? catalogTabs[0].id
   } catch {
-    return 'combos'
+    return catalogTabs[0].id
   }
 }
 
@@ -284,13 +292,8 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
     <div class="card-title">
       <span>图鉴 · {{ DATA_META.gameVersion }}</span>
       <div class="catalog-tabs">
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'combos' }" @click="tab = 'combos'">角色连招与派生链</button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'actions' }" @click="tab = 'actions'">动作详细信息</button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'characters' }" @click="tab = 'characters'">角色信息和天赋</button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'motives' }" @click="tab = 'motives'">动机</button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'suits' }" @click="tab = 'suits'">行装套装</button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'revelations' }" @click="tab = 'revelations'">启示</button>
-        <button type="button" class="btn btn-sm" :class="{ 'btn-primary': tab === 'catalysts' }" @click="tab = 'catalysts'">催化剂</button>
+        <button v-for="entry in catalogTabs" :key="entry.id" type="button" class="btn btn-sm"
+          :class="{ 'btn-primary': tab === entry.id }" @click="tab = entry.id">{{ entry.label }}</button>
       </div>
     </div>
 
