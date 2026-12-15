@@ -399,6 +399,22 @@ it('keeps the competitive combo opening when searching from an empty timeline wi
   expect(best.timeline.warnings).toEqual([])
 }, 120_000)
 
+it('finds Firtho’s charged team buff and keeps the required chain entry in a closed round', () => {
+  const { candidates: [best] } = optimizeTimeline({
+    team: zeroGold.team as TeamMemberBuild[], enemy: ENEMY_MAP.get(zeroGold.enemyId)!, formulaConfig: config,
+    objective: 'repeatable', steps: [], endTick: 0, preferredPolicy: 'standard', holdResourcesForStun: false,
+    loadoutInventory: { box: createStarterPlayerBox(), enforceUniqueGear: false, disallowDuplicateMotives: true },
+  }, { fastBlankSearch: true })
+  expect(best?.timeline.dps).toBeGreaterThanOrEqual(7300)
+  expect(best.timeline.warnings).toEqual([])
+  expect(best.timeline.rotationBalance).toMatchObject({ sustainable: true, repeatability: { warnings: [] } })
+  expect(teamActionCoverage(best.timeline.events).ultimates).toBe(4)
+  expect(best.timeline.events.some(({ actionId }) => actionId === '1003_10032011_SelfSkill')).toBe(true)
+  const q = best.timeline.events.find(({ actionId }) => actionId === '1001_10013001_Ultimate')!
+  expect(best.timeline.buffSpans.find(({ id, startTick, endTick }) =>
+    id === 'firtho_needle_team_atk' && startTick <= q.startTick && q.startTick < endTick)?.summary).toContain('+12%')
+}, 120_000)
+
 it('rebuilds a four-cast Ashley rotation against the resources carried into the next round', () => {
   const party = ashleyRotation.team as TeamMemberBuild[]
   const target = ENEMY_MAP.get(ashleyRotation.enemyId)!

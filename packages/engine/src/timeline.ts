@@ -78,6 +78,7 @@ import type {
 export const FOREGROUND_OVERLAP = '前一动作仍占用前台，尚未到合轴窗口'
 export const REPEATED_ACTION_OVERLAP = '该动作仍在结算'
 export const EXECUTION_OVERLAP = '处决须等前台动作收招'
+export const SWITCH_REQUIRES_CHAIN = '前台角色反应釜已满，切人时须先发动奇袭技'
 
 function overlapsForeground(
   previous: TimelineEventResult | undefined, action: ActionDef, slot: number, tick: number, displayTick?: number,
@@ -1322,7 +1323,7 @@ export function simulateTimeline(
     }
     if (!blockedReason && !previewWeaponResources && action.skillType !== 'ChainSkill' &&
       requiresChainSkillOnSwitch(activeSlot, step.slot, slotReactor[activeSlot])) {
-      blockedReason = '前台角色反应釜已满，切人时须先发动奇袭技'
+      blockedReason = SWITCH_REQUIRES_CHAIN
     }
     let resumedComboFrom: string | undefined
     if (!blockedReason && !previewWeaponResources && !autoFinisher) {
@@ -2338,7 +2339,7 @@ export function getAllowedForegroundActionsFromTimeline(
     }
 
     if (mustEnterWithChain && action.skillType !== 'ChainSkill') {
-      return { action, durationTicks, allowed: false, isComboFollowUp, reason: '前台角色反应釜已满，切人时须先发动奇袭技' }
+      return { action, durationTicks, allowed: false, isComboFollowUp, reason: SWITCH_REQUIRES_CHAIN }
     }
 
     if (action.gunaPractice) {

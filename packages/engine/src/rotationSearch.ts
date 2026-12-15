@@ -14,7 +14,7 @@ import {
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getPendingAshleyFinisherTick,
-  EXECUTION_OVERLAP, FOREGROUND_OVERLAP, REPEATED_ACTION_OVERLAP,
+  EXECUTION_OVERLAP, FOREGROUND_OVERLAP, REPEATED_ACTION_OVERLAP, SWITCH_REQUIRES_CHAIN,
   normalizeRotationSteps,
   prepareInsertionTick,
   simulateTimeline,
@@ -710,7 +710,10 @@ export function searchRotationCandidates(
   if (candidates[0] && !checkedUltimates.has(candidates[0])) {
     candidates[0] = checkUltimates(team, candidates[0], enemy, formulaConfig).best
   }
-  if (candidates[0]) candidates[0] = compareOpeningBuffs(team, candidates[0], enemy, formulaConfig)
+  if (candidates[0]) {
+    const prepared = compareOpeningBuffs(team, candidates[0], enemy, formulaConfig)
+    candidates[0] = compareChargedSupportReplacements(team, prepared, enemy, formulaConfig)
+  }
   return candidates
 }
 
@@ -785,6 +788,81 @@ export function compareOpeningBuffs(
   return best
 }
 
+/** Compare a support's charged buff in place of their tap, including any newly required chain entry. */
+function compareChargedSupportReplacements(
+  team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
+): StrategySimulationResult {
+  if (rotation.rotationSettings?.mode !== 'repeatable' || !canRecommendRotation(rotation, true, team)) return rotation
+  const alternatives = new Map(team.flatMap(({ slot, characterId }) => {
+    const role = CHARACTER_MAP.get(characterId ?? '')?.roleTag
+    if (!role?.endsWith('支援') && !role?.endsWith('治疗')) return []
+    const actions = getCharacterComboGuides(characterId ?? '').flatMap(({ actions, buffs }) => {
+      const [action] = actions
+      return actions.length === 1 && buffs?.length && action.skillType === 'SelfSkill' &&
+        (action.chargeTicks ?? 0) > 0 && canStartCatalogAction(action) ? [action] : []
+    })
+    return actions.length ? [[slot, actions] as const] : []
+  }))
+  if (!alternatives.size) return rotation
+  const base = toVisualRotationSteps(rotation.steps, config)
+  const initialSlot = team.find(({ characterId }) => characterId)?.slot
+  const teamStats = computeTeamStats(team, enemy)
+  const seen = new Set<string>()
+  let best = rotation
+
+  function evaluate(trial: RotationStep[], sourceSlot: number, entryBudget = 1) {
+    const { steps } = alignCoaxialSwitches(trial, config, initialSlot)
+    const signature = steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
+    if (seen.has(signature)) return
+    seen.add(signature)
+    const opening = simulateTimeline(team, steps, enemy, config, 0, false, { teamStats, stopOnWarning: () => true })
+    const warning = opening.warnings[0]
+    if (warning) {
+      if (!entryBudget || !warning.message.endsWith(SWITCH_REQUIRES_CHAIN)) return
+      const at = steps.findIndex(({ id }) => id === warning.stepId)
+      const blocked = steps[at]
+      if (!blocked) return
+      const characterId = team.find(({ slot }) => slot === blocked.slot)?.characterId ?? ''
+      for (const chain of ACTIONS_BY_CHAR.get(characterId) ?? []) {
+        if (chain.skillType !== 'ChainSkill' || chain.reactorCost <= 0 || !canStartCatalogAction(chain)) continue
+        let id = 'support_chain'
+        while (steps.some((step) => step.id === id)) id += '_'
+        const entry = { ...blocked, id, actionId: chain.id, durationTicksOverride: undefined }
+        evaluate([...steps.slice(0, at), entry, ...steps.slice(at)], sourceSlot, entryBudget - 1)
+      }
+      return
+    }
+    if (opening.dps <= best.timeline.dps || opening.totalTicks > (rotation.searchLimitTicks ?? Infinity) ||
+        !preservesComboResumes(opening, rotation) || !opening.buffSpans.some(({ sourceSlot: slot, targetSlot, id }) =>
+          slot === sourceSlot && targetSlot === 'team' && !rotation.timeline.buffSpans.some((buff) => buff.sourceSlot === slot && buff.id === id))) return
+    const timeline = replayRotation(team, steps, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
+    const recovery = getFirstStunEndTick(timeline.snapshots)
+    const candidate = { ...rotation, steps, timeline,
+      stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks,
+      strategy: { ...rotation.strategy, targetDurationSec: timeline.totalSeconds },
+    }
+    if (canRecommendRotation(candidate, true, team) && compareTeamPlans(candidate, best, team) < 0) best = candidate
+  }
+
+  for (const [index, step] of base.entries()) {
+    const original = ACTION_MAP.get(step.actionId)
+    if (original?.skillType !== 'SelfSkill' || original.chargeTicks || !canStartCatalogAction(original)) continue
+    for (const action of alternatives.get(step.slot) ?? []) {
+      if (base.some(({ slot, actionId }) => slot === step.slot && actionId === action.id)) continue
+      const duration = getEffectiveDurationTicks(action, config)
+      const next = base[index + 1]
+      const release = next?.slot === step.slot ? duration : getForegroundReleaseTicks(action, duration)
+      const delay = next ? Math.max(0, step.startTick + release - next.startTick) : 0
+      const replacement = { ...step, actionId: action.id, durationTicksOverride: undefined }
+      for (const shift of new Set([0, delay])) {
+        const suffix = base.slice(index + 1).map((move) => ({ ...move, startTick: move.startTick + shift }))
+        evaluate([...base.slice(0, index), replacement, ...suffix], step.slot)
+      }
+    }
+  }
+  return best
+}
+
 /** Compact the strongest generated round while preserving its legal handoffs and combo windows. */
 export function refineBlankRotation(
   team: TeamMemberBuild[], rotation: StrategySimulationResult, enemy: EnemyDef, config: FormulaConfig,
@@ -831,7 +909,10 @@ export function refineBlankRotation(
     if (canRecommendRotation(candidate, true, team) && compareTeamPlans(candidate, best, team) < 0) best = candidate
   }
 
-  for (const range of [9, 5, 5]) {
+  let replacedSupport = false
+  for (const pass of [0, 1, 2]) {
+    const range = pass === 0 || replacedSupport ? 9 : 5
+    replacedSupport = false
     const baseline = best
     const steps = toVisualRotationSteps(baseline.steps, config)
     const events = new Map(baseline.timeline.events.map((event) => [event.stepId, event]))
@@ -852,6 +933,11 @@ export function refineBlankRotation(
         order.splice(target, 0, step)
         consider(order, Math.min(index, target))
       }
+    }
+    if (pass === 0) {
+      const prepared = compareChargedSupportReplacements(team, best, enemy, config)
+      replacedSupport = prepared !== best
+      best = prepared
     }
     if (best === baseline) break
   }
@@ -960,7 +1046,8 @@ export function findRotationImprovements({
   if (!reference || !canSearch || (repaired && timeline?.warnings.length)) return finish(current, reference)
   const { best: shortened, shortest } = compareCycleEndings(team, reference, enemy, formulaConfig)
   const withUltimate = compareUltimateInsertions(team, shortened, enemy, formulaConfig).best
-  const tuned = compareCatalogInsertions(team, withUltimate, enemy, formulaConfig, 6)
+  const inserted = compareCatalogInsertions(team, withUltimate, enemy, formulaConfig, 6)
+  const tuned = compareChargedSupportReplacements(team, inserted, enemy, formulaConfig)
   if (tuned !== reference) candidates.push(tuned)
   if (shortest && shortest !== tuned) candidates.push({ ...shortest,
     strategy: { ...shortest.strategy, id: 'current_compact', name: '当前轴 · 紧凑收尾' },
