@@ -36,6 +36,7 @@ import {
   type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import motiveAcquisition from '../data/release-motive-sources.json'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
 import CatalogCharacterProfile from './CatalogCharacterProfile.vue'
 
@@ -103,6 +104,7 @@ const motiveProfession = ref('')
 const allProfessions = [...new Map(MOTIVES.map((motive) => [motive.profession, motive.professionIconUrl])).entries()]
 const motiveOptions = [{ id: '', name: '全部职业' }, ...allProfessions.map(([name, avatarUrl]) => ({ id: name, name, avatarUrl }))]
 const filteredMotives = computed(() => MOTIVES.filter(({ profession }) => !motiveProfession.value || profession === motiveProfession.value))
+const motiveSources: Partial<Record<string, string[]>> = motiveAcquisition.sources
 const focusedMotiveId = ref('')
 
 async function openMotive(id: string) {
@@ -451,6 +453,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
           <tr>
             <th>动机</th>
             <th>星级 / 职业</th>
+            <th scope="col" :title="`公测 ${motiveAcquisition.version} 配置与活动公告`">获取途径</th>
             <th>Lv.80 生命 / 攻击</th>
             <th>共感 1 阶效果</th>
           </tr>
@@ -468,6 +471,12 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
                 <img :src="m.professionIconUrl" class="mini-ic" alt="" />
                 <span class="pill">{{ m.profession }}</span>
               </div>
+            </td>
+            <td class="motive-source-cell">
+              <ul v-if="motiveSources[m.id]?.length" class="motive-source-list">
+                <li v-for="source in motiveSources[m.id]" :key="source">{{ source }}</li>
+              </ul>
+              <span v-else class="muted">待确认</span>
             </td>
             <td>{{ m.statsLv80.hp }} / {{ m.statsLv80.atk }}</td>
             <td class="muted">{{ m.refinements[0]?.desc }}</td>
@@ -565,6 +574,8 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
 .catalog-table-scroll { overflow-x: auto; }
 .catalog-motive-focused td, .catalog-action-row:focus td { background: var(--accent-soft); }
+.motive-source-cell { min-width: 10rem; }
+.motive-source-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .combo-char-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .combo-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
