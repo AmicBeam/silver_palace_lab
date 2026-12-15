@@ -1,6 +1,6 @@
 import { CHARACTER_MAP, isBreakRole } from './catalog'
 import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
-import { getFirstStunRecoveryEndTick } from './stun'
+import { getFirstStunEndTick } from './stun'
 import { computeTeamStats } from './stats'
 import { getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, simulateTimeline } from './timeline'
 import type { TimelineCarryover } from './timeline'
@@ -73,7 +73,7 @@ function replayRepeatableRound(
   if (stopOnOpeningWarning && first.timeline.warnings.some(({ message }) => stopOnOpeningWarning(message))) {
     return first.timeline
   }
-  const recovery = teamUsesStunWindow(team) ? getFirstStunRecoveryEndTick(first.timeline.snapshots) : 0
+  const recovery = teamUsesStunWindow(team) ? getFirstStunEndTick(first.timeline.snapshots) : 0
   if (recovery > first.timeline.totalTicks) {
     endTick = visualEndTickForBattleDuration(steps, config, recovery)
     first = simulate(endTick)

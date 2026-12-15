@@ -13,7 +13,7 @@ import { computeTeamStats, getMotiveRefinement } from './stats'
 import { replayRotation, teamUsesStunWindow } from './rotationModes'
 import { compareRotationResults } from './rotationSearch'
 import { getFiniteEnemyHp } from './enemyKill'
-import { getFirstStunRecoveryEndTick } from './stun'
+import { getFirstStunEndTick } from './stun'
 import { withMaxUnlockedTalents } from './talents'
 import { resolveOwnedRevelationAtRarity } from './playerBox'
 import {
@@ -171,7 +171,7 @@ export function rankLoadoutForSlot(params: {
   const score = (builds: TeamMemberBuild[]) => {
     const result = replayRotation(builds, steps, enemy, formulaConfig, endTick, rotationSettings)
     const { dps, warnings, enemyKill, rotationBalance } = result
-    const recovery = requireRecovery ? getFirstStunRecoveryEndTick(result.snapshots) : 0
+    const recovery = requireRecovery ? getFirstStunEndTick(result.snapshots) : 0
     return {
       timeline: { dps, warnings, enemyKill, rotationBalance },
       stunCycleCompleted: requireRecovery ? recovery > 0 && recovery <= result.totalTicks : undefined,

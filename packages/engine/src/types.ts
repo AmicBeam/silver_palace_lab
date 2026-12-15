@@ -389,7 +389,6 @@ export interface EnemyDef {
   unstunnedDamageReduction?: number
   stunDurationSec: number
   stunRecoverDelaySec: number
-  stunRecoveryPerSec?: number
   /** Time after an execution before the entire team can execute again. */
   executionCooldownSec?: number
   executionStunReductionSec?: number
@@ -581,6 +580,7 @@ export interface TimelineEventResult {
   visualEndTick?: number
   damage: number
   chargePreparation?: boolean
+  resumedComboFrom?: string
   breakdown: DamageBreakdown
   calculation?: ActionDamageCalculation
   directHits?: TimelineDirectHit[]
@@ -667,15 +667,13 @@ export interface CursorHudState {
   enemyStunLocked?: boolean
   enemyStunStartTick: number
   enemyStunEndTick: number
-  enemyStunRecoveryEndTick: number
-  enemyStunRecovering: boolean
+  enemyStunDurationTicks: number
   enemyExecutionAvailable: boolean
   enemyExecutionUsed: boolean
   enemyDefeated?: boolean
   executionReadyTick: number
   enemyStunLockEndTick: number
   enemyStunRemainSec: number
-  enemyStunRecoveryRemainSec: number
   /** Estimated direct-hit vulnerability for the active member (100 at neutral). */
   enemyVulnerabilityPct: number
   enemyResonance: Record<ElementType, number>
@@ -815,6 +813,7 @@ export interface StrategySimulationResult {
   timeline: TimelineResult
   ruleHits: Record<string, number>
   holdResourcesForStun?: boolean
+  allowComboResumes?: boolean
   stunCycleCompleted?: boolean
   rotationSettings?: RotationSettings
   searchLimitTicks?: number
@@ -905,6 +904,7 @@ export interface OptimizerRequest {
   searchScope?: 'templates' | 'other'
   rotationPolicy?: RotationSearchPolicy
   holdResourcesForStun?: boolean
+  allowComboResumes?: boolean
   topK: number
   formulaConfig: FormulaConfig
 }

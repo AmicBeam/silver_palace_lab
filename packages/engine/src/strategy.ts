@@ -12,7 +12,7 @@ import {
 import { clamp } from './fixed'
 import { isMotiveSkillCast } from './motiveBuffs'
 import { computeTeamStats } from './stats'
-import { addStunGain, estimateActionStunGain, getStunRecoveryEndTick } from './stun'
+import { addStunGain, estimateActionStunGain } from './stun'
 import { prepareMotiveChargeBonuses } from './ultimate'
 import { getEffectiveDurationTicks, simulateTimeline } from './timeline'
 import { createWeaponResources, weaponResourceWarning } from './weaponResources'
@@ -511,7 +511,7 @@ export function simulateStrategy(
   }
 
   const checkCondition = (cond: StrategyCondition, rule: StrategyRule): boolean => {
-    const isStunned = curTick < getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)
+    const isStunned = curTick < enemyStunnedUntilTick
     switch (cond.type) {
       case 'always':
         return true
@@ -536,7 +536,7 @@ export function simulateStrategy(
   while (curTick < targetTicks && safetyGuard < 500) {
     safetyGuard += 1
     weapon.advanceThrough(curTick)
-    if (enemyStunnedUntilTick >= 0 && curTick >= getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)) {
+    if (enemyStunnedUntilTick >= 0 && curTick >= enemyStunnedUntilTick) {
       enemyStunnedUntilTick = -1
       enemyStun = 0
       executedInCurrentStun = false
@@ -587,12 +587,12 @@ export function simulateStrategy(
       if (curTick >= targetTicks) break
       weapon.advanceThrough(curTick)
       if (resourceBlocked(act, pickedRule.slot)) break
-      if (enemyStunnedUntilTick >= 0 && curTick >= getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)) {
+      if (enemyStunnedUntilTick >= 0 && curTick >= enemyStunnedUntilTick) {
         enemyStunnedUntilTick = -1
         enemyStun = 0
         executedInCurrentStun = false
       }
-      const isStunned = curTick < getStunRecoveryEndTick(enemy, enemyStunnedUntilTick)
+      const isStunned = curTick < enemyStunnedUntilTick
       if (act.ultCost > 0 && slotUlt[pickedRule.slot] < slotUltMax[pickedRule.slot]) continue
       const reactorPayer = act.skillType === 'ChainSkill' ? activeSlot : pickedRule.slot
       if (act.reactorCost > slotReactor[reactorPayer]) continue

@@ -27,6 +27,7 @@ const optimizerOptions = reactive({
   requireSurvivalSlot: true,
   rotationPolicy: 'standard' as RotationSearchPolicy,
   holdResourcesForStun: false,
+  allowComboResumes: false,
   topK: DEFAULT_OPTIMIZER_TOP_K,
 })
 

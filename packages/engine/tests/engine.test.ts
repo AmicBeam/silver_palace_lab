@@ -64,7 +64,7 @@ import {
   visualTickFromCalculation,
 } from '../src/index'
 import type { EnemyDef, RotationStep, StatMap, StrategySimulationResult, TeamMemberBuild } from '../src/types'
-import { addPursuit, estimateActionStunGain, getFirstStunRecoveryEndTick, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
+import { addPursuit, estimateActionStunGain, getFirstStunEndTick, getHitResonanceGain, getResonanceEfficiencyMultiplier } from '../src/stun'
 
 it('keeps five display ticks for a short Q without overlapping the next skill or claiming a time stop', () => {
   const team = [createDefaultMemberBuild(0, '1007')]
@@ -369,7 +369,7 @@ it('reports the first-round shortfall when switching into a public chain skill w
 
 it('looks for a repeatable resource round on a pure-damage team, even if it can break the enemy', () => {
   const team = ['1001', '1008', '1003'].map((id, slot) => createDefaultMemberBuild(slot, id))
-  const enemy = { ...getDefaultEnemy(), maxStun: 50, stunRecoveryPerSec: 0.5, initialFullUlt: false }
+  const enemy = { ...getDefaultEnemy(), maxStun: 50, stunDurationSec: 105, initialFullUlt: false }
   const config = createDefaultFormulaConfig()
   const [result] = searchTeamRotations(team, enemy, config, 'repeatable', true)
   expect(result.rotationSettings).toEqual({ mode: 'repeatable' })
@@ -1329,9 +1329,9 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(timeline.stunCount).toBe(1)
     expect(timeline.warnings).toEqual([])
     expect(candidate.strategy.targetDurationSec).toBe(end / 10)
-    const recoveryEnd = timeline.snapshots.find(({ enemyStunRecoveryEndTick }) => enemyStunRecoveryEndTick > 0)!.enemyStunRecoveryEndTick
+    const recoveryEnd = timeline.snapshots.find(({ enemyStunEndTick }) => enemyStunEndTick > 0)!.enemyStunEndTick
     expect(end).toBeGreaterThanOrEqual(recoveryEnd)
-    expect(getHudStateAtTick(timeline, recoveryEnd - 1)?.enemyStunRecovering).toBe(true)
+    expect(getHudStateAtTick(timeline, recoveryEnd - 1)?.enemyStunned).toBe(true)
     expect(getHudStateAtTick(timeline, end)?.enemyStunned).toBe(false)
     const enemy = carriageTarget
     const replay = simulateTimeline(candidate.team, candidate.steps, enemy, formulaConfig,
@@ -1723,7 +1723,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
   it('separates resonance damage from action damage and retains buildup and capped stun', () => {
     const team = [createDefaultMemberBuild(0, '1004'), createDefaultMemberBuild(1, '1504')]
     const enemy = {
-      ...getDefaultEnemy(), maxStun: 40, stunDurationSec: 1, stunRecoveryPerSec: 400, resonanceThreshold: 1,
+      ...getDefaultEnemy(), maxStun: 32, stunDurationSec: 1.1, resonanceThreshold: 207,
     }
     const timeline = simulateTimeline(team, [
       { id: 'a1', slot: 0, actionId: '1004_10041011_BasicAttack', startTick: 0, durationTicksOverride: 4 },
@@ -1734,13 +1734,13 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const summary = summarizeRotation(team, timeline)
     const [alf, rosy] = summary.members
     expect(summary.duration).toBe(2.5)
-    expect(alf).toMatchObject({ fieldSeconds: 1.1, normalFieldSeconds: 0.6, stunApplied: 80 })
-    expect(rosy).toMatchObject({ fieldSeconds: 1.4, normalFieldSeconds: 0.6, stunApplied: 0 })
-    expect(summary.stunApplied).toBe(80)
+    expect(alf).toMatchObject({ fieldSeconds: 1.1, normalFieldSeconds: 0.4, stunApplied: 64 })
+    expect(rosy).toMatchObject({ fieldSeconds: 1.4, normalFieldSeconds: 0.7, stunApplied: 0 })
+    expect(summary.stunApplied).toBe(64)
     expect(rosy.stunPotentialWhileStunned).toBeGreaterThan(0)
     expect(alf.actions).toHaveLength(1)
     expect(alf.actions[0]).toMatchObject({
-      count: 2, fieldSeconds: 0.8, directDamage: alf.directDamage, resonanceGain: 150, stunApplied: 80,
+      count: 2, fieldSeconds: 0.8, directDamage: alf.directDamage, resonanceGain: 414, stunApplied: 64,
     })
     expect(alf.resonanceCount).toBe(2)
     expect(alf.resonanceDamage).toBeGreaterThan(0)
@@ -1901,9 +1901,12 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const breaker = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.stunGain > 0)!
     const execution = ACTIONS_BY_CHAR.get(team[0].characterId!)!.find((a) => a.skillType === 'Execution')!
     const nextHit = ACTIONS_BY_CHAR.get(team[1].characterId!)!.find((a) => a.pipeline === 'normal_direct')!
-    const enemy = { ...getDefaultEnemy(), maxStun: breaker.stunGain, stunRecoveryPerSec: breaker.stunGain }
-    const lockStart = 20
-    const lockEnd = 40
+    const enemy = { ...getDefaultEnemy(), maxStun: breaker.stunGain }
+    const startingWindow = simulateTimeline(team, [], enemy, config, 0, false, { startInStun: true })
+    expect(getHudStateAtTick(startingWindow, 109)?.enemyExecutionAvailable).toBe(true)
+    expect(getHudStateAtTick(startingWindow, 110)?.enemyExecutionAvailable).toBe(false)
+    const lockStart = 70
+    const lockEnd = 90
     const breakTick = breaker.directHitTimings![0].tick
     const stunEnd = breakTick + lockEnd - lockStart + enemy.stunDurationSec * 10
     const nextHitStart = lockEnd + 10
@@ -1912,13 +1915,18 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
       { id: 'overlap', slot: 2, actionId: ACTIONS_BY_CHAR.get(team[2].characterId!)![0].id, startTick: 15, durationTicksOverride: 90 },
       { id: 'exec', slot: 0, actionId: execution.id, startTick: lockStart, durationTicksOverride: lockEnd - lockStart },
       { id: 'hit', slot: 1, actionId: nextHit.id, startTick: nextHitStart, durationTicksOverride: 10 },
-      { id: 'recovery-hit', slot: 1, actionId: nextHit.id, startTick: stunEnd + 3, durationTicksOverride: 10 },
+      { id: 'late-hit', slot: 1, actionId: nextHit.id, startTick: stunEnd - 9, durationTicksOverride: 10 },
     ], enemy, config)
 
     expect(getHudStateAtTick(result, breakTick - 1)?.enemyStunned).toBe(false)
-    expect(getHudStateAtTick(result, breakTick)?.enemyStunRemainSec).toBe(5)
+    expect(getHudStateAtTick(result, breakTick)?.enemyStunRemainSec).toBe(11)
+    expect(getHudStateAtTick(result, breakTick + 3)?.enemyStun).toBeLessThan(enemy.maxStun)
+    expect(getHudStateAtTick(result, lockStart - 1)?.enemyExecutionAvailable).toBe(true)
+    expect(result.events[2].warnings).toEqual([])
     const lock = getHudStateAtTick(result, lockStart + 5)!
     expect(lock.enemyStunLocked).toBe(true)
+    expect(lock.enemyStun).toBe(getHudStateAtTick(result, lockEnd - 1)?.enemyStun)
+    expect(getHudStateAtTick(result, lockEnd + 3)?.enemyStun).toBeLessThan(lock.enemyStun)
     expect(lock.enemyStunRemainSec).toBe((stunEnd - lockEnd) / 10)
     const switched = getHudStateAtTick(result, nextHitStart + 1)!
     expect(switched.activeSlot).toBe(1)
@@ -1929,18 +1937,17 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(result.events[3].breakdown.stage2Mult).toBe(1)
     expect(switched.enemyVulnerabilityPct).toBeGreaterThanOrEqual(lock.enemyVulnerabilityPct)
     expect(result.events[4].breakdown.stage2Mult).toBeGreaterThanOrEqual(result.events[3].breakdown.stage2Mult)
-    expect(getHudStateAtTick(result, stunEnd + 5)).toMatchObject({
+    expect(getHudStateAtTick(result, stunEnd - 5)).toMatchObject({
       enemyStunned: true,
-      enemyStunRecovering: true,
-      enemyStunRecoveryRemainSec: 0.5,
+      enemyStunRemainSec: 0.5,
       enemyExecutionAvailable: false,
-      enemyStun: Math.round(enemy.maxStun / 2),
+      enemyStun: Math.round(enemy.maxStun * 5 / 110),
     })
-    expect(getHudStateAtTick(result, stunEnd + 5)?.enemyVulnerabilityPct).toBeGreaterThanOrEqual(switched.enemyVulnerabilityPct)
-    expect(getHudStateAtTick(result, stunEnd + 10)).toMatchObject({
+    expect(getHudStateAtTick(result, stunEnd - 5)?.enemyVulnerabilityPct).toBeGreaterThanOrEqual(switched.enemyVulnerabilityPct)
+    expect(getHudStateAtTick(result, stunEnd)).toMatchObject({
       enemyStunned: false,
       enemyStunRemainSec: 0,
-      enemyStunRecoveryRemainSec: 0,
+      enemyStun: 0,
       enemyVulnerabilityPct: 100,
     })
     const building = simulateTimeline(team, [{ id: 'hit', slot: 0, actionId: breaker.id, startTick: 0 }], {
@@ -2207,17 +2214,17 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     expect(CHARACTER_MAP.get('1505')?.banner).toBe('standard')
   })
 
-  it('ends a stun cycle at the first recovery boundary, preserving the idle tail and execution lock', () => {
+  it('ends a stun cycle at the first weakness boundary, preserving the idle tail and execution lock', () => {
     const team = createDefaultTeam()
     const enemy = { ...getDefaultEnemy(), maxStun: 1500 }
-    const result = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle')[0]
+    const [result] = searchTeamRotations(team, enemy, createDefaultFormulaConfig(), 'stun_cycle')
     expect(result.stunCycleCompleted).toBe(true)
     expect(result.timeline.stunCount).toBe(1)
     expect(result.timeline.warnings).toEqual([])
     const { totalTicks } = result.timeline
-    expect(getHudStateAtTick(result.timeline, totalTicks - 1)?.enemyStunRecovering).toBe(true)
+    expect(getHudStateAtTick(result.timeline, totalTicks - 1)?.enemyStunned).toBe(true)
     expect(getHudStateAtTick(result.timeline, totalTicks)?.enemyStunned).toBe(false)
-  })
+  }, 45_000)
 
   it('ranks owned suit alternatives by rotation damage instead of list order', () => {
     const box = createStarterPlayerBox()
@@ -2257,7 +2264,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
         equipGear(swapped, getStandardSuitGear(suitId, 4, box.quickGearRarity, box.quickGearLevel))
         const trial = replayRotation(team.map((entry) => entry === member ? swapped : entry), steps, enemy,
           formulaConfig, endTick, rotationSettings)
-        const recovery = getFirstStunRecoveryEndTick(trial.snapshots)
+        const recovery = getFirstStunEndTick(trial.snapshots)
         expect(compareRotationResults({ timeline: trial, stunCycleCompleted: recovery > 0 && recovery <= trial.totalTicks },
           candidate), `${member.characterId} / ${suitId}`).toBeGreaterThanOrEqual(0)
       }

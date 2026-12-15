@@ -8,7 +8,8 @@ import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 const store = useLabStore()
 const policy = ref<RotationSearchPolicy>('standard')
 const holdResourcesForStun = ref(false)
-watch([policy, holdResourcesForStun], () => { store.strategyResults.value = null })
+const allowComboResumes = ref(false)
+watch([policy, holdResourcesForStun, allowComboResumes], () => { store.strategyResults.value = null })
 </script>
 
 <template>
@@ -32,7 +33,7 @@ watch([policy, holdResourcesForStun], () => { store.strategyResults.value = null
             type="button"
             class="btn btn-sm btn-primary"
             :disabled="store.strategyRunning.value"
-            @click="store.runAllStrategies(policy, holdResourcesForStun)"
+            @click="store.runAllStrategies(policy, holdResourcesForStun, allowComboResumes)"
           >
             {{ store.strategyRunning.value ? '计算中...' : '生成候选排轴' }}
           </button>
@@ -51,6 +52,10 @@ watch([policy, holdResourcesForStun], () => { store.strategyResults.value = null
           <input v-model="holdResourcesForStun" type="checkbox" :disabled="store.strategyRunning.value" />
           <span>保留资源到晕眩期</span>
         </label>
+        <label class="strategy-option" title="允许搜索在动作脱手后切出，再在有效连段窗口内切回续段。">
+          <input v-model="allowComboResumes" type="checkbox" :disabled="store.strategyRunning.value" />
+          <span>允许切回续段</span>
+        </label>
       </div>
 
       <div v-if="store.strategyResults.value?.current" class="strat-meta">
@@ -60,7 +65,7 @@ watch([policy, holdResourcesForStun], () => { store.strategyResults.value = null
         <span v-if="store.strategyResults.value.current.timeline.rotationBalance">
           {{ store.strategyResults.value.current.timeline.rotationBalance.sustainable ? '循环自检通过' : '循环自检未通过' }}
         </span>
-        <span v-if="store.strategyResults.value.current.stunCycleCompleted === false">未完成首轮回韧</span>
+        <span v-if="store.strategyResults.value.current.stunCycleCompleted === false">未完成首轮虚弱窗口</span>
         <span v-if="store.strategyResults.value.current.timeline.enemyKill">
           {{ store.strategyResults.value.current.timeline.enemyKill.tick === null ? '未击杀' : '已击杀' }}
         </span>
@@ -89,7 +94,7 @@ watch([policy, holdResourcesForStun], () => { store.strategyResults.value = null
             <span v-if="res.timeline.rotationBalance">
               {{ res.timeline.rotationBalance.sustainable ? '循环自检通过' : '循环自检未通过' }}
             </span>
-            <span v-if="res.stunCycleCompleted === false">未完成首轮回韧</span>
+            <span v-if="res.stunCycleCompleted === false">未完成首轮虚弱窗口</span>
             <span>总伤 {{ res.timeline.totalDamage.toLocaleString() }}</span>
             <span>步数 {{ res.steps.length }}</span>
             <span>破韧 {{ res.timeline.stunCount }} 次</span>

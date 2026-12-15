@@ -60,7 +60,7 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
     const end = Math.min(timeline.totalTicks, timeline.snapshots[index + 1]?.tick ?? timeline.totalTicks)
     if (end <= snapshot.tick) continue
     const length = end - snapshot.tick
-    const stunned = Math.max(0, Math.min(end, snapshot.enemyStunRecoveryEndTick) -
+    const stunned = Math.max(0, Math.min(end, snapshot.enemyStunEndTick) -
       Math.max(snapshot.tick, snapshot.enemyStunStartTick))
     const ticks = fieldTicks.get(snapshot.activeSlot) ?? { total: 0, normal: 0 }
     ticks.total += length

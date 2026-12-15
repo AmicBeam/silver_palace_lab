@@ -40,7 +40,7 @@ import { applyStatBonus, computeTeamStats, createZeroElemMap } from './stats'
 import type { ComputedMemberStats } from './stats'
 import {
   addPursuit, addStunGain, estimateActionStunGain, getHitResonanceGain, getResonanceEfficiencyMultiplier,
-  getStunRecoveryEndTick, getTargetResonanceRate,
+  getStunRemainingTicks, getStunWindowGauge, getTargetResonanceRate,
 } from './stun'
 import { getFiniteEnemyHp } from './enemyKill'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
@@ -231,11 +231,28 @@ function overlapsSameSkill(
     getActionFollowUpOffset(action, { ...previous, startTick: start }, slot, input) === undefined
 }
 
-function lastValidActionForSlot(events: readonly TimelineEventResult[], slot: number, throughTick = Infinity) {
+function lastValidActionForSlot(events: readonly TimelineEventResult[], slot: number, throughTick = Infinity,
+  visualTick = Infinity, skipWeavedBasics = false) {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]
-    if (event.slot === slot && event.startTick <= throughTick && !event.warnings.length) return event
+    if (event.slot === slot && event.startTick <= throughTick && (event.visualStartTick ?? event.startTick) <= visualTick &&
+        !event.warnings.length && !(skipWeavedBasics && ACTION_MAP.get(event.actionId)?.canWeaveIntoBasic)) return event
   }
+}
+
+function comboPredecessor(foreground: TimelineEventResult | undefined, personal: TimelineEventResult | undefined) {
+  if (!personal || personal === foreground || personal.slot === foreground?.slot) return personal
+  return getForegroundReleaseTicks(ACTION_MAP.get(personal.actionId), personal.durationTicks) < personal.durationTicks
+    ? personal : undefined
+}
+
+function continuesCombo(action: ActionDef, previous: TimelineEventResult | undefined, tick: number, inputTick: number) {
+  if (!previous || previous.warnings.length) return false
+  if (action.followUpWindows) return getActionFollowUpOffset(action,
+    { ...previous, startTick: previous.visualStartTick ?? previous.startTick }, previous.slot, inputTick) !== undefined
+  const prior = ACTION_MAP.get(previous.actionId)
+  return Boolean((action.enforceCombo || !action.isComboStarter) && prior && tick - previous.endTick <= 15 &&
+    matchesComboPredecessor(action, prior))
 }
 
 function followUpInputWarning(action: ActionDef, previous: TimelineEventResult | undefined, slot: number, tick: number) {
@@ -535,13 +552,13 @@ export function simulateTimeline(
   let teamStamina = TEAM_STAMINA_MAX
   let staminaResumeTick = 0
   let executionReadyTick = 0
-  const startInStun = Boolean(replay?.startInStun && enemy.stunDurationSec > 0)
+  const stunDurationTicks = Math.round(enemy.stunDurationSec * 10)
+  const startInStun = Boolean(replay?.startInStun && stunDurationTicks > 0)
   let enemyStun = startInStun ? enemy.maxStun : 0
   // §2.5: Both target modifiers start at 100% and receive identical increments.
   let enemyPursuit = 1
   let enemyStunStartTick = startInStun ? 0 : -1
-  let enemyStunEndTick = startInStun ? Math.round(enemy.stunDurationSec * 10) : -1
-  let enemyStunRecoveryEndTick = startInStun ? getStunRecoveryEndTick(enemy, enemyStunEndTick) : -1
+  let enemyStunEndTick = startInStun ? stunDurationTicks : -1
   let stunLockEndTick = -1
   let executedInCurrentStun = false
   const enemyResonance = createZeroElemMap()
@@ -792,10 +809,9 @@ export function simulateTimeline(
     catalysts.advance(toTick)
     const dtSec = Math.max(0, toTick - Math.max(prevTick, staminaResumeTick)) / 10
     teamStamina = clamp(teamStamina + dtSec * TEAM_STAMINA_REGEN_PER_SEC, 0, TEAM_STAMINA_MAX)
-    if (enemyStunRecoveryEndTick >= 0 && toTick >= enemyStunRecoveryEndTick) {
+    if (enemyStunEndTick >= 0 && toTick >= enemyStunEndTick) {
       enemyStunStartTick = -1
       enemyStunEndTick = -1
-      enemyStunRecoveryEndTick = -1
       stunLockEndTick = -1
       enemyStun = 0
       enemyPursuit = 1
@@ -805,10 +821,9 @@ export function simulateTimeline(
   }
 
   const recordSnapshot = (tick: number, visualTick?: number) => {
-    const isStunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
-    const isRecovering = isStunned && tick >= enemyStunEndTick
+    const isStunned = tick >= enemyStunStartTick && tick < enemyStunEndTick
     const isStunLocked = isStunned && tick < stunLockEndTick
-    const remainTicks = isStunned ? Math.max(0, enemyStunEndTick - Math.max(tick, stunLockEndTick)) : 0
+    const remainTicks = isStunned ? getStunRemainingTicks(tick, enemyStunEndTick, stunLockEndTick) : 0
     const activeBuffInfos: ActiveBuffInfo[] = buffs
       .filter((b) => !b.hidden && tick >= b.startTick && tick < b.endTick)
       .map((b) => ({
@@ -825,20 +840,18 @@ export function simulateTimeline(
       timeSec: Number((tick / 10).toFixed(1)),
       activeSlot,
       switchReadyTick,
-      enemyStun: Math.round(enemyStun),
+      enemyStun: isStunned ? getStunWindowGauge(enemy.maxStun, remainTicks, stunDurationTicks) : Math.round(enemyStun),
       enemyMaxStun: enemy.maxStun,
       enemyStunned: isStunned,
       enemyStunLocked: isStunLocked,
       enemyStunStartTick,
       enemyStunEndTick,
-      enemyStunRecoveryEndTick,
-      enemyStunRecovering: isRecovering,
-      enemyExecutionAvailable: isStunned && !isRecovering && !executedInCurrentStun && tick >= executionReadyTick,
+      enemyStunDurationTicks: stunDurationTicks,
+      enemyExecutionAvailable: isStunned && !executedInCurrentStun && tick >= executionReadyTick,
       enemyExecutionUsed: executedInCurrentStun,
       executionReadyTick,
       enemyStunLockEndTick: stunLockEndTick,
       enemyStunRemainSec: Number((remainTicks / 10).toFixed(1)),
-      enemyStunRecoveryRemainSec: isRecovering ? (enemyStunRecoveryEndTick - tick) / 10 : 0,
       enemyVulnerabilityPct: enemyPursuit * 100,
       enemyResonance: { ...enemyResonance },
       enemyResonanceThreshold: enemy.resonanceThreshold,
@@ -910,8 +923,7 @@ export function simulateTimeline(
         executionReadyTick = Math.max(stunStartTick, executionReadyTick - Math.round((enemy.executionStunReductionSec ?? 0) * 10))
       }
       enemyStunStartTick = stunStartTick
-      enemyStunEndTick = stunStartTick + Math.round(enemy.stunDurationSec * 10)
-      enemyStunRecoveryEndTick = getStunRecoveryEndTick(enemy, enemyStunEndTick)
+      enemyStunEndTick = stunStartTick + stunDurationTicks
       executedInCurrentStun = false
     }
     return Math.round((enemyStun - previousStun) * RATE_BASE) / RATE_BASE
@@ -1054,7 +1066,7 @@ export function simulateTimeline(
       const [, , , , resonanceLevels, scales] = grimmWarmupHit
       const level = getActionSkillLevelIndex(action, member)
       const current = buildRuntimeStats(grimm.stats, buffs, grimmSlot, tick, '电激')
-      const stunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
+      const stunned = tick >= enemyStunStartTick && tick < enemyStunEndTick
       const input: HitDamageInput = { stats: current.stats, enemy: enemyWithResistanceDebuffs('电激', tick),
         attackerLevel: member.level, baseScale: scales[level] ?? scales[0], element: '电激', pipeline: 'normal_direct',
         skillType: 'SelfSkill', sourceStat: current.stats.atk, isStunned: stunned, targetDefenseLoss: enemyPursuit,
@@ -1260,9 +1272,9 @@ export function simulateTimeline(
     const payerName = reactorPayer === step.slot ? undefined : memberBySlot.get(reactorPayer)?.characterId
     const reactorPayerName = (payerName && CHARACTER_MAP.get(payerName)?.name) || ch.name
     const ultBefore = slotUlt[step.slot]
-    const isStunned = startTick >= enemyStunStartTick && startTick < enemyStunRecoveryEndTick
-    const stunBefore = startTick >= enemyStunEndTick && isStunned
-      ? Math.round(enemy.maxStun * (enemyStunRecoveryEndTick - startTick) / (enemyStunRecoveryEndTick - enemyStunEndTick))
+    const isStunned = startTick >= enemyStunStartTick && startTick < enemyStunEndTick
+    const stunBefore = isStunned
+      ? getStunWindowGauge(enemy.maxStun, getStunRemainingTicks(startTick, enemyStunEndTick, stunLockEndTick), stunDurationTicks)
       : enemyStun
 
     const successfulParry = action.skillType === 'Parry'
@@ -1299,25 +1311,23 @@ export function simulateTimeline(
       requiresChainSkillOnSwitch(activeSlot, step.slot, slotReactor[activeSlot])) {
       blockedReason = '前台角色反应釜已满，切人时须先发动奇袭技'
     }
+    let resumedComboFrom: string | undefined
     if (!blockedReason && !previewWeaponResources && !autoFinisher) {
-      const precedingInput = isCynthiaGroundLeap(action)
-        ? lastValidActionForSlot(events, step.slot)
-        : events.at(-1)
+      const foreground = events.at(-1)
+      const priorInput = lastValidActionForSlot(events, step.slot, startTick, step.startTick)
+      const priorBasic = ch.id === '1007' && action.skillType === 'BasicAttack'
+        ? lastValidActionForSlot(events, step.slot, startTick, step.startTick, true) : priorInput
+      const precedingInput = isCynthiaGroundLeap(action) ? priorInput : comboPredecessor(foreground, priorInput)
       blockedReason = followUpInputWarning(action, precedingInput, step.slot, step.startTick) ??
         stateGateWarning(action, buffs, step.slot, startTick) ?? weaponResourceWarning(action, {
         primary: weapon.values.primary[step.slot],
         secondary: weapon.values.secondary[step.slot],
         auxiliary: weapon.values.auxiliary[step.slot], reserve: weapon.values.reserve[step.slot],
       })
-      if (!blockedReason && action.enforceCombo) {
-        const last = action.characterId === '1007' && action.skillType === 'BasicAttack' && events.at(-1)?.slot === step.slot
-          ? [...events].reverse().find((candidate) => !ACTION_MAP.get(candidate.actionId)?.canWeaveIntoBasic) : events.at(-1)
-        const prior = last && ACTION_MAP.get(last.actionId)
-        if (!last || last.slot !== step.slot || last.warnings.length || startTick - last.endTick > 15 ||
-          !prior || !matchesComboPredecessor(action, prior)) {
-          blockedReason = '需在前置动作后衔接'
-        }
-      }
+      const previous = comboPredecessor(foreground, priorBasic)
+      const linked = continuesCombo(action, previous, startTick, step.startTick)
+      if (!blockedReason && action.enforceCombo && !linked) blockedReason = '需在前置动作后衔接'
+      if (linked && foreground?.slot !== step.slot) resumedComboFrom = previous?.stepId
     }
     if (!blockedReason && action.skillType === 'ChainSkill' && !previewWeaponResources &&
       activeSlot === step.slot && memberBySlot.size > 1) {
@@ -1445,8 +1455,6 @@ export function simulateTimeline(
     if (action.requiresStunned || action.skillType === 'Execution') {
       if (!isStunned) {
         stepWarnings.push('处决技要求敌人处于晕眩状态')
-      } else if (startTick >= enemyStunEndTick) {
-        stepWarnings.push('处决窗口已结束，敌人正在回韧')
       } else if (executedInCurrentStun) {
         stepWarnings.push('本次晕眩周期已施放过处决技（单次破韧仅可处决 1 次）')
       } else {
@@ -1455,7 +1463,6 @@ export function simulateTimeline(
         // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
         stunLockEndTick = endTick
         enemyStunEndTick += durationTicks
-        enemyStunRecoveryEndTick = getStunRecoveryEndTick(enemy, enemyStunEndTick)
       }
     }
 
@@ -1684,6 +1691,7 @@ export function simulateTimeline(
       endTick,
       durationTicks,
       ...visualPosition,
+      ...(resumedComboFrom && { resumedComboFrom }),
       ashleyQuenchEndTick: pausesQuench ? ashleyQuenchEndTicks[step.slot] : undefined,
       damage: directTimings ? 0 : hitDamage,
       breakdown,
@@ -1800,7 +1808,7 @@ export function simulateTimeline(
         for (const [index, hit] of batch.entries()) {
           const { scale, pursuit, resonance, timing } = hit
           const { reactorGain = 0, ultGain = 0, stunGain = 0 } = timing
-          const stunned = tick >= enemyStunStartTick && tick < enemyStunRecoveryEndTick
+          const stunned = tick >= enemyStunStartTick && tick < enemyStunEndTick
           const pipeline = timing.pipeline ?? hitInput.pipeline
           const defenseLossBeforeHit = enemyPursuit
           const targetRate = getTargetResonanceRate(pipeline, stunned, defenseLossBeforeHit)
@@ -2156,14 +2164,11 @@ export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tic
   }
   const cursorTick = Math.max(best.tick, tick)
   const elapsed = (cursorTick - best.tick) / 10
-  const isStunned = cursorTick >= best.enemyStunStartTick && cursorTick < best.enemyStunRecoveryEndTick
-  const isRecovering = isStunned && cursorTick >= best.enemyStunEndTick
-  const stunExpired = best.enemyStunRecoveryEndTick >= 0 && cursorTick >= best.enemyStunRecoveryEndTick
-  const remainTicks = isStunned ? Math.max(0, best.enemyStunEndTick - Math.max(cursorTick, best.enemyStunLockEndTick)) : 0
-  let gauge = best.enemyStun
-  if (isRecovering) {
-    gauge = Math.round(best.enemyMaxStun * (best.enemyStunRecoveryEndTick - cursorTick) / (best.enemyStunRecoveryEndTick - best.enemyStunEndTick))
-  } else if (stunExpired) gauge = 0
+  const isStunned = cursorTick >= best.enemyStunStartTick && cursorTick < best.enemyStunEndTick
+  const stunExpired = best.enemyStunEndTick >= 0 && cursorTick >= best.enemyStunEndTick
+  const remainTicks = isStunned ? getStunRemainingTicks(cursorTick, best.enemyStunEndTick, best.enemyStunLockEndTick) : 0
+  const gauge = isStunned ? getStunWindowGauge(best.enemyMaxStun, remainTicks, best.enemyStunDurationTicks)
+    : stunExpired ? 0 : best.enemyStun
   return {
     ...best,
     tick: cursorTick,
@@ -2171,11 +2176,9 @@ export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tic
     enemyStun: gauge,
     enemyStunned: isStunned,
     enemyStunLocked: isStunned && cursorTick < best.enemyStunLockEndTick,
-    enemyStunRecovering: isRecovering,
-    enemyExecutionAvailable: isStunned && !isRecovering && !best.enemyDefeated && !best.enemyExecutionUsed &&
+    enemyExecutionAvailable: isStunned && !best.enemyDefeated && !best.enemyExecutionUsed &&
       cursorTick >= best.executionReadyTick,
     enemyStunRemainSec: remainTicks / 10,
-    enemyStunRecoveryRemainSec: isRecovering ? (best.enemyStunRecoveryEndTick - cursorTick) / 10 : 0,
     enemyVulnerabilityPct: stunExpired ? 100 : best.enemyVulnerabilityPct,
     teamStamina: Math.min(best.teamStaminaMax, best.teamStamina +
       Math.max(0, cursorTick - Math.max(best.tick, best.staminaResumeTick)) / 10 * TEAM_STAMINA_REGEN_PER_SEC),
@@ -2192,6 +2195,8 @@ export interface InsertableActionItem {
   durationTicks: number
   allowed: boolean
   isComboFollowUp: boolean
+  comboPredecessorId?: string
+  resumesCombo?: boolean
   reason?: string
 }
 
@@ -2250,19 +2255,19 @@ export function getAllowedForegroundActionsFromTimeline(
   let lastEvent: TimelineEventResult | undefined
   for (let i = sim.events.length - 1; i >= 0; i--) {
     const event = sim.events[i]
-    if (!event.weaponResourceBlocked && event.startTick <= cursorTick &&
-        (cursorVisualTick === undefined || (event.visualStartTick ?? event.startTick) <= cursorVisualTick) &&
-        !(event.characterId === '1007' && event.slot === slot && ACTION_MAP.get(event.actionId)?.canWeaveIntoBasic)) {
+    if (!event.warnings.length && event.startTick <= cursorTick &&
+        (cursorVisualTick === undefined || (event.visualStartTick ?? event.startTick) <= cursorVisualTick)) {
       lastEvent = event
       break
     }
   }
   const prevAction = lastEvent ? ACTION_MAP.get(lastEvent.actionId) ?? null : null
-  const lastCynthiaAction = charId === '1505'
-    ? lastValidActionForSlot(sim.events, slot, cursorTick)
-    : undefined
   const inputTick = lastEvent?.visualStartTick === undefined ? cursorTick
     : cursorVisualTick ?? visualTickFromCalculation(cursorTick, sim.timeStopIntervals)
+  const personal = lastValidActionForSlot(sim.events, slot, cursorTick, inputTick)
+  const basic = charId === '1007' ? lastValidActionForSlot(sim.events, slot, cursorTick, inputTick, true) : personal
+  const precedingInput = comboPredecessor(lastEvent, personal)
+  const precedingBasic = comboPredecessor(lastEvent, basic)
   const chargeEnd = lastEvent && prevAction?.chargeStages?.length
     ? lastEvent.visualStartTick !== undefined
       ? calculationTickFromVisual(lastEvent.visualStartTick + (prevAction.chargeTicks ?? 0), sim.timeStopIntervals)
@@ -2282,14 +2287,6 @@ export function getAllowedForegroundActionsFromTimeline(
       }
     }
   }
-  // Combo link window: same character remained on-field and gap after previous action end <= 1.5s (15 ticks)
-  const sameSlotComboActive = Boolean(
-    lastEvent &&
-      lastEvent.slot === slot &&
-      prevAction &&
-      cursorTick - lastEvent.endTick <= 15,
-  )
-
   // Detect active burst-state buffs for this character at cursorTick (e.g. 厄什栗 12s 淬火爆发)
   const hasBurstState = Boolean(
     hud?.activeBuffs.some((b) => b.sourceSlot === slot && b.id === ASHLEY_QUENCH_BUFF_ID),
@@ -2338,7 +2335,7 @@ export function getAllowedForegroundActionsFromTimeline(
     }
 
     if (hud && !(action.id === ASHLEY_FINISHER_ID && canAutoFinishAshley)) {
-      reason = followUpInputWarning(action, isCynthiaGroundLeap(action) ? lastCynthiaAction : lastEvent, slot, inputTick) ??
+      reason = followUpInputWarning(action, isCynthiaGroundLeap(action) ? personal : precedingInput, slot, inputTick) ??
         stateGateWarning(action, hud.activeBuffs, slot, cursorTick) ?? weaponResourceWarning(action, {
         primary: hud.slotResource[slot],
         secondary: hud.slotSecondaryResource[slot],
@@ -2347,17 +2344,15 @@ export function getAllowedForegroundActionsFromTimeline(
       allowed = reason === undefined
     }
 
-    // 1. Unpacked DT_Command combo-chain prerequisite check
-    if (allowed && !action.isComboStarter && (action.requiredPrevSkillIds.length || action.requiredPrevActionIds?.length)) {
-      if (sameSlotComboActive && prevAction && matchesComboPredecessor(action, prevAction)) {
-        isComboFollowUp = true
-      } else {
-        allowed = false
-        const reqNames = action.requiredPrevSkillIds
-          .map((sid) => skillIdToName.get(sid) ?? sid)
-          .concat((action.requiredPrevActionIds ?? []).map((id) => ACTION_MAP.get(id)?.name ?? id)).slice(0, 3)
-        reason = `需先施放前置连段：${reqNames.join(' / ')}`
-      }
+    const previous = action.skillType === 'BasicAttack' ? precedingBasic : precedingInput
+    isComboFollowUp = allowed && continuesCombo(action, previous, cursorTick, inputTick)
+    if (allowed && !isComboFollowUp && !action.isComboStarter &&
+        (action.requiredPrevSkillIds.length || action.requiredPrevActionIds?.length)) {
+      allowed = false
+      const reqNames = action.requiredPrevSkillIds
+        .map((sid) => skillIdToName.get(sid) ?? sid)
+        .concat((action.requiredPrevActionIds ?? []).map((id) => ACTION_MAP.get(id)?.name ?? id)).slice(0, 3)
+      reason = `需先施放前置连段：${reqNames.join(' / ')}`
     }
 
     if (allowed && action.staminaThreshold !== undefined && !canUseStamina(hud?.teamStamina ?? TEAM_STAMINA_MAX, action.staminaThreshold)) {
@@ -2389,9 +2384,6 @@ export function getAllowedForegroundActionsFromTimeline(
       if (!hud?.enemyStunned) {
         allowed = false
         reason = `敌人未晕眩（当前破韧 ${hud?.enemyStun ?? 0}/${enemy.maxStun}）`
-      } else if (hud.enemyStunRecovering) {
-        allowed = false
-        reason = '处决窗口已结束，敌人正在回韧'
       } else if (hud.executionReadyTick > cursorTick) {
         allowed = false
         reason = `处决冷却中（剩 ${((hud.executionReadyTick - cursorTick) / 10).toFixed(1)}s）`
@@ -2407,7 +2399,9 @@ export function getAllowedForegroundActionsFromTimeline(
       }
     }
 
-    return { action, durationTicks, allowed, isComboFollowUp, reason }
+    return { action, durationTicks, allowed, isComboFollowUp, reason,
+      ...(isComboFollowUp && { comboPredecessorId: previous?.actionId, resumesCombo: lastEvent?.slot !== slot }),
+    }
   })
 
   // Resolve each input group to the action valid in the current combo or burst state.

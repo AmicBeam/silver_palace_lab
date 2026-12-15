@@ -161,10 +161,12 @@ const detailPresentation = computed(() => {
   const sim = replayRotation(item.team, item.steps, enemy, config, endTick, item.rotationSettings)
   const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
   const firstStun = sim.snapshots.find((state) => state.enemyStunStartTick >= 0)
+  const firstStunEnd = firstStun && sim.snapshots.reduce((end, state) =>
+    state.enemyStunStartTick === firstStun.enemyStunStartTick ? Math.max(end, state.enemyStunEndTick) : end, firstStun.enemyStunEndTick)
   const firstReactorFull = sim.snapshots.find(({ slotReactor }) => slotReactor.some((energy) => energy >= REACTOR_MAX))
   const firstReactorMember = firstReactorFull && item.team.find(({ slot }) => firstReactorFull.slotReactor[slot] >= REACTOR_MAX)
   const firstChain = sim.events.find((event) => event.skillType === 'ChainSkill' && !event.warnings.length)
-  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps), firstStun, firstReactorFull,
+  return { cards, groups: buildCompactRotationGroups(sim.events, cards, item.steps), firstStun, firstStunEnd, firstReactorFull,
     firstReactorName: firstReactorMember ? resolveDisplayChar(firstReactorMember.characterId)?.name : undefined, firstChain }
 })
 
@@ -537,7 +539,7 @@ onUnmounted(() => {
           </div>
           <div v-if="detailPresentation?.firstStun" class="muted">
             本轴模拟首次晕眩 {{ (detailPresentation.firstStun.enemyStunStartTick / 10).toFixed(1) }} 秒 ·
-            首轮回韧结束 {{ (detailPresentation.firstStun.enemyStunRecoveryEndTick / 10).toFixed(1) }} 秒
+            首轮虚弱结束 {{ ((detailPresentation.firstStunEnd ?? 0) / 10).toFixed(1) }} 秒
           </div>
           <template v-if="selected.videoTiming.reactor">
             <div>

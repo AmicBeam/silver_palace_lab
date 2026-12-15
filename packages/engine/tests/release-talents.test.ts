@@ -93,7 +93,7 @@ describe('public talent trees', () => {
 
   it('refunds reactor when Lorin breaks an enemy, with a 24-second cooldown', () => {
     const actions = [0, 32, 256].map((tick) => step(0, '1006_10061011_BasicAttack', tick))
-    const target = { ...enemy, maxStun: 1, stunDurationSec: 0.5, stunRecoverDelaySec: 0, stunRecoveryPerSec: 100 }
+    const target = { ...enemy, maxStun: 1, stunDurationSec: 0.6, stunRecoverDelaySec: 0 }
     const live = simulateTimeline([actor(0, '1006')], actions, target, config, 280)
     const off = simulateTimeline([actor(0, '1006', false)], actions, target, config, 280)
     expect(live.stunCount).toBe(3)

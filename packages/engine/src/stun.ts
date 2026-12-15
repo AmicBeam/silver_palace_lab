@@ -30,20 +30,22 @@ export function getHitResonanceGain(base: number, efficiencyMultiplier: number, 
   return Math.ceil(trunc4(base * efficiencyMultiplier) * targetRate - 1e-9)
 }
 
-export function getStunRecoveryEndTick(enemy: EnemyDef, stunEndTick: number): number {
-  if (stunEndTick < 0) return -1
-  const rate = enemy.stunRecoveryPerSec && enemy.stunRecoveryPerSec > 0 ? enemy.stunRecoveryPerSec : 1334
-  return stunEndTick + Math.ceil(enemy.maxStun / rate * 10)
+export function getStunRemainingTicks(tick: number, endTick: number, lockEndTick: number): number {
+  return Math.max(0, endTick - Math.max(tick, lockEndTick))
 }
 
-export function getFirstStunRecoveryEndTick(snapshots: readonly CursorHudState[]): number {
+export function getStunWindowGauge(maxStun: number, remainingTicks: number, durationTicks: number): number {
+  return durationTicks > 0 ? Math.round(maxStun * remainingTicks / durationTicks) : 0
+}
+
+export function getFirstStunEndTick(snapshots: readonly CursorHudState[]): number {
   let firstStart = -1
-  let recoveryEnd = 0
+  let stunEnd = 0
   for (const snapshot of snapshots) {
     if (firstStart < 0) firstStart = snapshot.enemyStunStartTick
     if (firstStart < 0) continue
     if (snapshot.enemyStunStartTick !== firstStart) break
-    recoveryEnd = Math.max(recoveryEnd, snapshot.enemyStunRecoveryEndTick)
+    stunEnd = Math.max(stunEnd, snapshot.enemyStunEndTick)
   }
-  return recoveryEnd
+  return stunEnd
 }

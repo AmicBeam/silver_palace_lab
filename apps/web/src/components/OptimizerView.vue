@@ -99,6 +99,10 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
         <input v-model="store.optimizerOptions.holdResourcesForStun" type="checkbox" :disabled="store.optimizerRunning.value" />
         <span>保留资源到晕眩期</span>
       </label>
+      <label class="two-team-toggle" title="允许搜索在动作脱手后切出，再在有效连段窗口内切回续段。">
+        <input v-model="store.optimizerOptions.allowComboResumes" type="checkbox" :disabled="store.optimizerRunning.value" />
+        <span>允许切回续段</span>
+      </label>
       <button
         type="button"
         class="btn btn-primary"
@@ -199,7 +203,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
                 <div v-if="cand.timeline.enemyKill" class="muted">
                   {{ cand.timeline.enemyKill.tick === null ? '60 秒内未击杀' : '已击杀' }}
                 </div>
-                <div v-else-if="cand.stunCycleCompleted === false" class="muted">未完成首轮回韧</div>
+                <div v-else-if="cand.stunCycleCompleted === false" class="muted">未完成首轮虚弱窗口</div>
               </div>
               <div class="lb-dps">
                 <strong style="color: var(--accent); font-size: 18px">{{ cand.timeline.dps.toLocaleString() }}</strong>

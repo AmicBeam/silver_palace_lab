@@ -9,7 +9,7 @@
     "baseDef": 200,
     "def": 950,
     "maxStun": 8000,
-    "stunDurationSec": 5.0,
+    "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 1500,
     "abnormalRes": 0.5,
@@ -25,8 +25,7 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "假想实验模拟预设。Lv.75、950 防御、常驻全队攻击力 +20%，开局全队绝技能量全满。",
-    "stunRecoveryPerSec": 1334
+    "note": "假想实验模拟预设。Lv.75、950 防御、常驻全队攻击力 +20%，开局全队绝技能量全满。"
   },
   {
     "id": "standard_boss_80",
@@ -38,7 +37,7 @@
     "baseDef": 200,
     "def": 1000,
     "maxStun": 8000,
-    "stunDurationSec": 5.0,
+    "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 1500,
     "abnormalRes": 0.5,
@@ -54,8 +53,7 @@
     },
     "envTeamAtkPct": 0.0,
     "initialFullUlt": false,
-    "note": "同级 Lv.80 目标（基础200×5.0=1000防），零穿防承伤精确为 50.00%。",
-    "stunRecoveryPerSec": 1334
+    "note": "同级 Lv.80 目标（基础200×5.0=1000防），零穿防承伤精确为 50.00%。"
   },
   {
     "id": "boss_rex_71001",
@@ -67,7 +65,7 @@
     "baseDef": 200,
     "def": 950,
     "maxStun": 8000,
-    "stunDurationSec": 5.0,
+    "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 1500,
     "abnormalRes": 0.5,
@@ -84,7 +82,6 @@
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
     "note": "公测首领，七系抗性均为 10%。生命、防御、槽值与开局增益沿用模拟预设。",
-    "stunRecoveryPerSec": 1334,
     "unstunnedDamageReduction": 0.0,
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0
@@ -100,7 +97,7 @@
     "def": 950,
     "maxStun": 10000,
     "unstunnedDamageReduction": 0.0,
-    "stunDurationSec": 5.0,
+    "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,
     "abnormalRes": 0.5,
@@ -117,7 +114,6 @@
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
     "note": "公测首领，七系抗性均为 10%，未入晕减伤为 0%。生命、防御、槽值与开局增益沿用模拟预设。",
-    "stunRecoveryPerSec": 1334,
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0
   },
@@ -133,7 +129,7 @@
     "baseDef": 200,
     "def": 950,
     "maxStun": 8000,
-    "stunDurationSec": 5.0,
+    "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 1500,
     "abnormalRes": 0.5,
@@ -150,7 +146,6 @@
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
     "note": "公测车厢中心部位的凝结抗性为 -20%，其余属性为 0%。生命、防御、槽值与开局增益沿用模拟预设。",
-    "stunRecoveryPerSec": 1334,
     "unstunnedDamageReduction": 0.0
   },
   {
@@ -162,7 +157,7 @@
     "baseDef": 0,
     "def": 0,
     "maxStun": 8000,
-    "stunDurationSec": 5.0,
+    "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 1000,
     "abnormalRes": 0.5,
@@ -178,7 +173,6 @@
     },
     "envTeamAtkPct": 0.0,
     "initialFullUlt": false,
-    "note": "无限生命值基准木桩（0 防御、0 抗性、无环境增益、开局 0 绝技能量），用于纯理论乘区验证。",
-    "stunRecoveryPerSec": 1334
+    "note": "无限生命值基准木桩（0 防御、0 抗性、无环境增益、开局 0 绝技能量），用于纯理论乘区验证。"
   }
 ]

@@ -1191,13 +1191,11 @@ function exportCsv() {
             />
             <span class="boss-stun-text">
               <template v-if="store.cursorHud.value.enemyStunLocked">
-                🔒 处决锁条中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s（处决期间眩晕条暂停计时）
-              </template>
-              <template v-else-if="store.cursorHud.value.enemyStunRecovering">
-                回韧中 · 剩余 {{ store.cursorHud.value.enemyStunRecoveryRemainSec.toFixed(1) }}s · 敌人仍处于虚弱
+                处决锁条中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec.toFixed(1) }}s
               </template>
               <template v-else-if="store.cursorHud.value.enemyStunned">
-                ⚡ 晕眩中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec }}s
+                虚弱中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec.toFixed(1) }}s
+                <template v-if="store.cursorHud.value.enemyExecutionAvailable"> · 可处决</template>
               </template>
               <template v-else>
                 破韧槽 {{ store.cursorHud.value.enemyStun }} / {{ store.cursorHud.value.enemyMaxStun }}
@@ -1238,7 +1236,7 @@ function exportCsv() {
             <div
               class="boss-vulnerability"
               :class="{ active: store.cursorHud.value.enemyStunned }"
-              :title="`谐振累积速率 ${defenseLossPct}%。晕眩和回韧期间，防御损耗提高追击直伤，谐振累积速率提高槽值。`"
+              :title="`谐振累积速率 ${defenseLossPct}%。虚弱期间，防御损耗提高追击直伤，谐振累积速率提高槽值。`"
             >
               <span>防御损耗 {{ defenseLossPct }}%</span>
             </div>

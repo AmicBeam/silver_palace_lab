@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAllowedForegroundActionsFromTimeline, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
+  getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
   retryRepeatableRotations, searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
@@ -20,6 +20,35 @@ const enemy = ENEMY_MAP.get('dummy_zero_def')!
 const team = ['1009', '1501', '1502'].map((id, slot) => createDefaultMemberBuild(slot, id))
 const action = (id: string, slot: number, actionId: string, startTick: number): RotationStep =>
   ({ id, slot, actionId, startTick, timeBasis: 'display' })
+
+it('resumes a detached basic attack combo after a legal switch back inside its input window', () => {
+  const party = ['1003', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const first = action('firtho-a1', 0, '1003_10031011_BasicAttack', 0)
+  const handoff = action('ashley-a1', 1, '1501_15011011_BasicAttack', 2)
+  const next = action('firtho-a2', 0, '1003_10031021_BasicAttack', 7)
+  const choices = getAllowedForegroundActionsAtTick(party, [first, handoff], enemy, config, 0, next.startTick)
+  expect(choices.find((item) => item.action.id === next.actionId)).toMatchObject({
+    allowed: true, isComboFollowUp: true, resumesCombo: true,
+  })
+  const replay = simulateTimeline(party, [first, handoff, next], enemy, config)
+  expect(replay.warnings).toEqual([])
+  expect(replay.events[2]).toMatchObject({ resumedComboFrom: first.id })
+  const solo = simulateTimeline(party, [first], enemy, config)
+  expect(replay.events[0].directHits).toEqual(solo.events[0].directHits)
+  const tooSoon = simulateTimeline(party, [first, handoff, { ...next, startTick: 6 }], enemy, config)
+  expect(tooSoon.warnings[0]?.message).toContain('切人冷却')
+  const tooLate = simulateTimeline(party, [first, handoff, { ...next, startTick: 21 }], enemy, config)
+  expect(tooLate.warnings[0]?.message).toContain('需在前置动作后衔接')
+})
+
+it('only searches for switch-back combo links when the option is enabled', () => {
+  const party = ['1011', '1001'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const [ordinary] = searchTeamRotations(party, enemy, config, 8, true, 'standard')
+  const [withResumes] = searchTeamRotations(party, enemy, config, 8, true, 'standard', { allowComboResumes: true })
+  expect(ordinary.timeline.events.some(({ resumedComboFrom }) => resumedComboFrom)).toBe(false)
+  expect(withResumes.timeline.events.some(({ resumedComboFrom }) => resumedComboFrom)).toBe(true)
+  expect(withResumes.timeline.warnings).toEqual([])
+})
 
 it('leaves an old Ashley rotation with overlapping sweeps out of the recommendations', () => {
   const party = ashleyOpening.team as TeamMemberBuild[]

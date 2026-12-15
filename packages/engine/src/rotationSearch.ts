@@ -2,7 +2,7 @@ import { isCynthiaContinuation } from './cynthiaLeaps'
 import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, REACTOR_PIP_COST, canAutoScheduleAction, isBreakRole } from './catalog'
 import { computeTeamStats } from './stats'
 import { canScheduleCatalogAction, canStartCatalogAction, getCharacterComboGuides } from './characterCombos'
-import { estimateActionStunGain, getFirstStunRecoveryEndTick } from './stun'
+import { estimateActionStunGain, getFirstStunEndTick } from './stun'
 import { clipTimelineToEnemyKill, getEnemyKillTick, getFiniteEnemyHp } from './enemyKill'
 import { measureRotationResources, replayRotation, resourceShortfall, rotationSettingsForObjective, teamUsesStunWindow } from './rotationModes'
 import {
@@ -310,10 +310,19 @@ export interface RotationImprovementRequest {
   endTick: number
   preferredPolicy?: RotationSearchPolicy
   holdResourcesForStun?: boolean
+  allowComboResumes?: boolean
 }
 
 export interface RotationImprovementCandidate extends StrategySimulationResult {
   team?: TeamMemberBuild[]
+}
+
+/** Local refinements may keep switch-back links already present in the edited rotation. */
+function preservesComboResumes(timeline: TimelineResult, source: StrategySimulationResult): boolean {
+  if (source.allowComboResumes) return true
+  return timeline.events.every(({ stepId, actionId, resumedComboFrom }) => !resumedComboFrom ||
+    source.timeline.events.some((event) => event.stepId === stepId && event.actionId === actionId &&
+      event.resumedComboFrom === resumedComboFrom))
 }
 
 /** Try adding a cast without replacing the rest of the actual winning rotation. */
@@ -383,8 +392,9 @@ export function compareUltimateInsertions(
             timeline = replay(trial)
           }
         }
+        if (!preservesComboResumes(timeline, rotation)) continue
         const included = new Set(timeline.events.map(({ stepId }) => stepId))
-        const recovery = rotation.stunCycleCompleted === undefined ? 0 : getFirstStunRecoveryEndTick(timeline.snapshots)
+        const recovery = rotation.stunCycleCompleted === undefined ? 0 : getFirstStunEndTick(timeline.snapshots)
         const candidate: StrategySimulationResult = {
           ...rotation,
           steps: timeline.enemyKill?.tick != null ? trial.filter(({ id }) => included.has(id)) : trial,
@@ -449,7 +459,8 @@ export function compareCatalogInsertions(
         const insertionState = tick === calculationTickFromVisual(next.startTick, intervals)
           ? beforeBoundary ??= simulate(steps.slice(0, index)) : baseline.timeline
         const available = getAllowedForegroundActionsFromTimeline(team, insertionState, enemy, config, slot, tick)
-          .filter(({ allowed, action }) => allowed && canStartCatalogAction(action, previousId))
+          .filter((item) => item.allowed && (rotation.allowComboResumes || !item.resumesCombo) &&
+            canStartCatalogAction(item.action, item.comboPredecessorId ?? previousId))
         const supportRoutes = support.filter((entry) => entry.slot === slot && (allowSupportDelay || startTick < beforeNext))
           .map(({ guide }) => guide.actions)
         const paths = available.filter(({ action }) => action.ultCost === 0 && action.skillType !== 'Execution')
@@ -458,7 +469,9 @@ export function compareCatalogInsertions(
           if (available.some(({ action }) => action.id === actions[0].id)) paths.push({ actions, support: true })
         }
         for (const { actions, support: isSupport } of paths) {
-          if (!canStartCatalogAction(nextAction, slot === next.slot ? actions.at(-1)?.id : undefined)) continue
+          const nextPredecessor = slot === next.slot ? actions.at(-1)?.id : rotation.allowComboResumes
+            ? steps.slice(0, index).reverse().find((step) => step.slot === next.slot)?.actionId : undefined
+          if (!canStartCatalogAction(nextAction, nextPredecessor)) continue
           const layout = { spans: new Map(prefix.spans), intervals: [...prefix.intervals] }
           let start = startTick
           const inserted = actions.map((action, offset): RotationStep => {
@@ -501,8 +514,9 @@ export function compareCatalogInsertions(
     if (strongestBuff) finalists.add(strongestBuff)
     for (const trial of finalists) {
       const timeline = settings ? replayRotation(team, trial.steps, enemy, config, trial.endTick, settings) : trial.sample
-      if (timeline.warnings.length || (baseline.stunCycleCompleted && timeline.stunCount > baseline.timeline.stunCount)) continue
-      const recovery = baseline.stunCycleCompleted === undefined ? 0 : getFirstStunRecoveryEndTick(timeline.snapshots)
+      if (timeline.warnings.length || !preservesComboResumes(timeline, rotation) ||
+          (baseline.stunCycleCompleted && timeline.stunCount > baseline.timeline.stunCount)) continue
+      const recovery = baseline.stunCycleCompleted === undefined ? 0 : getFirstStunEndTick(timeline.snapshots)
       const included = timeline.enemyKill?.tick != null ? new Set(timeline.events.map(({ stepId }) => stepId)) : undefined
       const candidate = { ...baseline, steps: included ? trial.steps.filter(({ id }) => included.has(id)) : trial.steps, timeline,
         strategy: { ...baseline.strategy, targetDurationSec: timeline.totalSeconds },
@@ -524,13 +538,10 @@ function compareCycleEndings(
         const action = ACTION_MAP.get(actionId)
         return !action || !canScheduleCatalogAction(action)
       })) return { best: rotation }
-  const recovery = getFirstStunRecoveryEndTick(rotation.timeline.snapshots)
-  const stunEnd = rotation.timeline.snapshots.find(({ enemyStunEndTick }) => enemyStunEndTick > 0)?.enemyStunEndTick
-  if (!recovery || stunEnd === undefined) return { best: rotation }
+  const stunEnd = getFirstStunEndTick(rotation.timeline.snapshots)
+  if (!stunEnd) return { best: rotation }
   const steps = toVisualRotationSteps(rotation.steps, config)
   const events = new Map(rotation.timeline.events.map((event) => [event.stepId, event]))
-  const firstRecoveryEnding = Math.max(1, steps.findIndex((step) =>
-    (events.get(step.id)?.endTick ?? 0) >= recovery))
   const firstStunEnding = Math.max(1, steps.findIndex((step) =>
     (events.get(step.id)?.endTick ?? 0) >= stunEnd))
   const teamStats = computeTeamStats(team, enemy)
@@ -542,14 +553,16 @@ function compareCycleEndings(
     if (considered.has(key) || alignCoaxialSwitches(trial, config).delay) return
     considered.add(key)
     const timeline = replayRotation(team, trial, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
+    if (!preservesComboResumes(timeline, rotation)) return
     // The editor permits some manually selected attack stages. A generated route still needs the catalog chain.
-    if (timeline.events.some(({ actionId, slot, startTick }, index, events) => {
+    if (timeline.events.some(({ actionId, slot, startTick, resumedComboFrom }, index, events) => {
       const action = ACTION_MAP.get(actionId)
-      const previous = events[index - 1]
-      const previousId = previous?.slot === slot && startTick - previous.endTick <= 15 ? previous.actionId : undefined
+      const previous = resumedComboFrom ? events.find(({ stepId }) => stepId === resumedComboFrom) : events[index - 1]
+      const previousId = previous?.slot === slot && (resumedComboFrom || startTick - previous.endTick <= 15)
+        ? previous.actionId : undefined
       return !action || !canStartCatalogAction(action, previousId)
     })) return
-    const end = getFirstStunRecoveryEndTick(timeline.snapshots)
+    const end = getFirstStunEndTick(timeline.snapshots)
     const candidate = {
       ...rotation, steps: trial, timeline,
       stunCycleCompleted: end > 0 && end <= timeline.totalTicks,
@@ -568,10 +581,8 @@ function compareCycleEndings(
     const compacted = moveSelectedStepEarlier(trial, config, trial[index]?.id ?? null)
     consider(compacted?.steps ?? trial)
   }
-  const endings = steps.slice(firstRecoveryEnding).map((_, index) => firstRecoveryEnding + index + 1)
-  const insideRecovery = steps.slice(firstStunEnding, firstRecoveryEnding)
-    .map((_, index) => firstStunEnding + index + 1)
-  for (const count of new Set([...insideRecovery.slice(0, 8), ...endings.slice(0, 12), ...endings.slice(-4)])) {
+  const endings = steps.slice(firstStunEnding).map((_, index) => firstStunEnding + index + 1)
+  for (const count of new Set([...endings.slice(0, 12), ...endings.slice(-4)])) {
     consider(steps.slice(0, count))
   }
 
@@ -645,9 +656,10 @@ function compareCycleEndings(
       if (startTick >= endTick) continue
       const tick = calculationTickFromVisual(startTick, layout.intervals)
       const actions = getAllowedForegroundActionsFromTimeline(team, ending.timeline, enemy, config, slot, tick)
-      for (const { action, allowed, durationTicks } of actions) {
+      for (const { action, allowed, durationTicks, comboPredecessorId, resumesCombo } of actions) {
         if (!allowed || !canScheduleCatalogAction(action) || startTick + durationTicks > endTick ||
-            !canStartCatalogAction(action, previous.slot === slot ? previous.actionId : undefined)) continue
+            (resumesCombo && !rotation.allowComboResumes) ||
+            !canStartCatalogAction(action, comboPredecessorId ?? (previous.slot === slot ? previous.actionId : undefined))) continue
         consider([...ordered, { id, slot, actionId: action.id, startTick, timeBasis: 'display' }])
       }
     }
@@ -658,18 +670,18 @@ function compareCycleEndings(
 export function searchRotationCandidates(
   team: TeamMemberBuild[], enemy: EnemyDef, formulaConfig: FormulaConfig,
   objective: RotationObjective, preferredPolicy?: RotationSearchPolicy,
-  { checkUltimates = compareUltimateInsertions, holdResourcesForStun }: {
-    checkUltimates?: typeof compareUltimateInsertions; holdResourcesForStun?: boolean
+  { checkUltimates = compareUltimateInsertions, holdResourcesForStun, allowComboResumes }: {
+    checkUltimates?: typeof compareUltimateInsertions; holdResourcesForStun?: boolean; allowComboResumes?: boolean
   } = {},
 ): StrategySimulationResult[] {
   const plans = searchTeamRotations(team, enemy, formulaConfig, objective, false, preferredPolicy,
-    { fundedOpening: true, holdResourcesForStun })
+    { fundedOpening: true, holdResourcesForStun, allowComboResumes })
   if (holdResourcesForStun === false && objective === 'repeatable' &&
       !plans.some(({ strategy }) => strategy.id.endsWith('_window_funded_cycle'))) {
     // The funded candidate normally keeps the same window route the focused search would use.
     // If it could not close, retain the focused search's other valid routes too.
     const windowPlans = searchTeamRotations(team, enemy, formulaConfig, objective, false, preferredPolicy,
-      { fundedOpening: true, holdResourcesForStun: true })
+      { fundedOpening: true, holdResourcesForStun: true, allowComboResumes })
     plans.push(...windowPlans.filter((plan) => canRecommendRotation(plan, true, team)).map((plan) => ({
       ...plan, holdResourcesForStun: false, strategy: {
         ...plan.strategy, id: `${plan.strategy.id}_window`, name: `${plan.strategy.name} · 晕眩窗口对照`,
@@ -714,7 +726,8 @@ export function compareOpeningBuffs(
   function consider(trial: RotationStep[]) {
     const aligned = alignCoaxialSwitches(trial, config).steps
     const timeline = replayRotation(team, aligned, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
-    const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
+    if (!preservesComboResumes(timeline, rotation)) return
+    const recovery = getFirstStunEndTick(timeline.snapshots)
     const candidate = {
       ...rotation, steps: aligned, timeline,
       stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks,
@@ -804,10 +817,10 @@ export function refineBlankRotation(
     seen.add(signature)
 
     const preview = simulateTimeline(team, steps, enemy, config, 0, false, { teamStats, stopOnWarning: () => true })
-    if (preview.warnings.length || preview.dps <= best.timeline.dps ||
+    if (preview.warnings.length || !preservesComboResumes(preview, rotation) || preview.dps <= best.timeline.dps ||
         preview.totalTicks > (rotation.searchLimitTicks ?? Infinity)) return
     const timeline = replayRotation(team, steps, enemy, config, 0, settings, undefined, { teamStats })
-    const recovery = getFirstStunRecoveryEndTick(timeline.snapshots)
+    const recovery = getFirstStunEndTick(timeline.snapshots)
     const candidate = { ...rotation, steps, timeline,
       stunCycleCompleted: rotation.stunCycleCompleted === undefined ? undefined : recovery > 0 && recovery <= timeline.totalTicks,
       strategy: { ...rotation.strategy, targetDurationSec: timeline.totalSeconds },
@@ -841,18 +854,19 @@ export function refineBlankRotation(
 
 export function retryRepeatableRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig, preferredPolicy: RotationSearchPolicy = 'damage',
-  options?: { withoutStunWindow?: true; openingHint?: CursorHudState; holdResourcesForStun?: boolean },
+  options?: { withoutStunWindow?: true; openingHint?: CursorHudState; holdResourcesForStun?: boolean; allowComboResumes?: boolean },
 ): StrategySimulationResult[] {
   const extended = options?.withoutStunWindow ? { withoutStunWindow: true as const, openingHint: options.openingHint } : undefined
   const retries = searchTeamRotations(team, enemy, config, 'repeatable', Boolean(extended), preferredPolicy, {
     retryResourceCycle: extended ?? true,
     holdResourcesForStun: options?.holdResourcesForStun,
+    allowComboResumes: options?.allowComboResumes,
   })
   return extended ? retries : retries.map((candidate) => compareCycleEndings(team, candidate, enemy, config).best)
 }
 
 export function findRotationImprovements({
-  team, enemy, formulaConfig, objective, steps, endTick, preferredPolicy, holdResourcesForStun,
+  team, enemy, formulaConfig, objective, steps, endTick, preferredPolicy, holdResourcesForStun, allowComboResumes,
 }: RotationImprovementRequest, {
   adjustLoadout, prepareLoadout,
 }: {
@@ -864,14 +878,14 @@ export function findRotationImprovements({
   const canSearch = !requireRepeatable || team.filter(({ characterId }) => characterId).length === 4
   const rotationSettings = rotationSettingsForObjective(duration)
   const timeline = steps.length ? replayRotation(team, steps, enemy, formulaConfig, endTick, rotationSettings) : undefined
-  const recovery = timeline ? getFirstStunRecoveryEndTick(timeline.snapshots) : 0
+  const recovery = timeline ? getFirstStunEndTick(timeline.snapshots) : 0
   const current = timeline ? {
     timeline,
     stunCycleCompleted: requireRepeatable && teamUsesStunWindow(team)
       ? recovery > 0 && recovery <= timeline.totalTicks : undefined,
   } satisfies ComparableRotation : null
   const reference: StrategySimulationResult | undefined = current ? {
-    ...current, steps, rotationSettings, ruleHits: {}, holdResourcesForStun,
+    ...current, steps, rotationSettings, ruleHits: {}, holdResourcesForStun, allowComboResumes,
     ...(preferredPolicy === 'standard' && { searchLimitTicks: STANDARD_ROTATION_LIMIT_SEC * 10 }),
     strategy: {
       id: 'current_ultimate', name: '当前轴 · 优化衔接', description: '比较上拐顺序、动作衔接和循环收益。',
@@ -883,7 +897,7 @@ export function findRotationImprovements({
     ? prepared : undefined
   const retry = (builds: TeamMemberBuild[], draft?: StrategySimulationResult) =>
     retryRepeatableRotations(builds, enemy, formulaConfig, preferredPolicy, {
-      holdResourcesForStun, ...(preferredPolicy === 'standard' && {
+      holdResourcesForStun, allowComboResumes, ...(preferredPolicy === 'standard' && {
         withoutStunWindow: true as const, openingHint: draft?.timeline.snapshots.at(-1),
       }),
     })
@@ -892,7 +906,7 @@ export function findRotationImprovements({
     ? retry(team) : undefined
   const closedRetry = initialRetry?.filter((candidate) => canRecommendRotation(candidate, true, team)) ?? []
   const candidates = repaired && timeline?.warnings.length ? [repaired] : closedRetry.length ? closedRetry
-    : canSearch ? searchRotationCandidates(team, enemy, formulaConfig, duration, preferredPolicy, { holdResourcesForStun }) : []
+    : canSearch ? searchRotationCandidates(team, enemy, formulaConfig, duration, preferredPolicy, { holdResourcesForStun, allowComboResumes }) : []
   if (repaired && !candidates.includes(repaired)) candidates.push(repaired)
   const byTeamPlan = (a: StrategySimulationResult, b: StrategySimulationResult) => compareTeamPlans(a, b, team)
   const finish = (current: Pick<StrategySimulationResult, 'timeline' | 'stunCycleCompleted'> | null,
@@ -918,7 +932,7 @@ export function findRotationImprovements({
     if (!eligible.length && needsRetry) {
       const preparedTeam = prepareLoadout?.()
       if (preparedTeam) {
-        const plans = searchRotationCandidates(preparedTeam, enemy, formulaConfig, duration, preferredPolicy, { holdResourcesForStun })
+        const plans = searchRotationCandidates(preparedTeam, enemy, formulaConfig, duration, preferredPolicy, { holdResourcesForStun, allowComboResumes })
         includeEquippedCycles(preparedTeam, plans)
       }
     }
@@ -953,10 +967,14 @@ export function findRotationImprovements({
 export function searchTeamRotations(
   team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
   duration: RotationSearchDuration, compact = false, preferredPolicy?: RotationSearchPolicy,
-  options?: { extraChainSlot?: number; conserveUltimate?: boolean; screenOnly?: boolean | 'warehouse'; retryResourceCycle?: true | { withoutStunWindow: true; openingHint?: CursorHudState }; fundedOpening?: boolean; holdResourcesForStun?: boolean; beamSearch?: BeamSearchStats },
+  options?: { extraChainSlot?: number; conserveUltimate?: boolean; screenOnly?: boolean | 'warehouse'; retryResourceCycle?: true | { withoutStunWindow: true; openingHint?: CursorHudState }; fundedOpening?: boolean; holdResourcesForStun?: boolean; allowComboResumes?: boolean; beamSearch?: BeamSearchStats },
 ): StrategySimulationResult[] {
   const extraChainSlot = options?.extraChainSlot
   const holdResourcesForStun = options?.holdResourcesForStun !== false
+  const allowComboResumes = options?.allowComboResumes === true
+  const ordinary = allowComboResumes ? searchTeamRotations(team, enemy, config, duration, compact, preferredPolicy, {
+    ...options, allowComboResumes: false,
+  }) : []
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
   if (!members.length) return []
 
@@ -1100,7 +1118,7 @@ export function searchTeamRotations(
     const action = ACTION_MAP.get(step.actionId)
     if (!action || !canScheduleCatalogAction(action)) return
     if (!getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, step.slot, step.startTick)
-      .some((item) => item.allowed && item.action.id === step.actionId)) return
+      .some((item) => item.allowed && (allowComboResumes || !item.resumesCombo) && item.action.id === step.actionId)) return
     const steps = [...branch.steps, step]
     const timeline = replay(steps)
     const event = timeline.events.find(({ stepId }) => stepId === step.id)
@@ -1216,7 +1234,7 @@ export function searchTeamRotations(
     const savesUltimate = plan === 'save_ultimate' || plan === 'linked_save_ultimate' || Boolean(options?.conserveUltimate)
     const compareQuickPrefixes = (resourceRound && !withoutStunWindow) || plan === 'linked_save_ultimate'
     const recoveryBoundary = () => untilRecovery && timeline.stunCount
-      ? getFirstStunRecoveryEndTick(timeline.snapshots)
+      ? getFirstStunEndTick(timeline.snapshots)
       : 0
     let recoveryEnd = recoveryBoundary()
     let nextCycleCheck = 0
@@ -1273,13 +1291,16 @@ export function searchTeamRotations(
           ? getAppendTick(steps, timeline, config, member.slot, actionEnd) : undefined
         if (executionEntry !== undefined) starts.add(executionEntry)
         const linkedStarts = new Set<number>()
-        if (last?.slot === member.slot && !last.warnings.length) {
+        const comboLead = last?.slot === member.slot ? last : allowComboResumes
+          ? [...timeline.events].reverse().find((event) => event.slot === member.slot && !event.warnings.length) : undefined
+        if (comboLead && !comboLead.warnings.length) {
           for (const action of ACTIONS_BY_CHAR.get(member.characterId!) ?? []) {
-            const window = action.followUpWindows?.[last.actionId]
+            const window = action.followUpWindows?.[comboLead.actionId]
             if (!window) continue
-            const offset = window.preferred + (isCynthiaContinuation(last.actionId) ? 0 : wait)
-            const start = Math.max(last.startTick + offset, earliestNextTick)
-            if (start < earliest && start < last.startTick + window.end) {
+            const offset = window.preferred + (isCynthiaContinuation(comboLead.actionId) ? 0 : wait)
+            const start = Math.max(comboLead.startTick + offset, earliestNextTick,
+              comboLead === last ? 0 : switchReady ?? earliest)
+            if ((comboLead !== last || start < earliest) && start < comboLead.startTick + window.end) {
               linkedStarts.add(start)
               starts.add(start)
             }
@@ -1310,12 +1331,14 @@ export function searchTeamRotations(
           for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig, member.slot, start)) {
             const action = item.action
             if (carriedActions && !carriedActions.has(action.id)) continue
-            if (linkedStarts.has(start) && (!last || !action.followUpWindows?.[last.actionId])) continue
+            if (item.resumesCombo && !allowComboResumes) continue
+            if (linkedStarts.has(start) && start !== earliest && start !== switchReady &&
+                (!comboLead || !action.followUpWindows?.[comboLead.actionId])) continue
             const mayFinishWindowCast = holdForWindow && action.ultCost > 0 && Boolean(recoveryEnd) && hud.enemyStunned && start < horizon
             const actionHorizon = (compareExecution && action.skillType === 'Execution' && recoveryEnd) || mayFinishWindowCast
               ? Math.min(limit, horizon + item.durationTicks) : horizon
             const previousId = last?.slot === member.slot && start - last.endTick <= 15 ? last.actionId : undefined
-            if (!item.allowed || !canStartCatalogAction(action, previousId) || start + item.durationTicks > actionHorizon) continue
+            if (!item.allowed || !canStartCatalogAction(action, item.comboPredecessorId ?? previousId) || start + item.durationTicks > actionHorizon) continue
             const delayedEntry = start === switchReady || (start === entryStart && action.skillType === 'ChainSkill') ||
               (start === ultimateEntry && action.skillType === 'Ultimate')
             if (!wantsSetup && start !== earliest && action.skillType !== 'Execution' && !delayedEntry && !linkedStarts.has(start)) continue
@@ -1466,6 +1489,10 @@ export function searchTeamRotations(
       }
       const ordered = available.sort((a, b) => rank(b) - rank(a) || b.score - a.score)
       const ranked = ordered.slice(0, beam ? 1 : compact ? 2 : 4)
+      if (allowComboResumes) {
+        const resumed = ordered.find((option) => option.resumesCombo)
+        if (resumed && !ranked.includes(resumed)) ranked.push(resumed)
+      }
       if (beam) {
         const setup = ordered.find(({ activatesTeamBuff, start }) => activatesTeamBuff && start < horizon - 35)
         const alternative = ordered.find(({ slot, action }) => burstSlots.includes(slot) && action.ultCost > 0)
@@ -1623,7 +1650,7 @@ export function searchTeamRotations(
             if (index) {
               const item = getAllowedForegroundActionsFromTimeline(team, fork.timeline, enemy, planningConfig, slot, start)
                 .find((candidate) => candidate.action.id === action.id)
-              if (!item?.allowed) break
+              if (!item?.allowed || (item.resumesCombo && !allowComboResumes)) break
             }
             const step = makeStep(fork.steps.length, slot, action.id, start)
             const cached = index === 0 ? openerReplays.get(openerKey(step)) : undefined
@@ -1767,7 +1794,7 @@ export function searchTeamRotations(
       archetype: 'custom', targetDurationSec: end / 10, rules: [],
     }
     return {
-      strategy, steps, timeline: timeline.totalTicks === end ? timeline : simulateBranch(steps, end), ruleHits: {}, holdResourcesForStun,
+      strategy, steps, timeline: timeline.totalTicks === end ? timeline : simulateBranch(steps, end), ruleHits: {}, holdResourcesForStun, allowComboResumes,
       ...(standard && { searchLimitTicks: limit }),
       stunCycleCompleted: untilRecovery ? completed : undefined,
     }
@@ -1791,7 +1818,7 @@ export function searchTeamRotations(
         rotationSettings: { mode: 'single', stopAtKill: true },
         strategy: { ...result.strategy, targetDurationSec: timeline.totalSeconds } }
     }
-    const recoveryEnd = untilRecovery ? getFirstStunRecoveryEndTick(projected.snapshots) : 0
+    const recoveryEnd = untilRecovery ? getFirstStunEndTick(projected.snapshots) : 0
     const burstEnd = recoveryEnd ? projected.events.reduce((end, event) => event.startTick < recoveryEnd &&
       event.isStunnedHit && (ACTION_MAP.get(event.actionId)?.ultCost ?? 0) > 0 ? Math.max(end, event.endTick) : end, recoveryEnd) : 0
     const end = Math.min((burstEnd && repeatable) || options?.beamSearch ? Math.max(burstEnd, projected.totalTicks)
@@ -1818,7 +1845,7 @@ export function searchTeamRotations(
           }
         }
       }
-      const recovery = untilRecovery ? getFirstStunRecoveryEndTick(timeline.snapshots) : 0
+      const recovery = untilRecovery ? getFirstStunEndTick(timeline.snapshots) : 0
       return { ...result, steps, timeline, rotationSettings,
         strategy: { ...result.strategy, targetDurationSec: timeline.totalSeconds },
         stunCycleCompleted: untilRecovery ? recovery > 0 && recovery <= timeline.totalTicks : undefined }
@@ -1866,7 +1893,7 @@ export function searchTeamRotations(
           const start = prepareInsertionTick(branch.steps, config, slot, branch.timeline.events.at(-1)!.endTick)
           const follow: InsertableActionItem | undefined = getAllowedForegroundActionsFromTimeline(team, branch.timeline, enemy, config, slot, start)
             .find((item) => item.action.id === actionId)
-          branch = follow?.allowed && start + follow.durationTicks <= horizon
+          branch = follow?.allowed && (allowComboResumes || !follow.resumesCombo) && start + follow.durationTicks <= horizon
             ? extend(branch, makeStep(branch.steps.length, slot, actionId, start))
             : undefined
           if (!branch) break
@@ -1975,6 +2002,7 @@ export function searchTeamRotations(
       reviewed.add(signature)
       stats.replays++
       const replayed = projectResult(candidate)
+      if (!allowComboResumes && replayed.timeline.events.some(({ resumedComboFrom }) => resumedComboFrom)) return
       stats.onDraft?.(replayed, team)
       if (!canRecommendRotation(replayed, true, team)) {
         if (!stats.bestDraft || replayed.timeline.dps > stats.bestDraft.dps) {
@@ -2482,7 +2510,7 @@ export function searchTeamRotations(
     if (standard && options?.fundedOpening && repeatable && members.length === 4 && !windowAlternative &&
         !(best && canRecommendRotation(best, true, team))) {
       const [closed] = retryRepeatableRotations(team, enemy, config, policy.id, {
-        withoutStunWindow: true, holdResourcesForStun, openingHint: best?.timeline.snapshots.at(-1),
+        withoutStunWindow: true, holdResourcesForStun, allowComboResumes, openingHint: best?.timeline.snapshots.at(-1),
       })
       if (closed && canRecommendRotation(closed, true, team)) {
         results.push({ ...closed, strategy: { ...closed.strategy, id: `${closed.strategy.id}_funded_cycle` } })
@@ -2491,5 +2519,16 @@ export function searchTeamRotations(
     }
     if (best) results.push(best)
   }
-  return results.filter(withinSearchLimit).sort((a, b) => compareTeamPlans(a, b, team))
+  const ranked = [...ordinary, ...results].filter((result) => withinSearchLimit(result) &&
+    (allowComboResumes || !result.timeline.events.some(({ resumedComboFrom }) => resumedComboFrom)))
+    .sort((a, b) => compareTeamPlans(a, b, team))
+  if (!allowComboResumes) return ranked
+
+  const distinct = new Set<string>()
+  return ranked.filter(({ steps }) => {
+    const key = steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
+    if (distinct.has(key)) return false
+    distinct.add(key)
+    return true
+  }).slice(0, Math.max(ordinary.length, results.length))
 }

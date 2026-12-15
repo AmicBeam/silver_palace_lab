@@ -670,7 +670,7 @@ export function useLabStore() {
     strategyModalOpen.value = true
   }
 
-  async function runAllStrategies(preferredPolicy: RotationSearchPolicy, holdResourcesForStun: boolean) {
+  async function runAllStrategies(preferredPolicy: RotationSearchPolicy, holdResourcesForStun: boolean, allowComboResumes: boolean) {
     if (strategyRunning.value) return
     strategyRunning.value = true
     strategyResults.value = null
@@ -678,7 +678,7 @@ export function useLabStore() {
     const request: TimelineOptimizationRequest = {
       team: team.value, enemy: enemy.value, formulaConfig: formulaConfig.value,
       objective: rotationObjective.value, steps: steps.value, endTick: rotationEndTick.value,
-      preferredPolicy, holdResourcesForStun,
+      preferredPolicy, holdResourcesForStun, allowComboResumes,
       loadoutInventory: {
         box: activeBox.value,
         enforceUniqueGear: false,
@@ -745,6 +745,7 @@ export function useLabStore() {
         searchScope,
         rotationPolicy: optimizerOptions.rotationPolicy,
         holdResourcesForStun: optimizerOptions.holdResourcesForStun,
+        allowComboResumes: optimizerOptions.allowComboResumes,
         topK: optimizerOptions.topK,
         formulaConfig: formulaConfig.value,
       }

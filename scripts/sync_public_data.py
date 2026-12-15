@@ -35,7 +35,7 @@ def sync_enemies(assets):
         resistances = armor[armor_override or monster['ArmorID']]
         enemy.update(
             parryReactorGain=monster['ParrySuccessBleedValue'],
-            stunDurationSec=monster['StunTime'] / 1000,
+            stunDurationSec=monster.get('StaticWeakenDuration', monster['StunTime']) / 1000,
             stunRecoverDelaySec=monster['StunRecoverTime'] / 1000,
             unstunnedDamageReduction=monster['DEF_UnStun_Dam_Sub_Rate'] / 10_000,
             executionStunReductionSec=monster['EnterStunRegainPursuitValue'] / 10_000,
