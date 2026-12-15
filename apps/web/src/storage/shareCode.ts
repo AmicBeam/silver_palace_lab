@@ -1,7 +1,7 @@
 import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, alignCoaxialSwitches, computeTeamInvestmentCost, replayRotation, visualEndTickForBattleDuration } from '@sp-lab/engine'
 import type { FormulaConfig } from '@sp-lab/engine'
 import type { PlazaRotationItem } from './plazaAdapter'
-import { shareKeyFromLocation, shortSharesEnabled, toyShareLink, toyShortSharesEnabled } from './shareLocation'
+import { shareKeyFromLocation, shortSharesEnabled, structuredToySharing, toyShareLink, toyShortSharesEnabled } from './shareLocation'
 
 const limit = 256 * 1024
 const prefix = 'SP1-'
@@ -155,8 +155,8 @@ export async function createToyShortShareLink(item: Snapshot): Promise<string> {
 
 export async function decodeRotationShare(input: string, config: FormulaConfig): Promise<PlazaRotationItem> {
   const key = shareKey(input)
-  if (toyShortSharesEnabled) {
-    const data = shortToken.test(key)
+  if (structuredToySharing) {
+    const data = toyShortSharesEnabled && shortToken.test(key)
       ? await requestShare(`${toyShareEndpoint}/${key}`) as RotationData
       : rotationData(await decodeSnapshot(key))
     return replaySnapshot(toySnapshot(data), config)

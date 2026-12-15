@@ -1,8 +1,9 @@
 import { ref, shallowRef } from 'vue'
 import type { Submission } from '../storage/onlinePlaza'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
+import { structuredToyPublishing } from '../storage/shareLocation'
 
-export const canPublish = import.meta.env.VITE_ONLINE_PLAZA === '1'
+export const canPublish = import.meta.env.VITE_ONLINE_PLAZA === '1' || structuredToyPublishing
 export const publications = shallowRef<Submission[]>([])
 export const publishDialog = shallowRef<
   | { mode: 'publish'; plan: SavedRotationPlan; workspace?: boolean }
@@ -18,7 +19,7 @@ export function linkedPublication(id: string | null) {
 
 let version = 0
 export async function refreshPublications() {
-  if (import.meta.env.VITE_ONLINE_PLAZA !== '1') return
+  if (!canPublish) return
   const request = ++version
   try {
     const { mySubmissions } = await import('../storage/onlinePlaza')

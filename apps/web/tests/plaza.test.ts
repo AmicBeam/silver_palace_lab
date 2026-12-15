@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { loadPublicPage, upload, uploadData } from '../src/storage/onlinePlaza'
 import { ACTIONS_BY_CHAR, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultTeam, getDefaultEnemy } from '@sp-lab/engine'
 import { createToyShortShareLink, encodeShareCode, encodeToyShareCode, decodeShareCode, decodeRotationShare, shareLink, toyRotationTitle } from '../src/storage/shareCode'
-import { shareKeyFromLocation, toyShareLink, toyShortSharesEnabled } from '../src/storage/shareLocation'
+import { shareKeyFromLocation, structuredToySharing, toyShareLink } from '../src/storage/shareLocation'
 import { curatedRotations } from '../src/storage/plazaPreview'
 import retired from '../../plaza-seeds/retired.json'
 import zeroGold from './fixtures/zero-gold-detective.json'
@@ -35,8 +35,9 @@ test('opens a self-contained share code from a link without reading a remote hos
   const fetcher = vi.spyOn(globalThis, 'fetch')
   try {
     const preview = await decodeRotationShare(link, config)
-    expect(preview.title).toBe(toyShortSharesEnabled ? toyRotationTitle(team) : plan.title)
-    expect(preview.steps).toMatchObject([{ ...plan.steps[0], id: toyShortSharesEnabled ? 'share_0' : 'step-1' }])
+    expect(preview.title).toBe(structuredToySharing ? toyRotationTitle(team) : plan.title)
+    expect(preview.description).toBe(structuredToySharing ? '' : plan.description)
+    expect(preview.steps).toMatchObject([{ ...plan.steps[0], id: structuredToySharing ? 'share_0' : 'step-1' }])
     expect(fetcher).not.toHaveBeenCalled()
   } finally {
     fetcher.mockRestore()
@@ -44,13 +45,14 @@ test('opens a self-contained share code from a link without reading a remote hos
 })
 
 test('opens Toy links through the query forwarded by the public wrapper', async () => {
-  const code = await encodeShareCode(plan, '匿名侦探')
+  const code = await encodeShareCode(plan, '本地署名')
   const link = toyShareLink(code)
   expect(link).toBe(`https://www.bilibili.com/toy/silver-palace-lab/index.html?share=${code}`)
   expect(shareKeyFromLocation(new URL(link))).toBe(code)
   const preview = await decodeRotationShare(link, config)
-  expect(preview.title).toBe(toyShortSharesEnabled ? toyRotationTitle(team) : plan.title)
-  expect(preview.steps).toMatchObject([{ ...plan.steps[0], id: toyShortSharesEnabled ? 'share_0' : 'step-1' }])
+  expect(preview.title).toBe(structuredToySharing ? toyRotationTitle(team) : plan.title)
+  expect(preview.authorName).toBe(structuredToySharing ? '匿名侦探' : '本地署名')
+  expect(preview.steps).toMatchObject([{ ...plan.steps[0], id: structuredToySharing ? 'share_0' : 'step-1' }])
   expect(toyShareLink('SP1-' + 'a'.repeat(4000))).toBe('')
 })
 

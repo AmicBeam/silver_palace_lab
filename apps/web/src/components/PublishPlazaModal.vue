@@ -6,6 +6,10 @@ import {
   linkedPublication, publications, publishDialog, publicationError, recordPublication, refreshPublications,
 } from '../composables/plazaPublishing'
 import { upload, withdraw, type Submission } from '../storage/onlinePlaza'
+import { toyRotationTitle } from '../storage/shareCode'
+import { structuredToyPublishing } from '../storage/shareLocation'
+
+type ToyWindow = Window & { toy?: { getUserProfile: () => Promise<{ nickname?: string }> } }
 
 const store = useLabStore()
 const dialog = ref<HTMLDialogElement>()
@@ -19,6 +23,9 @@ const invCost = computed(() => computeTeamInvestmentCost(plan?.team ?? []))
 const title = ref(plan?.title ?? '')
 const description = ref(plan?.note ?? '')
 const authorName = ref(store.authorSignature.value || published.value?.authorName || '匿名侦探')
+const toyNickname = ref('')
+const authorizing = ref(false)
+const publicationTitle = computed(() => structuredToyPublishing && plan ? toyRotationTitle(plan.team) : title.value.trim())
 const selectedTags = ref<string[]>([...(published.value?.tags ?? [])])
 const PRESET_TAGS = ['低金推荐', '破韧爆发', '奇袭速切', '谐振振幅', '长轴稳定', '高配冲榜']
 const submitting = ref(false)
@@ -38,23 +45,43 @@ function toggleTag(tag: string) {
 }
 
 function closePublish() {
-  if (submitting.value) return
+  if (submitting.value || authorizing.value) return
   dialog.value?.close()
   publishDialog.value = undefined
 }
 
+async function readToyNickname() {
+  if (authorizing.value) return
+  authorizing.value = true
+  errorMsg.value = ''
+  try {
+    const profile = await (window as ToyWindow).toy?.getUserProfile()
+    const nickname = profile?.nickname?.trim()
+    if (!nickname || [...nickname].length > 24) throw new Error('无法取得可用的 B 站昵称')
+    toyNickname.value = nickname
+  } catch {
+    errorMsg.value = '未取得 B 站昵称，请在哔哩哔哩 Toy 页面登录并同意授权后重试。'
+  } finally {
+    authorizing.value = false
+  }
+}
+
 async function handlePublish() {
   if (submitting.value || !plan || !preview.value || target.mode !== 'publish') return
-  if (!title.value.trim()) { errorMsg.value = '请填写轴标题'; return }
+  if (!publicationTitle.value) { errorMsg.value = '请填写轴标题'; return }
+  if (structuredToyPublishing && !toyNickname.value) { errorMsg.value = '请先授权读取 B 站昵称'; return }
   if (!plan.steps.length) { errorMsg.value = '当前时间轴为空，请先编排动作'; return }
   submitting.value = true
   errorMsg.value = ''
   const fields = {
-    title: title.value.trim(), description: description.value.trim(),
-    authorName: authorName.value.trim() || '匿名侦探', tags: [...selectedTags.value],
+    title: publicationTitle.value,
+    description: structuredToyPublishing ? '' : description.value.trim(),
+    authorName: structuredToyPublishing ? toyNickname.value : authorName.value.trim() || '匿名侦探',
+    tags: structuredToyPublishing ? [] : [...selectedTags.value],
   }
   const stats = preview.value
-  const saved = { ...plan, title: fields.title, note: fields.description, dps: stats.dps,
+  const localFields = structuredToyPublishing ? {} : { title: fields.title, note: fields.description }
+  const saved = { ...plan, ...localFields, dps: stats.dps,
     totalDamage: stats.totalDamage, updatedAt: new Date().toISOString() }
   try {
     await store.savePublicationPlan(saved, !!target.workspace)
@@ -91,7 +118,7 @@ async function remove() {
     <div class="publish-panel">
       <div class="card-title">
         <span id="publish-heading">{{ removing ? '确认下架' : !plan ? '我的发布' : updating ? '更新广场快照' : '上传至轴广场' }}</span>
-        <button type="button" class="btn btn-sm" :disabled="submitting" @click="closePublish">关闭</button>
+        <button type="button" class="btn btn-sm" :disabled="submitting || authorizing" @click="closePublish">关闭</button>
       </div>
       <template v-if="removing">
         <p>下架「{{ removing.title }}」？本地原轴会保留。</p>
@@ -132,48 +159,61 @@ async function remove() {
       </div>
 
       <div class="pub-form">
-        <label>
-          <span class="field-label">排轴标题 *</span>
-          <input v-model="title" class="field-input" maxlength="60" aria-label="排轴标题" placeholder="填写排轴标题" />
-        </label>
-
-        <label>
-          <span class="field-label">作者署名</span>
-          <input v-model="authorName" class="field-input" maxlength="24" aria-label="作者署名" placeholder="匿名侦探" />
-        </label>
-
-        <label>
-          <span class="field-label">简介</span>
-          <textarea
-            v-model="description"
-            class="field-input"
-            rows="3"
-            maxlength="280" aria-label="简介"
-            placeholder="简述开局手法、破韧时机、奇袭轮转或配装注意点..."
-          />
-        </label>
-
-        <div>
-          <span class="field-label">筛选标签（最多 5 个）</span>
-          <div class="tag-row">
-            <button
-              v-for="t in PRESET_TAGS"
-              :key="t"
-              type="button"
-              class="btn btn-sm"
-              :class="{ 'btn-primary': selectedTags.includes(t) }"
-              :aria-pressed="selectedTags.includes(t)"
-              :disabled="!selectedTags.includes(t) && selectedTags.length >= 5"
-              @click="toggleTag(t)"
-            >
-              {{ t }}
+        <template v-if="structuredToyPublishing">
+          <div><span class="field-label">排轴标题</span><strong>{{ publicationTitle }}</strong></div>
+          <div>
+            <span class="field-label">作者署名</span>
+            <strong v-if="toyNickname">{{ toyNickname }}</strong>
+            <button v-else type="button" class="btn btn-sm" :disabled="authorizing" @click="readToyNickname">
+              {{ authorizing ? '正在读取昵称…' : '授权读取 B 站昵称' }}
             </button>
           </div>
-        </div>
+        </template>
+        <template v-else>
+          <label>
+            <span class="field-label">排轴标题 *</span>
+            <input v-model="title" class="field-input" maxlength="60" aria-label="排轴标题" placeholder="填写排轴标题" />
+          </label>
+
+          <label>
+            <span class="field-label">作者署名</span>
+            <input v-model="authorName" class="field-input" maxlength="24" aria-label="作者署名" placeholder="匿名侦探" />
+          </label>
+
+          <label>
+            <span class="field-label">简介</span>
+            <textarea
+              v-model="description"
+              class="field-input"
+              rows="3"
+              maxlength="280" aria-label="简介"
+              placeholder="简述开局手法、破韧时机、奇袭轮转或配装注意点..."
+            />
+          </label>
+
+          <div>
+            <span class="field-label">筛选标签（最多 5 个）</span>
+            <div class="tag-row">
+              <button
+                v-for="t in PRESET_TAGS"
+                :key="t"
+                type="button"
+                class="btn btn-sm"
+                :class="{ 'btn-primary': selectedTags.includes(t) }"
+                :aria-pressed="selectedTags.includes(t)"
+                :disabled="!selectedTags.includes(t) && selectedTags.length >= 5"
+                @click="toggleTag(t)"
+              >
+                {{ t }}
+              </button>
+            </div>
+          </div>
+        </template>
 
         <div class="pub-actions">
-          <span class="muted">确认后立即公开标题、署名、简介、标签和排轴，并同步保存到本地。</span>
-          <button type="button" class="btn btn-primary" :disabled="submitting" @click="handlePublish">
+          <span v-if="structuredToyPublishing" class="muted">仅支持分享结构化排轴，自由输入的标题和备注不会上传。确认后，系统生成的标题、B 站昵称、配装和动作轴将发送到 amicbeam.fun 并公开显示。</span>
+          <span v-else class="muted">确认后立即公开标题、署名、简介、标签和排轴，并同步保存到本地。</span>
+          <button type="button" class="btn btn-primary" :disabled="submitting || (structuredToyPublishing && !toyNickname)" @click="handlePublish">
             {{ submitting ? '正在发布…' : updating ? '确认更新' : '确认发布至轴广场' }}
           </button>
         </div>

@@ -2,7 +2,7 @@
 import { onUnmounted, ref } from 'vue'
 import { useLabStore } from '../composables/useLabStore'
 import { canPublish, linkedPublication, publishDialog } from '../composables/plazaPublishing'
-import { toyShortSharesEnabled } from '../storage/shareLocation'
+import { structuredToySharing } from '../storage/shareLocation'
 import { toyRotationTitle } from '../storage/shareCode'
 
 defineProps<{ compact?: boolean }>()
@@ -18,8 +18,8 @@ async function savePlan() {
   clearTimeout(dismissTimer)
   status.value = ''
   try {
-    const title = toyShortSharesEnabled ? toyRotationTitle(store.team.value) : store.planTitle.value
-    await store.saveCurrentPlan(title, toyShortSharesEnabled ? '' : store.planNote.value)
+    const title = structuredToySharing ? toyRotationTitle(store.team.value) : store.planTitle.value
+    await store.saveCurrentPlan(title, structuredToySharing ? '' : store.planNote.value)
     status.value = '已保存到本地'
   } catch (error) {
     status.value = error instanceof Error ? error.message : '保存失败'
@@ -31,8 +31,8 @@ async function savePlan() {
 </script>
 
 <template>
-  <section class="workspace-plan-bar" :class="{ compact, card: !compact, 'save-only': toyShortSharesEnabled }" aria-label="排轴保存与上传">
-    <template v-if="!compact && !toyShortSharesEnabled">
+  <section class="workspace-plan-bar" :class="{ compact, card: !compact, 'save-only': structuredToySharing }" aria-label="排轴保存与上传">
+    <template v-if="!compact && !structuredToySharing">
       <input v-model="store.planTitle.value" type="text" class="field-input" maxlength="60" aria-label="方案标题" placeholder="方案标题" />
       <input v-model="store.planNote.value" type="text" class="field-input" maxlength="280" aria-label="方案备注" placeholder="备注" />
     </template>

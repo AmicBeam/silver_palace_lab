@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { CHARACTER_MAP, MAX_TEAM_CATALYST_POWER, MIN_TEAM_CATALYST_POWER, getTeamCatalystPowerLimit } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
-import { toyShortSharesEnabled } from '../storage/shareLocation'
+import { structuredToySharing } from '../storage/shareLocation'
 
 const store = useLabStore()
 const femaleDetective = CHARACTER_MAP.get('1001')
@@ -27,7 +27,7 @@ function setCatalystPower(event: Event) {
         <button type="button" class="btn btn-sm" @click="store.settingsOpen.value = false">关闭</button>
       </div>
 
-      <div v-if="!toyShortSharesEnabled" class="setting-block">
+      <div v-if="!structuredToySharing" class="setting-block">
         <label class="author-signature-setting">
           <strong>作者署名</strong>
           <input

@@ -47,7 +47,14 @@ export default defineConfig({
   define: {
     __SITE_BUILD_DATE__: JSON.stringify(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())),
   },
-  plugins: [vue(), engineWorkerEntry(), {
+  plugins: [vue(), engineWorkerEntry(), process.env.VITE_ONLINE_PLAZA === 'toy-structured' && {
+    name: 'bilibili-toy-sdk',
+    transformIndexHtml: () => [{
+      tag: 'script',
+      attrs: { src: 'https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js', defer: true },
+      injectTo: 'head',
+    }],
+  }, {
     name: 'relative-engine-icons',
     enforce: 'pre',
     transform(code, id) {

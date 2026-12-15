@@ -2,7 +2,7 @@
 import { computed, ref, watchEffect } from 'vue'
 import type { PlazaRotationItem } from '../storage/plazaAdapter'
 import { createShortShareLink, createToyShortShareLink, encodeShareCode, encodeToyShareCode } from '../storage/shareCode'
-import { shortSharesEnabled, toyShareLink, toyShortSharesEnabled } from '../storage/shareLocation'
+import { shortSharesEnabled, structuredToySharing, toyShareLink, toyShortSharesEnabled } from '../storage/shareLocation'
 
 const props = defineProps<{ item: PlazaRotationItem; author: string; disabled: boolean }>()
 const code = ref('')
@@ -28,7 +28,9 @@ watchEffect((onCleanup) => {
   manualValue.value = ''
   copied.value = false
   if (!props.item.steps.length) return
-  const prepared = toyShortSharesEnabled ? encodeToyShareCode(props.item) : encodeShareCode(props.item, props.author)
+  const prepared = structuredToySharing
+    ? encodeToyShareCode(props.item)
+    : encodeShareCode(props.item, props.author)
   prepared.then(value => {
     if (active) code.value = value
   }, reason => {
