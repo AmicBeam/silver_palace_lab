@@ -64,7 +64,10 @@ const releaseCharacterById = new Map(RELEASE_ROSTER.map((character) => [characte
 const newReleases = newReleaseCharacters as unknown as Array<{
   characterId: string
   actions: ActionDef[]
-  combos: { name: string; actions: string[]; condition?: string; opening?: Partial<Record<RotationResource, number>> }[]
+  combos: {
+    name: string; actions: string[]; condition?: string; opening?: Partial<Record<RotationResource, number>>
+    usage?: 'catalog' | 'rotation'
+  }[]
 }>
 export const RELEASE_CHARACTER_COMBOS = newReleases.map(({ characterId, combos }) => ({ characterId, combos }))
 export const GUIDE_ROSTER = guideRoster as Array<{

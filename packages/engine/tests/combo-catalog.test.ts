@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, canStartCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
   createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getComboActionDurationTicks, getEffectiveDurationTicks, getDefaultEnemy,
-  getCharacterComboGuides, getCharacterSingleActionGuides, getForegroundReleaseTicks, getHudStateAtTick, previewCharacterCombo, replayRotation, simulateTimeline,
+  getCharacterCatalogComboGuides, getCharacterComboGuides, getCharacterSingleActionGuides, getForegroundReleaseTicks, getHudStateAtTick, previewCharacterCombo, replayRotation, simulateTimeline,
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
 import { resolveHitFlat } from '../src/executionDamage'
@@ -324,6 +324,27 @@ it('shows newcomer team buffs on combo cards and single-action cards', () => {
   expect(shield.buffs).toContain('本性 II 全队攻击力 +10%，持续 50 秒')
   const heavy = getCharacterComboGuides('1509').find(({ actions }) => actions.some(({ id }) => id === '1509_15094001_heavy_SelfSkill'))!
   expect(heavy.buffs?.some((buff) => buff.includes('全队纯化伤害 +15%'))).toBe(true)
+})
+
+it('previews Tinsley’s full magazine combo while keeping the existing search paths', () => {
+  const catalog = getCharacterCatalogComboGuides('1509')
+  const search = getCharacterComboGuides('1509')
+  const guide = catalog.find(({ name }) => name === '装满钢弹接重弹与十二层引爆')!
+  expect(search).not.toContain(guide)
+  for (const name of ['普攻三连', '蓄力一段', '满弹派生斩击接重弹']) {
+    expect(catalog.some((item) => item.name === name)).toBe(false)
+    expect(search.some((item) => item.name === name)).toBe(true)
+  }
+
+  const member = createDefaultMemberBuild(0, '1509')
+  const { prefixes } = previewCharacterCombo(guide, member, enemy, formula)
+  expect(prefixes.every(({ warning }) => !warning)).toBe(true)
+  expect(prefixes[2].resources).toEqual(expect.arrayContaining([
+    { name: '三发钢弹', delta: 1 }, { name: '多合金重弹', delta: 1 },
+  ]))
+  expect(prefixes.map(({ resources }) => resources.find(({ name }) => name === '弱点击破')?.delta ?? 0))
+    .toEqual([0, 0, 0, 0, 3, 3, 6, 9, 12, 0])
+  expect(prefixes.at(-1)?.ultimateCost).toBe(120)
 })
 
 it('grants Faessy’s attack talent on a valid release and applies the shield and C2 on impact', () => {

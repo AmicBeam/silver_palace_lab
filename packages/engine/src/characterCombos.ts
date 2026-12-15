@@ -277,18 +277,21 @@ const unresolvedReactiveActions: Readonly<Record<string, string>> = {
 }
 
 const singleActions = new Map<string, CharacterComboGuide[]>()
+const catalogRoutes = new Map<string, CharacterComboGuide[]>()
 const allowed = new Set<string>()
 const starts = new Set<string>()
 const followers = new Map<string, Set<string>>()
 
 for (const { characterId, combos } of RELEASE_CHARACTER_COMBOS) {
-  routes[characterId] = combos.map(({ name, actions, condition, opening }) => {
-    return guideFromActions(name, actions, { condition, opening })
-  })
+  const entries = combos.map(({ name, actions, condition, opening, usage }) => ({
+    guide: guideFromActions(name, actions, { condition, opening }), usage,
+  }))
+  routes[characterId] = entries.filter(({ usage }) => usage !== 'catalog').map(({ guide }) => guide)
+  catalogRoutes.set(characterId, entries.filter(({ usage }) => usage !== 'rotation').map(({ guide }) => guide))
 }
 
 for (const [characterId, guides] of Object.entries(routes)) {
-  for (const guide of guides) {
+  for (const guide of new Set([...guides, ...(catalogRoutes.get(characterId) ?? [])])) {
     guide.buffs = [...new Set([...(guide.buffs ?? []), ...guide.actions.flatMap(getCharacterActionGuideBuffs)])]
   }
   const singles = (ACTIONS_BY_CHAR.get(characterId) ?? []).filter((action) =>
@@ -320,6 +323,10 @@ for (const [characterId, guides] of Object.entries(routes)) {
 
 export function getCharacterComboGuides(characterId: string): readonly CharacterComboGuide[] {
   return routes[characterId] ?? []
+}
+
+export function getCharacterCatalogComboGuides(characterId: string): readonly CharacterComboGuide[] {
+  return catalogRoutes.get(characterId) ?? getCharacterComboGuides(characterId)
 }
 
 export function getCharacterSingleActionGuides(characterId: string): readonly CharacterComboGuide[] {

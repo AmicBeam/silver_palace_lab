@@ -19,7 +19,7 @@ import {
   SUITS,
   createDefaultFormulaConfig,
   createDefaultMemberBuild,
-  getCharacterComboGuides,
+  getCharacterCatalogComboGuides,
   getCharacterActionGuideBuffs,
   getCharacterSingleActionGuides,
   getEffectiveDurationTicks,
@@ -111,7 +111,7 @@ watch(
 
 const selectedComboChar = computed(() => CHARACTER_MAP.get(selectedCharacterId.value))
 const selectedCharCombos = computed(() =>
-  selectedComboChar.value ? getCharacterComboGuides(selectedComboChar.value.id) : [],
+  selectedComboChar.value ? getCharacterCatalogComboGuides(selectedComboChar.value.id) : [],
 )
 const selectedSingleActions = computed(() =>
   selectedComboChar.value ? getCharacterSingleActionGuides(selectedComboChar.value.id) : [],
@@ -310,10 +310,6 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
               </span>
               <span v-if="cb.condition" class="combo-condition">{{ cb.condition }}</span>
               <span v-if="comboBenefits(cb).length" class="combo-effects">{{ comboBenefits(cb).join(' · ') }}</span>
-              <span v-if="comboSummaries.get(cb.id) && !comboSummaries.get(cb.id)?.warning" class="combo-energy"
-                title="回能按入账前的产出合计，资源净变化会计入绝技能量上限">
-                {{ ultimateEnergy(comboSummaries.get(cb.id)!) }}
-              </span>
               <span v-if="cb.actions.length > 1" class="combo-seq">
                 <template v-for="(action, index) in cb.actions" :key="index">
                   <span v-if="index" class="muted" aria-hidden="true">→</span>
