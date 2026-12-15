@@ -101,16 +101,33 @@ const selectedProfileStats = computed(() => {
 })
 
 const motiveProfession = ref('')
+const motiveSource = ref('')
 const allProfessions = [...new Map(MOTIVES.map((motive) => [motive.profession, motive.professionIconUrl])).entries()]
 const motiveOptions = [{ id: '', name: '全部身份' }, ...allProfessions.map(([name, avatarUrl]) => ({ id: name, name, avatarUrl }))]
-const filteredMotives = computed(() => MOTIVES.filter(({ profession }) => !motiveProfession.value || profession === motiveProfession.value))
-const motiveSources: Partial<Record<string, string[]>> = motiveAcquisition.sources
+const sourceMethods: Record<string, { category: string; label?: string }> = motiveAcquisition.methods
+const motiveSources = new Map(Object.entries(motiveAcquisition.sources).map(([id, methods]) =>
+  [id, methods.map((method) => sourceMethods[method])],
+))
+const unconfirmedSource = '待确认'
+const sourceCategories = [...new Set(Object.values(sourceMethods).map(({ category }) => category)), unconfirmedSource]
+const motiveSourceOptions = [{ id: '', name: '全部途径' }, ...sourceCategories.map((name) => ({ id: name, name }))]
 const focusedMotiveId = ref('')
+
+function matchesMotiveSource(id: string) {
+  if (!motiveSource.value) return true
+  const sources = motiveSources.get(id)
+  return sources ? sources.some(({ category }) => category === motiveSource.value) : motiveSource.value === unconfirmedSource
+}
+
+const filteredMotives = computed(() => MOTIVES.filter(({ id, profession }) =>
+  (!motiveProfession.value || profession === motiveProfession.value) && matchesMotiveSource(id),
+))
 
 async function openMotive(id: string) {
   const motive = MOTIVE_MAP.get(id)
   if (!motive) return
   motiveProfession.value = motive.profession
+  if (!matchesMotiveSource(id)) motiveSource.value = ''
   focusedMotiveId.value = id
   tab.value = 'motives'
   await focusCatalogRow(`catalog-motive-${id}`)
@@ -447,7 +464,10 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
       :simulation="selectedComboChar" :guide-stats="selectedProfileStats" @open-motive="openMotive" @open-action="openAction" />
 
     <div v-else-if="tab === 'motives'" class="catalog-table-scroll">
-      <CatalogFilterStrip v-model="motiveProfession" label="动机身份" :options="motiveOptions" />
+      <div class="motive-filters">
+        <CatalogFilterStrip v-model="motiveProfession" label="动机身份" :options="motiveOptions" />
+        <CatalogFilterStrip v-model="motiveSource" label="获取途径" :options="motiveSourceOptions" show-label />
+      </div>
       <table class="data-table">
         <thead>
           <tr>
@@ -475,13 +495,18 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
               </div>
             </td>
             <td class="motive-source-cell">
-              <ul v-if="motiveSources[m.id]?.length" class="motive-source-list">
-                <li v-for="source in motiveSources[m.id]" :key="source">{{ source }}</li>
+              <ul v-if="motiveSources.has(m.id)" class="motive-source-list">
+                <li v-for="source in motiveSources.get(m.id)" :key="source.label ?? source.category">
+                  {{ source.label ?? source.category }}
+                </li>
               </ul>
-              <span v-else class="muted">待确认</span>
+              <span v-else class="muted">{{ unconfirmedSource }}</span>
             </td>
             <td>{{ m.statsLv80.hp }} / {{ m.statsLv80.atk }}</td>
             <td class="muted">{{ m.refinements[0]?.desc }}</td>
+          </tr>
+          <tr v-if="!filteredMotives.length">
+            <td colspan="5" class="muted">没有符合筛选条件的动机</td>
           </tr>
         </tbody>
       </table>
@@ -576,6 +601,8 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
 .catalog-table-scroll { overflow-x: auto; }
 .catalog-motive-focused td, .catalog-action-row:focus td { background: var(--accent-soft); }
+.motive-filters { display: grid; gap: 6px; margin-bottom: 12px; }
+.motive-filters :deep(.catalog-filter) { margin: 0; }
 .motive-source-cell { min-width: 10rem; }
 .motive-source-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
