@@ -2,6 +2,7 @@
 defineProps<{
   item: {
     pctOfBaseline: number
+    personalPctOfBaseline: number | null
     pctOfBest: number
     deltaDps: number
     rotationCheck?: { label: string; detail?: string }
@@ -20,6 +21,14 @@ defineProps<{
       {{ item.pctOfBaseline.toFixed(1) }}%
     </span>
   </div>
+  <small
+    class="personal-dps"
+    :title="item.personalPctOfBaseline === null
+      ? '当前配装下该角色没有伤害，无法计算相对百分比'
+      : '当前排轴中，该角色的 DPS 相对当前配装'"
+  >
+    个人 DPS {{ item.personalPctOfBaseline === null ? '—' : `${item.personalPctOfBaseline.toFixed(1)}%` }}
+  </small>
   <div v-if="item.rotationCheck || item.stockIssue" class="comparison-issue">
     <strong v-if="item.rotationCheck">{{ item.rotationCheck.label }}</strong>
     <small v-if="item.rotationCheck?.detail">{{ item.rotationCheck.detail }}</small>
@@ -53,6 +62,15 @@ defineProps<{
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+.personal-dps {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .pos {
   color: var(--success);

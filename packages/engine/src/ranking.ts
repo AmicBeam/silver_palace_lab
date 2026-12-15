@@ -39,7 +39,15 @@ interface RotationCheck {
 
 export type SuitRankingInventory = Pick<PlayerBoxSnapshot, 'mode' | 'availableSuitIds' | 'exactGears'>
 
-export interface MotiveRankItem {
+interface LoadoutDpsComparison {
+  dps: number
+  deltaDps: number
+  pctOfBaseline: number
+  personalPctOfBaseline: number | null
+  pctOfBest: number
+}
+
+export interface MotiveRankItem extends LoadoutDpsComparison {
   id: string
   name: string
   iconUrl: string
@@ -47,24 +55,16 @@ export interface MotiveRankItem {
   profession: string
   atkLv80: number
   refinement: number
-  dps: number
-  deltaDps: number
-  pctOfBaseline: number
-  pctOfBest: number
   isCurrent: boolean
   desc: string
   rotationCheck?: RotationCheck
   stockIssue?: string
 }
 
-export interface SuitRankItem {
+export interface SuitRankItem extends LoadoutDpsComparison {
   id: string
   name: string
   iconUrl: string
-  dps: number
-  deltaDps: number
-  pctOfBaseline: number
-  pctOfBest: number
   thresholdDesc: string | null
   thresholdMet: boolean
   isCurrent: boolean
@@ -75,16 +75,12 @@ export interface SuitRankItem {
   gearRefinements?: TeamMemberBuild['gearRefinements']
 }
 
-export interface RevelationRankItem {
+export interface RevelationRankItem extends LoadoutDpsComparison {
   id: string
   name: string
   iconUrl: string
   mainStatLabel: string
   substatLabels: string[]
-  dps: number
-  deltaDps: number
-  pctOfBaseline: number
-  pctOfBest: number
   isCurrent: boolean
   passiveText: string
   rarity: number
@@ -94,16 +90,12 @@ export interface RevelationRankItem {
   rotationCheck?: RotationCheck
 }
 
-export interface RevelationResearchRankItem {
+export interface RevelationResearchRankItem extends LoadoutDpsComparison {
   id: string
   label: string
   rankLabel: string
   slot: number
   research: NonNullable<TeamMemberBuild['revelationResearch']>
-  dps: number
-  deltaDps: number
-  pctOfBaseline: number
-  pctOfBest: number
   isCurrent: boolean
   rotationCheck?: RotationCheck
 }
@@ -174,6 +166,7 @@ export function rankLoadoutForSlot(params: {
     const recovery = requireRecovery ? getFirstStunEndTick(result.snapshots) : 0
     return {
       timeline: { dps, warnings, enemyKill, rotationBalance },
+      personalDps: (result.slotDamage[slot] ?? 0) / result.totalSeconds,
       stunCycleCompleted: requireRecovery ? recovery > 0 && recovery <= result.totalTicks : undefined,
     }
   }
@@ -192,6 +185,14 @@ export function rankLoadoutForSlot(params: {
   }
   const baseline = score(team)
   const baselineDps = Math.max(1, baseline.timeline.dps)
+  const dpsComparison = ({ timeline: { dps }, personalDps }: ReturnType<typeof score>) => ({
+    dps,
+    deltaDps: dps - baselineDps,
+    pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
+    personalPctOfBaseline: baseline.personalDps > 0
+      ? Number(((personalDps / baseline.personalDps) * 100).toFixed(1))
+      : null,
+  })
   const compare = (a: { score: ReturnType<typeof score> }, b: { score: ReturnType<typeof score> }) =>
     compareRotationResults(a.score, b.score)
   const bestAvailableDps = (rows: { dps: number; rotationCheck?: RotationCheck; stockIssue?: string }[]) =>
@@ -210,7 +211,6 @@ export function rankLoadoutForSlot(params: {
     const refinement = effect?.level ?? member.motiveRefinement
     const nextTeam = replaceSlot(team, slot, { motiveId: m.id, motiveRefinement: refinement })
     const evaluation = score(nextTeam)
-    const { dps } = evaluation.timeline
     return {
       id: m.id,
       name: m.name,
@@ -222,10 +222,7 @@ export function rankLoadoutForSlot(params: {
       score: evaluation,
       rotationCheck: check(evaluation),
       stockIssue: ownedMotives && !stockedRefinements.has(m.id) ? '仓库未拥有此动机' : undefined,
-      dps,
-      deltaDps: dps - baselineDps,
-      pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
-      pctOfBest: 100,
+      ...dpsComparison(evaluation),
       isCurrent,
       desc: effect?.desc ?? '',
     }
@@ -256,7 +253,6 @@ export function rankLoadoutForSlot(params: {
     const statsRes = computeTeamStats(nextTeam, enemy)
     const computed = statsRes.members.get(slot)
     const evaluation = score(nextTeam)
-    const { dps } = evaluation.timeline
     let stockIssue: string | undefined
     if (suitInventory?.mode === 'quick' && !suitInventory.availableSuitIds.includes(s.id)) {
       stockIssue = '仓库未拥有此套装'
@@ -273,10 +269,7 @@ export function rankLoadoutForSlot(params: {
       score: evaluation,
       rotationCheck: check(evaluation),
       stockIssue,
-      dps,
-      deltaDps: dps - baselineDps,
-      pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
-      pctOfBest: 100,
+      ...dpsComparison(evaluation),
       thresholdDesc: computed?.suitThresholdDesc ?? s.threshold?.desc ?? null,
       thresholdMet: Boolean(computed?.suitThresholdMet),
       isCurrent,
@@ -326,7 +319,6 @@ export function rankLoadoutForSlot(params: {
     })
     const [best] = trials.sort(compare)
     const evaluation = best.score
-    const { dps } = evaluation.timeline
     const stockIssue = ownedRevelations && !copies.length ? '仓库无同星级启示' : undefined
     return [{
       id: r.id,
@@ -336,10 +328,7 @@ export function rankLoadoutForSlot(params: {
       substatLabels: r.substats.map((sub) => sub.label),
       score: evaluation,
       rotationCheck: check(evaluation),
-      dps,
-      deltaDps: dps - baselineDps,
-      pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
-      pctOfBest: 100,
+      ...dpsComparison(evaluation),
       isCurrent: best.isCurrent,
       studyLevels: best.studyLevels,
       research: best.research,
@@ -360,7 +349,6 @@ export function rankLoadoutForSlot(params: {
       const { entry, research, index, isCurrent } = candidate
       const evaluation = isCurrent ? baseline : score(replaceSlot(team, slot, { revelationResearch: research }))
       const [effect] = getRevelationResearchEffects([entry])
-      const { dps } = evaluation.timeline
       return {
         id: entry.id,
         label: effect.label,
@@ -369,9 +357,7 @@ export function rankLoadoutForSlot(params: {
         slot: index,
         research,
         score: evaluation,
-        dps,
-        deltaDps: dps - baselineDps,
-        pctOfBaseline: Number(((dps / baselineDps) * 100).toFixed(1)),
+        ...dpsComparison(evaluation),
         isCurrent,
         rotationCheck: check(evaluation),
       }

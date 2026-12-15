@@ -6,7 +6,7 @@ import {
   createDefaultFormulaConfig, createDefaultMemberBuild, createStarterPlayerBox, ensureDefaultBoxOwnership,
   equipGear, getBaseSkillLevel, getCharacterBreakOptions, getEquippedGear, getMotiveBaseStats, getMotiveSubstats,
   getRevelationResearchEffects, getStandardSuitGear, getTalentNodes, rankLoadoutForSlot, refineGear, resolveOwnedGear,
-  simulateTimeline,
+  replayRotation, simulateTimeline, withMaxUnlockedTalents,
 } from '../src'
 
 const config = createDefaultFormulaConfig()
@@ -181,5 +181,32 @@ describe('1.0.0.17 loadouts', () => {
       team: [edited], slot: 0, steps, enemy, formulaConfig: config, endTick: 40,
     })?.baselineDps).toBe(fullDps)
     expect(edited.talentNodeIds).toEqual([5])
+  })
+
+  it('compares personal DPS with the same character in the baseline replay', () => {
+    const member = { ...createDefaultMemberBuild(0, '1001'), motiveId: '12051002' }
+    const teammate = createDefaultMemberBuild(1, '1009')
+    const steps = [
+      { id: 'detective-basic', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 },
+      { id: 'teammate-basic', slot: 1, actionId: '1009_10091011_BasicAttack', startTick: 20 },
+    ]
+    const team = [member, teammate]
+    const options = { team, slot: 0, steps, enemy, formulaConfig: config, endTick: 60 }
+    const personalDps = (builds: TeamMemberBuild[]) => {
+      const result = replayRotation(builds.map(withMaxUnlockedTalents), steps, enemy, config, options.endTick)
+      expect(result.slotDamage[1]).toBeGreaterThan(0)
+      return result.slotDamage[0] / result.totalSeconds
+    }
+    const result = rankLoadoutForSlot(options)!
+    const candidate = result.motives.find(({ id }) => id === '12051001')!
+    const changed = [{ ...member, motiveId: candidate.id, motiveRefinement: candidate.refinement }, teammate]
+
+    expect(result.motives.find(({ isCurrent }) => isCurrent)?.personalPctOfBaseline).toBe(100)
+    expect(candidate.personalPctOfBaseline).toBe(Number((100 * personalDps(changed) / personalDps(team)).toFixed(1)))
+    expect(candidate.personalPctOfBaseline).not.toBe(candidate.pctOfBaseline)
+
+    const noPersonalDamage = rankLoadoutForSlot({ ...options, steps: steps.slice(1) })!
+    expect(noPersonalDamage.baselineDps).toBeGreaterThan(0)
+    expect(noPersonalDamage.motives.find(({ isCurrent }) => isCurrent)?.personalPctOfBaseline).toBeNull()
   })
 })
