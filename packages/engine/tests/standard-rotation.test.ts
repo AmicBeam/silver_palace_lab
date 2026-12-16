@@ -42,12 +42,41 @@ it('resumes a detached basic attack combo after a legal switch back inside its i
 })
 
 it('only searches for switch-back combo links when the option is enabled', () => {
-  const party = ['1011', '1001'].map((id, slot) => createDefaultMemberBuild(slot, id))
-  const [ordinary] = searchTeamRotations(party, enemy, config, 8, true, 'standard')
-  const [withResumes] = searchTeamRotations(party, enemy, config, 8, true, 'standard', { allowComboResumes: true })
+  const party = ['1011', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const [ordinary] = searchTeamRotations(party, enemy, config, 12, true, 'standard')
+  const [withResumes] = searchTeamRotations(party, enemy, config, 12, true, 'standard', { allowComboResumes: true })
   expect(ordinary.timeline.events.some(({ resumedComboFrom }) => resumedComboFrom)).toBe(false)
-  expect(withResumes.timeline.events.some(({ resumedComboFrom }) => resumedComboFrom)).toBe(true)
+  const events = withResumes.timeline.events
+  const resumedRide = events.find(({ resumedComboFrom }) =>
+    events.some((event) => event.stepId === resumedComboFrom && event.actionId === '1011_10114001_SelfSkill'))
+  expect(resumedRide?.actionId).toBe('1011_10111031_BasicAttack')
+  expect(resumedRide!.startTick).toBeGreaterThanOrEqual(events.find(({ stepId }) => stepId === resumedRide!.resumedComboFrom)!.endTick)
   expect(withResumes.timeline.warnings).toEqual([])
+})
+
+it('resumes Cordelia’s A3 starter only after a detached ride finishes', () => {
+  const party = [createDefaultMemberBuild(0, '1011'), createDefaultMemberBuild(1, '1501')]
+  const ride = { ...action('ride', 0, '1011_10114001_SelfSkill', 0), durationTicksOverride: 24 }
+  const teammate = action('teammate', 1, '1501_15011011_BasicAttack', 2)
+  const prefix = [ride, teammate]
+  const before = getAllowedForegroundActionsAtTick(party, prefix, enemy, config, 0, 23)
+  const after = getAllowedForegroundActionsAtTick(party, prefix, enemy, config, 0, 24)
+  const finishers = ['1011_10111031_BasicAttack', '1011_10114011_a3_BasicAttack']
+  for (const id of finishers) {
+    expect(before.find(({ action }) => action.id === id)?.allowed).toBe(false)
+    expect(after.find(({ action }) => action.id === id)).toMatchObject({
+      allowed: true, resumesCombo: true, comboPredecessorId: ride.actionId,
+    })
+    const a3 = action('a3', 0, id, 24)
+    const first = simulateTimeline(party, [...prefix, a3], enemy, config)
+    const closing = first.events.at(-1)!
+    expect(closing.resumedComboFrom).toBe('ride')
+    const a4 = action('a4', 0, '1011_10111041_BasicAttack', closing.visualEndTick ?? closing.endTick)
+    expect(simulateTimeline(party, [...prefix, a3, a4], enemy, config).warnings).toEqual([])
+  }
+  const offered = getAllowedForegroundActionsFromTimeline(party, simulateTimeline(party, prefix, enemy, config),
+    enemy, config, 0, 24, 24, false)
+  expect(offered.find(({ action }) => action.id === finishers[0])?.allowed).toBe(false)
 })
 
 it('can resume Cordelia’s heavy after finishing Q and A4 and switching out', () => {

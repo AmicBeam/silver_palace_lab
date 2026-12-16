@@ -424,7 +424,7 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 E 骑乘收尾后可直接接 A3。普通 A3 和化解接三段都发放 `101101`，可主动按右键接特殊化解，再接 A4。A3 的基础伤害分别从第 22、40、59、61 帧开始，转速在第 22、40、59 帧恢复 3、3、4 点。派生前已经结算的命中和转速保留，后续段数取消。特殊化解在自身第 22 帧结算一次伤害，并恢复 40 点链锯转速和 90 点体力。 [A3 运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cordelia/Attack/Cordelia_Attack3_Runtime.json) · [公测指令表](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cordelia/CommandData/DT_Command_Cordelia.json#L272-L299) · [特殊化解运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cordelia/SelfSkill/Cordelia_SpecialCharge_Runtime.json)
 
 图鉴、手动排轴和自动搜索使用单个「A3 化解」动作。统一按 A3 起手 0.2 秒接右键，约 0.6 秒结算化解的伤害和资源，动作约 1.0 秒。右键时点早于 A3 首次命中，因此该动作只结算化解的一段伤害。
-E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切人容错。骑乘前台期间每 0.1 秒消耗 4 点体力，切后台时停止该次骑乘的后续体力消耗。 [骑乘窗口与体力任务](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/SelfSkill/Cordelia_SelfSkill_Runtime.json)
+E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切人容错。骑乘前台期间每 0.1 秒消耗 4 点体力，切后台时停止该次骑乘的后续体力消耗。切回等待原骑乘收尾后，可续接 A3 或 A3 化解，再衔接 A4。智能排轴在开启「允许切回续段」时探索这条路线。 [骑乘窗口与体力任务](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/SelfSkill/Cordelia_SelfSkill_Runtime.json)
 
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |

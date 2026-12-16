@@ -1,3 +1,4 @@
+import { CORDELIA_RIDE } from './variableActionHits'
 import { isCynthiaContinuation } from './cynthiaLeaps'
 import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE } from './alfActions'
 import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, REACTOR_PIP_COST, canAutoScheduleAction, isBreakRole } from './catalog'
@@ -1461,6 +1462,14 @@ export function searchTeamRotations(
         if ((wantsSetup || (compareExecution && visit)) && finishAt === undefined && scheduledStun > earliest && scheduledStun < horizon) {
           starts.add(getAppendTick(steps, timeline, config, member.slot, scheduledStun))
         }
+        let rideResumeTick: number | undefined
+        if (comboLead?.actionId === CORDELIA_RIDE && comboLead !== last && earliest < comboLead.endTick) {
+          const start = getAppendTick(steps, timeline, config, member.slot, Math.max(comboLead.endTick, switchReady ?? earliest))
+          if (!starts.has(start)) {
+            rideResumeTick = start
+            starts.add(start)
+          }
+        }
         for (const start of starts) {
           const hud = start === earliest ? earliestHud : getHudStateAtTick(timeline, start)!
           const stunBlocked = hud.activeBuffs.some((buff) => buff.sourceSlot === member.slot && buff.id.startsWith('catalyst_') &&
@@ -1476,6 +1485,8 @@ export function searchTeamRotations(
             const action = item.action
             if (carriedActions && !carriedActions.has(action.id)) continue
             if (item.resumesCombo && !allowComboResumes) continue
+            const resumesRide = start === rideResumeTick && item.resumesCombo && item.comboPredecessorId === CORDELIA_RIDE
+            if (start === rideResumeTick && !resumesRide) continue
             if (linkedStarts.has(start) && start !== earliest && start !== switchReady &&
                 (!comboLead || !action.followUpWindows?.[comboLead.actionId])) continue
             const mayFinishWindowCast = holdForWindow && action.ultCost > 0 && Boolean(recoveryEnd) && hud.enemyStunned && start < horizon
@@ -1483,7 +1494,7 @@ export function searchTeamRotations(
               ? Math.min(limit, horizon + item.durationTicks) : horizon
             const previousId = last?.slot === member.slot && start - last.endTick <= 15 ? last.actionId : undefined
             if (!item.allowed || !canStartCatalogAction(action, item.comboPredecessorId ?? previousId) || start + item.durationTicks > actionHorizon) continue
-            const delayedEntry = start === switchReady || (start === entryStart && action.skillType === 'ChainSkill') ||
+            const delayedEntry = resumesRide || start === switchReady || (start === entryStart && action.skillType === 'ChainSkill') ||
               (start === ultimateEntry && action.skillType === 'Ultimate')
             if (!wantsSetup && start !== earliest && action.skillType !== 'Execution' && !delayedEntry && !linkedStarts.has(start)) continue
             if (action.ultCost > 0 && (savesUltimate || (ultimateSlots && !ultimateSlots.has(member.slot)) ||

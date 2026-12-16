@@ -254,6 +254,7 @@ function comboPredecessor(foreground: TimelineEventResult | undefined, personal:
 
 function continuesCombo(action: ActionDef, previous: TimelineEventResult | undefined, tick: number, inputTick: number) {
   if (!previous || previous.warnings.length) return false
+  if (previous.actionId === CORDELIA_RIDE && tick < previous.endTick) return false
   if (action.followUpWindows) return getActionFollowUpOffset(action,
     { ...previous, startTick: previous.visualStartTick ?? previous.startTick }, previous.slot, inputTick) !== undefined
   const prior = ACTION_MAP.get(previous.actionId)

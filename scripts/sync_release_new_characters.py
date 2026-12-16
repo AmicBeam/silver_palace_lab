@@ -244,7 +244,7 @@ def cordelia(b):
     b.route('冲刺攻击',[rush],usage='rotation')
     b.route('普攻四连接一级蓄力',[*a,z],condition='A4 后长按普攻，链锯转速至少 40 且低于 80，消耗 40 点')
     b.route('绝技接四段和二级蓄力',[q,a[3],full],condition='绝技获得 80 点链锯转速并直接 A4，随后长按普攻消耗 80 点')
-    b.route('E 收尾接 A3、A4',[e,*a[2:]],condition='短按 E 骑乘，体力耗尽或再按普攻／E 收尾，之后可直接 A3')
+    b.route('E 收尾接 A3、A4',[e,*a[2:]],condition='短按 E 骑乘，可切后台；切回等骑乘收尾后，可直接接 A3')
     b.route('E 收尾接 A3 化解和 A4',[e,a3_parry,a[3]],
             condition='E 收尾后起手 A3，0.2 秒接右键。化解在 0.6 秒命中，获得 40 点链锯转速并恢复 90 点体力')
     b.route('普攻接 A3 化解和二级蓄力',[*a[:2],a3_parry,a[3],full],opening={'primary':10},
