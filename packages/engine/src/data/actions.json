@@ -1878,7 +1878,7 @@
     "reactorCost": 0,
     "ultCost": 0,
     "staminaCost": 0,
-    "cooldownTicks": 60,
+    "cooldownTicks": 0,
     "requiresStunned": false,
     "isComboStarter": true,
     "requiredPrevSkillIds": [],

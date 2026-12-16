@@ -264,6 +264,13 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
     slotAuxiliaryResource: [0, 0, 0, 0], teamStamina: 80,
   })
   expect(canScheduleCatalogAction(dodge)).toBe(false)
+
+  const secondSlide = { ...slideStep, id: 'second-slide', startTick: result.events[1].endTick }
+  const secondDodge = { ...dodgeStep, id: 'second-dodge', startTick: secondSlide.startTick + dodgeStep.startTick }
+  const repeated = simulateTimeline([member], [slideStep, dodgeStep, secondSlide, secondDodge], enemy, config)
+  expect(repeated.warnings).toEqual([])
+  expect(repeated.events.map(({ actionId }) => actionId)).toEqual([slide.id, dodge.id, slide.id, dodge.id])
+  expect(repeated.snapshots.at(-1)?.slotResource[0]).toBe(0)
 })
 
 it('reports each rate over both the full action and its earlier switch point', () => {
