@@ -533,6 +533,7 @@ export interface TimelineDirectHit {
   sourceSlot?: number
   sourceName?: string
   sourceElement?: ElementType
+  offField?: true
   resonanceGain?: number
   tick: number
   visualTick: number

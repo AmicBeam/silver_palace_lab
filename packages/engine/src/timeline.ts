@@ -1091,7 +1091,10 @@ export function simulateTimeline(
       const hit: TimelineDirectHit = { sourceSlot: grimmSlot, sourceName: '格林·预热摄制', sourceElement: '电激', tick, visualTick, damage: damage.expectedDamage,
         pipeline: damage.pipeline,
         effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage, isStunned: stunned,
-        ...(formulaConfig.captureActionDetails && { calculation: actionDamageCalculation(input, damage, current.activeInfos) }) }
+        ...(formulaConfig.captureActionDetails && {
+          ...(activeSlot !== grimmSlot && { offField: true }),
+          calculation: actionDamageCalculation(input, damage, current.activeInfos),
+        }) }
       if (!entry.directHits) {
         const base = entry.breakdown
         entry.directHits = [{ tick: cast, visualTick: entry.visualStartTick ?? cast, damage: base.expectedDamage, pipeline: base.pipeline,
@@ -1867,6 +1870,7 @@ export function simulateTimeline(
           hits.push({ tick, visualTick, damage: damage.expectedDamage, isStunned: stunned, pipeline: damage.pipeline,
             effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage,
             ...(formulaConfig.captureActionDetails && {
+              ...(activeSlot !== step.slot && { offField: true }),
               calculation: actionDamageCalculation(directHitInput, damage, current.activeInfos),
             }),
           })

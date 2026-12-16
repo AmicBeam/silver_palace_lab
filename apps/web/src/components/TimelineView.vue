@@ -20,7 +20,7 @@ import {
   RED_SHOES_BUFF_ID,
   visualTickFromCalculation,
 } from '@sp-lab/engine'
-import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
+import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineDirectHit, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import { structuredToySharing } from '../storage/shareLocation'
 import { toyRotationTitle } from '../storage/shareCode'
@@ -451,6 +451,35 @@ function resonanceMarkerTitle(events: TimelineResonanceEvent[]) {
   )
   if (events.length > 1) details.unshift(`同轨相邻的 ${events.length} 次谐振触发`)
   return details.join('\n')
+}
+
+type BackgroundHit = { event: TimelineEventResult; hit: TimelineDirectHit }
+const backgroundHitMarkers = computed(() => {
+  const tracks = new Map<number, Array<{ left: number; hits: BackgroundHit[] }>>()
+  const hits = store.timelineResult.value.events.flatMap((event) =>
+    (event.directHits ?? []).filter((hit) => hit.offField && hit.damage > 0).map((hit) => ({ event, hit })))
+  hits.sort((a, b) => a.hit.visualTick - b.hit.visualTick)
+  for (const item of hits) {
+    const slot = item.hit.sourceSlot ?? item.event.slot
+    const track = tracks.get(slot) ?? []
+    const left = Math.max(6, cardLayout.value.toCanvas(item.hit.visualTick) * pxPerTick.value)
+    const previous = track.at(-1)
+    if (previous && left - previous.left < 10) previous.hits.push(item)
+    else track.push({ left, hits: [item] })
+    tracks.set(slot, track)
+  }
+  return tracks
+})
+
+function backgroundHitTitle(hits: BackgroundHit[]) {
+  return hits.map(({ event, hit }) => `${actionTime(hit.tick)} · ${hit.sourceName ?? event.actionName} · 后台伤害 ${hit.damage.toLocaleString('zh-CN')}`).join('\n')
+}
+
+function selectBackgroundHit({ event, hit }: BackgroundHit) {
+  insertMenu.value.open = false
+  boxedStepIds.value = []
+  setSelectedSteps([event.stepId])
+  store.cursorTick.value = hit.visualTick
 }
 
 watch(store.selectedStepId, (id) => {
@@ -1516,6 +1545,18 @@ function exportCsv() {
                 </button>
 
                 <button
+                  v-for="marker in backgroundHitMarkers.get(m.slot) ?? []"
+                  :key="marker.hits[0].hit.visualTick"
+                  type="button"
+                  class="background-hit-marker"
+                  :style="{ left: `${marker.left}px` }"
+                  :title="backgroundHitTitle(marker.hits)"
+                  :aria-label="backgroundHitTitle(marker.hits)"
+                  @pointerdown.stop
+                  @click.stop="selectBackgroundHit(marker.hits[0])"
+                />
+
+                <button
                   v-for="marker in resonanceMarkers.get(m.slot) ?? []"
                   :key="marker.events[0].id"
                   type="button"
@@ -2451,6 +2492,30 @@ function exportCsv() {
   font-size: 9.5px;
   opacity: 0.86;
   font-weight: 500;
+}
+.background-hit-marker {
+  position: absolute;
+  top: 36px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  background: transparent;
+  cursor: pointer;
+  z-index: 16;
+}
+.background-hit-marker::before {
+  content: '';
+  border-inline: 4px solid transparent;
+  border-bottom: 7px solid #fbbf24;
+  filter: drop-shadow(0 1px 1px #1e293b);
+}
+.background-hit-marker:hover::before,
+.background-hit-marker:focus-visible::before {
+  border-bottom-color: #fde68a;
 }
 .resonance-marker {
   position: absolute;
