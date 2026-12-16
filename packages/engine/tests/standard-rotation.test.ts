@@ -386,7 +386,8 @@ it('hands off Cordelia’s full charge at the marked release and completes all h
   const def = ACTION_MAP.get(charge.actionId)!
   const duration = getEffectiveDurationTicks(def, setup)
   const mark = chargeAt + getForegroundReleaseMarkTicks(def, duration)!
-  expect(mark).toBe(chargeAt + 12)
+  expect(def.chargeTicks).toBe(2)
+  expect(mark).toBe(chargeAt + 4)
   const prefix = [q, a4, charge]
   const solo = simulateTimeline(party, prefix, enemy, setup)
   expect(solo.warnings).toEqual([])

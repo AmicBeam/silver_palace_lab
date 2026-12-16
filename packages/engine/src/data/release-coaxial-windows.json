@@ -103,7 +103,7 @@
     "1011_10111041_BasicAttack": {"source":"SPSkill/Cordelia/Attack/Cordelia_Attack4_Runtime.json","state":"State1","windows":[[0,30]]},
     "1011_10111042_BasicAttack": {"source":"SPSkill/Cordelia/CounterAttack/Cordelia_PerfectDodge_Attack_Runtime.json","state":"State1","windows":[[0,30]]},
     "1011_10112001_ChainSkill": {"source":"SPSkill/Cordelia/ChainSkill/Cordelia_ChainSkill_Runtime.json","state":"State1","windows":[[0,31]]},
-    "1011_10112011_ChargeAttack": {"source":"SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Full_Runtime.json","state":"State2 → State1/State3","windows":[[10,23]]},
+    "1011_10112011_ChargeAttack": {"source":"SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Full_Runtime.json","state":"State2 (after IA_Mouse0 hold)","windows":[[2,21]]},
     "1011_10112012_ChargeAttack": {"source":"SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Lite_Runtime.json","state":"State4","windows":[[7,27]]},
     "1011_10114001_SelfSkill": {"source":"SPSkill/Cordelia/SelfSkill/Cordelia_SelfSkill_Runtime.json","state":"State1","windows":[[0,8]]},
     "1013_10131001_BasicAttack": {"source":"SPSkill/Susan/RushAttack/Susan_RushAttack_Runtime.json","state":"State1","windows":[[0,10]]},

@@ -209,8 +209,9 @@ def cordelia(b):
                   resource=[(change(10),)] * 4,suppress=True)
     z = b.action(10112012,'ChargeAttack','蓄力一级',repeated(4807,8),1011007,charge=7,seconds=1.8,
                  parents=[10111041],resource=(change(-40,min=40,maxExclusive=80),),suppress=True)
+    # The A4 follow-up enters the full attack after the shared IA_Mouse0 0.2 s Hold trigger.
     full = b.action(10112011,'ChargeAttack','蓄力二级',[*repeated(912,20),*repeated(913,2),*repeated(880,24)],
-                    charge=10,seconds=4.2,parents=[10111041],resource=(change(-80,min=80),),suppress=True)
+                    charge=2,seconds=3.4,parents=[10111041],resource=(change(-80,min=80),),suppress=True)
     verify_details([(b.details[1011008]['Values'],[*repeated(912,20),*repeated(913,2)]),
                     (b.details[1011009]['Values'],repeated(880,24))],b.damage)
     e = b.action(10114001,'SelfSkill','骑乘接收尾',[900,901],seconds=1.6,

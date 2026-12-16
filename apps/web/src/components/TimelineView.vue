@@ -76,9 +76,9 @@ function actionBarTitle(event: TimelineEventResult): string {
   const charge = chargeTicks(event)
   if (charge) parts.push(`蓄力约 ${(charge / 10).toFixed(1)}s`)
   if (ACTION_MAP.get(event.actionId)?.locksForeground) parts.push('收招后可切人')
+  if (releaseMarks.value.has(event.stepId)) parts.push('虚线标记可切人起点')
   const handoff = cardLayout.value.handoffs.get(event.stepId)
   if (handoff) parts.push(`已于 ${(calculationTickFromVisual(handoff.tick, store.timelineResult.value.timeStopIntervals) / 10).toFixed(1)}s 切人`)
-  else if (releaseMarks.value.has(event.stepId)) parts.push('虚线标记可切人起点')
   parts.push(event.skillType === 'Parry'
     ? `反应釜 +${Number((event.reactorAfter - event.reactorBefore).toFixed(1))}`
     : `伤害 ${directDamage(event).toLocaleString()}`)
@@ -463,7 +463,7 @@ const releaseMarks = computed(() => {
   const marks = new Map<string, number>()
   if (!showReleaseMarkers.value) return marks
   for (const event of store.timelineResult.value.events) {
-    if (event.warnings.length || cardLayout.value.handoffs.has(event.stepId)) continue
+    if (event.warnings.length) continue
     const action = ACTION_MAP.get(event.actionId)
     if (!action) continue
     const start = event.visualStartTick ?? event.startTick
@@ -479,19 +479,6 @@ const releaseMarks = computed(() => {
     marks.set(event.stepId, Math.max(0, offset * pxPerTick.value - 1))
   }
   return marks
-})
-
-const handoffMarksBySlot = computed(() => {
-  const bySlot = new Map<number, { stepId: string; tick: number; nextStepId: string }[]>()
-  if (!showReleaseMarkers.value) return bySlot
-  for (const event of store.timelineResult.value.events) {
-    const handoff = cardLayout.value.handoffs.get(event.stepId)
-    if (!handoff) continue
-    const marks = bySlot.get(event.slot) ?? []
-    marks.push({ stepId: event.stepId, ...handoff })
-    bySlot.set(event.slot, marks)
-  }
-  return bySlot
 })
 
 const timeStopIntervals = computed(() => store.timelineResult.value.timeStopIntervals ?? [])
@@ -1539,16 +1526,6 @@ function exportCsv() {
                   <span v-if="marker.events.length > 1" aria-hidden="true" class="resonance-marker-count">×{{ marker.events.length }}</span>
                 </button>
 
-                <span
-                  v-for="mark in handoffMarksBySlot.get(m.slot)"
-                  :key="mark.stepId"
-                  class="action-handoff-mark"
-                  :data-handoff-source="mark.stepId"
-                  :data-handoff-target="mark.nextStepId"
-                  :data-handoff-tick="mark.tick"
-                  :style="{ left: `${getBarStartTick(mark.nextStepId, mark.tick) * pxPerTick}px` }"
-                  aria-hidden="true"
-                />
                 <div class="cursor-line" :style="{ left: `${cursorCanvasTick * pxPerTick}px` }" />
               </div>
             </div>
@@ -2407,20 +2384,12 @@ function exportCsv() {
   border-bottom: 2px dashed rgb(255 255 255 / 90%);
   pointer-events: none;
 }
-.action-release-mark,
-.action-handoff-mark {
+.action-release-mark {
   position: absolute;
+  inset-block: 4px;
   border-left: 1px dashed rgb(255 255 255 / 85%);
   filter: drop-shadow(0 0 1px rgb(0 0 0 / 55%));
   pointer-events: none;
-}
-.action-release-mark {
-  inset-block: 4px;
-}
-.action-handoff-mark {
-  top: 40px;
-  height: 44px;
-  z-index: 13;
 }
 .action-bar:active,
 .action-bar.dragging {

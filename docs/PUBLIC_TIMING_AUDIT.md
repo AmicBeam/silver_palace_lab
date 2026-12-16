@@ -10,9 +10,9 @@
 
 专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待。切到后台角色放绝技时，遇到 0.5 秒压线按排轴的下一格处理。前台角色的绝技在动作结束时清除切人冷却，时停内等到该绝技的显示末端。
 
-动作条底部的横向虚线标记公测配置明确的起手禁切时段，动作条内的竖向虚线标记可脱手的切人点。蓄力时长见动作悬浮提示。法索点按 E 的 `State3` 标记前 30 帧（0.5 秒）禁切。该状态未定义合轴窗口，站内仍按约 0.8 秒收招处理。 [法索点按 E 的公测配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json#L37-L49)
+动作条底部的横向虚线标记公测配置明确的起手禁切时段。动作条内的竖向虚线固定标记该动作最早可脱手的时点，实际切人时刻和蓄力时长见动作悬浮提示。法索点按 E 的 `State3` 标记前 30 帧（0.5 秒）禁切。该状态未定义合轴窗口，站内仍按约 0.8 秒收招处理。 [法索点按 E 的公测配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Firtho/Self/Firtho_SelfSkill_Runtime.json#L37-L49)
 
-手动排轴在保存动作位置前处理前台冲突，智能排轴在试算前排除冲突位置。实际切人线与切入动作的起点共用同一画布坐标，动作条仍显示脱手后继续结算的时段。已切到后台的动作继续结算全部命中、资源和增益。处决占用前台，起手也遵守同一套交接规则。
+手动排轴在保存动作位置前处理前台冲突，智能排轴在试算前排除冲突位置。后续角色的动作从实际切人时刻开始，原动作条仍显示脱手后继续结算的时段。已切到后台的动作继续结算全部命中、资源和增益。处决占用前台，起手也遵守同一套交接规则。
 
 图鉴蓝字汇总技能声明的额外效果和本条连招实际模拟的增益。资源同时列绝技回能、消耗和净变化，合轴和不合轴分别按各自的前台时长显示每秒回能。
 
@@ -429,7 +429,7 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 普攻 A3 `1011_10111031_BasicAttack` | 1.0 估 | 收招 估 | 前置 `10111021`/`10114001`/`10114002` | `Cordelia_Attack3` |
 | 普攻 A4 `1011_10111041_BasicAttack` | 1.0 估 | 收招 估 | 前置 `10111031`/`10111032`/`10113001`/`10114011` | `Cordelia_Attack4` |
 | 蓄力一级 `1011_10112012_ChargeAttack` | 1.8 估 | 0.9 | 蓄力 0.7 秒（估） · 前置 `10111041` · `primary` ≥ 40 · `primary` ＜ 80 · 攻击阶段合轴窗口至第 120 帧，叠加蓄力用时和 0.2 秒容错 | `Cordelia_FocusSkill_Lite` |
-| 蓄力二级 `1011_10112011_ChargeAttack` | 4.2 估 | 1.2 | 蓄力 1.0 秒（估） · 前置 `10111041` · `primary` ≥ 80 · 攻击阶段合轴窗口至第 77 帧，叠加蓄力用时和 0.2 秒容错 | [`Cordelia_FocusSkill_Full`](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Full_Runtime.json#L796-L822) |
+| 蓄力二级 `1011_10112011_ChargeAttack` | 3.4 估 | 0.4 | A4 后转速 ≥ 80，左键长按 0.2 秒触发。入口 `State2` 的普通切人窗从第 0 帧到第 110 帧，另计 0.2 秒操作容错 | [左键长按阈值](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/LogicRes/Input/Actions/IA_Mouse0.json#L42-L53)、[二级蓄力运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Full_Runtime.json) |
 | 骑乘接收尾 `1011_10114001_SelfSkill` | 1.7 估 | 0.2 | 按键见图鉴 | `Cordelia_SelfSkill` |
 | 冲刺攻击 `1011_10111001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Cordelia_RushAttack` |
 | 特殊化解 `1011_10114011_BasicAttack` | 0.8 估 | 收招 估 | A3 中主动短按化解 · 前置 `10111031`/`10111032` · 解包标签 `101101` | `Cordelia_SpecialCharge` |
