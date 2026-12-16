@@ -911,16 +911,17 @@ describe('verified skill hits and state', () => {
     expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual(solo.events[0].directHits?.map(({ tick }) => tick))
   })
 
-  it('requires the Lisa quick-charge combo and opens the switch window after the final hit', () => {
+  it('requires the Lisa quick-charge combo and lets the final hit settle after switching', () => {
     const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
     const enemy = getDefaultEnemy()
-    const config = createDefaultFormulaConfig()
+    const config = { ...createDefaultFormulaConfig(), initialRotationResources: { '1009': { primary: 15 } } }
     const a1 = { id: 'a1', slot: 0, actionId: '1009_10091011_BasicAttack', startTick: 0, timeBasis: 'display' } as const
     const a2 = { ...a1, id: 'a2', actionId: '1009_10091021_BasicAttack',
       startTick: getEffectiveDurationTicks(ACTION_MAP.get(a1.actionId)!, config) }
     const quick = { ...a1, id: 'quick', actionId: '1009_10092003_level2_ChargeAttack',
       startTick: a2.startTick + getEffectiveDurationTicks(ACTION_MAP.get(a2.actionId)!, config) }
-    expect(simulateTimeline(team, [{ ...quick, startTick: 0 }], enemy, config).warnings[0]?.message).toContain('前置动作')
+    expect(simulateTimeline(team, [{ ...quick, startTick: 0 }], enemy, createDefaultFormulaConfig())
+      .warnings[0]?.message).toContain('前置动作')
     const options = getAllowedForegroundActionsAtTick(team, [a1, a2], enemy, config, 0, quick.startTick)
     expect(options.find(({ action }) => action.id === quick.actionId)).toMatchObject({ allowed: true, isComboFollowUp: true })
     expect(options.find(({ action }) => action.id === '1009_10092003_level3_ChargeAttack')).toMatchObject({ allowed: false })
@@ -931,9 +932,12 @@ describe('verified skill hits and state', () => {
 
     const next = { ...a1, id: 'swap', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: quick.startTick + 17 }
     const axis = [a1, a2, quick, next]
-    expect(prepareInsertionTick([a1, a2, quick], config, 1, next.startTick)).toBe(quick.startTick + 23)
-    expect(simulateTimeline(team, axis, enemy, config).warnings[0]?.message).toContain('当前不在合轴窗口')
-    expect(simulateTimeline(team, normalizeRotationSteps(axis, config), enemy, config).warnings).toHaveLength(0)
+    expect(prepareInsertionTick([a1, a2, quick], config, 1, next.startTick - 1)).toBe(next.startTick)
+    const handoff = simulateTimeline(team, axis, enemy, config)
+    expect(handoff.warnings).toHaveLength(0)
+    const hits = handoff.events.find(({ stepId }) => stepId === quick.id)?.directHits
+    expect(hits).toEqual(rotation.events.at(-1)?.directHits)
+    expect(hits?.at(-1)?.visualTick).toBeGreaterThan(next.startTick)
 
     const pump = { ...a1, id: 'pump', actionId: '1009_10093011_SelfSkill' }
     const normal = { ...quick, actionId: '1009_10092002_level2_ChargeAttack', startTick: 30 }
