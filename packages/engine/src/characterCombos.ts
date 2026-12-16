@@ -154,11 +154,11 @@ const routes: Record<string, CharacterComboGuide[]> = {
   ],
   '1502': [
     route('1502', '大剑普攻五连', '15021011_BasicAttack 15021021_BasicAttack 15021031_BasicAttack 15021041_BasicAttack 15021051_BasicAttack'),
-    route('1502', '大剑普攻五连接流动之盾', '15021011_BasicAttack 15021021_BasicAttack 15021031_BasicAttack 15021041_BasicAttack 15021051_BasicAttack 15022012_SelfSkill',
+    route('1502', '大剑普攻五连接流动之盾', '15021011_BasicAttack 15021021_BasicAttack 15021031_BasicAttack 15021041_BasicAttack 15021051_BasicAttack__release_5 15022012_SelfSkill',
       { condition: '肌肉记忆满 100 时，于 A5 起手后 0.50–1.05 秒短按 E，取消 A5 剩余两段' }),
     route('1502', '一级蓄力续第二段', '15022001_ChargeAttack 15021021_BasicAttack 15021031_BasicAttack'),
     route('1502', '二级蓄力接 A4、A5', '15022002_ChargeAttack 15021041_BasicAttack 15021051_BasicAttack'),
-    route('1502', '二级蓄力接 A4、A5 速接 E', '15022002_ChargeAttack 15021041_BasicAttack 15021051_BasicAttack 15022012_SelfSkill',
+    route('1502', '二级蓄力接 A4、A5 速接 E', '15022002_ChargeAttack 15021041_BasicAttack 15021051_BasicAttack__release_5 15022012_SelfSkill',
       { condition: '二级蓄力后直接接 A4，肌肉记忆满 100 时由 A5 速接流动之盾' }),
     route('1502', '冲刺攻击接 A2', '15021001_BasicAttack 15021021_BasicAttack 15021031_BasicAttack', { manual: true }),
     route('1502', '极限闪反接 A5', 'perfect_dodge 15021051_BasicAttack',

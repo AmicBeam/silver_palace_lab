@@ -80,19 +80,19 @@ it('keeps five display ticks for a short Q without overlapping the next skill or
   expect(layout.fromCanvas(5)).toBe(4)
 })
 
-it('reserves five display ticks for a lethal charged shot without moving the kill marker', () => {
+it('keeps the full card for a lethal charged shot without moving the kill marker', () => {
   const team = [createDefaultMemberBuild(0, '1001')]
   const config = { ...createDefaultFormulaConfig(), initialRotationResources: { '1001': { primary: 100 } } }
   const shot = { id: 'shot', slot: 0, actionId: '1001_10014001_SelfSkill', startTick: 10, timeBasis: 'display' } as const
   const rotation = replayRotation(team, [shot], { ...getDefaultEnemy(), maxHp: 1 }, config, 0,
     { mode: 'single', stopAtKill: true })
-  expect(rotation.enemyKill?.tick).toBe(10)
-  expect(rotation.events[0].durationTicks).toBe(0)
+  expect(rotation.enemyKill?.tick).toBe(20)
+  expect(rotation.events[0].durationTicks).toBe(10)
   expect(rotation.timeStopIntervals).toEqual([])
   const layout = buildTimelineCardLayout(rotation.events)
-  expect(layout.cards.get('shot')).toEqual({ start: 10, width: 5 })
-  expect(layout.fromCanvas(15)).toBe(10)
-  expect(summarizeRotation(team, rotation).members[0].actions[0]).toMatchObject({ fieldSeconds: 0, directDamage: 1 })
+  expect(layout.cards.get('shot')).toEqual({ start: 10, width: getEffectiveDurationTicks(ACTION_MAP.get(shot.actionId)!, config) })
+  expect(layout.toCanvas(rotation.enemyKill!.tick!)).toBe(20)
+  expect(summarizeRotation(team, rotation).members[0].actions[0]).toMatchObject({ fieldSeconds: 1, directDamage: 1 })
 })
 
 it('stops on the lethal resonance hit and caps credited damage at the target HP', () => {
@@ -642,6 +642,22 @@ describe('visual timeline timing', () => {
     expect(visualTickFromCalculation(20, covered.intervals)).toBe(60)
     const following = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20), alf('next', 33, 5)], config)
     expect(following.intervals[0].endTick).toBe(33)
+  })
+
+  it('widens the masked Q card without widening the other card it covers', () => {
+    const team = [createDefaultMemberBuild(2, '1501'), createDefaultMemberBuild(3, '1504')]
+    const sweep: RotationStep = { id: 'sweep', slot: 2, actionId: '1501_15014002_SelfSkill', startTick: 0, timeBasis: 'display' }
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true }
+    const single = simulateTimeline(team, [sweep, rosyQ(40)], enemy, config)
+    const shared = simulateTimeline(team, [sweep, rosyQ(10)], enemy, config)
+    expect(single.warnings).toEqual([])
+    expect(shared.warnings).toEqual([])
+    const singleCards = buildTimelineCardLayout(single.events, config, single.timeStopIntervals).cards
+    const sharedCards = buildTimelineCardLayout(shared.events, config, shared.timeStopIntervals).cards
+    expect(shared.timeStopIntervals).toEqual([{ stepId: 'q', startTick: 10, endTick: 30 }])
+    expect(singleCards.get('q')?.width).toBe(5)
+    expect(sharedCards.get('q')?.width).toBe(20)
+    expect(sharedCards.get('sweep')?.width).toBe(singleCards.get('sweep')?.width)
   })
 
   it('uses the unpacked countdown for both detectives even when hitstop is enabled', () => {

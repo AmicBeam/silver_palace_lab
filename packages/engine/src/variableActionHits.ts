@@ -2,18 +2,18 @@ import { selectHits } from './actionHitSelection'
 import { getChargeDurationTicks } from './timelineTiming'
 import type { ActionDef, WeaponResourceChange } from './types'
 
-const CYNTHIA_ROLL = '1505_15051041_BasicAttack'
+const isCynthiaRoll = (action: ActionDef) => action.characterId === '1505' && action.skillId === '15051041'
 const CYNTHIA_ULTIMATE = '1505_15053001_Ultimate'
 export const CORDELIA_RIDE = '1011_10114001_SelfSkill'
 export const CORDELIA_STAMINA_PER_TICK = 4
 const FAESSY_BURST = '1014_1014400101_burst_SelfSkill'
 
 export function hasVariableResourceTiming(action: ActionDef) {
-  return action.id === CYNTHIA_ROLL || action.id === CORDELIA_RIDE || action.id === FAESSY_BURST
+  return isCynthiaRoll(action) || action.id === CORDELIA_RIDE || action.id === FAESSY_BURST
 }
 
 export function actionForBattle(action: ActionDef, duration: number, primary: number, stamina: number, constellation: number): ActionDef {
-  if (action.id === CYNTHIA_ROLL) {
+  if (isCynthiaRoll(action)) {
     const original = action.directHitTimings!
     const ticks = Math.min(25, duration)
     const hits = original.flatMap(({ tick }, index) => tick <= ticks ? [[index, tick] as const] : [])

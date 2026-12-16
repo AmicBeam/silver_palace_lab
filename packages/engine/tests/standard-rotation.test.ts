@@ -130,13 +130,13 @@ it('rejects a second ride from the same foreground before the first finishes', (
   const raw = simulateTimeline(party, [ride, duplicate], enemy, config)
   expect(raw.warnings).toEqual([expect.objectContaining({ stepId: duplicate.id, message: expect.stringContaining('该动作仍在结算') })])
   expect(raw.events[1].damage).toBe(0)
-  const { cards } = buildTimelineCardLayout(raw.events)
-  expect(cards.get(ride.id)!.start + cards.get(ride.id)!.width).toBeLessThanOrEqual(cards.get(duplicate.id)!.start)
-
   const start = valid.events[0].visualEndTick!
   expect(alignCoaxialSwitches([ride, duplicate], config).steps[1].startTick).toBe(start)
   const fresh = simulateTimeline(party, [ride, ashleyA1, { ...duplicate, startTick: start }], enemy, config)
   expect(fresh.warnings).toEqual([])
+  const { cards } = buildTimelineCardLayout(fresh.events)
+  expect(cards.get(ride.id)!.width).toBe(getEffectiveDurationTicks(ACTION_MAP.get(ride.actionId)!, config))
+  expect(cards.get(duplicate.id)!.start).toBeGreaterThanOrEqual(cards.get(ride.id)!.start + cards.get(ride.id)!.width)
 })
 
 it.each([undefined, 'display'] as const)('prevents Ashley from overlapping sweep variants after a handoff (%s)', (timeBasis) => {
@@ -355,21 +355,50 @@ it('clears the cooldown only after the active character’s Q and its pause end'
   expect(simulateTimeline(team, placed.steps, enemy, withEnergy).warnings).toEqual([])
 })
 
-it('waits after an opening switch and keeps the return action clear on the same track', () => {
+it('waits for the detached action to end before casting on the same track', () => {
   const q = action('lisa-q', 0, '1009_10094001_Ultimate', 6)
   const withEnergy = { ...config, initialRotationResources: { '1009': { ultimate: 120 } } }
   const prepared = prepareInsertionTick([ashleyA1], config, 0, 6, q.actionId, 0)
   expect(prepared).toBe(8)
   const attempted = simulateTimeline(team, [lisaE, ashleyA1, q], enemy, withEnergy)
-  expect(attempted.events[2].warnings.join(' ')).toContain('切人冷却中')
-  const withoutOverlap = simulateTimeline(team, [lisaE, ashleyA1, { ...q, startTick: 8 }], enemy, withEnergy)
+  expect(attempted.events[2].warnings.join(' ')).toContain('同一角色的前一动作尚未结束')
+  const aligned = alignCoaxialSwitches([lisaE, ashleyA1, q], withEnergy)
+  const withoutOverlap = simulateTimeline(team, aligned.steps, enemy, withEnergy)
   expect(withoutOverlap.warnings).toEqual([])
   expect(withoutOverlap.events[0].damage).toBeGreaterThan(0)
   expect(withoutOverlap.events[0].directHits?.map(({ tick }) => tick)).toEqual([13, 19])
-  const layout = buildTimelineCardLayout(withoutOverlap.events)
+  const layout = buildTimelineCardLayout(withoutOverlap.events, withEnergy, withoutOverlap.timeStopIntervals)
   const opener = layout.cards.get(lisaE.id)!
   expect(opener.start + opener.width).toBeGreaterThan(layout.cards.get(ashleyA1.id)!.start)
+  expect(opener.width).toBe(getEffectiveDurationTicks(ACTION_MAP.get(lisaE.actionId)!, withEnergy))
   expect(opener.start + opener.width).toBeLessThanOrEqual(layout.cards.get(q.id)!.start)
+})
+
+it.each([undefined, 'display'] as const)('keeps Ashley’s heavy at full width and pushes a conflicting return later (%s)', (timeBasis) => {
+  const party = [createDefaultMemberBuild(0, '1501'), createDefaultMemberBuild(1, '1505')]
+  const opening = { ...config, initialRotationResources: { '1501': { secondary: 120 } } }
+  const first = action('heavy', 0, '1501_15014102_ChargeAttack', 0)
+  const ally = action('leap', 1, '1505_15052010_SelfSkill', 2)
+  const returned = action('return', 0, '1501_15011011_BasicAttack', 7)
+  const standalone = simulateTimeline(party, [first], enemy, opening)
+  const unaligned = [first, ally, returned].map((step) => ({ ...step, timeBasis }))
+  const [heavyStep, allyStep] = unaligned
+  const prefix = [heavyStep, allyStep]
+  expect(prepareInsertionTick(prefix, opening, 0, 7, returned.actionId)).toBe(18)
+  expect(getEarliestVisualStart(buildVisualTimeline(prefix, opening), 0, 7)).toBe(18)
+  expect(normalizeRotationSteps(unaligned, opening)[2].startTick).toBe(18)
+  expect(simulateTimeline(party, unaligned, enemy, opening).events[2].warnings.join(' ')).toContain('同一角色的前一动作尚未结束')
+  const aligned = alignCoaxialSwitches(unaligned, opening).steps
+  expect(aligned.map(({ startTick }) => startTick)).toEqual([0, 2, 18])
+  const result = simulateTimeline(party, aligned, enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([6, 12])
+  expect(result.timeStopIntervals ?? []).toEqual([])
+  const { cards, handoffs } = buildTimelineCardLayout(result.events, opening, result.timeStopIntervals)
+  expect(cards.get(first.id)?.width).toBe(18)
+  expect(cards.get(first.id)).toEqual(buildTimelineCardLayout(standalone.events, opening).cards.get(first.id))
+  expect(cards.get(returned.id)?.start).toBe(18)
+  expect(handoffs.get(first.id)?.tick).toBe(2)
 })
 
 it('carries unresolved switch cooldown into the next round', () => {

@@ -24,6 +24,7 @@ import {
   getReactorPips,
   isPerfectDodgeAction,
   requiresChainSkillOnSwitch,
+  getInputReleaseActionId,
 } from './catalog'
 import { calculateHitDamage, calculateResonanceHit, getResonanceResistanceMultiplier, getRollProbability } from './damage'
 import type { HitDamageInput } from './damage'
@@ -47,9 +48,9 @@ import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } f
 import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
-  alignCoaxialSwitches, getActionFollowUpOffset, getEstimatedDirectHitTimings,
+  alignCoaxialSwitches, getActionCardTicks, getActionFollowUpOffset, getEstimatedDirectHitTimings,
   getEarliestVisualStart, getForegroundReleaseTicks, isPersistentChannel, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
-  switchInputReadyTick,
+  resolveActionTiming, switchInputReadyTick,
   usesVisualTimeline, visualTickFromCalculation,
 } from './timelineTiming'
 export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
@@ -77,11 +78,12 @@ import type {
 
 export const FOREGROUND_OVERLAP = '前一动作仍占用前台，尚未到合轴窗口'
 export const REPEATED_ACTION_OVERLAP = '该动作仍在结算'
+const SAME_SLOT_OVERLAP = '同一角色的前一动作尚未结束'
 export const EXECUTION_OVERLAP = '处决须等前台动作收招'
 export const SWITCH_REQUIRES_CHAIN = '前台角色反应釜已满，切人时须先发动奇袭技'
 
 function overlapsForeground(
-  previous: TimelineEventResult | undefined, action: ActionDef, slot: number, tick: number, displayTick?: number,
+  previous: TimelineEventResult | undefined, slot: number, tick: number, displayTick?: number,
 ): boolean {
   if (!previous) return false
   const priorAction = ACTION_MAP.get(previous.actionId)
@@ -89,11 +91,7 @@ function overlapsForeground(
   const end = displayTick === undefined ? previous.endTick : previous.visualEndTick ?? previous.endTick
   const input = displayTick ?? tick
   if (input >= end) return false
-  if (slot === previous.slot) {
-    if (getActionFollowUpOffset(action, { ...previous, startTick: start }, slot, input) !== undefined) return false
-    return !((action.canWeaveIntoBasic && priorAction?.skillType === 'BasicAttack' && input > start) ||
-      (priorAction?.canWeaveIntoBasic && action.skillType === 'BasicAttack'))
-  }
+  if (slot === previous.slot) return true
   const offset = input - start
   const duration = end - start
   return getForegroundReleaseTicks(priorAction, duration, offset) > offset
@@ -526,7 +524,7 @@ export function simulateTimeline(
 ): TimelineResult {
   const { members, distinctElements } = replay?.teamStats ?? computeTeamStats(team, enemy)
   const { steps: sortedSteps, errors: chargeErrors } = compileChargeSteps(
-    [...steps].sort((a, b) => a.startTick - b.startTick))
+    resolveActionTiming([...steps].sort((a, b) => a.startTick - b.startTick)))
   let lockedForegroundUntil = 0
   const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig) : undefined
   const calculationTick = (tick: number) => calculationTickFromVisual(tick, visualTimeline?.intervals)
@@ -770,6 +768,7 @@ export function simulateTimeline(
 
   const events: TimelineEventResult[] = []
   const latestChannelBySlot = new Map<number, TimelineEventResult>()
+  const slotCardEnds = new Map<number, number>()
   let lastForegroundEvent: TimelineEventResult | undefined
   const warnings: Array<{ tick: number; stepId?: string; message: string }> = []
   const slotDamage: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0 }
@@ -1278,7 +1277,9 @@ export function simulateTimeline(
     advanceWithResources(startTick)
 
     const next = sortedSteps[index + 1]
-    const followUpOffset = next && getActionFollowUpOffset(ACTION_MAP.get(next.actionId), step, next.slot, next.startTick)
+    const nextInput = next && getActionFollowUpOffset(ACTION_MAP.get(next.actionId), step, next.slot, next.startTick)
+    const cardDuration = getActionCardTicks(catalogAction, formulaConfig)
+    const followUpOffset = nextInput !== undefined && nextInput >= cardDuration ? nextInput : undefined
     const durationTicks = visualSpan ? calculationTick(visualSpan.endTick) - startTick
       : Math.min(followUpOffset ?? Infinity, getEffectiveDurationTicks(catalogAction, formulaConfig, step.durationTicksOverride))
     const cast = actionForBattle(catalogAction, durationTicks, weapon.values.primary[step.slot], teamStamina, build.constellation)
@@ -1321,7 +1322,10 @@ export function simulateTimeline(
       const previousCast = isPersistentChannel(action) ? latestChannelBySlot.get(step.slot) : lastForegroundEvent
       if (overlapsSameSkill(previousCast, action, step.slot, startTick, displayTick)) {
         blockedReason = REPEATED_ACTION_OVERLAP
-      } else if (overlapsForeground(lastForegroundEvent, action, step.slot, startTick, displayTick)) {
+      } else if ((displayTick ?? startTick) < (slotCardEnds.get(step.slot) ?? 0)) {
+        blockedReason = followUpInputWarning(action, lastForegroundEvent,
+          lastValidActionForSlot(events, step.slot, startTick, step.startTick), step.slot, step.startTick) ?? SAME_SLOT_OVERLAP
+      } else if (overlapsForeground(lastForegroundEvent, step.slot, startTick, displayTick)) {
         blockedReason = action.skillType === 'Execution' ? EXECUTION_OVERLAP : FOREGROUND_OVERLAP
       }
     }
@@ -1749,10 +1753,8 @@ export function simulateTimeline(
     events.push(event)
     if (!stepWarnings.length) {
       if (isPersistentChannel(action)) latestChannelBySlot.set(step.slot, event)
-      const weavesIntoBasic = action.canWeaveIntoBasic && lastForegroundEvent?.slot === step.slot &&
-        lastForegroundEvent.skillType === 'BasicAttack' && (displayTick ?? startTick) <
-        (displayTick === undefined ? lastForegroundEvent.endTick : lastForegroundEvent.visualEndTick ?? lastForegroundEvent.endTick)
-      if (!weavesIntoBasic) lastForegroundEvent = event
+      slotCardEnds.set(step.slot, visualSpan?.cardEndTick ?? Math.max(endTick, startTick + cardDuration))
+      lastForegroundEvent = event
     }
     if (!stepWarnings.length && action.skillType === 'ChainSkill') triggerGrimmWarmup(event)
 
@@ -1797,7 +1799,7 @@ export function simulateTimeline(
       const isCordeliaBasic = /^(10111011|10111021|10111031|10111041)$/.test(hitAction.skillId)
       const conditionalHits = hitAction.id === '1505_15051051_BasicAttack'
         ? cynthiaFinisherSweetnessHit
-        : hitAction.id === '1505_15051041_BasicAttack' && build.constellation >= 6 ? cynthiaRollSweetnessHit : undefined
+        : hitAction.characterId === '1505' && hitAction.skillId === '15051041' && build.constellation >= 6 ? cynthiaRollSweetnessHit : undefined
       let reactorAfter = slotReactor[step.slot]
       let ultAfter = slotUlt[step.slot]
       let mainHitCount = 0
@@ -2318,6 +2320,12 @@ export function getAllowedForegroundActionsFromTimeline(
       : lastEvent.startTick + chargeLock
     : 0
   const displayTick = lastEvent?.visualStartTick === undefined ? undefined : inputTick
+  const mask = displayTick === undefined ? undefined : sim.timeStopIntervals?.find(({ stepId }) => stepId === personal?.stepId)
+  const personalCardEnd = personal ? Math.max(
+    displayTick === undefined ? personal.endTick : personal.visualEndTick ?? personal.endTick,
+    (personal.visualStartTick ?? personal.startTick) +
+      getActionCardTicks(ACTION_MAP.get(personal.actionId), formulaConfig) + (mask ? mask.endTick - mask.startTick : 0),
+  ) : 0
   const actions = ACTIONS_BY_CHAR.get(charId) ?? []
   let latestChannel: TimelineEventResult | undefined
   if (actions.some(isPersistentChannel)) {
@@ -2359,7 +2367,13 @@ export function getAllowedForegroundActionsFromTimeline(
     if (overlapsSameSkill(isPersistentChannel(action) ? latestChannel : lastEvent, action, slot, cursorTick, displayTick)) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: REPEATED_ACTION_OVERLAP }
     }
-    if (overlapsForeground(lastEvent, action, slot, cursorTick, displayTick)) {
+    const releasesPrior = lastEvent?.slot === slot && action.followUpWindows &&
+      getInputReleaseActionId(lastEvent.actionId, action.id, inputTick - (lastEvent.visualStartTick ?? lastEvent.startTick))
+    if (!releasesPrior && personal && (displayTick ?? cursorTick) < personalCardEnd) {
+      return { action, durationTicks, allowed: false, isComboFollowUp,
+        reason: followUpInputWarning(action, lastEvent, personal, slot, inputTick, allowComboResumes) ?? SAME_SLOT_OVERLAP }
+    }
+    if (!releasesPrior && overlapsForeground(lastEvent, slot, cursorTick, displayTick)) {
       return { action, durationTicks, allowed: false, isComboFollowUp,
         reason: action.skillType === 'Execution' ? EXECUTION_OVERLAP : FOREGROUND_OVERLAP }
     }
@@ -2542,11 +2556,21 @@ export function prepareInsertionTick(
   let tick = Math.max(0, Math.round(targetTick))
   const existingUltimateAtTick = (step: RotationStep) => isUltimateStartingAt(step, tick) &&
     nextAction?.skillType !== 'Ultimate'
+  const preparePrefix = (sorted: RotationStep[]) => {
+    const prior = sorted.filter((step) => step.startTick < tick || existingUltimateAtTick(step))
+    if (!nextAction?.followUpWindows) return prior
+    const input = { id: '', slot, actionId: nextAction.id, startTick: tick }
+    return resolveActionTiming([...prior, input]).slice(0, -1)
+  }
   if (usesVisualTimeline(steps)) {
-    const prior = steps.filter((step) => step.startTick < tick || existingUltimateAtTick(step))
+    const prior = preparePrefix([...steps].sort((a, b) => a.startTick - b.startTick))
     return getEarliestVisualStart(buildVisualTimeline(prior, formulaConfig, initialSlot), slot, tick, true, nextAction)
   }
-  const sorted = [...steps].sort((a, b) => a.startTick - b.startTick)
+  let sorted = resolveActionTiming([...steps].sort((a, b) => a.startTick - b.startTick))
+  if (nextAction?.followUpWindows) {
+    const source = preparePrefix(sorted).at(-1)
+    if (source) sorted = sorted.map((step) => step.id === source.id ? source : step)
+  }
   for (let pass = 0; pass <= sorted.length; pass++) {
     let previousSlot = initialSlot
     let switchReady = 0
@@ -2563,22 +2587,13 @@ export function prepareInsertionTick(
   for (let pass = 0; pass < sorted.length + 1; pass++) {
     let pushed = false
     let previous: RotationStep | undefined
-    const linkFrom = nextAction?.followUpWindows ? [...sorted].reverse().find((step) => step.startTick < tick) : undefined
-    for (const [index, s] of sorted.entries()) {
+    for (const s of sorted) {
       const act = ACTION_MAP.get(s.actionId)
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
       const start = Math.max(0, Math.round(s.startTick))
       if (start < tick) previous = s
-      const canWeave = s.slot === slot && ((nextAction?.canWeaveIntoBasic && act?.skillType === 'BasicAttack') ||
-        (act?.canWeaveIntoBasic && nextAction?.skillType === 'BasicAttack'))
-      const canLink = s === linkFrom && getActionFollowUpOffset(nextAction, s, slot, tick) !== undefined
-      const successor = sorted[index + 1]
-      const handoffOffset = successor ? successor.startTick - start : dur
-      const released = successor && successor.slot !== s.slot && handoffOffset < dur &&
-        getForegroundReleaseTicks(act, dur, handoffOffset) <= handoffOffset
-      const repeat = isPersistentChannel(nextAction) && nextAction?.skillId === act?.skillId
-      const end = start + (s.slot === slot && !canWeave && !canLink
-        ? released && !repeat ? Math.min(dur, successor.startTick - start) : dur : getForegroundLockTicks(act, dur))
+      const end = start + (s.slot === slot ? Math.max(dur, getActionCardTicks(act, formulaConfig))
+        : getForegroundLockTicks(act, dur))
       if ((start < tick || existingUltimateAtTick(s)) && tick < end) {
         tick = end
         pushed = true
@@ -2612,9 +2627,10 @@ export function normalizeRotationSteps(
   preserveChronologicalOrder = false,
 ): RotationStep[] {
   if (steps.length <= 1) {
-    return steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
+    return resolveActionTiming(steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) })))
   }
-  const cloned = steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
+  const cloned = resolveActionTiming(steps.map((s) => ({ ...s, startTick: Math.max(0, Math.round(s.startTick)) }))
+    .sort((a, b) => a.startTick - b.startTick))
   const prioritySet = new Set(priorityStepIds)
   const originalStartTicks = new Map(cloned.map((s) => [s.id, s.startTick]))
   const visual = usesVisualTimeline(steps)
@@ -2640,8 +2656,6 @@ export function normalizeRotationSteps(
       return
     }
     const slotBlockingEnd = new Map<number, number>()
-    const slotBasicBlockingEnd = new Map<number, number>()
-    const slotWeaveBlockingEnd = new Map<number, number>()
     const foregroundLocks: number[] = []
     let previous: RotationStep | undefined
     let prevDuration = 0
@@ -2652,12 +2666,7 @@ export function normalizeRotationSteps(
       const dur = act ? getEffectiveDurationTicks(act, formulaConfig, step.durationTicksOverride) : 10
       let start = Math.max(0, step.startTick)
 
-      // 1. Same-slot overlap push-out
-      const canLink = getActionFollowUpOffset(act, previous, step.slot, start) !== undefined
-      const slotEnd = Math.max(slotBlockingEnd.get(step.slot) ?? 0,
-        act?.canWeaveIntoBasic ? 0 : slotBasicBlockingEnd.get(step.slot) ?? 0,
-        act?.skillType === 'BasicAttack' ? 0 : slotWeaveBlockingEnd.get(step.slot) ?? 0)
-      if (start < slotEnd && !canLink) start = slotEnd
+      start = Math.max(start, slotBlockingEnd.get(step.slot) ?? 0)
 
       // 2. Atomic Ultimate / Execution foreground lock push-out
       let lockPush = Math.max(0, ...foregroundLocks.filter((endT) => start < endT))
@@ -2678,10 +2687,7 @@ export function normalizeRotationSteps(
 
       step.startTick = start
       switchReady = nextSwitchReadyTick(switchReady, start, switched, act)
-      const end = start + dur
-      const block = act?.canWeaveIntoBasic ? slotWeaveBlockingEnd
-        : act?.skillType === 'BasicAttack' ? slotBasicBlockingEnd : slotBlockingEnd
-      block.set(step.slot, end)
+      slotBlockingEnd.set(step.slot, start + Math.max(dur, getActionCardTicks(act, formulaConfig)))
       previous = step
       prevDuration = dur
       const lockTicks = getForegroundLockTicks(act, dur)
@@ -2767,7 +2773,7 @@ export function compactRotationSteps(
     }
     switchReady = nextSwitchReadyTick(switchReady, startTick, previous !== undefined && previous.step.slot !== step.slot, action)
     const next = { ...step, startTick }
-    slotEnds.set(step.slot, startTick + duration)
+    slotEnds.set(step.slot, startTick + Math.max(duration, getActionCardTicks(action, formulaConfig)))
     previous = { step: next, action, duration }
     return next
   })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ACTION_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+import { ACTION_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -216,7 +216,7 @@ it('charges riding stamina by tick and doubles Cordelia’s spin recovery from t
   expect(getHudStateAtTick(result, 6)?.teamStamina).toBe(getHudStateAtTick(result, 0)!.teamStamina - 24)
 })
 
-it('stops Cordelia’s ride stamina drain when she switches out, even if she returns before the planned end', () => {
+it('stops Cordelia’s ride stamina drain on handoff and delays her return until the ride finishes', () => {
   const party = [createDefaultMemberBuild(0, '1011'), createDefaultMemberBuild(1, '1501')]
   const ride = { ...action('1011_10114001_SelfSkill', 0, 0, 24), timeBasis: 'display' } as const
   const handoff = { ...action('1501_15011011_BasicAttack', 2, 1), timeBasis: 'display' } as const
@@ -224,7 +224,9 @@ it('stops Cordelia’s ride stamina drain when she switches out, even if she ret
   const early = simulateTimeline(party, [ride, { ...handoff, startTick: 1 }], enemy, config)
   expect(early.events[1].warnings.join(' ')).toContain('合轴窗口')
   const solo = simulateTimeline(party, [ride], enemy, config)
-  const switched = simulateTimeline(party, [ride, handoff, returning], enemy, config)
+  const aligned = alignCoaxialSwitches([ride, handoff, returning], config)
+  expect(aligned.steps[2].startTick).toBe(24)
+  const switched = simulateTimeline(party, aligned.steps, enemy, config)
   expect(switched.warnings).toEqual([])
   expect(getHudStateAtTick(switched, 2)?.teamStamina).toBe(92)
   expect(getHudStateAtTick(switched, 8)?.teamStamina).toBeGreaterThan(92)

@@ -47,7 +47,10 @@ function gaugeChange(before: number, after: number, digits: number): string {
   return `${format(before)} → ${format(after)}（${delta > 0 ? '+' : ''}${format(delta === 0 ? 0 : delta)}）`
 }
 
-const cardLayout = computed(() => buildTimelineCardLayout(store.timelineResult.value.events))
+const cardLayout = computed(() => {
+  const { events, timeStopIntervals } = store.timelineResult.value
+  return buildTimelineCardLayout(events, store.formulaConfig.value, timeStopIntervals)
+})
 
 function displayDuration(event: TimelineEventResult) {
   return (event.visualEndTick ?? event.endTick) - (event.visualStartTick ?? event.startTick)
@@ -58,7 +61,7 @@ function directDamage(event: TimelineEventResult) {
 }
 
 function barWidth(event: TimelineEventResult): number {
-  const width = cardLayout.value.cards.get(event.stepId)!.width
+  const width = (dragCardLayout.value ?? cardLayout.value).cards.get(event.stepId)!.width
   return width * pxPerTick.value - (width > 5 ? 2 : 0)
 }
 
@@ -133,7 +136,6 @@ let ignoreLaneClick = false
 type GesturePointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>
 let selectionScrollFrame = 0
 let gesturePointer: GesturePointer | undefined
-const selectionMoveBlocked = ref(false)
 const scrollbarRef = ref<HTMLElement | null>(null)
 const scrollMetrics = ref({ left: 0, max: 0, viewport: 1, content: 1 })
 const thumbRatio = computed(() => scrollMetrics.value.viewport / scrollMetrics.value.content)
@@ -266,6 +268,22 @@ interface DragState {
   moved: boolean
 }
 const dragState = ref<DragState | null>(null)
+const dragCardLayout = computed(() => {
+  const drag = dragState.value
+  if (!drag?.moved || drag.previewTick === drag.originTick) return
+  const steps = store.previewStepMove(drag.stepIds, drag.previewTick - drag.originTick)
+  if (!steps) return
+  const config = store.formulaConfig.value
+  const { spans, intervals } = buildVisualTimeline(steps, config)
+  const eventsById = new Map(store.timelineResult.value.events.map((event) => [event.stepId, event]))
+  const events = steps.flatMap((step) => {
+    const event = eventsById.get(step.id)
+    const span = spans.get(step.id)
+    return event && span ? [{ ...event, actionId: step.actionId, visualStartTick: step.startTick, visualEndTick: span.endTick }] : []
+  })
+  return buildTimelineCardLayout(events, config, intervals)
+})
+
 
 interface MergedBuffSegment {
   startTick: number
@@ -527,7 +545,7 @@ const cursorCanvasTick = computed(() => {
   return card?.start ?? cardLayout.value.toCanvas(tick)
 })
 const cursorClock = computed(() => calculationTickFromVisual(store.cursorTick.value, timeStopIntervals.value))
-const timelineSpanTicks = computed(() => Math.max(150, cardLayout.value.toCanvas(
+const timelineSpanTicks = computed(() => Math.max(150, cardLayout.value.canvasEnd + 5, cardLayout.value.toCanvas(
   (store.timelineResult.value.visualTotalTicks ?? store.timelineResult.value.totalTicks) + 30,
 )))
 
@@ -682,7 +700,6 @@ function handleInsertFromMenu(actionId: string) {
 
 function onRulerClick(ev: MouseEvent) {
   if (ignoreLaneClick) return
-  selectionMoveBlocked.value = false
   selectedResonanceId.value = null
   boxedStepIds.value = []
   const target = ev.currentTarget as HTMLElement
@@ -723,7 +740,6 @@ function setSelectedSteps(ids: string[]) {
   selectedResonanceId.value = null
   store.selectedStepId.value = ids.length === 1 ? ids[0] : null
   boxedStepIds.value = ids.length > 1 ? ids : []
-  selectionMoveBlocked.value = false
 }
 
 function onLanePointerDown(event: PointerEvent) {
@@ -768,7 +784,6 @@ function onBarPointerDown(event: PointerEvent, stepId: string, startTick: number
   if (event.button !== 0 || !canvas) return
   event.stopPropagation()
   insertMenu.value.open = false
-  selectionMoveBlocked.value = false
   if (event.ctrlKey || event.metaKey) {
     toggleStepSelection(stepId, startTick)
     return
@@ -902,7 +917,6 @@ function onGlobalPointerUp(event: PointerEvent) {
       updateActionDrag(event)
       if (drag.moved) {
         const moved = store.moveSelectedSteps(drag.stepIds, drag.previewTick - drag.originTick, drag.stepId)
-        selectionMoveBlocked.value = !moved
         if (!moved) store.cursorTick.value = drag.originTick
       } else {
         selectEvent(drag.stepId, drag.originTick)
@@ -924,11 +938,8 @@ function isDraggingStep(stepId: string) {
 }
 
 function getBarStartTick(stepId: string, defaultStartTick: number): number {
-  const { cards, toCanvas } = cardLayout.value
-  const start = cards.get(stepId)?.start ?? toCanvas(defaultStartTick)
-  const drag = dragState.value
-  if (!drag || !isDraggingStep(stepId) || drag.previewTick === drag.originTick) return start
-  return start + toCanvas(drag.previewTick) - (cards.get(drag.stepId)?.start ?? toCanvas(drag.originTick))
+  const { cards, toCanvas } = dragCardLayout.value ?? cardLayout.value
+  return cards.get(stepId)?.start ?? toCanvas(defaultStartTick)
 }
 
 function onBuffEnter(ev: MouseEvent, seg: MergedBuffSegment) {
@@ -1064,7 +1075,7 @@ function onKeyDown(ev: KeyboardEvent) {
   }
   if ((key === 'q' || key === 'e') && selectedIds.value.length) {
     ev.preventDefault()
-    selectionMoveBlocked.value = !store.moveSelectedSteps(selectedIds.value, key === 'q' ? -delta : delta)
+    store.moveSelectedSteps(selectedIds.value, key === 'q' ? -delta : delta)
     return
   }
   if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
@@ -1332,7 +1343,6 @@ function exportCsv() {
           </div>
         </div>
 
-        <p v-if="selectionMoveBlocked" class="selection-move-status muted" role="status">该位置无法保持所选动作的间隔，已保留原位置。</p>
 
         <!-- Unified Scrollable Multi-Track Canvas with FROZEN Left Character Status Column -->
         <div ref="tracksScrollRef" id="rotation-tracks" class="tracks-scroll" @scroll="syncScrollbar">
@@ -1552,6 +1562,7 @@ function exportCsv() {
                   :style="{ left: `${marker.left}px` }"
                   :title="backgroundHitTitle(marker.hits)"
                   :aria-label="backgroundHitTitle(marker.hits)"
+                  :aria-pressed="marker.hits.some(({ event, hit }) => event.stepId === store.selectedStepId.value && hit.visualTick === store.cursorTick.value)"
                   @pointerdown.stop
                   @click.stop="selectBackgroundHit(marker.hits[0])"
                 />
@@ -2172,10 +2183,6 @@ function exportCsv() {
   position: relative;
   min-width: 100%;
 }
-.selection-move-status {
-  margin: 4px 0;
-  font-size: 12px;
-}
 .selection-marquee {
   position: absolute;
   z-index: 24;
@@ -2496,32 +2503,9 @@ function exportCsv() {
   opacity: 0.86;
   font-weight: 500;
 }
-.background-hit-marker {
-  position: absolute;
-  top: calc(var(--action-bar-top) - var(--damage-marker-height));
-  width: 12px;
-  height: var(--damage-marker-height);
-  padding: 0;
-  border: 0;
-  transform: translateX(-50%);
-  display: grid;
-  place-items: center;
-  background: transparent;
-  cursor: pointer;
-  z-index: 16;
-}
-.background-hit-marker::before {
-  content: '';
-  border-inline: 4px solid transparent;
-  border-bottom: 7px solid #b45309;
-}
-.background-hit-marker:hover::before,
-.background-hit-marker:focus-visible::before {
-  border-bottom-color: #92400e;
-}
+.background-hit-marker,
 .resonance-marker {
   position: absolute;
-  top: calc(var(--action-bar-top) + var(--action-bar-height));
   width: 22px;
   height: var(--damage-marker-height);
   transform: translateX(-50%);
@@ -2536,11 +2520,22 @@ function exportCsv() {
   cursor: pointer;
   z-index: 16;
 }
-.resonance-marker:hover,
-.resonance-marker:focus-visible,
-.resonance-marker[aria-pressed='true'] {
+.background-hit-marker:is(:hover, :focus-visible, [aria-pressed='true']),
+.resonance-marker:is(:hover, :focus-visible, [aria-pressed='true']) {
   background: var(--bg-surface);
   border-color: currentColor;
+}
+.background-hit-marker {
+  top: calc(var(--action-bar-top) - var(--damage-marker-height));
+  color: #b45309;
+}
+.background-hit-marker::before {
+  content: '';
+  border-inline: 4px solid transparent;
+  border-bottom: 7px solid currentColor;
+}
+.resonance-marker {
+  top: calc(var(--action-bar-top) + var(--action-bar-height));
 }
 .resonance-marker-triangle {
   width: 0;

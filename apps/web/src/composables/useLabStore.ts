@@ -512,36 +512,23 @@ export function useLabStore() {
     )
   }
 
-  function moveStepTick(stepId: string, nextTick: number, recordUndo = true) {
-    const clamped = Math.max(0, Math.round(nextTick))
-    if (recordUndo) pushUndo()
-    steps.value = normalizeRotationSteps(
-      steps.value.map((s) => (s.id === stepId ? { ...s, startTick: clamped } : s)),
-      formulaConfig.value,
-      [stepId],
-      initialForegroundSlot.value,
-    )
-    cursorTick.value = steps.value.find((step) => step.id === stepId)?.startTick ?? clamped
+  function previewStepMove(stepIds: readonly string[], delta: number): RotationStep[] | undefined {
+    const selected = new Set(stepIds)
+    const moving = steps.value.filter((step) => selected.has(step.id))
+    if (!moving.length) return
+    const shift = Math.max(Math.round(delta), -Math.min(...moving.map(({ startTick }) => startTick)))
+    if (shift === 0) return steps.value
+    const translated = steps.value.map((step) => selected.has(step.id) ? { ...step, startTick: step.startTick + shift } : step)
+    return normalizeRotationSteps(translated, formulaConfig.value, [...stepIds], initialForegroundSlot.value, moving.length > 1)
   }
 
   function moveSelectedSteps(stepIds: readonly string[], delta: number, anchorId = stepIds[0]): boolean {
-    const selected = new Set(stepIds)
-    const moving = steps.value.filter((step) => selected.has(step.id))
-    if (!moving.length) return false
-    const shift = Math.max(Math.round(delta), -Math.min(...moving.map(({ startTick }) => startTick)))
-    if (shift === 0) return true
-    if (moving.length === 1) {
-      moveStepTick(moving[0].id, moving[0].startTick + shift)
-      return true
-    }
-    const targets = new Map(moving.map(({ id, startTick }) => [id, startTick + shift]))
-    const translated = steps.value.map((step) => targets.has(step.id) ? { ...step, startTick: targets.get(step.id)! } : step)
-    const normalized = normalizeRotationSteps(translated, formulaConfig.value, [...targets.keys()], initialForegroundSlot.value, true)
-    // A collision can require different delays for different actions. Keep the group intact in that case.
-    if (normalized.some(({ id, startTick }) => targets.has(id) && startTick !== targets.get(id))) return false
+    const moved = previewStepMove(stepIds, delta)
+    if (!moved) return false
+    if (moved === steps.value) return true
     pushUndo()
-    steps.value = normalized
-    cursorTick.value = targets.get(anchorId) ?? moving[0].startTick + shift
+    steps.value = moved
+    cursorTick.value = moved.find(({ id }) => id === anchorId)?.startTick ?? cursorTick.value
     return true
   }
 
@@ -938,8 +925,8 @@ export function useLabStore() {
     insertComboAtCursor,
     deleteSteps,
     updateStep,
-    moveStepTick,
     moveSelectedSteps,
+    previewStepMove,
     copySteps,
     pasteStepsAtCursor,
     compactSteps,

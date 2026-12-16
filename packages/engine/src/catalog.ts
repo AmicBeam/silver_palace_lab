@@ -237,6 +237,67 @@ export const GUIDE_EXPERIMENT_ROOMS = guideExperiments
 
 export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
+
+const inputReleaseVariants = new Map<string, Map<number, string>>()
+const explicitReleaseVariants = new Map<string, Map<number, string>>()
+const cynthiaRoll = '1505_15051041_BasicAttack'
+
+function registerReleaseVariant(source: ActionDef, ticks: number, label: string): ActionDef {
+  const variant: ActionDef = {
+    ...(source.id === cynthiaRoll ? source : cancelActionTail(source, ticks)),
+    id: `${source.id}__release_${ticks}`,
+    name: `${source.name} · ${label}`,
+    shortName: `${source.shortName}·${label}`,
+    durationTicks: ticks,
+    durationSource: 'unpacked_clock',
+    baseValidHitTimeSec: ticks / 10,
+    locksForeground: true,
+    coaxialWindows: undefined,
+    foregroundReleaseTicks: undefined,
+  }
+  ACTION_MAP.set(variant.id, variant)
+  return variant
+}
+
+for (const action of [...ACTIONS]) {
+  if (action.followUpWindows) {
+    action.followUpWindows = { ...action.followUpWindows }
+    for (const [sourceId, window] of Object.entries(action.followUpWindows)) {
+      const source = ACTION_MAP.get(sourceId)
+      if (!source) continue
+      const variants = new Map<number, string>()
+      inputReleaseVariants.set(`${action.id}/${sourceId}`, variants)
+      for (let tick = window.start; tick < Math.min(window.end, source.durationTicks); tick++) {
+        const variant = registerReleaseVariant(source, tick, '速接')
+        action.followUpWindows[variant.id] = { start: tick, end: tick + 1, preferred: tick }
+        variants.set(tick, variant.id)
+        if (source.id === '1502_15021051_BasicAttack' && tick === window.preferred) {
+          variant.inputGroup = variant.id
+          ACTIONS.push(variant)
+        }
+      }
+    }
+  }
+  if (action.id === cynthiaRoll || action.gunaPracticeWindow) {
+    const window = action.gunaPracticeWindow
+    const start = Math.max(1, window?.startTick ?? 1, (action.chargeTicks ?? 0) + 1)
+    const end = Math.min(action.durationTicks, window?.endTick ?? Infinity)
+    const variants = new Map<number, string>()
+    for (let tick = start; tick < end; tick++) {
+      variants.set(tick, registerReleaseVariant(action, tick, window ? '转实践' : '提前松开').id)
+    }
+    explicitReleaseVariants.set(action.id, variants)
+  }
+}
+
+export function getInputReleaseActionId(previousActionId: string, nextActionId: string, offset: number) {
+  return inputReleaseVariants.get(`${nextActionId}/${previousActionId}`)?.get(offset)
+}
+
+export function getExplicitReleaseActionId(actionId: string, offset: number) {
+  return explicitReleaseVariants.get(actionId)?.get(offset)
+}
+
 interface ChargeSegment {
   action: ActionDef
   source: ActionDef

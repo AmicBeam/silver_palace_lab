@@ -57,7 +57,7 @@ it('previews the public Gratia Level 2 charge into A4, A5 and the fast shield', 
   const guides = getCharacterComboGuides('1502')
   const normal = guides.find(({ name }) => name === '二级蓄力接 A4、A5')!
   const fast = guides.find(({ name }) => name === '二级蓄力接 A4、A5 速接 E')!
-  expect(fast.actions.map(({ shortName }) => shortName).slice(1)).toEqual(['A4', 'A5', '速接 E'])
+  expect(fast.actions.map(({ shortName }) => shortName).slice(1)).toEqual(['A4', 'A5·速接', '速接 E'])
   const normalPreview = previewCharacterCombo(normal, member, enemy, formula).prefixes.at(-1)!
   const fastPreview = previewCharacterCombo(fast, member, enemy, formula).prefixes.at(-1)!
   expect(normalPreview.warning).toBeUndefined()
@@ -284,7 +284,10 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
   const secondDodge = { ...dodgeStep, id: 'second-dodge', startTick: secondSlide.startTick + dodgeStep.startTick }
   const repeated = simulateTimeline([member], [slideStep, dodgeStep, secondSlide, secondDodge], enemy, config)
   expect(repeated.warnings).toEqual([])
-  expect(repeated.events.map(({ actionId }) => actionId)).toEqual([slide.id, dodge.id, slide.id, dodge.id])
+  expect(repeated.events.map(({ actionId }) => actionId)).toEqual([
+    repeated.events[0].actionId, dodge.id, repeated.events[0].actionId, dodge.id,
+  ])
+  expect(repeated.events[0]).toMatchObject({ actionId: `${slide.id}__release_6`, durationTicks: 6 })
   expect(repeated.snapshots.at(-1)?.slotResource[0]).toBe(0)
   const flashedTwice = simulateTimeline([member], [flashStep, { ...flashStep, id: 'flash-again', startTick: 10 }], enemy, config)
   expect(flashedTwice.warnings).toEqual([])
@@ -538,13 +541,13 @@ it('previews all 32 Morgane ultimate hits over the foreground duration and grant
 it('fits the sweet debuff into a legal route and counts any delay in the final DPS', () => {
   const team = ['1001', '1505'].map((id, slot) => ({ ...createDefaultMemberBuild(slot, id), level: 60 }))
   const steps: RotationStep[] = Array.from({ length: 8 }, (_, index) => ({
-    id: `detective_${index}`, slot: 0, actionId: '1001_10012102_ChargeAttack', startTick: 40 * index, timeBasis: 'display',
+    id: `detective_${index}`, slot: 0, actionId: '1001_10012102_ChargeAttack', startTick: 44 * index, timeBasis: 'display',
   }))
   const settings = { mode: 'single' as const }
   const initial: StrategySimulationResult = {
-    steps, timeline: replayRotation(team, steps, enemy, formula, 320, settings),
+    steps, timeline: replayRotation(team, steps, enemy, formula, 352, settings),
     rotationSettings: settings, ruleHits: {},
-    strategy: { id: 'baseline', name: '', description: '', archetype: 'custom', targetDurationSec: 32, rules: [] },
+    strategy: { id: 'baseline', name: '', description: '', archetype: 'custom', targetDurationSec: 35.2, rules: [] },
   }
   const result = compareCatalogInsertions(team, initial, enemy, formula)
   const cast = result.steps.find(({ actionId }) => actionId === '1505_15051101_ChargeAttack')
@@ -553,6 +556,10 @@ it('fits the sweet debuff into a legal route and counts any delay in the final D
   const originalIds = new Set(steps.map(({ id }) => id))
   expect(result.steps.filter(({ id }) => originalIds.has(id)).map(({ id }) => id)).toEqual(steps.map(({ id }) => id))
   expect(result.timeline.warnings).toEqual([])
+  for (const { slot } of team) {
+    const events = result.timeline.events.filter((event) => event.slot === slot)
+    expect(events.every((event, index) => index === 0 || event.visualStartTick! >= events[index - 1].visualEndTick!)).toBe(true)
+  }
   expect(result.timeline.events.some(({ slot, activeBuffs }) => slot === 0 &&
     activeBuffs.some(({ id }) => id === 'cynthia_sweetness'))).toBe(true)
   expect(result.timeline.dps).toBeGreaterThan(initial.timeline.dps)

@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REACTOR_MAX, SUIT_MAP,
-  computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
+  alignCoaxialSwitches, computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import { plazaStartupQuery, takePlazaStartupSelection } from '../composables/workspaceNavigation'
@@ -100,11 +100,15 @@ function toCard(item: PlazaRotationItem, source: Source, plan?: SavedRotationPla
 
 const localPlans = computed(() => store.savedPlans.value.map((plan) => {
   const enemy = ENEMY_MAP.get(plan.enemyId) ?? getDefaultEnemy()
-  const sim = replayRotation(plan.team, plan.steps, enemy, store.formulaConfig.value, plan.endTick, plan.rotationSettings)
+  const config = store.formulaConfig.value
+  const initialSlot = plan.team.find(({ characterId }) => characterId)?.slot
+  const { steps, delay } = alignCoaxialSwitches(plan.steps, config, initialSlot)
+  const endTick = plan.endTick ?? 0
+  const sim = replayRotation(plan.team, steps, enemy, config, endTick > 0 ? endTick + delay : 0, plan.rotationSettings)
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(plan.team)
   return toCard({
     id: plan.id, title: plan.title, description: plan.note, authorName: '我的排轴', tags: [],
-    enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps: plan.steps, rotationSettings: plan.rotationSettings,
+    enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps, rotationSettings: plan.rotationSettings,
     charIds: plan.team.flatMap((member) => member.characterId ? [member.characterId] : []),
     elements: sim.distinctElements, goldCost, maxConstellation,
     dps: sim.dps, totalDamage: sim.totalDamage, directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage,
