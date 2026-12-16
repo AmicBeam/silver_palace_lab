@@ -821,8 +821,7 @@ export function simulateTimeline(
     }
     if (toTick === prevTick) return
     catalysts.advance(toTick)
-    const dtSec = Math.max(0, toTick - Math.max(prevTick, staminaResumeTick)) / 10
-    teamStamina = clamp(teamStamina + dtSec * TEAM_STAMINA_REGEN_PER_SEC, 0, TEAM_STAMINA_MAX)
+    teamStamina = staminaAfterRecovery(teamStamina, prevTick, toTick, staminaResumeTick)
     if (enemyStunEndTick >= 0 && toTick >= enemyStunEndTick) {
       enemyStunStartTick = -1
       enemyStunEndTick = -1
@@ -1353,7 +1352,11 @@ export function simulateTimeline(
     if (!blockedReason && action.ultCost > slotUlt[step.slot]) {
       blockedReason = `绝技能量不足（当前 ${slotUlt[step.slot].toFixed(1)}/${action.ultCost}）`
     }
-    if (!blockedReason && action.staminaThreshold !== undefined && !canUseStamina(teamStamina, action.staminaThreshold)) {
+    const dodgeVisualTick = step.startTick + (action.dodgeStaminaSpendTick ?? 0)
+    const dodgeSpendTick = action.dodgeStaminaSpendTick === undefined ? startTick
+      : visualSpan ? calculationTick(dodgeVisualTick) : startTick + action.dodgeStaminaSpendTick
+    if (!blockedReason && action.staminaThreshold !== undefined &&
+        !canUseStamina(staminaAfterRecovery(teamStamina, startTick, dodgeSpendTick, staminaResumeTick), action.staminaThreshold)) {
       blockedReason = '战术耐力不足'
     }
     if (!blockedReason && (action.requiresStunned || action.skillType === 'Execution') && startTick < executionReadyTick) {
@@ -1488,6 +1491,12 @@ export function simulateTimeline(
       slotCooldowns[step.slot][action.skillType] = startTick + action.cooldownTicks
     }
 
+    const applyStamina = (tick: number, pausesRecovery: boolean) => {
+      teamStamina = clamp(teamStamina - action.staminaCost, 0, TEAM_STAMINA_MAX)
+      if (pausesRecovery) staminaResumeTick = Math.max(staminaResumeTick, endTick)
+      if (teamStamina > 0 && action.staminaCost < 0) staminaResumeTick = tick
+      else if (teamStamina === 0 && action.staminaCost > 0) staminaResumeTick = tick + 20
+    }
     if (action.id === CORDELIA_RIDE && action.staminaCost > 0) {
       const rideEnd = startTick + action.staminaCost / CORDELIA_STAMINA_PER_TICK
       staminaResumeTick = Math.max(staminaResumeTick, rideEnd)
@@ -1503,16 +1512,16 @@ export function simulateTimeline(
           staminaResumeTick = tick
         })
       }
-    } else if (action.staminaCost !== 0) {
-      teamStamina = clamp(teamStamina - action.staminaCost, 0, TEAM_STAMINA_MAX)
-      if (dodging) staminaResumeTick = Math.max(staminaResumeTick, endTick)
-      if (teamStamina > 0 && action.staminaCost < 0) staminaResumeTick = startTick
-      else if (teamStamina === 0 && action.staminaCost > 0) staminaResumeTick = startTick + 20
-    }
+    } else if (action.dodgeStaminaSpendTick !== undefined) {
+      queueActionEvent(dodgeSpendTick, dodgeVisualTick, () => {
+        applyStamina(dodgeSpendTick, true)
+        if (!stepWarnings.length) affixEffects.trigger(step.slot, dodgeSpendTick, 'stamina', action)
+      })
+    } else if (action.staminaCost !== 0) applyStamina(startTick, dodging)
 
     if (!stepWarnings.length && !action.gunaPractice) {
       if (!dodging) catalysts.onCast(step.slot, action, startTick, endTick)
-      if (action.staminaCost > 0) affixEffects.trigger(step.slot, startTick, 'stamina', action)
+      if (action.staminaCost > 0 && action.dodgeStaminaSpendTick === undefined) affixEffects.trigger(step.slot, startTick, 'stamina', action)
       if (successfulParry) {
         affixEffects.trigger(step.slot, startTick, 'parry', action)
         constellationEffects.onParry(step.slot, startTick)
@@ -2169,6 +2178,11 @@ function canUseStamina(stamina: number, threshold: number): boolean {
   return stamina >= threshold
 }
 
+function staminaAfterRecovery(stamina: number, fromTick: number, toTick: number, resumeTick: number) {
+  const elapsed = Math.max(0, toTick - Math.max(fromTick, resumeTick)) / 10
+  return Math.min(TEAM_STAMINA_MAX, stamina + elapsed * TEAM_STAMINA_REGEN_PER_SEC)
+}
+
 export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tick: number, visualTick?: number): CursorHudState | null {
   if (!result.snapshots.length) return null
   let best = result.snapshots[0]
@@ -2195,8 +2209,7 @@ export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tic
       cursorTick >= best.executionReadyTick,
     enemyStunRemainSec: remainTicks / 10,
     enemyVulnerabilityPct: stunExpired ? 100 : best.enemyVulnerabilityPct,
-    teamStamina: Math.min(best.teamStaminaMax, best.teamStamina +
-      Math.max(0, cursorTick - Math.max(best.tick, best.staminaResumeTick)) / 10 * TEAM_STAMINA_REGEN_PER_SEC),
+    teamStamina: staminaAfterRecovery(best.teamStamina, best.tick, cursorTick, best.staminaResumeTick),
     slotResource: advanceWeaponResource(best.slotResource, best.slotResourceRates.primary, best.slotResourceMax, elapsed),
     slotSecondaryResource: advanceWeaponResource(best.slotSecondaryResource, best.slotResourceRates.secondary, best.slotSecondaryResourceMax, elapsed),
     slotReserveResource: best.slotReserveResource,
@@ -2372,7 +2385,9 @@ export function getAllowedForegroundActionsFromTimeline(
       reason = `需先施放前置连段：${reqNames.join(' / ')}`
     }
 
-    if (allowed && action.staminaThreshold !== undefined && !canUseStamina(hud?.teamStamina ?? TEAM_STAMINA_MAX, action.staminaThreshold)) {
+    if (allowed && action.staminaThreshold !== undefined && !canUseStamina(hud
+      ? staminaAfterRecovery(hud.teamStamina, cursorTick, cursorTick + (action.dodgeStaminaSpendTick ?? 0), hud.staminaResumeTick)
+      : TEAM_STAMINA_MAX, action.staminaThreshold)) {
       allowed = false
       reason = '战术耐力不足'
     }

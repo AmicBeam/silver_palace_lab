@@ -7,6 +7,7 @@ import {
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
 import { resolveHitFlat } from '../src/executionDamage'
+import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE } from '../src/alfActions'
 
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
@@ -244,12 +245,14 @@ it('uses separate public Alf ammunition pools in the guide and in combat', () =>
 it('lets Alf flash out after the slide and its single automatic shot', () => {
   const member = createDefaultMemberBuild(0, '1004')
   const guide = getCharacterCatalogComboGuides('1004').find(({ name }) => name === '滑铲射击接闪避')!
-  const [slide, dodge] = guide.actions
+  const slide = ACTION_MAP.get('1004_10044001_SelfSkill')!
+  const dodge = ACTION_MAP.get('1004_10046002_Dodge')!
   const config = { ...formula, initialRotationResources: { '1004': { primary: 2 } } }
   const slideStep = { id: 'slide', slot: 0, actionId: slide.id, startTick: 0, timeBasis: 'display' } as const
   const dodgeStep = { ...slideStep, id: 'dodge', actionId: dodge.id, startTick: getComboActionDurationTicks(slide, config, dodge) }
+  const flashStep = { ...slideStep, id: 'flash', actionId: ALF_SLIDE_DODGE }
   const { prefixes } = previewCharacterCombo(guide, member, enemy, formula)
-  expect(prefixes).toHaveLength(2)
+  expect(prefixes).toHaveLength(1)
   expect(prefixes.at(-1)?.warning).toBeUndefined()
   expect(prepareInsertionTick([slideStep], config, 0, dodgeStep.startTick, dodge.id, 0)).toBe(dodgeStep.startTick)
 
@@ -264,9 +267,18 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
     slotResource: [1, 0, 0, 0], slotSecondaryResource: [1, 0, 0, 0],
     slotAuxiliaryResource: [0, 0, 0, 0], teamStamina: 80,
   })
-  expect(canScheduleCatalogAction(dodge)).toBe(true)
-  expect(canStartCatalogAction(dodge)).toBe(false)
-  expect(canStartCatalogAction(dodge, slide.id)).toBe(true)
+  const flashed = simulateTimeline([member], [flashStep], enemy, config)
+  expect(flashed.warnings).toEqual([])
+  expect(flashed.events[0].directHits).toEqual(result.events[0].directHits)
+  expect(getHudStateAtTick(flashed, 5)).toMatchObject({ slotAuxiliaryResource: [1, 0, 0, 0], teamStamina: 100 })
+  expect(getHudStateAtTick(flashed, 6)).toMatchObject({ slotAuxiliaryResource: [0, 0, 0, 0], teamStamina: 80 })
+  expect(flashed.snapshots.at(-1)).toMatchObject({
+    slotResource: [1, 0, 0, 0], slotSecondaryResource: [1, 0, 0, 0], teamStamina: 80,
+  })
+  const ally = ACTION_MAP.get('1003_10031011_BasicAttack')!
+  expect(prepareInsertionTick([slideStep], config, 1, 2, ally.id, 0)).toBe(8)
+  expect(prepareInsertionTick([flashStep], config, 1, 2, ally.id, 0)).toBe(10)
+  expect(canStartCatalogAction(guide.actions[0])).toBe(true)
 
   const secondSlide = { ...slideStep, id: 'second-slide', startTick: result.events[1].endTick }
   const secondDodge = { ...dodgeStep, id: 'second-dodge', startTick: secondSlide.startTick + dodgeStep.startTick }
@@ -274,6 +286,10 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
   expect(repeated.warnings).toEqual([])
   expect(repeated.events.map(({ actionId }) => actionId)).toEqual([slide.id, dodge.id, slide.id, dodge.id])
   expect(repeated.snapshots.at(-1)?.slotResource[0]).toBe(0)
+  const flashedTwice = simulateTimeline([member], [flashStep, { ...flashStep, id: 'flash-again', startTick: 10 }], enemy, config)
+  expect(flashedTwice.warnings).toEqual([])
+  expect(flashedTwice.totalDamage).toBe(repeated.totalDamage)
+  expect(flashedTwice.snapshots.at(-1)).toMatchObject({ slotResource: [0, 0, 0, 0], teamStamina: 66 })
 })
 
 it('lets Cordelia start a search branch with a dash attack and still excludes her perfect dodge counter', () => {
@@ -283,21 +299,32 @@ it('lets Cordelia start a search branch with a dash attack and still excludes he
   expect(canScheduleCatalogAction(counter)).toBe(false)
 })
 
-it('uses Alf’s slide and dodge from a blank timeline without an incoming hit', () => {
+it('offers the combined slide and dodge at the start and requires a round of ammunition', () => {
+  const team = [createDefaultMemberBuild(0, '1004')]
+  const options = (primary: number) => {
+    const config = { ...formula, initialRotationResources: { '1004': { primary } } }
+    return getAllowedForegroundActionsFromTimeline(team, simulateTimeline(team, [], enemy, config), enemy, config, 0, 0)
+      .find(({ action }) => action.id === ALF_SLIDE_DODGE)
+  }
+  expect(options(1)).toMatchObject({ allowed: true, durationTicks: 10 })
+  expect(options(0)).toMatchObject({ allowed: false, reason: expect.stringContaining('备用弹药不足') })
+})
+
+it('searches an E-dodge with one round and reserves normal E for continuous shooting', () => {
   const member = { ...createDefaultMemberBuild(0, '1004'), level: 60,
     skillLevels: { basic: 10, chain: 10, skill: 10, ultimate: 10 } }
   const target = { ...ENEMY_MAP.get('boss_cinderella_9001')!, initialFullUlt: false }
-  const config = { ...formula, initialRotationResources: { '1004': { primary: 6 } } }
-  const [rotation] = searchTeamRotations([member], target, config, 12, true, 'standard')
-  const index = rotation.steps.findIndex(({ actionId }) => actionId === '1004_10046002_Dodge')
+  const search = (primary: number) => searchTeamRotations([member], target,
+    { ...formula, initialRotationResources: { '1004': { primary } } }, 8, true, 'standard')[0]
+  const single = search(1)
+  expect(single.steps[0].actionId).toBe(ALF_SLIDE_DODGE)
+  expect(single.timeline.warnings).toEqual([])
 
-  expect(index).toBeGreaterThan(0)
-  expect(rotation.steps[index - 1].actionId).toBe('1004_10044001_SelfSkill')
-  const offset = rotation.steps[index].startTick - rotation.steps[index - 1].startTick
-  const window = ACTION_MAP.get('1004_10046002_Dodge')!.followUpWindows!['1004_10044001_SelfSkill']
-  expect(offset).toBeGreaterThanOrEqual(window.start)
-  expect(offset).toBeLessThanOrEqual(window.end)
-  expect(rotation.timeline.warnings).toEqual([])
+  const magazine = search(6)
+  const slide = magazine.steps.findIndex(({ actionId }) => actionId === ALF_SLIDE)
+  expect(slide).toBeGreaterThanOrEqual(0)
+  expect(magazine.steps[slide + 1]?.actionId).toBe(ALF_CONTINUOUS_SHOT)
+  expect(magazine.timeline.warnings).toEqual([])
 })
 
 it('reports each rate over both the full action and its earlier switch point', () => {

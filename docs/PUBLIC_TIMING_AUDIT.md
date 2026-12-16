@@ -114,7 +114,7 @@
 
 零号霰弹的单次输入只结算一发霰弹的七颗弹丸。连续射击状态第 3 帧开火，第 23 帧回到可射击状态，站内按 0.1 秒步长向上对齐为 0.4 秒一发。每发使用通用切人锁，切出会退出零号霰弹形态，备用弹药保留。 [连续射击运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Alf/SelfSkill/Alf_SelfSkillNew_Runtime.json)
 
-滑铲及 A3 衔接的首枪可在切后台后结算。长按进入霰弹的接键状态尚无普通切人窗，按收招处理。拙稚的一击的攻击状态前 67 帧明确禁切，普通窗到第 142 帧，换算后在按键起手约 1.4 秒结束禁切，再留 0.2 秒切人容错。空仓蓄力从长按阈值到出枪状态约 0.7 秒。 [拙稚的一击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttack_Runtime.json) · [空仓蓄力射击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttackLow_Runtime.json)
+滑铲解包窗口允许首枪在切后台后结算，排轴中普通 E 按连射起手保留前台至收招。A3 衔接首枪可后台结算。长按进入霰弹的接键状态尚无普通切人窗，按收招处理。拙稚的一击的攻击状态前 67 帧明确禁切，普通窗到第 142 帧，换算后在按键起手约 1.4 秒结束禁切，再留 0.2 秒切人容错。空仓蓄力从长按阈值到出枪状态约 0.7 秒。 [拙稚的一击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttack_Runtime.json) · [空仓蓄力射击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttackLow_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -123,7 +123,8 @@
 | 普攻 A2 `1004_10041021_BasicAttack` | 0.8 估 | 0.2 | 前置 `10041011`/`10041001` · `auxiliary` ≤ 0 · 两段命中及补弹可在后台结算 | `Alf_Attack2` |
 | 普攻 A3 `1004_10041031_BasicAttack` | 1.6 估 | 收招 估 | 前置 `10041021` · `auxiliary` ≤ 0 | `Alf_Attack3` |
 | 防尘机匣 `1004_10042011_ChainSkill` | 1.8 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Alf_ChainSkill` |
-| 零号霰弹 · 滑铲射击 `1004_10044001_SelfSkill` | 0.8 估 | 0.2 | `auxiliary` ≤ 0 · `primary` ≥ 1 · 点 E 自动出首枪 | `Alf_SelfSlideAttack` State1 |
+| 零号霰弹 · 滑铲射击 `1004_10044001_SelfSkill` | 0.8 估 | 收招 | `auxiliary` ≤ 0 · `primary` ≥ 1 · 点 E 自动出首枪，保持零号霰弹 | `Alf_SelfSlideAttack` State1 |
+| 零号霰弹 · 滑铲前闪 `1004_10044001_flash_SelfSkill` | 1.0 估 | 收招 | E 出首枪，0.6 秒按 Shift 退出零号霰弹，消耗 20 点战术耐力 | 站内组合动作 |
 | 启蒙焰火弹 `1004_10044002_Ultimate` | 1.7 | 收招 估 | 绝技能量 ≥ 120 | `Alf_UltimateNewNew` |
 | 处决技 `1004_10045001_Execution` | 2.0 估 | 收招 估 | 可处决 · 解包标签 `401` | `Alf_Execution1_Stand` |
 | 极限闪反 `1004_perfect_dodge` | 1.5 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `100401` | `Alf_DodgeAttack` |

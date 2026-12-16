@@ -279,6 +279,8 @@ export interface ActionDef {
   staminaCost: number
   /** Delay before a stamina refund, measured in battle ticks. */
   staminaRecoveryTick?: number
+  /** Input tick for a dodge built into this action, relative to its start. */
+  dodgeStaminaSpendTick?: number
   /** Minimum stamina checked separately from the amount spent. */
   staminaThreshold?: number
   cooldownTicks: number

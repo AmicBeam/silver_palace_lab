@@ -2,6 +2,10 @@ import type { ActionDef, WeaponResourceChange } from './types'
 
 const alf = '1004'
 const ref = (id: string) => `${alf}_${id}`
+const dodgeId = ref('10046002_Dodge')
+export const ALF_SLIDE = ref('10044001_SelfSkill')
+export const ALF_SLIDE_DODGE = ref('10044001_flash_SelfSkill')
+export const ALF_CONTINUOUS_SHOT = ref('10042001_SelfSkill')
 const leaveShotgun: WeaponResourceChange = { track: 'auxiliary', set: 0 }
 const outsideShotgun: WeaponResourceChange = { track: 'auxiliary', max: 0 }
 const insideShotgun: WeaponResourceChange = { track: 'auxiliary', min: 1 }
@@ -14,7 +18,7 @@ const enter = (tick: number): WeaponResourceChange[] => [outsideShotgun,
   { track: 'auxiliary', set: 1 }, ...fire(tick)]
 
 type AlfAction = Pick<ActionDef, 'skillId' | 'name' | 'shortName' | 'skillType' | 'inputKey' | 'durationTicks' | 'weaponResources'> &
-  Partial<Pick<ActionDef, 'requiresEnemyAttack' | 'requiredPrevSkillIds' | 'chargeTicks' | 'locksForeground' |
+  Partial<Pick<ActionDef, 'requiresEnemyAttack' | 'requiredPrevSkillIds' | 'requiredPrevActionIds' | 'chargeTicks' | 'locksForeground' |
     'foregroundSwitchLockTicks' | 'iconUrl' | 'baseValidHitTimeSec' | 'hitstopSec' | 'durationSource'>>
 
 const shotgun = (skillId: string, inputKey: string, shortName: string, durationTicks: number,
@@ -29,9 +33,10 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
   const create = (id: string, template: string, data: AlfAction): ActionDef => {
     const original = templates.get(ref(template))!
     const prev = data.requiredPrevSkillIds ?? []
+    const hasPredecessor = prev.length > 0 || Boolean(data.requiredPrevActionIds?.length)
     return {
       ...original, durationSource: 'unpacked_estimate', ...data, id: ref(id), comboSource: 'dt_command',
-      requiredPrevSkillIds: prev, isComboStarter: prev.length === 0, enforceCombo: prev.length > 0,
+      requiredPrevSkillIds: prev, isComboStarter: !hasPredecessor, enforceCombo: hasPredecessor,
       requiresEnemyAttack: data.requiresEnemyAttack ?? false,
       cooldownTicks: data.skillId === '10044001' ? original.cooldownTicks : 0,
       chargeTicks: data.chargeTicks, locksForeground: data.locksForeground,
@@ -60,12 +65,15 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
   const ultimate = templates.get(ref('10044002_Ultimate'))!
   const updated = [
     normal(1, '10041011', 4, 2), normal(2, '10041021', 7, 4, '10041011'), normal(3, '10041031', 9, 5, '10041021'),
-    create('10044001_SelfSkill', '10044001_SelfSkill', shotgun('10044001', 'E', '滑铲射击', 8, enter(5))),
+    create('10044001_SelfSkill', '10044001_SelfSkill', {
+      ...shotgun('10044001', 'E', '滑铲射击', 8, enter(5)), locksForeground: true,
+    }),
     create('10041041_SelfSkill', '10044001_SelfSkill', shotgun('10041041', 'LMB', 'A3 衔接霰弹', 6, enter(3), ['10041031', '10041002'])),
     create('10042003_SelfSkill', '10044001_SelfSkill', shotgun('10042003', '长按 LMB', '长按进入霰弹', 8, enter(4))),
     create('10042001_SelfSkill', '10044001_SelfSkill', {
       ...shotgun('10042001', 'LMB / E', '连续射击', 4,
-        [insideShotgun, ...fire(1)], ['10044001', '10041041', '10042003', '10042001']),
+        [insideShotgun, ...fire(1)], ['10041041', '10042003', '10042001']),
+      requiredPrevActionIds: [ALF_SLIDE],
       locksForeground: true, foregroundSwitchLockTicks: 4,
     }),
     create('10042005_BasicAttack', '10044001_SelfSkill', headbutt),
@@ -95,7 +103,7 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
   ]
   const byId = new Map(updated.map((action) => [action.id, action]))
   const slideDodge: ActionDef = {
-    id: ref('10046002_Dodge'), skillId: '10046002', characterId: alf,
+    id: dodgeId, skillId: '10046002', characterId: alf,
     name: '滑铲后前闪', shortName: '闪避', inputKey: 'Shift',
     skillType: 'Dodge', pipeline: 'normal_direct', element: '燃烧', isAssistantAttack: false,
     hitCount: 0, scalesLv1To20: [0], sourceIds: [],
@@ -104,10 +112,25 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
     reactorCost: 0, ultCost: 0, reactorGain: 0, ultGain: 0, stunGain: 0, resonanceGain: 0,
     requiresStunned: false, isComboStarter: false, enforceCombo: true,
     requiredPrevSkillIds: ['10044001'],
-    followUpWindows: { [ref('10044001_SelfSkill')]: { start: 6, end: 9, preferred: 6 } },
+    followUpWindows: { [ALF_SLIDE]: { start: 6, end: 9, preferred: 6 } },
     inputBranchReason: '滑铲自动首枪后按 Shift，退出零号霰弹状态',
     weaponResources: [leaveShotgun], comboSource: 'dt_command', iconUrl: '',
   }
   return [...actions.map((action) => byId.get(action.id) ?? action),
     ...updated.filter(({ id }) => !templates.has(id)), slideDodge]
+}
+
+export function addAlfSlideDodge(actions: ActionDef[]): ActionDef[] {
+  const dodge = actions.find(({ id }) => id === dodgeId)!
+  const dodgeTick = dodge.followUpWindows![ALF_SLIDE].preferred
+  return actions.flatMap((action) => action.id === ALF_SLIDE ? [action, {
+    ...action,
+    id: ALF_SLIDE_DODGE,
+    name: '零号霰弹 · 滑铲前闪', shortName: 'E闪', inputKey: 'E → Shift',
+    durationTicks: dodgeTick + dodge.durationTicks,
+    baseValidHitTimeSec: (dodgeTick + dodge.durationTicks) / 10,
+    staminaCost: dodge.staminaCost, staminaThreshold: dodge.staminaThreshold, dodgeStaminaSpendTick: dodgeTick,
+    weaponResources: [...(action.weaponResources ?? []), { ...leaveShotgun, tick: dodgeTick }],
+    coaxialWindows: undefined, foregroundReleaseTicks: undefined, switchTimingEstimated: false,
+  }] : [action])
 }

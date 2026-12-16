@@ -1,4 +1,5 @@
 import { isCynthiaContinuation } from './cynthiaLeaps'
+import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE } from './alfActions'
 import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, REACTOR_PIP_COST, canAutoScheduleAction, isBreakRole } from './catalog'
 import { computeTeamStats } from './stats'
 import { canScheduleCatalogAction, canStartCatalogAction, getCharacterComboGuides } from './characterCombos'
@@ -465,7 +466,7 @@ export function compareCatalogInsertions(
             canStartCatalogAction(item.action, item.comboPredecessorId ?? previousId))
         const supportRoutes = support.filter((entry) => entry.slot === slot && (allowSupportDelay || startTick < beforeNext))
           .map(({ guide }) => guide.actions)
-        const paths = available.filter(({ action }) => action.ultCost === 0 && action.skillType !== 'Execution')
+        const paths = available.filter(({ action }) => action.ultCost === 0 && action.skillType !== 'Execution' && action.id !== ALF_SLIDE)
           .map(({ action }) => ({ actions: [action], support: false }))
         for (const actions of supportRoutes) {
           if (available.some(({ action }) => action.id === actions[0].id)) paths.push({ actions, support: true })
@@ -660,7 +661,7 @@ function compareCycleEndings(
       const actions = getAllowedForegroundActionsFromTimeline(team, ending.timeline, enemy, config, slot, tick,
         undefined, rotation.allowComboResumes ?? false)
       for (const { action, allowed, durationTicks, comboPredecessorId, resumesCombo } of actions) {
-        if (!allowed || !canScheduleCatalogAction(action) || startTick + durationTicks > endTick ||
+        if (!allowed || action.id === ALF_SLIDE || !canScheduleCatalogAction(action) || startTick + durationTicks > endTick ||
             (resumesCombo && !rotation.allowComboResumes) ||
             !canStartCatalogAction(action, comboPredecessorId ?? (previous.slot === slot ? previous.actionId : undefined))) continue
         consider([...ordered, { id, slot, actionId: action.id, startTick, timeBasis: 'display' }])
@@ -1481,7 +1482,7 @@ export function searchTeamRotations(
           if (remaining.length) available = remaining
         }
       }
-      let fieldOptions = moves
+      let fieldOptions = moves.filter(({ action }) => action.id !== ALF_SLIDE)
       if (carryField && available.some(({ slot, action }) =>
         burstSlots.includes(slot) && (actionDamage.get(`${slot}:${action.id}`) ?? 0) > 0)) {
         // Keep support buffs and switches available while the carry supplies shared energy.
@@ -1489,7 +1490,7 @@ export function searchTeamRotations(
           !supportSlots.has(slot) || activatesTeamBuff ||
           (action.skillType !== 'BasicAttack' && action.skillType !== 'ChargeAttack')
         available = available.filter(keepsMove)
-        fieldOptions = moves.filter(keepsMove)
+        fieldOptions = fieldOptions.filter(keepsMove)
       }
       if (finishAt !== undefined && !beam) {
         const quenchAttacks = available.filter(({ slot, start, action }) =>
@@ -1501,8 +1502,12 @@ export function searchTeamRotations(
           slot === last.slot && start === last.endTick && action.id === '1011_10111041_BasicAttack')
         if (a4) available = [a4]
       }
-      const ordered = available.sort((a, b) => rank(b) - rank(a) || b.score - a.score)
+      const slideToShoot = available.find(({ action }) => action.id === ALF_SLIDE)
+      const ordered = available.filter(({ action }) => action.id !== ALF_SLIDE)
+        .sort((a, b) => rank(b) - rank(a) || b.score - a.score)
       const ranked = ordered.slice(0, beam ? 1 : compact ? 2 : 4)
+      const slideDodge = ordered.find(({ action }) => action.id === ALF_SLIDE_DODGE)
+      if (slideDodge && !ranked.includes(slideDodge)) ranked.push(slideDodge)
       if (allowComboResumes) {
         const resumed = ordered.find((option) => option.resumesCombo)
         if (resumed && !ranked.includes(resumed)) ranked.push(resumed)
@@ -1533,7 +1538,8 @@ export function searchTeamRotations(
       if (windowUltimate && !ranked.includes(windowUltimate)) ranked.push(windowUltimate)
       if (killHp !== undefined) {
         const remaining = killHp - timeline.totalDamage
-        const lethal = moves.filter(({ action, slot }) => (actionDamage.get(`${slot}:${action.id}`) ?? 0) >= remaining)
+        const lethal = moves.filter(({ action, slot }) => action.id !== ALF_SLIDE &&
+          (actionDamage.get(`${slot}:${action.id}`) ?? 0) >= remaining)
           .sort((a, b) => a.start - b.start || b.score - a.score)[0]
         if (lethal && !ranked.includes(lethal)) ranked.splice(compact ? 1 : 3, 1, lethal)
       }
@@ -1549,7 +1555,7 @@ export function searchTeamRotations(
         const step = makeStep(steps.length, option.slot, option.action.id, option.start)
         // Ranked moves already passed the foreground placement check against this exact prefix.
         const result = simulateBranch([...steps, step])
-        if (usesCombos) openerReplays.set(openerKey(step), result)
+        if (usesCombos || slideToShoot) openerReplays.set(openerKey(step), result)
         const event = result.events.at(-1)
         if (!event || event.warnings.length || (budgetsCycle && result.stunCount > maxStunCount) ||
           (carried && !beam && !matchesCarried([...steps, step]))) continue
@@ -1578,7 +1584,7 @@ export function searchTeamRotations(
         const better = rush && goal === Number.MAX_SAFE_INTEGER ? rank(option) * typicalDps + score * 0.01 : score
         if (!isCynthiaContinuation(option.action.id)) best = compareMove({ step, result, score: better, goal })
       }
-      if (usesCombos) {
+      if (usesCombos || slideToShoot) {
         const paths = new Map<string, { opener: MoveOption; actions: ActionDef[]; score: number; quick: boolean }>()
         function addPath(opener: MoveOption, actions: ActionDef[], quick: boolean) {
           if ((savesUltimate || (ultimateSlots && !ultimateSlots.has(opener.slot)) || (alignsBurst && beforeBreak) ||
@@ -1591,7 +1597,7 @@ export function searchTeamRotations(
             opener, actions, score: damage / Math.max(1, ticks / 10), quick,
           })
         }
-        for (const [slot, combos] of comboPaths) {
+        for (const [slot, combos] of usesCombos ? comboPaths : []) {
           const slotMoves = available.filter((move) => move.slot === slot)
           for (const combo of combos) {
             const quick = chargePaths.get(slot)?.includes(combo) ?? false
@@ -1616,6 +1622,10 @@ export function searchTeamRotations(
         const quickPaths = rankedPaths.filter(({ quick }) => quick)
         const finalists = [...(beam ? quickPaths.slice(0, 1) : quickPaths),
           ...rankedPaths.filter(({ quick }) => !quick).slice(0, beam ? 1 : compact ? 2 : 3)]
+        if (slideToShoot) {
+          finalists.push({ opener: slideToShoot, actions: [slideToShoot.action, ACTION_MAP.get(ALF_CONTINUOUS_SHOT)!],
+            score: 0, quick: false })
+        }
         function considerPath(fork: SearchBranch, opener: MoveOption, ending: number) {
           if (isCynthiaContinuation(fork.steps.at(-1)!.actionId)) return
           if (budgetsCycle && fork.timeline.stunCount > maxStunCount) return
@@ -1692,9 +1702,10 @@ export function searchTeamRotations(
           const action = ACTION_MAP.get(alternative.step.actionId)!
           const buff = alternative.result.buffSpans.find(({ id, sourceSlot }) => !baseBuffs.has(`${sourceSlot}:${id}`))
           const handoff = last && alternative.step.slot !== last.slot && alternative.step.startTick < last.endTick
-          if (!buff && !handoff && action.ultCost === 0 && action.skillType !== 'ChainSkill' && path.length === 1) continue
+          const exitsShotgun = action.id === ALF_SLIDE_DODGE
+          if (!buff && !handoff && !exitsShotgun && action.ultCost === 0 && action.skillType !== 'ChainSkill' && path.length === 1) continue
           const kind = buff ? `buff:${buff.sourceSlot}:${buff.id}` :
-            `${alternative.step.slot}:${action.ultCost > 0 ? 'ultimate' : action.skillType === 'ChainSkill' ? 'chain' : 'follow'}`
+            `${alternative.step.slot}:${exitsShotgun ? action.id : action.ultCost > 0 ? 'ultimate' : action.skillType === 'ChainSkill' ? 'chain' : 'follow'}`
           beam.offer({ steps: [...steps, ...path], timeline: alternative.result, kind,
             priority: alternative.score / typicalDps + (buff || action.ultCost > 0 ? 0.5 : 0) })
         }

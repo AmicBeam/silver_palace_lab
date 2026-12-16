@@ -291,7 +291,7 @@ it.each([
 
 it('uses the reviewed release windows for held and automatic actions', () => {
   const starts = [
-    ['1004_10044001_SelfSkill', 2], ['1004_10041041_SelfSkill', 2],
+    ['1004_10041041_SelfSkill', 2],
     ['1004_10042002_ChargeAttack', 16], ['1004_10042004_ChargeAttack', 9],
     ['1005_10054001_standard_ChargeAttack', 15], ['1005_10054001_perfect_ChargeAttack', 15],
     ['1010_10102001_ChargeAttack', 9], ['1010_10102014_SelfSkill', 7],
@@ -307,7 +307,8 @@ it('uses the reviewed release windows for held and automatic actions', () => {
   }
 
   const afterAction = [
-    '1004_10042003_SelfSkill', '1004_10042001_SelfSkill', '1505_15052010_continue_SelfSkill',
+    '1004_10044001_SelfSkill', '1004_10044001_flash_SelfSkill', '1004_10042003_SelfSkill',
+    '1004_10042001_SelfSkill', '1505_15052010_continue_SelfSkill',
     '1505_15052010_highlight_continue_SelfSkill', '1014_1014400101_burst_SelfSkill',
     '1509_15094001_SelfSkill', '1509_15094001_shot_SelfSkill',
   ]
@@ -320,7 +321,6 @@ it('uses the reviewed release windows for held and automatic actions', () => {
 })
 
 it.each([
-  ['1004', '1004_10044001_SelfSkill', { primary: 2 }, undefined, 8],
   ['1509', '1509_15094001_heavy_SelfSkill', { primary: 3 }, '1509_15094001_SelfSkill', 1],
 ] as const)('fully settles the automatic shot for %s after an early switch',
   (character, id, resources, prefixId, hits) => {

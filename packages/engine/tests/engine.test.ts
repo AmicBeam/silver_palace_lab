@@ -628,7 +628,7 @@ describe('visual timeline timing', () => {
     id: 'q', startTick, slot: 3, actionId: '1504_15041005_Ultimate', timeBasis: 'display',
   })
   const alf = (id: string, startTick: number, durationTicksOverride: number): RotationStep => ({
-    id, startTick, durationTicksOverride, slot: 2, actionId: '1004_10044001_SelfSkill', timeBasis: 'display',
+    id, startTick, durationTicksOverride, slot: 2, actionId: '1004_10041021_BasicAttack', timeBasis: 'display',
   })
 
   it('creates a clock mask only when a different action is covered', () => {
