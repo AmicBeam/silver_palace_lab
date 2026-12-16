@@ -6,7 +6,7 @@
 
 表中耗时、切人均以动作起手为零点，单位为秒。时长的「估」表示仍采用估算。切人的「估」表示尚无逐动作确认的合轴窗口，当前按保守规则使用记录时长或既有窗口。确认的脱手窗口在排轴中保留 0.2 秒操作容错。已能定位的配置名列于最后一列，标签列是公测指令中的条件线索。
 
-下表保留首次核查的时序记录。按公测 1.0.0.26 复核了 21 名角色的 386 条动作，已有 220 项公测窗口记录，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每项标明游戏文件和状态。普通动作的切人窗口开放后留 0.2 秒操作容错，切后台仍结算整招的命中、资源和增益。切人时点按普通窗口和明确禁切区间核定，任务的继续标记不作为额外门槛。瞄准连射、需按键续接的跃击等动作按各自的前台输入规则处理。缺少普通窗口的动作沿用已有的收招或派生规则。
+下表保留首次核查的时序记录。按公测 1.0.0.26 复核了 21 名角色的 386 条动作，已有 222 项公测窗口记录，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每项标明游戏文件和状态。普通动作的切人窗口开放后留 0.2 秒操作容错，切后台仍结算整招的命中、资源和增益。切人时点按普通窗口和明确禁切区间核定，任务的继续标记不作为额外门槛。瞄准连射、需按键续接的跃击等动作按各自的前台输入规则处理。缺少普通窗口的动作沿用已有的收招或派生规则。
 
 专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待。切到后台角色放绝技时，遇到 0.5 秒压线按排轴的下一格处理。前台角色的绝技在动作结束时清除切人冷却，时停内等到该绝技的显示末端。
 
@@ -488,7 +488,7 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 摩戈
 
-「触碰真实」各思绪档由同一技能处理。常规起手在第 14 帧转入带继续结算窗口的引导状态，站内按 0.1 秒步长向后对齐，再加 0.2 秒容错，因此 0.5 秒可切。蓄力引爆苦痛的运行窗口没有继续结算标记，站内保留收招后可切，竖线标出约 0.7 秒的蓄力结束点。 [触碰真实](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json) · [蓄力攻击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json)
+「触碰真实」各思绪档由同一技能处理。常规起手在第 14 帧转入带继续结算窗口的引导状态，站内按 0.1 秒步长向后对齐，再加 0.2 秒容错，因此 0.5 秒可切。普通蓄力和引爆苦痛共用 `State3`，释放后的普通切人窗口从第 0 帧到第 79 帧。站内沿用约 0.7 秒蓄力，计入 0.2 秒容错后，起手约 0.9 秒可切。切到后台后，攻击和苦痛引爆继续结算。 [触碰真实](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json) · [蓄力切人窗口](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json#L263-L274)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -497,8 +497,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 普攻 A3 `1507_15071031_BasicAttack` | 1.0 估 | 收招 估 | 前置 `15071021` | `Morgane_NormalAttack3` |
 | 普攻 A4 `1507_15071041_BasicAttack` | 1.9 | 收招 估 | 前置 `15071031`/`15071072`/`15071081` | `Morgane_NormalAttack4` State2 |
 | 普攻 A5 `1507_15071051_BasicAttack` | 1.1 估 | 收招 估 | 前置 `15071041`/`15071073` | `Morgane_NormalAttack5` |
-| 蓄力攻击 `1507_15071071_ChargeAttack` | 1.5 估 | 收招 估 | 蓄力 0.7 秒 · `secondary` ＜ 10 | `Morgane_HeavyAttack1` |
-| 蓄力引爆苦痛 `1507_15071071_pain_ChargeAttack` | 1.8 估 | 收招 估 | 蓄力 0.7 秒 · `secondary` ≥ 10 | `Morgane_HeavyAttack1` |
+| 蓄力攻击 `1507_15071071_ChargeAttack` | 1.5 估 | 0.9 估 | 蓄力 0.7 秒 · `secondary` ＜ 10 | `Morgane_HeavyAttack1` |
+| 蓄力引爆苦痛 `1507_15071071_pain_ChargeAttack` | 1.8 估 | 0.9 估 | 蓄力 0.7 秒 · `secondary` ≥ 10 | `Morgane_HeavyAttack1` |
 | 触碰真实·50思绪 `1507_15074001_short_SelfSkill` | 1.3 估 | 0.5 | `primary` ≥ 50 · `primary` ＜ 60 · 解包标签 `502` | `Morgane_Skill` |
 | 触碰真实·60思绪 `1507_15074001_thought60_SelfSkill` | 1.5 估 | 0.5 | `primary` ≥ 60 · `primary` ＜ 70 · 解包标签 `502` | `Morgane_Skill` |
 | 触碰真实·70思绪 `1507_15074001_thought70_SelfSkill` | 1.7 估 | 0.5 | `primary` ≥ 70 · `primary` ＜ 80 · 解包标签 `502` | `Morgane_Skill` |

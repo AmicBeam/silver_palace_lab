@@ -226,13 +226,6 @@ def cordelia(b):
     b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',resource=(change(10),),suppress=True)
     # Cordelia_RushAttack_Runtime: ANConfigTeamResourcesModify at action start.
     b.actions[-1]['staminaCost'] = -10
-    b.action(10114011,'BasicAttack','特殊化解',[903],1011006,input_key='A3 中 RMB',offsets=[4],
-             parents=[10111031,10111032],resource=(change(40,tick=4),),suppress=True)
-    b.actions[-1].update(
-        staminaCost=-90, staminaRecoveryTick=4, staminaThreshold=1,
-        followUpWindows=dict.fromkeys([a[2], '1011_10111032_BasicAttack'], {'start':0,'end':20,'preferred':10}),
-        inputBranchReason='需在 A3 或化解反击三段期间短按化解',
-    )
     # The combined action assumes RMB at 0.2 s, before A3's first hit.
     a3_parry = b.action(10114011,'BasicAttack','A3 化解',[903],1011006,name='A3 化解',
                          suffix='_a3',input_key='LMB 后短按 RMB',seconds=0.8,offsets=[6],
@@ -321,10 +314,13 @@ def morgane(b):
     a = b.basics([(15071011,[1527],1507001),(15071021,[1530,1531],1507002),(15071031,[1533,1534,1534],1507003),
                   (15071041,[1536,1537,1538,1539,1540],1507004),(15071051,[1542,1543,1544],1507005)],
                   resource=[(),(),(),(change(5,'secondary'),),(change(3,'secondary'),)])
+    # Both variants use the State3 switch window after the held input.
     z = b.action(15071071,'ChargeAttack','蓄力攻击',repeated(1525,3),1507006,charge=7,
                  resource=(change(track='secondary',maxExclusive=10),))
+    b.actions[-1]['locksForeground'] = False
     pain = b.action(15071071,'ChargeAttack','蓄力引爆苦痛',[*repeated(1525,3),*repeated(1508,10)],suffix='_pain',
                     charge=7,seconds=1.8,resource=(change(track='secondary',min=10,set=0),))
+    b.actions[-1]['locksForeground'] = False
     verify_details([(b.details[1507007]['Values'],repeated(1508,10))],b.damage)
     for thought in range(50, 150, 10):
         hits = thought // 10

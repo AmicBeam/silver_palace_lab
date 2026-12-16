@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+import { ACTION_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getForegroundReleaseMarkTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -92,7 +92,7 @@ it('routes Lorin’s ordinary sway to each corresponding attack and applies the 
   expect(result.events[4].activeBuffs?.some(({ id }) => id === 'constellation_1006_3_100607_0')).toBe(true)
 })
 
-it('hands off Morgane’s thought channel while keeping the charged pain attack locked through recovery', () => {
+it('hands off Morgane’s thought channel and lets all hits finish off field', () => {
   const party = [createDefaultMemberBuild(0, '1507'), createDefaultMemberBuild(1, '1501')]
   const opening = { ...config, initialRotationResources: { '1507': { primary: 150, secondary: 10 } } }
   const channel = { ...action('1507_15074001_SelfSkill', 0), timeBasis: 'display' } as const
@@ -106,10 +106,26 @@ it('hands off Morgane’s thought channel while keeping the charged pain attack 
   expect(duplicate.warnings).toEqual([expect.objectContaining({ stepId: recast.id,
     message: expect.stringContaining('该动作仍在结算') })])
   expect(duplicate.events[1].damage).toBe(0)
+})
 
-  const charge = { ...channel, actionId: '1507_15071071_pain_ChargeAttack' }
+it.each([
+  ['1507_15071071_ChargeAttack', 0, 3],
+  ['1507_15071071_pain_ChargeAttack', 10, 13],
+])('hands off %s at the release mark and keeps its hits', (id, pain, hitCount) => {
+  const party = [createDefaultMemberBuild(0, '1507'), createDefaultMemberBuild(1, '1501')]
+  const opening = { ...config, initialRotationResources: { '1507': { secondary: pain } } }
+  const charge = { ...action(id, 0), timeBasis: 'display' } as const
+  const ally = { ...action('1501_15011011_BasicAttack', 9, 1), timeBasis: 'display' } as const
   const alone = simulateTimeline(party, [charge], enemy, opening)
-  expect(prepareInsertionTick([charge], opening, 1, 7, ally.actionId, 0)).toBe(alone.events[0].visualEndTick)
+  expect(getForegroundReleaseMarkTicks(ACTION_MAP.get(id)!, alone.events[0].durationTicks)).toBe(9)
+  expect(prepareInsertionTick([charge], opening, 1, 8, ally.actionId, 0)).toBe(9)
+  const early = simulateTimeline(party, [charge, { ...ally, startTick: 8 }], enemy, opening)
+  expect(early.events[1].warnings.join(' ')).toContain('合轴窗口')
+  const overlapped = simulateTimeline(party, [charge, ally], enemy, opening)
+  expect(overlapped.warnings).toEqual([])
+  expect(overlapped.events[0].directHits).toHaveLength(hitCount)
+  expect(overlapped.events[0].directHits).toEqual(alone.events[0].directHits)
+  expect(overlapped.buffSpans.filter(({ sourceSlot }) => sourceSlot === charge.slot)).toEqual(alone.buffSpans)
 })
 
 it('extends Cynthia’s constellation ultimate and sweet debuff through the eighth second', () => {
@@ -211,25 +227,6 @@ it('stops Cordelia’s ride stamina drain when she switches out, even if she ret
   expect(getHudStateAtTick(switched, 8)?.teamStamina).toBeGreaterThan(92)
   expect(getHudStateAtTick(solo, 8)?.teamStamina).toBe(68)
   expect(switched.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 24])
-})
-
-it('keeps only the A3 hits and spin recovery that occur before Cordelia’s special parry', () => {
-  const party = [createDefaultMemberBuild(0, '1011')]
-  const a1 = action('1011_10111011_BasicAttack', 0)
-  const a2 = action('1011_10111021_BasicAttack', 10)
-  const a3 = action('1011_10111031_BasicAttack', 22)
-  const prefix = [a1, a2, a3].map((step) => ({ ...step, timeBasis: 'display' as const }))
-  const full = simulateTimeline(party, prefix, enemy, config)
-  const openingSpin = getHudStateAtTick(full, a3.startTick)!.slotResource[0]
-  expect(full.events[2].directHits?.map(({ tick }) => tick - a3.startTick)).toEqual([4, 7, 10, 10])
-  for (const [offset, hits, spin] of [[2, [], 0], [5, [4], 3], [9, [4, 7], 6]] as const) {
-    const parry = { ...action('1011_10114011_BasicAttack', a3.startTick + offset), timeBasis: 'display' as const }
-    const result = simulateTimeline(party, [...prefix, parry], enemy, config)
-    expect(result.warnings).toEqual([])
-    expect(result.events[2].directHits?.map(({ tick }) => tick - a3.startTick) ?? []).toEqual(hits)
-    expect(result.events[3].directHits?.map(({ tick }) => tick - parry.startTick)).toEqual([4])
-    expect(getHudStateAtTick(result, parry.startTick + 4)?.slotResource[0]).toBe(openingSpin + spin + 40)
-  }
 })
 
 it('credits Grimm’s automatic camera hit to him when another teammate enters with Chain', () => {

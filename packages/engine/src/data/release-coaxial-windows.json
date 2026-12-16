@@ -209,6 +209,8 @@
     "1507_15071041_BasicAttack": {"source":"SPSkill/Morgane/Attack/Morgane_NormalAttack4_Runtime.json","state":"State2","windows":[[0,15]]},
     "1507_15071051_BasicAttack": {"source":"SPSkill/Morgane/Attack/Morgane_NormalAttack5_Runtime.json","state":"State3","windows":[[0,24]]},
     "1507_15071061_BasicAttack": {"source":"SPSkill/Morgane/Attack/Morgane_PerfectDodgeAttack_Runtime.json","state":"State2","windows":[[0,10]]},
+    "1507_15071071_ChargeAttack": {"source":"SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json","state":"State3","windows":[[7,21]]},
+    "1507_15071071_pain_ChargeAttack": {"source":"SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json","state":"State3","windows":[[7,21]]},
     "1507_15071081_BasicAttack": {"source":"SPSkill/Morgane/Attack/Morgane_CounterAttack_Runtime.json","state":"State2","windows":[[0,14]]},
     "1507_15072012_ChainSkill": {"source":"SPSkill/Morgane/Chain/Morgane_ChainSkill_Runtime.json","state":"State1","windows":[[0,28]]},
     "1507_15074001_SelfSkill": {"source":"SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json","state":"State1 → State2","windows":[[3,49]]},

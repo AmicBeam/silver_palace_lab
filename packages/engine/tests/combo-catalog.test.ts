@@ -75,7 +75,7 @@ it('lets Cordelia use the A3 parry branch without an incoming attack', () => {
   expect(parry.name).toBe('A3 化解')
   expect(canStartCatalogAction(parry, ride.id)).toBe(true)
   expect(canStartCatalogAction(parry)).toBe(false)
-  expect(canScheduleCatalogAction(ACTION_MAP.get('1011_10114011_BasicAttack')!)).toBe(false)
+  expect(ACTION_MAP.has('1011_10114011_BasicAttack')).toBe(false)
   expect(canScheduleCatalogAction(ACTION_MAP.get('1011_10111032_BasicAttack')!)).toBe(false)
 
   const starts = [0, getEffectiveDurationTicks(ride, formula)]

@@ -96,7 +96,6 @@ REVIEWED_HIT_STATES = {
     '1009_10093011_SelfSkill': ('Lisa/SelfSkill/Lisa_SelfSkill_Press', 'State4'),
     '1010_10102021_BasicAttack': ('Skink/Attack/Skink_CounterAttack', 'State4'),
     '1010_10102022_BasicAttack': ('Skink/Attack/Skink_PerfectDodgeAttack', 'State4'),
-    '1011_10114011_BasicAttack': ('Cordelia/SelfSkill/Cordelia_SpecialCharge', 'State1'),
     '1501_15011031_BasicAttack': ('Ashley/Attack/Ashley_Attack3', 'State2'),
     '1501_15011111_BasicAttack': ('Ashley/FlareAttack/Ashley_FlareAttack1', 'State2'),
     '1502_15022011_SelfSkill': ('Gratia/Self/Gratia_SelfSkill', 'State2'),
