@@ -71,10 +71,6 @@ export function getForegroundReleaseTicks(action: ActionDef | undefined, duratio
   if (action?.locksForeground || action?.skillType === 'Ultimate' || action?.skillType === 'Execution') {
     return Math.max(requested, duration)
   }
-  const charge = getChargeDurationTicks(action, duration)
-  if (charge && !action?.coaxialWindows?.length) {
-    return Math.max(requested, Math.min(duration, charge + MIN_FOREGROUND_SWITCH_GAP_TICKS))
-  }
   if (action?.foregroundReleaseTicks !== undefined) return Math.max(requested, Math.min(duration, action.foregroundReleaseTicks))
   for (const [start, end] of action?.coaxialWindows ?? []) {
     if (!usesChargeSwitchWindow(action)) {

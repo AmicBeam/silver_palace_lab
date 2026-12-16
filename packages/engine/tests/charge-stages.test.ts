@@ -41,7 +41,7 @@ it('keeps a masked charge as one full action with its release point and hit even
   const old = [...legacyCharge(charge), mask]
   const merged = mergeChargeSteps(old)
   expect(merged).toEqual([charge, mask])
-  expect(buildVisualTimeline(merged, config).spans.get(charge.id)).toMatchObject({ releaseTick: 17, endTick: 32 })
+  expect(buildVisualTimeline(merged, config).spans.get(charge.id)).toMatchObject({ releaseTick: 12, endTick: 32 })
   const source = simulateTimeline(team, merged, enemy, config)
   const restored = simulateTimeline(team, old, enemy, config)
   expect(restored).toEqual(source)

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { ACTION_MAP, ENEMY_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, getAllowedForegroundActionsAtTick,
-  getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+  getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick,
+  prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = ENEMY_MAP.get('dummy_zero_def')!
 const formula = createDefaultFormulaConfig()
@@ -12,6 +13,7 @@ const grimmBasic = '1005_10051011_BasicAttack'
 const step = (actionId: string, startTick = 0, slot = 0) => ({ id: `${slot}-${startTick}`, actionId, startTick, slot })
 
 it.each([
+  ['1009_10092002_level1_ChargeAttack', 0, 20],
   ['1009_10092002_level2_ChargeAttack', 33, 39],
   ['1009_10092002_level3_ChargeAttack', 47, 58],
   ['1009_10092003_level2_ChargeAttack', 0, 27],
@@ -40,6 +42,44 @@ it.each([
     expect(choices.find(({ action }) => action.id === next.actionId)?.allowed).toBe(allowed)
     expect(simulateTimeline(team, [...axis, next], enemy, config).warnings).toHaveLength(allowed ? 0 : 1)
   }
+})
+
+it('keeps all Lisa level-one charge hits after switching two ticks into the action', () => {
+  const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
+  const charge = { ...step('1009_10092002_level1_ChargeAttack'), timeBasis: 'display' as const }
+  const next = { ...step('1001_10011011_BasicAttack', 2, 1), timeBasis: 'display' as const }
+  const alone = simulateTimeline(team, [charge], enemy, formula)
+  const detached = simulateTimeline(team, [charge, next], enemy, formula)
+  expect(detached.warnings).toEqual([])
+  expect(detached.events[0].visualEndTick).toBe(20)
+  expect(detached.events[0].directHits).toHaveLength(3)
+  expect(detached.events[0].directHits).toEqual(alone.events[0].directHits)
+})
+
+it.each([
+  ['1001_10012102_ChargeAttack', 12],
+  ['1002_10024001_SelfSkill', 3],
+  ['1003_10032011_SelfSkill', 22],
+  ['1008_10082004_1_ChargeAttack', 9],
+  ['1008_10082004_6_ChargeAttack', 34],
+  ['1009_10092001_ChargeAttack', 2],
+  ['1016_10162102_ChargeAttack', 2],
+  ['1016_10164101_SelfSkill', 5],
+  ['1501_15014102_ChargeAttack', 2],
+  ['1502_15022001_ChargeAttack', 5],
+  ['1504_15042001_ChargeAttack', 5],
+] as const)('uses the runtime handoff for %s', (id, release) => {
+  const def = ACTION_MAP.get(id)!
+  const duration = getEffectiveDurationTicks(def, formula)
+  expect(getForegroundReleaseTicks(def, duration)).toBe(release)
+})
+
+it('does not infer a foreground handoff from an unverified charge duration', () => {
+  const def = ACTION_MAP.get(candyBomb)!
+  const duration = getEffectiveDurationTicks(def, formula)
+  const unknown = { ...def, coaxialWindows: undefined, foregroundReleaseTicks: undefined }
+  expect(getForegroundReleaseTicks(unknown, duration)).toBe(duration)
+  expect(getForegroundReleaseMarkTicks(unknown, duration)).toBeUndefined()
 })
 
 it('spends Cynthia’s sugar at Candy Bomb release and applies Sweetness on impact', () => {

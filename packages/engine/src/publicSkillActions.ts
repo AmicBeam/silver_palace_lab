@@ -180,7 +180,9 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   })
 
   const lizAttacks = ['10091011', '10091021', '10091031', '10091041']
-  lizAttacks.forEach((skillId) => change(`1009_${skillId}_BasicAttack`, { weaponResources: [gain(15, 0)] }))
+  lizAttacks.forEach((skillId, index) => change(`1009_${skillId}_BasicAttack`, {
+    weaponResources: [gain(15, 0)], enforceCombo: index > 0,
+  }))
   change('1009_10091001_BasicAttack', { weaponResources: [gain(15, 0)] })
   change('1009_10093011_SelfSkill', {
     weaponResources: [{ track: 'secondary', min: 60, set: 0 }, gain(60, 19)],

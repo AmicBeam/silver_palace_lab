@@ -898,17 +898,34 @@ describe('verified skill hits and state', () => {
   it('settles both of Lisa’s A3 hits after handing off at the public window', () => {
     const config = createDefaultFormulaConfig()
     const enemy = { ...getDefaultEnemy(), maxStun: 100_000, resonanceThreshold: 100_000 }
-    const a3: RotationStep = { id: 'a3', slot: 0, actionId: '1009_10091031_BasicAttack', startTick: 0, timeBasis: 'display' }
+    const a1: RotationStep = { id: 'a1', slot: 0, actionId: '1009_10091011_BasicAttack', startTick: 0, timeBasis: 'display' }
+    const a2 = { ...a1, id: 'a2', actionId: '1009_10091021_BasicAttack',
+      startTick: getEffectiveDurationTicks(ACTION_MAP.get(a1.actionId)!, config) }
+    const a3 = { ...a1, id: 'a3', actionId: '1009_10091031_BasicAttack',
+      startTick: a2.startTick + getEffectiveDurationTicks(ACTION_MAP.get(a2.actionId)!, config) }
+    const prefix = [a1, a2, a3]
     const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
-    const switchTick = prepareInsertionTick([a3], config, 1, 1)
-    expect(switchTick).toBe(2)
-    const solo = simulateTimeline(team, [a3], enemy, config)
-    const result = simulateTimeline(team, [a3, {
+    const switchTick = prepareInsertionTick(prefix, config, 1, a3.startTick + 1)
+    expect(switchTick).toBe(a3.startTick + 2)
+    const solo = simulateTimeline(team, prefix, enemy, config)
+    const result = simulateTimeline(team, [...prefix, {
       id: 'next', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: switchTick, timeBasis: 'display',
     }], enemy, config)
     expect(result.warnings).toEqual([])
-    expect(result.events[0].directHits).toHaveLength(2)
-    expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual(solo.events[0].directHits?.map(({ tick }) => tick))
+    expect(result.events[2].directHits).toHaveLength(2)
+    expect(result.events[2].directHits?.map(({ tick }) => tick)).toEqual(solo.events[2].directHits?.map(({ tick }) => tick))
+  })
+
+  it('rejects Lisa’s A2 when switching back after the A1 combo window', () => {
+    const config = createDefaultFormulaConfig()
+    const enemy = { ...getDefaultEnemy(), resonanceThreshold: 100_000 }
+    const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
+    const a1: RotationStep = { id: 'a1', slot: 0, actionId: '1009_10091011_BasicAttack', startTick: 0, timeBasis: 'display' }
+    const ally = { ...a1, id: 'ally', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: 2 }
+    const a2 = { ...a1, id: 'a2', actionId: '1009_10091021_BasicAttack', startTick: 27 }
+    expect(simulateTimeline(team, [a1, ally, { ...a2, startTick: 7 }], enemy, config).warnings).toEqual([])
+    const stale = simulateTimeline(team, [a1, ally, a2], enemy, config)
+    expect(stale.events.at(-1)).toMatchObject({ damage: 0, warnings: ['需在前置动作后衔接'] })
   })
 
   it('requires the Lisa quick-charge combo and lets the final hit settle after switching', () => {

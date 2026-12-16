@@ -11302,7 +11302,12 @@
         "delta": -30
       }
     ],
-    "foregroundReleaseTicks": 12,
+    "coaxialWindows": [
+      [
+        0,
+        20
+      ]
+    ],
     "buildupHitTicks": [
       2,
       7,
