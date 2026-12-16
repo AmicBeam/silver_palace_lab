@@ -32,6 +32,8 @@ const STANDARD_ROTATION_TARGET_TICKS = 500
 const STANDARD_HANDOFF_WEIGHT = 0.65
 const RESOURCE_ROUND_LIMIT_SEC = 60
 const FUNDED_OPENING_LIMIT_TICKS = 750
+const LONG_TEAM_BUFF_TICKS = 400
+const BURST_SETUP_LIMIT_TICKS = 150
 
 export const ROTATION_SEARCH_POLICIES = [
   { id: 'standard', name: '50秒标准轴', description: '以 50 秒为目标，在 60 秒内比较增益、回能、合轴与整轮输出。', breakWeight: 3, reactorWeight: 0.22, switchWeight: 0 },
@@ -44,6 +46,13 @@ const legacyPolicies = [
 ] as const
 type SearchPolicy = typeof ROTATION_SEARCH_POLICIES[number] | typeof legacyPolicies[number]
 
+type BeamApproach = 'long' | 'window' | 'prepare'
+
+interface BeamSetup {
+  kind: string
+  value: number
+}
+
 interface MoveOption extends InsertableActionItem {
   slot: number
   start: number
@@ -55,6 +64,8 @@ interface MoveOption extends InsertableActionItem {
   savesResource: boolean
   preparesTeam: boolean
   activatesTeamBuff: boolean
+  beamSetup?: BeamSetup
+  deferBurst?: boolean
 }
 
 interface SearchBranch {
@@ -1019,8 +1030,8 @@ export function searchTeamRotations(
   const finisherDuration = getEffectiveDurationTicks(ACTION_MAP.get(ASHLEY_FINISHER_ID)!, config)
   const teamStats = computeTeamStats(team, enemy)
   const { members: computedMembers, distinctElements } = teamStats
-  const simulate = (steps: RotationStep[], end = 0, previewResources = false) =>
-    simulateTimeline(team, steps, enemy, config, end, previewResources, { teamStats })
+  const simulate = (steps: RotationStep[], end = 0, previewResources = false, trackNonBreakSlots?: ReadonlySet<number>) =>
+    simulateTimeline(team, steps, enemy, config, end, previewResources, { teamStats, trackNonBreakSlots })
   const opening = simulate([])
   const openingHud = opening.snapshots[0]
   const ultimateCosts = new Map(members.flatMap(({ slot, characterId }) => {
@@ -1053,7 +1064,8 @@ export function searchTeamRotations(
   }).map(({ slot }) => slot))
   const breakerSlots = new Set(members.filter(({ characterId }) =>
     isBreakRole(CHARACTER_MAP.get(characterId!)?.roleTag)).map(({ slot }) => slot))
-    const burstReady = (hud: CursorHudState) => (burstSlots.length ? burstSlots : members.map(({ slot }) => slot))
+  const beamBreakers = options?.beamSearch ? breakerSlots : undefined
+  const burstReady = (hud: CursorHudState) => (burstSlots.length ? burstSlots : members.map(({ slot }) => slot))
     .some((slot) => hud.slotUlt[slot] >= hud.slotUltMax[slot])
   const blockingCatalystSlots = new Set(members.filter((member) =>
     (member.catalystIds ?? []).some((id) => {
@@ -1069,6 +1081,9 @@ export function searchTeamRotations(
   const followUpDamage = new Map<string, number>()
   const modeFollowUpDamage = new Map<number, number>()
   const teamBuffActions = new Map<number, TeamBuffAction[]>()
+  const beamBuffTimings = new Map<string, { id: string; duration: number; delay: number }[]>()
+  const nonBreakPreview = new Map<string, number>()
+  const damageSlots = new Set([...burstSlots, ...breakerSlots])
   const comboPaths = new Map<number, ActionDef[][]>()
   const chargePaths = new Map<number, ActionDef[][]>()
   const openingBuffs = new Map(opening.buffSpans.map((buff) => [`${buff.sourceSlot}:${buff.id}`, buff.endTick]))
@@ -1091,7 +1106,7 @@ export function searchTeamRotations(
         : action.skillType === 'ChainSkill'
           ? simulateTimeline(team, [previewStep], enemy, { ...config, initialRotationResources: {},
             initialReactorEnergy: REACTOR_PIP_COST }, 0, true, { teamStats })
-          : simulate([previewStep], 0, true)
+          : simulate([previewStep], 0, true, beamBreakers)
       const key = `${member.slot}:${action.id}`
       actionDamage.set(key, sample.totalDamage)
       const event = sample.events[0]
@@ -1099,11 +1114,26 @@ export function searchTeamRotations(
         sum + (hit.pipeline === 'followup_direct' ? hit.damage : 0), 0) ??
         (event?.breakdown.pipeline === 'followup_direct' ? event.damage : 0)
       if (pursuit > 0) pursuitDamage.set(key, pursuit)
-      const buffIds = sample.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
+      const effectPreview = options?.beamSearch && action.teamBuff && action.hitsContinueAfterAction
+        ? simulate([previewStep], action.durationTicks + Math.min(action.teamBuff.durationTicks, 150), true)
+        : sample
+      const buffs = effectPreview.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
         !(action.teamShield && buff.name === action.teamShield.name) &&
-        buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0)).map((buff) => buff.id)
-      if (buffIds.length) {
-        support.push({ action, buffIds })
+        buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0))
+      if (buffs.length) {
+        support.push({ action, buffIds: buffs.map(({ id }) => id) })
+        if (options?.beamSearch) {
+          const longest = new Map<string, { id: string; duration: number; delay: number }>()
+          for (const { id, startTick, endTick } of buffs) {
+            const duration = endTick - startTick
+            const previous = longest.get(id)
+            if (!previous || duration > previous.duration) longest.set(id, { id, duration, delay: startTick })
+          }
+          beamBuffTimings.set(key, [...longest.values()])
+        }
+      }
+      if (options?.beamSearch && breakerSlots.has(member.slot) && event?.breakdown.nonBreakDamage) {
+        nonBreakPreview.set(key, event.breakdown.nonBreakDamage)
       }
       if (action.ashleyMode === 'flare') {
         modeFollowUpDamage.set(member.slot, Math.max(modeFollowUpDamage.get(member.slot) ?? 0, sample.totalDamage))
@@ -1122,6 +1152,63 @@ export function searchTeamRotations(
       }
     }
     if (support.length) teamBuffActions.set(member.slot, support)
+  }
+
+  // Plan resource-gated buffs from the same action costs and gains that the simulator validates.
+  type BuffResource = { id: string; duration: number; track: 'primary' | 'secondary' | 'auxiliary' | 'reserve'; required: number }
+  const beamBuffResources = new Map<number, BuffResource[]>()
+  const beamLongBuffs = new Map<number, Set<string>>()
+  if (options?.beamSearch) {
+    for (const [slot, actions] of teamBuffActions) {
+      const resources = new Map<string, BuffResource>()
+      const longBuffs = new Set<string>()
+      for (const { action } of actions) {
+        for (const { id, duration } of beamBuffTimings.get(`${slot}:${action.id}`) ?? []) {
+          if (duration >= LONG_TEAM_BUFF_TICKS) longBuffs.add(id)
+          for (const { track, min } of action.weaponResources ?? []) {
+            if (!min || action.ultCost > 0) continue
+            const key = `${id}:${track}`
+            if ((resources.get(key)?.required ?? Infinity) > min) resources.set(key, { id, duration, track, required: min })
+          }
+        }
+      }
+      if (resources.size) beamBuffResources.set(slot, [...resources.values()])
+      if (longBuffs.size) beamLongBuffs.set(slot, longBuffs)
+    }
+  }
+
+  function forecastBeamSetup(action: ActionDef, slot: number, start: number, duration: number, horizon: number,
+    timeline: TimelineResult, hud: CursorHudState, fired: ReadonlySet<number>, approach: BeamApproach) {
+    const hasCoverage = (id: string, through: number) => timeline.buffSpans.some((buff) =>
+      buff.id === id && buff.sourceSlot === slot && buff.endTick >= Math.min(horizon, through))
+    let best: BeamSetup | undefined
+    for (const buff of beamBuffTimings.get(`${slot}:${action.id}`) ?? []) {
+      if (hasCoverage(buff.id, start + Math.min(60, buff.duration)) || start + buff.delay >= horizon ||
+          buff.duration <= 10) continue
+      const enduring = buff.duration >= LONG_TEAM_BUFF_TICKS
+      const remaining = Math.min(buff.duration, horizon - start - buff.delay)
+      const recoversBeforeBurst = [...damageSlots].some((target) => !fired.has(target) &&
+        target !== slot && (ultimateCosts.get(target) ?? Infinity) <= hud.slotUlt[target] * 1.2 &&
+        (!breakerSlots.has(target) || !hud.enemyStunned || hud.enemyStunEndTick <= start + buff.duration - 15))
+      const alignsWithBurst = recoversBeforeBurst && start >= 35 && remaining >= 15
+      const value = enduring ? 0.9 + 0.8 * remaining / LONG_TEAM_BUFF_TICKS
+        : alignsWithBurst ? (approach === 'window' ? 1.8 : 0.95) * Math.min(1, remaining / 35) : 0.08
+      if (value > (best?.value ?? 0)) best = { kind: `${enduring ? 'long' : 'short'}:${slot}:${buff.id}`, value }
+    }
+    if (best) return best
+    const values = { primary: hud.slotResource, secondary: hud.slotSecondaryResource,
+      auxiliary: hud.slotAuxiliaryResource, reserve: hud.slotReserveResource }
+    for (const { id, duration: buffDuration, track, required } of beamBuffResources.get(slot) ?? []) {
+      const current = values[track][slot]
+      if (current >= required || hasCoverage(id, start + 60) || start + duration + 20 >= horizon) continue
+      const gain = (action.weaponResources ?? []).reduce((total, change) => change.track !== track ? total
+        : change.set === undefined ? total + (change.delta ?? 0) : Math.max(total, change.set - current), 0)
+      if (gain <= 0) continue
+      const progress = Math.min(gain, required - current) / required
+      const value = (buffDuration >= LONG_TEAM_BUFF_TICKS ? 1.2 : 0.65) * progress
+      if (value > (best?.value ?? 0)) best = { kind: `prepare:${slot}:${id}`, value }
+    }
+    return best
   }
 
   const makeStep = (length: number, slot: number, actionId: string, startTick: number): RotationStep =>
@@ -1163,7 +1250,7 @@ export function searchTeamRotations(
       prioritizeCycleEnergy?: boolean
       beamSearch?: {
         stopAt: number
-        buildAroundTeamBuffs: boolean
+        approach: BeamApproach
         offer?: (choice: BeamChoice) => void
         checkpoint?: (branch: SearchBranch, remainingEnergyGap: number) => void
       }
@@ -1206,6 +1293,7 @@ export function searchTeamRotations(
       const timeline = simulateTimeline(team, steps, enemy, planningConfig, end, false, {
         teamStats, initialActiveSlot: timing?.openingSlot,
         stopOnWarning: beam ? () => true : undefined,
+        trackNonBreakSlots: beam ? beamBreakers : undefined,
         onUltimateEnergyChange: budgetsCycle ? (slot, delta) => {
           const resource = budget[slot]
           resource.net += delta
@@ -1396,8 +1484,19 @@ export function searchTeamRotations(
             // Admit hybrids and their legal setup even when their immediate damage alone ranks lower.
             const setup = upcomingBuffs.find((support) => isBuffStarter(action, support, hud, member.slot))
             const setupValue = setup ? typicalDps * 0.15 * Math.min(5, (horizon - start - item.durationTicks) / 10) : 0
-            const ultimateIntent = beam && action.ultCost > 0 ? typicalDps * (setup ? 1.25 : 0.32) : 0
-            const extra = continuation + modeChange + setupValue + typicalDps *
+            const beamSetup = beam && forecastBeamSetup(action, member.slot, start, item.durationTicks, horizon, timeline, hud, fired, beam.approach)
+            const priority = beam?.approach === 'window' ? 'short' : beam?.approach
+            const setupWeight = priority && beamSetup?.kind.startsWith(priority) ? 1.4 : 0.85
+            const supportCanSetUp = beam && action.ultCost > 0 && !damageSlots.has(member.slot) &&
+              upcomingBuffs.some(({ action: source }) => source.ultCost === 0) && start < 45
+            const deferBurst = beam && action.ultCost > 0 && damageSlots.has(member.slot) && start < BURST_SETUP_LIMIT_TICKS &&
+              [...beamLongBuffs].some(([target, ids]) => {
+                if (target === member.slot || burstSlots.includes(target)) return false
+                if (breakerSlots.has(target) && (!burstSlots.includes(member.slot) || fired.has(target))) return false
+                return !timeline.buffSpans.some((buff) => buff.sourceSlot === target && ids.has(buff.id) &&
+                  buff.startTick <= start + item.durationTicks && buff.endTick > start)
+              })
+            const extra = continuation + modeChange + (beam ? typicalDps * (beamSetup?.value ?? 0) * setupWeight : setupValue) + typicalDps *
               (breakValue + reactorValue + executeValue + resourceGain + swapValue +
                 energyWeight * (ultProgress + expectedCycleEnergy))
             const researchRemaining = gunaSlot === member.slot ? 300 - hud.slotSecondaryResource[member.slot] : 0
@@ -1408,8 +1507,15 @@ export function searchTeamRotations(
               ? 0 : (actionDamage.get(`${member.slot}:${gunaCharge.id}`) ?? 0) * (plan === 'practice' ? 2 : 0.5) *
                 (action.id === gunaCharge.id && plan === 'practice' ? 1 : Math.min(researchRemaining, gunaGain) / 300)
             const ultimateBurst = holdForWindow && action.ultCost > 0 && hud.enemyStunned ? typicalDps * (alignsBurst ? 0.6 : 0.25) : 0
-            const score = (direct +
-              extra + researchValue + ultimateBurst + ultimateIntent) / (0.3 + durationSec)
+            const quickShotValue = beam && action.id === ALF_SLIDE_DODGE
+              ? typicalDps * 0.42 * Math.min(1, reactor / REACTOR_PIP_COST + 0.5) : 0
+            const hasLowAmmo = beam && CHARACTER_MAP.get(member.characterId!)?.weaponResource?.mode === 'ammo' &&
+              hud.slotResource[member.slot] < Math.min(3, hud.slotResourceMax[member.slot])
+            const ammoGain = hasLowAmmo ? (action.weaponResources ?? []).reduce((gain, change) =>
+              change.track === 'primary' ? gain + Math.max(0, change.set === undefined ? change.delta ?? 0
+                : change.set - hud.slotResource[member.slot]) : gain, 0) : 0
+            const score = (direct + extra + researchValue + ultimateBurst + quickShotValue +
+              typicalDps * (0.16 * ammoGain - (supportCanSetUp ? 0.6 : 0))) / (0.3 + durationSec)
             const spendsResource = holdForWindow && wantsSetup && !resourceRound && !hud.enemyStunned && (
               action.ultCost > 0 ||
               (action.reactorCost > 0 && hud.slotReactor[reactorPayer] - action.reactorCost +
@@ -1420,7 +1526,8 @@ export function searchTeamRotations(
             candidates.push({ ...item, slot: member.slot, start, score, stunGain: gain,
               ultProgress, cycleEnergy: expectedCycleEnergy,
               stunRemaining: hud.enemyMaxStun - hud.enemyStun,
-              activatesTeamBuff: Boolean(setup && (beam || action.ultCost === 0)),
+              activatesTeamBuff: Boolean(beam ? beamSetup : setup && action.ultCost === 0), beamSetup: beamSetup || undefined,
+              deferBurst: Boolean(deferBurst),
               preparesTeam: Boolean(setup) || resourceGain > 0 ||
                 (action.ultGain > 0 && hud.slotUlt[member.slot] + action.ultGain >= hud.slotUltMax[member.slot] &&
                   hud.slotUlt[member.slot] < hud.slotUltMax[member.slot]),
@@ -1467,7 +1574,8 @@ export function searchTeamRotations(
         option.action.ultCost > 0 && (breakerSlots.has(option.slot) && canBreak(option) ||
           budgetsCycle && !canBreak(option) && !burstSlots.includes(option.slot))
       if (alignsBurst && beforeBreak && available.some((option) => option.action.ultCost === 0)) {
-        available = available.filter((option) => option.action.ultCost === 0 || preBreakUltimate(option))
+        available = available.filter((option) => option.action.ultCost === 0 || preBreakUltimate(option) ||
+          (beam && nonBreakPreview.has(`${option.slot}:${option.action.id}`)))
       }
       if (coordinatesTeam && !beam) {
         const setup = available.filter(({ activatesTeamBuff, start }) => activatesTeamBuff && start < horizon - 30)
@@ -1513,9 +1621,16 @@ export function searchTeamRotations(
         if (resumed && !ranked.includes(resumed)) ranked.push(resumed)
       }
       if (beam) {
-        const setup = ordered.find(({ activatesTeamBuff, start }) => activatesTeamBuff && start < horizon - 35)
-        const alternative = ordered.find(({ slot, action }) => burstSlots.includes(slot) && action.ultCost > 0)
-        for (const option of [setup, alternative ?? ordered.find(({ slot }) => burstSlots.includes(slot))]) {
+        const setup = ordered.find(({ action, beamSetup }) => action.ultCost === 0 && beamSetup?.kind.startsWith('long:'))
+        const preparation = ordered.find(({ beamSetup }) => beamSetup?.kind.startsWith('prepare:'))
+        const burstSupport = ordered.find(({ beamSetup }) => beamSetup?.kind.startsWith('short:'))
+        const damage = ordered.find(({ slot, action }) => burstSlots.includes(slot) && action.ultCost === 0)
+        const breakerDamage = ordered.find(({ slot, action }) => breakerSlots.has(slot) && action.ultCost === 0)
+        const burst = ordered.find(({ slot, action, deferBurst }) =>
+          damageSlots.has(slot) && action.ultCost > 0 && !deferBurst)
+        const breakerBurst = ordered.find(({ slot, action, deferBurst }) =>
+          breakerSlots.has(slot) && action.ultCost > 0 && !deferBurst)
+        for (const option of [setup, preparation, burstSupport, damage, breakerDamage, burst, breakerBurst]) {
           if (option && !ranked.includes(option)) ranked.push(option)
         }
       }
@@ -1544,8 +1659,8 @@ export function searchTeamRotations(
         if (lethal && !ranked.includes(lethal)) ranked.splice(compact ? 1 : 3, 1, lethal)
       }
       let best: { step: RotationStep; linkedSteps?: RotationStep[]; result: typeof timeline; score: number; goal: number } | undefined
-      const alternatives: Array<NonNullable<typeof best>> | undefined = beam?.offer ? [] : undefined
-      function compareMove(choice: NonNullable<typeof best>) {
+      const alternatives: Array<NonNullable<typeof best> & { setup?: BeamSetup; deferBurst?: boolean }> | undefined = beam?.offer ? [] : undefined
+      function compareMove(choice: NonNullable<typeof best> & { setup?: BeamSetup; deferBurst?: boolean }) {
         alternatives?.push(choice)
         return !best || choice.goal < best.goal || (choice.goal === best.goal && choice.score > best.score) ? choice : best
       }
@@ -1568,21 +1683,44 @@ export function searchTeamRotations(
         const preview = (actionDamage.get(damageKey) ?? 0) + (event.isStunnedHit ? defenseLossBonus(damageKey, vulnerability) : 0)
         const energy = energyWeight && option.action.ultCost === 0
           ? replayedUltimateProgress(timeline, result, ultimateSlots) - option.ultProgress + cycleProgress(result) - option.cycleEnergy : 0
-        const score = option.score + (event.damage - preview + typicalDps * energyWeight * energy) / elapsed
+        let timingValue = 0
+        if (beam && damageSlots.has(option.slot)) {
+          const shortBuffs = result.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot !== option.slot &&
+            buff.endTick - buff.startTick > 10 && buff.endTick - buff.startTick < LONG_TEAM_BUFF_TICKS &&
+            !beamLongBuffs.get(buff.sourceSlot)?.has(buff.id) && buff.endTick > event.startTick)
+          const shortCoverage = shortBuffs.length ? (event.directHits ?? []).reduce((sum, { tick, damage }) => sum +
+            (shortBuffs.some(({ startTick, endTick }) => tick >= startTick && tick < endTick) ? damage : 0), 0) : 0
+          const outsideStun = breakerSlots.has(option.slot) ? event.breakdown.nonBreakDamage ?? 0 : 0
+          const burst = option.action.ultCost > 0
+          timingValue = shortCoverage * (burst ? 0.18 : 0.08) + outsideStun * (burst ? 0.45 : 0.18)
+        }
+        const score = option.score + (event.damage - preview + typicalDps * energyWeight * energy + timingValue) / elapsed
         const killTick = killHp === undefined ? undefined : getEnemyKillTick(result, killHp)
         const breakTick = rush && result.stunCount
           ? result.snapshots.find((hud) => hud.enemyStunned)?.enemyStunStartTick
           : undefined
         const coreCast = burstSlots.includes(option.slot)
         const alignedCast = alignsBurst && untilRecovery && event.isStunnedHit && option.action.ultCost > 0 &&
+          (!beam || !breakerSlots.has(option.slot)) &&
           (coordinatesTeam || !repeatable || fundedBurstSlot === option.slot || burstSlots.length === 0 || coreCast)
-        const applyingSetup = coordinatesTeam && option.activatesTeamBuff && option.start < horizon - 30 &&
-          (!beam || (beam.buildAroundTeamBuffs && option.start < 32))
-        const coreOpening = beam?.buildAroundTeamBuffs && !holdForWindow && coreCast && option.action.ultCost > 0
-        const goal = applyingSetup ? -3 : coreOpening ? -2 : alignedCast ? (coreCast ? -2 : -1) : preBreakUltimate(option) ? -1
-          : killTick ?? breakTick ?? Number.MAX_SAFE_INTEGER
+        const applyingSetup = !beam && coordinatesTeam && option.activatesTeamBuff && option.start < horizon - 30
+        const setupKind = option.beamSetup?.kind
+        const primeSupport = beam && option.start < 42 && !damageSlots.has(option.slot) && option.action.ultCost === 0 &&
+          (setupKind?.startsWith('long:') || (beam.approach === 'prepare' && setupKind?.startsWith('prepare:')))
+        const openShortWindow = beam?.approach === 'window' && setupKind?.startsWith('short:') &&
+          (option.beamSetup?.value ?? 0) >= 1.2 && !damageSlots.has(option.slot)
+        const castHud = beam && option.action.ultCost > 0 && nonBreakPreview.has(damageKey)
+          ? getHudStateAtTick(timeline, event.startTick) : undefined
+        const deferBreakBurst = beam?.approach !== 'long' && castHud?.enemyStunned &&
+          !event.breakdown.nonBreakDamage && castHud.enemyStunEndTick + option.durationTicks < horizon
+        const deferBurst = option.deferBurst || deferBreakBurst
+        const goal = applyingSetup || primeSupport ? -3
+          : openShortWindow ? -2
+          : alignedCast && !deferBurst ? (coreCast ? -2 : -1)
+          : !beam && preBreakUltimate(option) ? -1
+          : killTick ?? breakTick ?? (beam ? Number(Boolean(deferBurst)) : Number.MAX_SAFE_INTEGER)
         const better = rush && goal === Number.MAX_SAFE_INTEGER ? rank(option) * typicalDps + score * 0.01 : score
-        if (!isCynthiaContinuation(option.action.id)) best = compareMove({ step, result, score: better, goal })
+        if (!isCynthiaContinuation(option.action.id)) best = compareMove({ step, result, score: better, goal, setup: option.beamSetup, deferBurst })
       }
       if (usesCombos || slideToShoot) {
         const paths = new Map<string, { opener: MoveOption; actions: ActionDef[]; score: number; quick: boolean }>()
@@ -1641,12 +1779,15 @@ export function searchTeamRotations(
             cycleProgress(fork.timeline)
           const extra = typicalDps * (breakWeight * stun / Math.max(1, enemy.maxStun) +
             policy.reactorWeight * reactor / REACTOR_PIP_COST + energyWeight * energy)
-          const score = (fork.timeline.totalDamage - timeline.totalDamage + extra) /
+          const setup = beam ? opener.beamSetup : undefined
+          const setupValue = (setup?.value ?? 0) * typicalDps
+          const score = (fork.timeline.totalDamage - timeline.totalDamage + extra + setupValue) /
             ((ending - (last?.startTick ?? 0)) / 10 + 0.3)
-          const goal = (killHp === undefined ? undefined : getEnemyKillTick(fork.timeline, killHp)) ?? Number.MAX_SAFE_INTEGER
+          const goal = (killHp === undefined ? undefined : getEnemyKillTick(fork.timeline, killHp)) ??
+            (beam ? Number(opener.deferBurst) : Number.MAX_SAFE_INTEGER)
           if (beam?.offer || !best || goal < best.goal || (goal === best.goal && score > best.score)) {
             const linkedSteps = fork.steps.slice(steps.length)
-            best = compareMove({ step: linkedSteps[0], linkedSteps, result: fork.timeline, score, goal })
+            best = compareMove({ step: linkedSteps[0], linkedSteps, result: fork.timeline, score, goal, setup, deferBurst: opener.deferBurst })
           }
         }
         for (const { opener, actions, quick } of finalists) {
@@ -1697,17 +1838,18 @@ export function searchTeamRotations(
       if (beam?.offer && alternatives) {
         const baseBuffs = new Set(timeline.buffSpans.map(({ id, sourceSlot }) => `${sourceSlot}:${id}`))
         for (const alternative of alternatives) {
-          if (alternative === best) continue
+          if (alternative === best || alternative.deferBurst) continue
           const path = alternative.linkedSteps ?? [alternative.step]
           const action = ACTION_MAP.get(alternative.step.actionId)!
           const buff = alternative.result.buffSpans.find(({ id, sourceSlot }) => !baseBuffs.has(`${sourceSlot}:${id}`))
           const handoff = last && alternative.step.slot !== last.slot && alternative.step.startTick < last.endTick
           const exitsShotgun = action.id === ALF_SLIDE_DODGE
-          if (!buff && !handoff && !exitsShotgun && action.ultCost === 0 && action.skillType !== 'ChainSkill' && path.length === 1) continue
-          const kind = buff ? `buff:${buff.sourceSlot}:${buff.id}` :
-            `${alternative.step.slot}:${exitsShotgun ? action.id : action.ultCost > 0 ? 'ultimate' : action.skillType === 'ChainSkill' ? 'chain' : 'follow'}`
+          if (!alternative.setup && !buff && !handoff && !exitsShotgun && action.ultCost === 0 &&
+              action.skillType !== 'ChainSkill' && path.length === 1) continue
+          const kind = alternative.setup?.kind ?? (buff ? `buff:${buff.sourceSlot}:${buff.id}` :
+            `${alternative.step.slot}:${exitsShotgun ? action.id : action.ultCost > 0 ? 'ultimate' : action.skillType === 'ChainSkill' ? 'chain' : 'follow'}`)
           beam.offer({ steps: [...steps, ...path], timeline: alternative.result, kind,
-            priority: alternative.score / typicalDps + (buff || action.ultCost > 0 ? 0.5 : 0) })
+            priority: alternative.score / typicalDps + (alternative.setup?.value ?? 0) })
         }
       }
       const baseline = best.result
@@ -1993,8 +2135,8 @@ export function searchTeamRotations(
   }
 
   function searchWithBeam(policy: SearchPolicy, stats: BeamSearchStats) {
-    type Prefix = SearchBranch & { openingEnergy?: FormulaConfig }
-    const width = 2
+    type Prefix = SearchBranch & { openingEnergy?: FormulaConfig; approach: BeamApproach }
+    const width = 3
     const finished: StrategySimulationResult[] = []
     let closest: StrategySimulationResult[] = []
     const reviewed = new Set<string>()
@@ -2010,17 +2152,11 @@ export function searchTeamRotations(
       })),
     } }
     const conservativeOpening = simulateTimeline(team, [], enemy, conservative, 0, false, { teamStats })
-    let beam: Prefix[] = [{ steps: [], timeline: opening },
-      { steps: [], timeline: conservativeOpening, openingEnergy: conservative }]
-    const openingUltimates = members.flatMap(({ slot }) => (teamBuffActions.get(slot) ?? [])
-      .filter(({ action }) => action.ultCost > 0 && !burstSlots.includes(slot))
-      .map(({ action }) => makeStep(0, slot, action.id, 0)))
-    for (const step of openingUltimates) {
-      const first = extend(beam[0], step)
-      if (!first) continue
-      beam.push(first)
-      break
-    }
+    let beam: Prefix[] = [
+      { steps: [], timeline: opening, approach: 'long' },
+      { steps: [], timeline: opening, approach: 'window' },
+      { steps: [], timeline: conservativeOpening, openingEnergy: conservative, approach: 'prepare' },
+    ]
     const key = ({ steps }: SearchBranch) => steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
     function assess(candidate: StrategySimulationResult) {
       if (candidate.timeline.totalTicks < 240 || !satisfiesMainDamageDealerUltimate(candidate.timeline, team)) return
@@ -2057,7 +2193,7 @@ export function searchTeamRotations(
       const parts = new Map<number, SearchBranch>()
       const draft = simulatePolicy(policy, { steps: [], timeline: opening }, 'team_burst', undefined, 0, undefined, {
         carriedOpening, expandResourceCycle: true, beamSearch: {
-          stopAt: limit, buildAroundTeamBuffs: true,
+          stopAt: limit, approach: 'prepare',
           checkpoint(branch, remainingEnergyGap) {
             if (remainingEnergyGap > 0.2) return
             const band = Math.floor(branch.timeline.totalTicks / 20)
@@ -2087,14 +2223,17 @@ export function searchTeamRotations(
     }
     function comparePrefixes(a: SearchBranch, b: SearchBranch, stopAt: number) {
       function score({ timeline }: SearchBranch) {
-        const { ultimates, overlaps } = teamActionCoverage(timeline.events)
+        const { overlaps } = teamActionCoverage(timeline.events)
         const latest = timeline.snapshots.at(-1)!
         const usedUltimates = new Set(timeline.events.filter(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)
           .map(({ slot }) => slot))
         const energy = [...usedUltimates].reduce((total, slot) =>
           total + Math.min(1, latest.slotUlt[slot] / (ultimateCosts.get(slot) ?? 1)), 0)
+        const longBuffs = new Set(timeline.buffSpans.filter((buff) => buff.targetSlot === 'team' &&
+          beamLongBuffs.get(buff.sourceSlot)?.has(buff.id) && buff.endTick > latest.tick + 40)
+          .map(({ sourceSlot, id }) => `${sourceSlot}:${id}`))
         return timeline.totalDamage / Math.max(stopAt, timeline.totalTicks, 1) * 10 +
-          typicalDps * (0.07 * ultimates + 0.05 * energy + 0.025 * Math.min(4, overlaps))
+          typicalDps * (0.11 * Math.min(5, longBuffs.size) + 0.05 * energy + 0.025 * Math.min(4, overlaps))
       }
       return score(b) - score(a)
     }
@@ -2109,11 +2248,11 @@ export function searchTeamRotations(
       const endings = new Map<number, { branch: SearchBranch; score: number }>()
       const completed = new Map<string, Prefix & StrategySimulationResult>()
       function continueFrom(prefix: Prefix, collect = false) {
-        const { openingEnergy } = prefix
+        const { openingEnergy, approach } = prefix
         const offer = (choice: BeamChoice) => {
-          const slot = `${Number(Boolean(openingEnergy))}:${choice.kind}`
+          const slot = `${approach}:${choice.kind}`
           const previous = forks.get(slot)
-          if (!previous || choice.priority > previous.priority) forks.set(slot, { ...choice, openingEnergy })
+          if (!previous || choice.priority > previous.priority) forks.set(slot, { ...choice, openingEnergy, approach })
         }
         const checkpoint = (branch: SearchBranch, remainingEnergyGap: number) => {
           const { timeline } = branch
@@ -2125,29 +2264,37 @@ export function searchTeamRotations(
         }
         const draft = simulatePolicy(policy, prefix, 'team_burst', undefined, 0, undefined, {
           openingEnergy, expandResourceCycle: true, beamSearch: {
-            stopAt, offer: collect ? offer : undefined, checkpoint, buildAroundTeamBuffs: Boolean(openingEnergy),
+            stopAt, offer: collect ? offer : undefined, checkpoint, approach,
           },
         })
         if (!draft || draft.timeline.warnings.length || draft.steps.length <= prefix.steps.length) return
-        completed.set(`${Number(Boolean(openingEnergy))}:${key(draft)}`, { ...draft, openingEnergy })
+        completed.set(`${approach}:${key(draft)}`, { ...draft, openingEnergy, approach })
         assess(draft)
       }
       for (const prefix of beam) continueFrom(prefix, true)
-      for (const fork of [...forks.values()].sort((a, b) => b.priority - a.priority).slice(0, width - 1)) continueFrom(fork)
+      const rankedForks = [...forks.values()].sort((a, b) => b.priority - a.priority)
+      const longOrPrep = rankedForks.find(({ kind }) => kind.startsWith('long:') || kind.startsWith('prepare:'))
+      const shortOrHandoff = rankedForks.find(({ kind }) => !kind.startsWith('long:') && !kind.startsWith('prepare:'))
+      for (const fork of [longOrPrep, shortOrHandoff]) if (fork) continueFrom(fork)
       const ordered = [...completed.values()].sort((a, b) => comparePrefixes(a, b, stopAt))
       if (ordered[0]) {
         for (const { branch } of endings.values()) {
           assess({ ...ordered[0], ...branch })
         }
       }
-      const byOpening = new Map<string, Prefix>()
+      const byApproach = new Map<Prefix['approach'], Prefix>()
       for (const candidate of ordered) {
-        const order = `${Number(Boolean(candidate.openingEnergy))}:${openingOrder(candidate)}`
-        if (!byOpening.has(order)) byOpening.set(order, candidate)
+        if (!byApproach.has(candidate.approach)) byApproach.set(candidate.approach, candidate)
       }
-      const diverse = [...byOpening.values()]
-      const conservativeFinalist = diverse.find(({ openingEnergy }) => openingEnergy)
-      beam = [...new Set([...(conservativeFinalist ? [conservativeFinalist] : []), ...diverse, ...ordered])].slice(0, width)
+      const openings = new Set([...byApproach.values()].map(openingOrder))
+      beam = [...byApproach.values()]
+      for (const candidate of ordered) {
+        if (beam.length >= width) break
+        const order = openingOrder(candidate)
+        if (openings.has(order)) continue
+        openings.add(order)
+        beam.push(candidate)
+      }
       if (!beam.length) break
     }
     const attemptedOpening = closest[0]?.timeline.snapshots.at(-1)

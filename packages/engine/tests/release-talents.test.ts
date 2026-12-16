@@ -105,6 +105,21 @@ describe('public talent trees', () => {
     expect(delta(ticks[2])).toBeCloseTo(40)
   })
 
+  it('tracks non-break damage on selected slots without collecting hit details', () => {
+    const team = [actor(0, '1006')]
+    const skill = ACTIONS_BY_CHAR.get('1006')!.find(({ skillType, directHitTimings }) =>
+      skillType === 'SelfSkill' && (directHitTimings?.length ?? 0) > 1)!
+    const target = { ...enemy, maxStun: 1e6 }
+    const steps = [step(0, skill.id)]
+    const neutral = simulateTimeline(team, steps, target, config, 0, false, { trackNonBreakSlots: new Set([0]) })
+    const stunned = simulateTimeline(team, steps, target, config, 0, false, {
+      startInStun: true, trackNonBreakSlots: new Set([0]),
+    })
+    expect(neutral.events[0].breakdown.nonBreakDamage).toBeGreaterThan(0)
+    expect(neutral.events[0].directHits![0].calculation).toBeUndefined()
+    expect(stunned.events[0].breakdown.nonBreakDamage).toBe(0)
+  })
+
   it('captures the self-buffed panel and an independent damage breakdown for each hit', () => {
     const team = [actor(0, '1006')]
     const skill = ACTIONS_BY_CHAR.get('1006')!.find(({ skillType, directHitTimings }) =>

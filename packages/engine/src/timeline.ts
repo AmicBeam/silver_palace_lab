@@ -165,6 +165,7 @@ interface TimelineReplayOptions {
   startInStun?: boolean
   carryover?: TimelineCarryover
   captureCarryover?: (state: TimelineCarryover) => void
+  trackNonBreakSlots?: ReadonlySet<number>
   initialActiveSlot?: number
   initialSwitchReadyTick?: number
   initialResources?: RotationResourceState
@@ -1657,7 +1658,7 @@ export function simulateTimeline(
       targetDefenseLoss: hitWeight > 0 ? weightedDefenseLoss / hitWeight : actionPursuit,
       targetDamageTakenPct,
       isCrit: 'expected' as const,
-      captureNonBreakDamage: formulaConfig.captureActionDetails,
+      captureNonBreakDamage: formulaConfig.captureActionDetails || replay?.trackNonBreakSlots?.has(step.slot),
       ...equipmentHitModifiers(startTick, liveStats),
     }
     const breakdown = calculateHitDamage(hitInput)
