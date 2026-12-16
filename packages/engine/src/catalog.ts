@@ -219,8 +219,10 @@ export function isPerfectDodgeAction(action: ActionDef): boolean {
 }
 
 export function canAutoScheduleAction(action: ActionDef): boolean {
+  // These Shift inputs can be performed without an incoming enemy attack.
   return !action.combatUnavailableReason && !action.requiresEnemyAttack &&
-    action.skillType !== 'Parry' && !action.inputKey.startsWith('Shift')
+    action.skillType !== 'Parry' && (!action.inputKey.startsWith('Shift') ||
+      action.id === '1004_10046002_Dodge' || action.id === '1011_10111001_BasicAttack')
 }
 
 export const ENEMIES = enemiesRaw as unknown as EnemyDef[]

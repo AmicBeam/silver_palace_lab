@@ -45,6 +45,7 @@
     ],
     "combos": [
       {"name":"普攻四连","actions":["1011_10111011_BasicAttack","1011_10111021_BasicAttack","1011_10111031_BasicAttack","1011_10111041_BasicAttack"],"condition":"每段普攻获得 10 点链锯转速"},
+      {"name":"冲刺攻击","actions":["1011_10111001_BasicAttack"],"usage":"rotation"},
       {"name":"普攻四连接一级蓄力","actions":["1011_10111011_BasicAttack","1011_10111021_BasicAttack","1011_10111031_BasicAttack","1011_10111041_BasicAttack","1011_10112012_ChargeAttack"],"condition":"A4 后长按普攻，链锯转速至少 40 且低于 80，消耗 40 点"},
       {"name":"绝技接四段和二级蓄力","actions":["1011_10113001_Ultimate","1011_10111041_BasicAttack","1011_10112011_ChargeAttack"],"condition":"绝技获得 80 点链锯转速并直接 A4，随后长按普攻消耗 80 点"},
       {"name":"E 收尾接 A3、A4","actions":["1011_10114001_SelfSkill","1011_10111031_BasicAttack","1011_10111041_BasicAttack"],"condition":"短按 E 骑乘，体力耗尽或再按普攻／E 收尾，之后可直接 A3"},

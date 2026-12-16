@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest'
 import {
-  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, canStartCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
+  ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, ENEMY_MAP, canScheduleCatalogAction, canStartCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
   createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getComboActionDurationTicks, getEffectiveDurationTicks, getDefaultEnemy,
   getCharacterCatalogComboGuides, getCharacterComboGuides, getCharacterSingleActionGuides, getForegroundReleaseTicks, getHudStateAtTick, previewCharacterCombo, replayRotation, simulateTimeline,
-  prepareInsertionTick,
+  prepareInsertionTick, searchTeamRotations,
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
 import { resolveHitFlat } from '../src/executionDamage'
@@ -264,7 +264,9 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
     slotResource: [1, 0, 0, 0], slotSecondaryResource: [1, 0, 0, 0],
     slotAuxiliaryResource: [0, 0, 0, 0], teamStamina: 80,
   })
-  expect(canScheduleCatalogAction(dodge)).toBe(false)
+  expect(canScheduleCatalogAction(dodge)).toBe(true)
+  expect(canStartCatalogAction(dodge)).toBe(false)
+  expect(canStartCatalogAction(dodge, slide.id)).toBe(true)
 
   const secondSlide = { ...slideStep, id: 'second-slide', startTick: result.events[1].endTick }
   const secondDodge = { ...dodgeStep, id: 'second-dodge', startTick: secondSlide.startTick + dodgeStep.startTick }
@@ -272,6 +274,30 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
   expect(repeated.warnings).toEqual([])
   expect(repeated.events.map(({ actionId }) => actionId)).toEqual([slide.id, dodge.id, slide.id, dodge.id])
   expect(repeated.snapshots.at(-1)?.slotResource[0]).toBe(0)
+})
+
+it('lets Cordelia start a search branch with a dash attack and still excludes her perfect dodge counter', () => {
+  const rush = ACTION_MAP.get('1011_10111001_BasicAttack')!
+  const counter = ACTION_MAP.get('1011_10111042_BasicAttack')!
+  expect(canStartCatalogAction(rush)).toBe(true)
+  expect(canScheduleCatalogAction(counter)).toBe(false)
+})
+
+it('uses Alf’s slide and dodge from a blank timeline without an incoming hit', () => {
+  const member = { ...createDefaultMemberBuild(0, '1004'), level: 60,
+    skillLevels: { basic: 10, chain: 10, skill: 10, ultimate: 10 } }
+  const target = { ...ENEMY_MAP.get('boss_cinderella_9001')!, initialFullUlt: false }
+  const config = { ...formula, initialRotationResources: { '1004': { primary: 6 } } }
+  const [rotation] = searchTeamRotations([member], target, config, 12, true, 'standard')
+  const index = rotation.steps.findIndex(({ actionId }) => actionId === '1004_10046002_Dodge')
+
+  expect(index).toBeGreaterThan(0)
+  expect(rotation.steps[index - 1].actionId).toBe('1004_10044001_SelfSkill')
+  const offset = rotation.steps[index].startTick - rotation.steps[index - 1].startTick
+  const window = ACTION_MAP.get('1004_10046002_Dodge')!.followUpWindows!['1004_10044001_SelfSkill']
+  expect(offset).toBeGreaterThanOrEqual(window.start)
+  expect(offset).toBeLessThanOrEqual(window.end)
+  expect(rotation.timeline.warnings).toEqual([])
 })
 
 it('reports each rate over both the full action and its earlier switch point', () => {

@@ -223,7 +223,8 @@ def cordelia(b):
     e = b.action(10114001,'SelfSkill','骑乘接收尾',[900,901],seconds=1.6,
                  resource=(change(16),),suppress=True)
     b.actions[-1]['staminaCost'] = 24
-    b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',resource=(change(10),),suppress=True)
+    rush = b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',
+                    resource=(change(10),),suppress=True)
     # Cordelia_RushAttack_Runtime: ANConfigTeamResourcesModify at action start.
     b.actions[-1]['staminaCost'] = -10
     # The combined action assumes RMB at 0.2 s, before A3's first hit.
@@ -240,6 +241,7 @@ def cordelia(b):
     b.action(10112001,'ChainSkill','奇袭',[882,883,883],1011017,suppress=True)
     b.action(10115001,'Execution','处决',[885,886],1011013,name='处决技',suppress=True)
     b.route('普攻四连',a,condition='每段普攻获得 10 点链锯转速')
+    b.route('冲刺攻击',[rush],usage='rotation')
     b.route('普攻四连接一级蓄力',[*a,z],condition='A4 后长按普攻，链锯转速至少 40 且低于 80，消耗 40 点')
     b.route('绝技接四段和二级蓄力',[q,a[3],full],condition='绝技获得 80 点链锯转速并直接 A4，随后长按普攻消耗 80 点')
     b.route('E 收尾接 A3、A4',[e,*a[2:]],condition='短按 E 骑乘，体力耗尽或再按普攻／E 收尾，之后可直接 A3')
