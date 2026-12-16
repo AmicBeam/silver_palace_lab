@@ -210,9 +210,12 @@ function addCynthiaLeapContinuations(action: ActionDef): ActionDef[] {
   }]
 }
 
-export const ACTIONS = [...addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources)),
+const allActions = [...addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources)),
   ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions]
   .map(annotateActionTiming).flatMap(addCynthiaLeapContinuations)
+
+// Published rotations can still replay the old two-step version of Cordelia's parry.
+export const ACTIONS = allActions.filter(({ id }) => id !== '1011_10114011_BasicAttack')
 
 export function isPerfectDodgeAction(action: ActionDef): boolean {
   return action.inputKey.startsWith('极限闪避后') || action.id.endsWith('_perfect_dodge')
@@ -235,7 +238,7 @@ export const DATA_META = metaRaw as DataMeta
 export const GUIDE_EXPERIMENT_ROOMS = guideExperiments
 
 export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))
-export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
+export const ACTION_MAP = new Map<string, ActionDef>(allActions.map((a) => [a.id, a]))
 interface ChargeSegment {
   action: ActionDef
   source: ActionDef
