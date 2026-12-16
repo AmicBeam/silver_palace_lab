@@ -18,8 +18,8 @@ import {
   isBreakRole,
 } from './catalog'
 import { evaluateTeamStrategies } from './strategy'
-import { canRecommendRotation, compareCatalogInsertions, compareOpeningBuffs, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, refineBlankRotation, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STANDARD_ROTATION_LIMIT_SEC, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
-import type { BeamSearchStats, RotationImprovementCandidate, RotationImprovementRequest } from './rotationSearch'
+import { canRecommendRotation, compareCatalogInsertions, compareOpeningBuffs, compareRotationResults, compareTeamPlans, compareUltimateInsertions, findRotationImprovements, retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, STANDARD_ROTATION_LIMIT_SEC, STUN_CYCLE_LIMIT_SEC } from './rotationSearch'
+import type { RotationImprovementCandidate, RotationImprovementRequest } from './rotationSearch'
 import { configForRotation, replayRotation, resourceShortfall, rotationSettingsForObjective } from './rotationModes'
 import { getFiniteEnemyHp } from './enemyKill'
 import { visualEndTickForBattleDuration } from './timelineTiming'
@@ -803,42 +803,6 @@ export interface TimelineOptimizationRequest extends RotationImprovementRequest 
   loadoutInventory?: Pick<OptimizerRequest, 'box'> & GearExclusivity
 }
 
-/** Compare owned charge loadouts and the current gear from an empty rotation. */
-export function searchPreparedRepeatableTimeline(
-  request: TimelineOptimizationRequest, beamSearch: BeamSearchStats,
-): RotationImprovementCandidate[] {
-  const { team, enemy, formulaConfig, loadoutInventory, holdResourcesForStun, allowComboResumes } = request
-  if (!loadoutInventory || request.steps.length || request.objective !== 'repeatable' ||
-      team.filter(({ characterId }) => characterId).length !== 4) return []
-  const box = normalizeBoxRevelations(loadoutInventory.box)
-  const equipped = trackOwnedLoadout(team, box, (item, build) => revelationForBuild(build, item, box))
-  const { enforceUniqueGear, disallowDuplicateMotives } = loadoutInventory
-  const charged = prepareSupportChargeLoadout(equipped, {
-    box, enforceUniqueGear, disallowDuplicateMotives, formulaConfig, preserveEquipmentLevels: true,
-  })
-  const loadouts = charged ? [
-    charged,
-    team,
-    charged.map((build, index) => isWarehouseBreaker(build.characterId ?? '') ? team[index] : build),
-  ] : [team]
-  const seen = new Set<string>()
-  const candidates = loadouts.flatMap<RotationImprovementCandidate>((builds, loadoutIndex) => {
-    const key = JSON.stringify(builds)
-    if (seen.has(key)) return []
-    seen.add(key)
-    return searchTeamRotations(builds, enemy, formulaConfig, 'repeatable', true, 'standard', {
-      holdResourcesForStun, allowComboResumes, beamSearch,
-    }).map((candidate) => builds === team ? candidate : {
-      ...candidate, team: builds,
-      strategy: { ...candidate.strategy, id: `${candidate.strategy.id}_gear_${loadoutIndex}`, name: `${candidate.strategy.name} · 调整配装` },
-    })
-  })
-  candidates.sort((a, b) => compareTeamPlans(a, b, team))
-  const [best] = candidates
-  if (best) candidates[0] = refineBlankRotation(best.team ?? team, best, enemy, formulaConfig)
-  return candidates
-}
-
 function replayCatalystLoadout(
   draft: Pick<RankedSquad, 'team' | 'sim'>, enemy: EnemyDef, config: FormulaConfig,
   availableCatalystIds: readonly string[], requiredUserSlot?: number,
@@ -860,18 +824,11 @@ function replayCatalystLoadout(
     : { team: tuned, sim: replayWithLoadout(tuned, sim, enemy, config) }
 }
 
-export function optimizeTimeline(request: TimelineOptimizationRequest, { fastBlankSearch = false } = {}) {
+export function optimizeTimeline(request: TimelineOptimizationRequest) {
   const { loadoutInventory, enemy, formulaConfig, objective, preferredPolicy, holdResourcesForStun, allowComboResumes } = request
   const team = request.team.map(clearUnsupportedRevelation)
   request = { ...request, team }
   if (!loadoutInventory) return findRotationImprovements(request)
-  if (fastBlankSearch && preferredPolicy === 'standard' && objective === 'repeatable' &&
-      holdResourcesForStun === false && !request.steps.length) {
-    const candidates = searchPreparedRepeatableTimeline(request, {
-      prefixes: 0, replays: 0, checkOpeningResources: true,
-    })
-    if (candidates.length) return { current: null, candidates, message: undefined }
-  }
   const box = normalizeBoxRevelations(loadoutInventory.box)
   const { enforceUniqueGear, disallowDuplicateMotives } = loadoutInventory
   const duration = objective === 'kill' && getFiniteEnemyHp(enemy) === undefined ? 'repeatable' : objective

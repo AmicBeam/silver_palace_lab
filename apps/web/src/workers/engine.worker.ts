@@ -57,7 +57,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const req = event.data
   try {
     if (req.type === 'evaluate_strategies') {
-      const result = optimizeTimeline(req.payload, { fastBlankSearch: true })
+      const result = optimizeTimeline(req.payload)
       self.postMessage({ id: req.id, ok: true, result })
       return
     }
