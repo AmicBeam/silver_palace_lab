@@ -213,6 +213,25 @@ it('stops Cordelia’s ride stamina drain when she switches out, even if she ret
   expect(switched.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 24])
 })
 
+it('keeps only the A3 hits and spin recovery that occur before Cordelia’s special parry', () => {
+  const party = [createDefaultMemberBuild(0, '1011')]
+  const a1 = action('1011_10111011_BasicAttack', 0)
+  const a2 = action('1011_10111021_BasicAttack', 10)
+  const a3 = action('1011_10111031_BasicAttack', 22)
+  const prefix = [a1, a2, a3].map((step) => ({ ...step, timeBasis: 'display' as const }))
+  const full = simulateTimeline(party, prefix, enemy, config)
+  const openingSpin = getHudStateAtTick(full, a3.startTick)!.slotResource[0]
+  expect(full.events[2].directHits?.map(({ tick }) => tick - a3.startTick)).toEqual([4, 7, 10, 10])
+  for (const [offset, hits, spin] of [[2, [], 0], [5, [4], 3], [9, [4, 7], 6]] as const) {
+    const parry = { ...action('1011_10114011_BasicAttack', a3.startTick + offset), timeBasis: 'display' as const }
+    const result = simulateTimeline(party, [...prefix, parry], enemy, config)
+    expect(result.warnings).toEqual([])
+    expect(result.events[2].directHits?.map(({ tick }) => tick - a3.startTick) ?? []).toEqual(hits)
+    expect(result.events[3].directHits?.map(({ tick }) => tick - parry.startTick)).toEqual([4])
+    expect(getHudStateAtTick(result, parry.startTick + 4)?.slotResource[0]).toBe(openingSpin + spin + 40)
+  }
+})
+
 it('credits Grimm’s automatic camera hit to him when another teammate enters with Chain', () => {
   const team = [createDefaultMemberBuild(0, '1001'), { ...createDefaultMemberBuild(1, '1005'), constellation: 2 },
     createDefaultMemberBuild(2, '1006')]

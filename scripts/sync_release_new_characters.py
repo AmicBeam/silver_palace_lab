@@ -204,9 +204,15 @@ def skink(b):
 
 
 def cordelia(b):
-    a = b.basics([(10111011,[862],1011001),(10111021,[867,869,868],1011002),
-                  (10111031,[873,874,875,875],1011003),(10111041,[877,878,879],1011004)],
-                  resource=[(change(10),)] * 4,suppress=True)
+    a = b.basics([(10111011,[862],1011001),(10111021,[867,869,868],1011002)],
+                 resource=[(change(10),)] * 2,suppress=True)
+    # Normal and counter A3 share damage frames 22/40/59/61 and spin recovery at 22/40/59.
+    third_hits = [873,874,875,875]
+    third_timing = dict(seconds=1.0, offsets=[4,7,10,10],
+                        resource=(change(3,tick=4),change(3,tick=7),change(4,tick=10)), suppress=True)
+    a.append(b.action(10111031,'BasicAttack','A3',third_hits,1011003,**third_timing))
+    b.actions[-1]['hitTimingEstimated'] = False
+    a.append(b.action(10111041,'BasicAttack','A4',[877,878,879],1011004,resource=(change(10),),suppress=True))
     z = b.action(10112012,'ChargeAttack','蓄力一级',repeated(4807,8),1011007,charge=7,seconds=1.8,
                  parents=[10111041],resource=(change(-40,min=40,maxExclusive=80),),suppress=True)
     # The A4 follow-up enters the full attack after the shared IA_Mouse0 0.2 s Hold trigger.
@@ -224,11 +230,11 @@ def cordelia(b):
                     parents=[10111031,10111032],resource=(change(40,tick=4),),suppress=True)
     b.actions[-1].update(
         staminaCost=-90, staminaRecoveryTick=4, staminaThreshold=1,
-        followUpWindows=dict.fromkeys([a[2], '1011_10111032_BasicAttack'], {'start':0,'end':20,'preferred':9}),
+        followUpWindows=dict.fromkeys([a[2], '1011_10111032_BasicAttack'], {'start':0,'end':20,'preferred':10}),
         inputBranchReason='需在 A3 或化解反击三段期间短按化解',
     )
-    b.action(10111032,'BasicAttack','化解接三段',repeated(873,4),1011010,manual=True,
-             resource=(change(10),),suppress=True)
+    b.action(10111032,'BasicAttack','化解接三段',third_hits,1011010,manual=True,**third_timing)
+    b.actions[-1]['hitTimingEstimated'] = False
     b.action(10111042,'BasicAttack','极限闪反',[890,891,892],1011011,input_key='极限闪避后 LMB',manual=True,suppress=True)
     q = b.action(10113001,'Ultimate','Q',[909,*repeated(910,4)],1011018,name='恶作剧大作战',
                  resource=(change(80),),suppress=True)
@@ -239,9 +245,9 @@ def cordelia(b):
     b.route('绝技接四段和二级蓄力',[q,a[3],full],condition='绝技获得 80 点链锯转速并直接 A4，随后长按普攻消耗 80 点')
     b.route('E 收尾接 A3、A4',[e,*a[2:]],condition='短按 E 骑乘，体力耗尽或再按普攻／E 收尾，之后可直接 A3')
     b.route('E 收尾接 A3、特殊化解和 A4',[e,a[2],pull,a[3]],
-            condition='E 收尾接 A3，A3 中短按化解，获得 40 点链锯转速并恢复 90 点体力，然后接 A4')
+            condition='E 收尾接 A3，A3 中短按化解会截断未命中的段数。特殊化解获得 40 点链锯转速并恢复 90 点体力，然后接 A4')
     b.route('普攻接特殊化解和二级蓄力',[*a[:3],pull,a[3],full],
-            condition='A3 中短按化解，获得 40 点链锯转速并恢复 90 点体力。接 A4 后转速满 80 时长按普攻')
+            condition='A3 中短按化解会截断未命中的段数。特殊化解获得 40 点链锯转速并恢复 90 点体力。接 A4 后转速满 80 时长按普攻')
 
 
 def susan(b):
