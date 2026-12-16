@@ -214,10 +214,11 @@ it('settles Quench damage due on the finisher tick and cancels later ticks', () 
   const expiry = getAshleyQuenchEndTick(0)
   for (const [finish, count] of [[32, 2], [33, 3], [expiry, 12]]) {
     const result = simulateTimeline(members, [opener, step('finish', 0, '1501_15013002_Ultimate', finish)],
-      enemy, config, expiry + 20)
+      enemy, { ...config, captureActionDetails: true }, expiry + 20)
     expect(result.warnings).toEqual([])
     const opening = result.events[0]
-    expect(opening.directHits?.slice(1).map(({ tick }) => tick))
+    expect(opening.directHits?.[0].backgroundEffect).toBeUndefined()
+    expect(opening.directHits?.filter(({ backgroundEffect }) => backgroundEffect === '淬火持续燃烧').map(({ tick }) => tick))
       .toEqual(Array.from({ length: count }, (_, index) => firstPulse + index * 10))
     expect(opening.directHits?.slice(1).every(({ damage }) => damage > 0)).toBe(true)
     expect(opening.resonanceBuildup?.hits).toHaveLength(count + 1)

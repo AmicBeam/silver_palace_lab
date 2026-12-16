@@ -182,6 +182,11 @@ const ASHLEY_AUTO_FINISHER_COMMAND_ID = '15013003'
 const ASHLEY_QUENCH_HIT_INTERVAL = 10
 const FAESSY_SHIELD_DEPOT_ID = 101403
 const CYNTHIA_FULL_CHARGE_ID = '1505_15051101_ChargeAttack'
+const MORGANE_FLOWER_DETONATION_ID = 1556
+const morganeFlowerEffects = new Map([
+  [1554, '巨花持续攻击'],
+  [MORGANE_FLOWER_DETONATION_ID, '巨花引爆'],
+])
 
 function gunaPracticeWindow(event: TimelineEventResult | undefined, slot: number, tick: number,
   intervals?: TimelineResult['timeStopIntervals']) {
@@ -1091,10 +1096,7 @@ export function simulateTimeline(
       const hit: TimelineDirectHit = { sourceSlot: grimmSlot, sourceName: '格林·预热摄制', sourceElement: '电激', tick, visualTick, damage: damage.expectedDamage,
         pipeline: damage.pipeline,
         effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage, isStunned: stunned,
-        ...(formulaConfig.captureActionDetails && {
-          ...(activeSlot !== grimmSlot && { offField: true }),
-          calculation: actionDamageCalculation(input, damage, current.activeInfos),
-        }) }
+        ...(formulaConfig.captureActionDetails && { calculation: actionDamageCalculation(input, damage, current.activeInfos) }) }
       if (!entry.directHits) {
         const base = entry.breakdown
         entry.directHits = [{ tick: cast, visualTick: entry.visualStartTick ?? cast, damage: base.expectedDamage, pipeline: base.pipeline,
@@ -1801,7 +1803,7 @@ export function simulateTimeline(
       let mainHitCount = 0
       event.directHits = hits
       event.isStunnedHit = false
-      type Hit = { scale: number; pursuit: number; resonance: number; timing: ActionHitTiming }
+      type Hit = { scale: number; pursuit: number; resonance: number; timing: ActionHitTiming; backgroundEffect?: string }
       const batches = new Map<number, Hit[]>()
       const ownPauseEnd = visualTimeline?.intervals.find(({ stepId }) => stepId === step.id)?.endTick ?? visualStart
       for (const [index, timing] of directTimings.entries()) {
@@ -1809,7 +1811,10 @@ export function simulateTimeline(
           : visualTickFromCalculation(startTick + timing.tick, visualTimeline?.intervals, 'before')
         const scale = timing.scales[skillLevelIndex] ?? timing.scales[0]
         const [pursuit, baseResonance] = buildupHits[index] ?? [0, 0]
-        const hit = { scale, pursuit, resonance: resonanceAtLevel(index, baseResonance), timing }
+        const backgroundEffect = morganeUltimate && timing.damageId !== undefined
+          ? morganeFlowerEffects.get(timing.damageId)
+          : undefined
+        const hit = { scale, pursuit, resonance: resonanceAtLevel(index, baseResonance), timing, backgroundEffect }
         const batch = batches.get(visualTick)
         if (batch) batch.push(hit)
         else batches.set(visualTick, [hit])
@@ -1870,7 +1875,7 @@ export function simulateTimeline(
           hits.push({ tick, visualTick, damage: damage.expectedDamage, isStunned: stunned, pipeline: damage.pipeline,
             effectiveScale: damage.effectiveScale, nonCritDamage: damage.nonCritDamage, critDamage: damage.critDamage,
             ...(formulaConfig.captureActionDetails && {
-              ...(activeSlot !== step.slot && { offField: true }),
+              ...(hit.backgroundEffect && { backgroundEffect: hit.backgroundEffect }),
               calculation: actionDamageCalculation(directHitInput, damage, current.activeInfos),
             }),
           })
@@ -1977,17 +1982,17 @@ export function simulateTimeline(
       }
       const addRoses = (ready: number, count: number) => {
         const { hit, effectAction } = summon(rosyFlowerHit, 'Ultimate')
-        const batch = Array<Hit>(count).fill(hit)
+        const batch = Array<Hit>(count).fill({ ...hit, backgroundEffect: '蔷薇引爆' })
         const expires = ready + 50
         roses.push({ stepId: step.id, ready, expires, detonate: (tick) => {
-        settleHits(tick, visualAt(tick), batch, effectAction)
+          settleHits(tick, visualAt(tick), batch, effectAction)
           talentEffects.onRoseHits(step.slot, tick, count, build.constellation)
         } })
         pendingCheckpoints.add(expires)
       }
       for (const [visualTick, batch] of batches) {
         const tick = calculationTick(visualTick)
-        const ordinaryHits = morganeUltimate ? batch.filter(({ timing }) => timing.damageId !== 1556) : batch
+        const ordinaryHits = morganeUltimate ? batch.filter(({ timing }) => timing.damageId !== MORGANE_FLOWER_DETONATION_ID) : batch
         queueActionEvent(tick, visualTick, () => {
           if (!morganeUltimate || morganeFlowerBursts.get(step.slot) === detonateMorgane) settleHits(tick, visualTick, ordinaryHits)
           if (morganeUltimate && ordinaryHits.length !== batch.length) detonateMorgane(tick, visualTick)
@@ -1996,7 +2001,7 @@ export function simulateTimeline(
       function detonateMorgane(tick: number, visualTick: number) {
         if (morganeFlowerBursts.get(step.slot) !== detonateMorgane) return
         morganeFlowerBursts.delete(step.slot)
-        const burst = [...batches.values()].at(-1)?.find(({ timing }) => timing.damageId === 1556)
+        const burst = [...batches.values()].at(-1)?.find(({ timing }) => timing.damageId === MORGANE_FLOWER_DETONATION_ID)
         if (!burst) return
         settleHits(tick, visualTick, [burst])
         const buff = hitAction.teamBuff!
@@ -2025,7 +2030,7 @@ export function simulateTimeline(
         const [damageId, reactorGain, ultGain, stunGain, resonanceByLevel, scales, pursuit] = ashleyQuenchHit
         const timing = { damageId, reactorGain, ultGain, stunGain, scales, tick: ASHLEY_QUENCH_HIT_INTERVAL }
         const effectAction = { ...hitAction, directHitTimings: [timing], sourceIds: [String(damageId)] }
-        const hit = { scale: scales[skillLevelIndex] ?? scales[0], pursuit, timing,
+        const hit = { scale: scales[skillLevelIndex] ?? scales[0], pursuit, timing, backgroundEffect: '淬火持续燃烧',
           resonance: resonanceByLevel[skillLevelIndex] ?? resonanceByLevel[0] }
         let nextQuenchTick = startTick + ashleyQuenchStartOffset + ASHLEY_QUENCH_HIT_INTERVAL
         const scheduleQuench = (throughTick: number) => {

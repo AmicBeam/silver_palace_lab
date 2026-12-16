@@ -533,7 +533,8 @@ export interface TimelineDirectHit {
   sourceSlot?: number
   sourceName?: string
   sourceElement?: ElementType
-  offField?: true
+  /** Damage from a lingering effect, independent of the initiating action's own hits. */
+  backgroundEffect?: string
   resonanceGain?: number
   tick: number
   visualTick: number

@@ -9,8 +9,8 @@ const action = (actionId: string, startTick: number, slot = 0, durationTicksOver
 it('detonates every rose once when a subsequent fire hit reaches the group or its timer expires', () => {
   const party = [createDefaultMemberBuild(0, '1504'), createDefaultMemberBuild(1, '1501')]
   const q = action('1504_15041005_Ultimate', 0)
-  const timed = simulateTimeline(party, [q], enemy, config, 90)
-  const roseTicks = timed.events[0].directHits?.slice(1).map(({ tick }) => tick)
+  const timed = simulateTimeline(party, [q], enemy, { ...config, captureActionDetails: true }, 90)
+  const roseTicks = timed.events[0].directHits?.filter(({ backgroundEffect }) => backgroundEffect === '蔷薇引爆').map(({ tick }) => tick)
   expect(roseTicks).toEqual(Array(8).fill(timed.events[0].endTick + 50))
   const fire = simulateTimeline(party, [q, action('1501_15013001_Ultimate', 30, 1)], enemy, config, 90)
   expect(fire.warnings).toEqual([])
@@ -169,10 +169,13 @@ it('keeps Cynthia in the leap branch after handing off to a teammate', () => {
 it('switches away after Morgane’s ultimate and detonates on the first return', () => {
   const party = [createDefaultMemberBuild(0, '1507'), createDefaultMemberBuild(1, '1001')]
   const q = action('1507_15073001_Ultimate', 0)
-  const result = simulateTimeline(party, [q, action('1507_15071011_BasicAttack', 60)], enemy, config, 180)
+  const result = simulateTimeline(party, [q, action('1507_15071011_BasicAttack', 60)], enemy,
+    { ...config, captureActionDetails: true }, 180)
   expect(result.warnings).toEqual([])
   expect(getHudStateAtTick(result, result.events[0].endTick)?.activeSlot).toBe(1)
-  expect(result.events[0].directHits?.at(-1)?.tick).toBe(60)
+  expect(result.events[0].directHits?.[0].backgroundEffect).toBeUndefined()
+  expect(result.events[0].directHits?.slice(1, -1).map(({ backgroundEffect }) => backgroundEffect)).toEqual(Array(11).fill('巨花持续攻击'))
+  expect(result.events[0].directHits?.at(-1)).toMatchObject({ tick: 60, backgroundEffect: '巨花引爆' })
   expect(result.events[0].directHits).toHaveLength(13)
   expect(result.buffSpans.find(({ name }) => name === '直面真实')).toMatchObject({ startTick: 60, endTick: 560 })
 })

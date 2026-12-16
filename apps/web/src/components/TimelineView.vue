@@ -457,7 +457,7 @@ type BackgroundHit = { event: TimelineEventResult; hit: TimelineDirectHit }
 const backgroundHitMarkers = computed(() => {
   const tracks = new Map<number, Array<{ left: number; hits: BackgroundHit[] }>>()
   const hits = store.timelineResult.value.events.flatMap((event) =>
-    (event.directHits ?? []).filter((hit) => hit.offField && hit.damage > 0).map((hit) => ({ event, hit })))
+    (event.directHits ?? []).filter((hit) => hit.backgroundEffect && hit.damage > 0).map((hit) => ({ event, hit })))
   hits.sort((a, b) => a.hit.visualTick - b.hit.visualTick)
   for (const item of hits) {
     const slot = item.hit.sourceSlot ?? item.event.slot
@@ -472,7 +472,7 @@ const backgroundHitMarkers = computed(() => {
 })
 
 function backgroundHitTitle(hits: BackgroundHit[]) {
-  return hits.map(({ event, hit }) => `${actionTime(hit.tick)} · ${hit.sourceName ?? event.actionName} · 后台伤害 ${hit.damage.toLocaleString('zh-CN')}`).join('\n')
+  return hits.map(({ hit }) => `${actionTime(hit.tick)} · ${hit.backgroundEffect} · 后台伤害 ${hit.damage.toLocaleString('zh-CN')}`).join('\n')
 }
 
 function selectBackgroundHit({ event, hit }: BackgroundHit) {
@@ -2362,6 +2362,9 @@ function exportCsv() {
   pointer-events: none;
 }
 .track-lane {
+  --action-bar-top: 36px;
+  --action-bar-height: 52px;
+  --damage-marker-height: 19px;
   position: relative;
   flex: 1;
   height: 108px;
@@ -2405,8 +2408,8 @@ function exportCsv() {
 /* Action Bars inside Fixed 108px Track */
 .action-bar {
   position: absolute;
-  top: 36px;
-  height: 52px;
+  top: var(--action-bar-top);
+  height: var(--action-bar-height);
   border-radius: 8px;
   border: 1px solid rgba(0, 0, 0, 0.16);
   padding: 0 7px;
@@ -2495,9 +2498,9 @@ function exportCsv() {
 }
 .background-hit-marker {
   position: absolute;
-  top: 36px;
+  top: calc(var(--action-bar-top) - var(--damage-marker-height));
   width: 12px;
-  height: 12px;
+  height: var(--damage-marker-height);
   padding: 0;
   border: 0;
   transform: translateX(-50%);
@@ -2510,18 +2513,17 @@ function exportCsv() {
 .background-hit-marker::before {
   content: '';
   border-inline: 4px solid transparent;
-  border-bottom: 7px solid #fbbf24;
-  filter: drop-shadow(0 1px 1px #1e293b);
+  border-bottom: 7px solid #b45309;
 }
 .background-hit-marker:hover::before,
 .background-hit-marker:focus-visible::before {
-  border-bottom-color: #fde68a;
+  border-bottom-color: #92400e;
 }
 .resonance-marker {
   position: absolute;
-  top: 88px;
+  top: calc(var(--action-bar-top) + var(--action-bar-height));
   width: 22px;
-  height: 19px;
+  height: var(--damage-marker-height);
   transform: translateX(-50%);
   display: flex;
   align-items: center;

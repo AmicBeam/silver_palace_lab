@@ -107,9 +107,7 @@ it('spends Cynthia’s sugar at Candy Bomb release and applies Sweetness on impa
 
   const inspected = simulateTimeline(team, [step(candyBomb), step(grimmBasic, release, 1)], enemy,
     { ...formula, captureActionDetails: true })
-  const hits = inspected.events[0].directHits!
-  expect(hits.filter(({ tick }) => tick < release).map(({ offField }) => offField)).toEqual([undefined])
-  expect(hits.filter(({ tick }) => tick > release).map(({ offField }) => offField)).toEqual([true, true, true, true])
+  expect(inspected.events[0].directHits?.filter(({ backgroundEffect }) => backgroundEffect)).toEqual([])
 })
 
 it('keeps Cynthia’s Candy Bomb sugar separate from Enhanced Leap fluff', () => {
