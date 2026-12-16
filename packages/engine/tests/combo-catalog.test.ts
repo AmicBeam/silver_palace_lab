@@ -3,6 +3,7 @@ import {
   ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, canScheduleCatalogAction, canStartCatalogAction, compareCatalogInsertions, createDefaultFormulaConfig,
   createDefaultMemberBuild, getAllowedForegroundActionsFromTimeline, getComboActionDurationTicks, getEffectiveDurationTicks, getDefaultEnemy,
   getCharacterCatalogComboGuides, getCharacterComboGuides, getCharacterSingleActionGuides, getForegroundReleaseTicks, getHudStateAtTick, previewCharacterCombo, replayRotation, simulateTimeline,
+  prepareInsertionTick,
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
 import { resolveHitFlat } from '../src/executionDamage'
@@ -237,6 +238,32 @@ it('uses separate public Alf ammunition pools in the guide and in combat', () =>
   expect(result.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(0)
 
   expect(ACTION_MAP.has('1004_10042001_full_ChargeAttack')).toBe(false)
+})
+
+it('lets Alf flash out after the slide and its single automatic shot', () => {
+  const member = createDefaultMemberBuild(0, '1004')
+  const guide = getCharacterCatalogComboGuides('1004').find(({ name }) => name === '滑铲射击接闪避')!
+  const [slide, dodge] = guide.actions
+  const config = { ...formula, initialRotationResources: { '1004': { primary: 2 } } }
+  const slideStep = { id: 'slide', slot: 0, actionId: slide.id, startTick: 0, timeBasis: 'display' } as const
+  const dodgeStep = { ...slideStep, id: 'dodge', actionId: dodge.id, startTick: getComboActionDurationTicks(slide, config, dodge) }
+  const { prefixes } = previewCharacterCombo(guide, member, enemy, formula)
+  expect(prefixes).toHaveLength(2)
+  expect(prefixes.at(-1)?.warning).toBeUndefined()
+  expect(prepareInsertionTick([slideStep], config, 0, dodgeStep.startTick, dodge.id, 0)).toBe(dodgeStep.startTick)
+
+  const result = simulateTimeline([member], [slideStep, dodgeStep], enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].endTick).toBe(result.events[1].startTick)
+  expect(result.events[0].directHits).toHaveLength(8)
+  expect(result.events[1]).toMatchObject({ damage: 0, stunApplied: 0 })
+  expect(result.events[1].reactorAfter).toBe(result.events[1].reactorBefore)
+  expect(result.events[1].ultAfter).toBe(result.events[1].ultBefore)
+  expect(result.snapshots.at(-1)).toMatchObject({
+    slotResource: [1, 0, 0, 0], slotSecondaryResource: [1, 0, 0, 0],
+    slotAuxiliaryResource: [0, 0, 0, 0], teamStamina: 80,
+  })
+  expect(canScheduleCatalogAction(dodge)).toBe(false)
 })
 
 it('reports each rate over both the full action and its earlier switch point', () => {

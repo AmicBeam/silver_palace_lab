@@ -1292,6 +1292,7 @@ export function simulateTimeline(
       : enemyStun
 
     const successfulParry = action.skillType === 'Parry'
+    const dodging = action.skillType === 'Dodge'
     const isAshleyFinisher = action.id === ASHLEY_FINISHER_ID
     const autoFinisher = isAshleyFinisher && ashleyQuenchEndTicks[step.slot] === startTick
     const practiceWindow = action.gunaPractice ? gunaPracticeWindow(
@@ -1504,12 +1505,13 @@ export function simulateTimeline(
       }
     } else if (action.staminaCost !== 0) {
       teamStamina = clamp(teamStamina - action.staminaCost, 0, TEAM_STAMINA_MAX)
+      if (dodging) staminaResumeTick = Math.max(staminaResumeTick, endTick)
       if (teamStamina > 0 && action.staminaCost < 0) staminaResumeTick = startTick
       else if (teamStamina === 0 && action.staminaCost > 0) staminaResumeTick = startTick + 20
     }
 
     if (!stepWarnings.length && !action.gunaPractice) {
-      catalysts.onCast(step.slot, action, startTick, endTick)
+      if (!dodging) catalysts.onCast(step.slot, action, startTick, endTick)
       if (action.staminaCost > 0) affixEffects.trigger(step.slot, startTick, 'stamina', action)
       if (successfulParry) {
         affixEffects.trigger(step.slot, startTick, 'parry', action)
@@ -1522,7 +1524,7 @@ export function simulateTimeline(
 
     let consumedUltimateDmg = 0
     // Trigger action start buffs
-    if (!stepWarnings.length && !successfulParry && !action.gunaPractice) {
+    if (!stepWarnings.length && !successfulParry && !dodging && !action.gunaPractice) {
       if (action.characterId === '1509' && action.ultCost > 0) {
         consumedUltimateDmg = affixEffects.consumeTinsleyUltimateBonus(step.slot, startTick, expireBuff)
       }
@@ -1673,7 +1675,7 @@ export function simulateTimeline(
       ? affixEffects.actionReactorGain(step.slot, 'hit', action) * action.hitCount : 0
     const normalTalentReactor = !directTimings && hitDamage > 0 && action.skillType === 'BasicAttack'
       ? talentReactorGain(step.slot, startTick, 'basicReactor') : 0
-    const catalystReactor = !directTimings && action.element === '燃烧' ? catalystMods.reactorGainOnHit : 0
+    const catalystReactor = !directTimings && !dodging && action.element === '燃烧' ? catalystMods.reactorGainOnHit : 0
     if (!stepWarnings.length) {
       grantHitEnergy(step.slot, successfulParry ? enemy.parryReactorGain ?? 0 :
         (Math.abs(fixedReactor) > 0.00051 ? fixedReactor : 0) + catalystReactor + normalTalentReactor + skillHitReactor,

@@ -91,5 +91,20 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
       weaponResources: [leaveShotgun, { track: 'secondary' as const, set: 6, tick: 2 }] },
   ]
   const byId = new Map(updated.map((action) => [action.id, action]))
-  return [...actions.map((action) => byId.get(action.id) ?? action), ...updated.filter(({ id }) => !templates.has(id))]
+  const slideDodge: ActionDef = {
+    id: ref('10046002_Dodge'), skillId: '10046002', characterId: alf,
+    name: '滑铲后前闪', shortName: '闪避', inputKey: 'Shift',
+    skillType: 'Dodge', pipeline: 'normal_direct', element: '燃烧', isAssistantAttack: false,
+    hitCount: 0, scalesLv1To20: [0], sourceIds: [],
+    durationTicks: 4, durationSource: 'unpacked_clock', baseValidHitTimeSec: 0, hitstopSec: 0,
+    staminaCost: 20, staminaThreshold: 1, cooldownTicks: 0,
+    reactorCost: 0, ultCost: 0, reactorGain: 0, ultGain: 0, stunGain: 0, resonanceGain: 0,
+    requiresStunned: false, isComboStarter: false, enforceCombo: true,
+    requiredPrevSkillIds: ['10044001'],
+    followUpWindows: { [ref('10044001_SelfSkill')]: { start: 6, end: 9, preferred: 6 } },
+    inputBranchReason: '滑铲自动首枪后按 Shift，退出零号霰弹状态',
+    weaponResources: [leaveShotgun], comboSource: 'dt_command', iconUrl: '',
+  }
+  return [...actions.map((action) => byId.get(action.id) ?? action),
+    ...updated.filter(({ id }) => !templates.has(id)), slideDodge]
 }

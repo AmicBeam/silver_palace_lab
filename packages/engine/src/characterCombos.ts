@@ -61,6 +61,8 @@ const routes: Record<string, CharacterComboGuide[]> = {
   ],
   '1004': [
     route('1004', '滑铲射击转拙稚的一击', `10044001_SelfSkill ${alfFireToCharge}`, { condition: '以 6 发备用弹药起手' }),
+    route('1004', '滑铲射击接闪避', '10044001_SelfSkill 10046002_Dodge',
+      { opening: { primary: 2 }, condition: '至少 1 发备用弹药，点按 E 自动开一枪后按 Shift 前闪退出零号霰弹。接键暂按 0.6 秒。', manual: true }),
     route('1004', '普攻装填转零号霰弹', `${alfBasics} 10041041_SelfSkill ${alfFireToCharge}`, { opening: { primary: 0 } }),
     route('1004', '长按普攻转零号霰弹', `10042003_SelfSkill ${alfFireToCharge}`, { condition: '以 6 发备用弹药起手' }),
     route('1004', '奇袭补弹转零号霰弹', `10042011_ChainSkill 10044001_SelfSkill ${alfFireToCharge}`),

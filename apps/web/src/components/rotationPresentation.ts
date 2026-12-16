@@ -24,6 +24,7 @@ export const SKILL_COLORS: Record<string, string> = {
   BasicAttack: '#3b82f6',
   AssistantAttack: '#64748b',
   Parry: '#64748b',
+  Dodge: '#64748b',
 }
 
 export const RESONANCE_DAMAGE_LABELS: Record<ResonanceDamagePipeline, string> = {

@@ -17,6 +17,7 @@ export type SkillType =
   | 'Execution'
   | 'AssistantAttack'
   | 'Parry'
+  | 'Dodge'
 
 export type DamagePipeline =
   | 'normal_direct'

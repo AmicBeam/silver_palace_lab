@@ -4,6 +4,7 @@ const nodeForType: Partial<Record<SkillType, number>> = {
   BasicAttack: 1,
   ChargeAttack: 1,
   Parry: 1,
+  Dodge: 1,
   SelfSkill: 2,
   Ultimate: 3,
   ChainSkill: 4,
@@ -36,6 +37,7 @@ function subgroupOf(action: ActionDef): Subgroup {
   const { skillType, inputKey, name, shortName } = action
   if (skillType === 'ChargeAttack') return 'charge'
   if (skillType === 'Parry') return 'parry'
+  if (skillType === 'Dodge') return 'dodge'
   if (skillType === 'BasicAttack') {
     const input = [inputKey, name, shortName].join(' ')
     if (/化解/.test(input) || inputKey === 'RMB') return 'parry'
