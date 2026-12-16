@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { ElementType } from '@sp-lab/engine'
+
 defineProps<{
   label: string
-  options: readonly { id: string; name: string; avatarUrl?: string }[]
+  options: readonly { id: string; name: string; avatarUrl?: string; element?: ElementType }[]
   showLabel?: boolean
 }>()
 const selected = defineModel<string>({ required: true })
@@ -12,6 +14,7 @@ const selected = defineModel<string>({ required: true })
     <span v-if="showLabel" class="catalog-filter-label" aria-hidden="true">{{ label }}</span>
     <div class="catalog-filter-options">
       <button v-for="option in options" :key="option.id" type="button" class="catalog-chip"
+        :class="option.element ? `elem-${option.element}` : 'catalog-chip-neutral'"
         :aria-pressed="selected === option.id" @click="selected = option.id">
         <img v-if="option.avatarUrl" :src="option.avatarUrl" alt="" loading="lazy" />
         {{ option.name }}
@@ -33,12 +36,12 @@ const selected = defineModel<string>({ required: true })
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
-.catalog-chip[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.catalog-chip-neutral { background: var(--bg-subtle); color: var(--text-primary); }
+.catalog-chip[aria-pressed='true'] { border-color: currentColor; font-weight: 700; }
+.catalog-chip-neutral[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
 .catalog-chip img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
 </style>

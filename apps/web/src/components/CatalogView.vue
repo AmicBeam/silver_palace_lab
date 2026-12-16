@@ -77,7 +77,7 @@ const filterElement = ref('')
 const filterProfession = ref('')
 const filterRoleTag = ref('')
 const filterOptions = (names: readonly string[]) => [{ id: '', name: '全部' }, ...names.map((name) => ({ id: name, name }))]
-const elementOptions = filterOptions(ELEMENTS)
+const elementOptions = [{ id: '', name: '全部' }, ...ELEMENTS.map((name) => ({ id: name, name, element: name }))]
 const professionOptions = filterOptions(Object.keys(PROFESSION_ICON_MAP)).map((option) =>
   ({ ...option, avatarUrl: PROFESSION_ICON_MAP[option.id] }))
 const roleOptions = filterOptions(COMBAT_ROLE_TAGS)
