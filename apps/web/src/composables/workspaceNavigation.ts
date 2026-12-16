@@ -1,7 +1,7 @@
 import { reactive, ref, watch } from 'vue'
 import { shareKeyFromLocation } from '../storage/shareLocation'
 
-const navPages = ['build', 'timeline', 'plaza', 'optimizer', 'catalog', 'tiers'] as const
+const navPages = ['build', 'timeline', 'plaza', 'optimizer', 'catalog'] as const
 export type NavPage = typeof navPages[number]
 
 const activePageKey = 'sp-lab-active-page'
@@ -19,15 +19,12 @@ export function takePlazaStartupSelection() {
   return selected
 }
 
-function linkedPage(): NavPage | undefined {
-  if (typeof window === 'undefined') return
-  if (shareKeyFromLocation(window.location)) return 'plaza'
-  if (window.location.hash === '#tiers') return 'tiers'
+function hasShareLink(): boolean {
+  return typeof window !== 'undefined' && Boolean(shareKeyFromLocation(window.location))
 }
 
 function initialPage(): NavPage {
-  const linked = linkedPage()
-  if (linked) return linked
+  if (hasShareLink()) return 'plaza'
   try {
     const saved = localStorage.getItem(activePageKey)
     return navPages.find((page) => page === saved) ?? 'plaza'
@@ -41,9 +38,6 @@ export const pageLoadingProgress = reactive<Partial<Record<NavPage, number>>>({}
 let openingSharePage = false
 watch(activePage, (page) => {
   if (openingSharePage) return
-  if (typeof window !== 'undefined' && window.location.hash === '#tiers' && page !== 'tiers') {
-    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
-  }
   try {
     localStorage.setItem(activePageKey, page)
   } catch {
@@ -51,10 +45,9 @@ watch(activePage, (page) => {
   }
 }, { flush: 'sync' })
 export function openSharedPage() {
-  const linked = linkedPage()
-  if (!linked) return
+  if (!hasShareLink()) return
   openingSharePage = true
-  activePage.value = linked
+  activePage.value = 'plaza'
   openingSharePage = false
 }
 
