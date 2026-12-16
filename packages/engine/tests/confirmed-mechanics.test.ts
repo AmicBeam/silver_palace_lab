@@ -255,15 +255,20 @@ it('settles Faessy’s first constellation heal ten times without an incoming at
     .toBeLessThan(result.snapshots.findIndex(({ tick }) => tick === result.events[1].startTick))
 })
 
-it('spends Tinsley’s reserved heavy round independently of the steel rounds', () => {
+it('uses Tinsley’s heavy round after all three steel volleys while staying in gun mode', () => {
   const team = [{ ...createDefaultMemberBuild(0, '1509'), constellation: 5 }]
   const setup = { ...config, initialRotationResources: { '1509': { primary: 3 } } }
-  const result = simulateTimeline(team, [action('1509_15094001_SelfSkill', 0),
-    action('1509_15094001_heavy_SelfSkill', 20), action('1509_15094001_SelfSkill', 50),
-    action('1509_15094001_shot_SelfSkill', 60)], enemy, setup)
+  const aim = action('1509_15094001_SelfSkill', 0)
+  const heavy = action('1509_15094001_heavy_SelfSkill', 45)
+  const premature = simulateTimeline(team, [aim, heavy], enemy, setup)
+  expect(premature.warnings[0]?.message).toContain('需三发钢弹降至 0')
+
+  const shots = [8, 20, 32].map((tick) => action('1509_15094001_shot_SelfSkill', tick))
+  const result = simulateTimeline(team, [aim, ...shots, heavy], enemy, setup)
   expect(result.warnings).toEqual([])
   expect(result.snapshots.at(-1)?.slotReserveResource[0]).toBe(0)
-  expect(result.snapshots.at(-1)?.slotResource[0]).toBe(2)
+  expect(result.snapshots.at(-1)?.slotResource[0]).toBe(0)
+  expect(result.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(12)
 })
 
 it.each([
@@ -321,7 +326,7 @@ it('uses the reviewed release windows for held and automatic actions', () => {
 })
 
 it.each([
-  ['1509', '1509_15094001_heavy_SelfSkill', { primary: 3 }, '1509_15094001_SelfSkill', 1],
+  ['1509', '1509_15094001_heavy_SelfSkill', { primary: 0, reserve: 1 }, '1509_15094001_SelfSkill', 1],
 ] as const)('fully settles the automatic shot for %s after an early switch',
   (character, id, resources, prefixId, hits) => {
     const party = [createDefaultMemberBuild(0, character), createDefaultMemberBuild(1, '1501')]

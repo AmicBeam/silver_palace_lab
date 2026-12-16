@@ -414,24 +414,21 @@ it('shows newcomer team buffs on combo cards and single-action cards', () => {
   expect(heavy.buffs?.some((buff) => buff.includes('全队纯化伤害 +15%'))).toBe(true)
 })
 
-it('previews Tinsley’s full magazine combo while keeping the existing search paths', () => {
+it('uses three charge attacks and three volleys before Tinsley’s heavy round and full ultimate', () => {
   const catalog = getCharacterCatalogComboGuides('1509')
   const search = getCharacterComboGuides('1509')
-  const guide = catalog.find(({ name }) => name === '装满钢弹接重弹与十二层引爆')!
-  expect(search).not.toContain(guide)
-  for (const name of ['普攻三连', '蓄力一段', '满弹派生斩击接重弹']) {
-    expect(catalog.some((item) => item.name === name)).toBe(false)
-    expect(search.some((item) => item.name === name)).toBe(true)
-  }
+  const guide = catalog.find(({ name }) => name === '三段蓄力接十二层引爆')!
+  expect(search).toContain(guide)
+  expect(search.flatMap(({ actions }) => actions).some(({ skillType }) => skillType === 'BasicAttack')).toBe(false)
+  expect(catalog.some(({ name }) => name === '普攻三连')).toBe(true)
 
   const member = createDefaultMemberBuild(0, '1509')
   const { prefixes } = previewCharacterCombo(guide, member, enemy, formula)
-  expect(prefixes.every(({ warning }) => !warning)).toBe(true)
-  expect(prefixes[2].resources).toEqual(expect.arrayContaining([
-    { name: '三发钢弹', delta: 1 }, { name: '多合金重弹', delta: 1 },
-  ]))
-  expect(prefixes.map(({ resources }) => resources.find(({ name }) => name === '弱点击破')?.delta ?? 0))
-    .toEqual([0, 0, 0, 0, 3, 3, 6, 9, 12, 0])
+  expect(prefixes.map(({ warning }) => warning)).toEqual(Array(9).fill(undefined))
+  const delta = (name: string) => prefixes.map(({ resources }) => resources.find((resource) => resource.name === name)?.delta ?? 0)
+  expect(delta('三发钢弹')).toEqual([1, 2, 3, 3, 2, 1, 0, 0, 0])
+  expect(delta('多合金重弹')).toEqual([0, 0, 1, 1, 1, 1, 1, 0, 0])
+  expect(delta('弱点击破')).toEqual([0, 0, 0, 0, 3, 6, 9, 12, 0])
   expect(prefixes.at(-1)?.ultimateCost).toBe(120)
 })
 

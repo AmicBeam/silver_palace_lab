@@ -358,8 +358,8 @@ def tinsley(b):
     a = b.basics([(15091013,[2017,2018],1509001),(15091022,[2022,2023,2024,2025],1509002),
                   (15091032,[2030,2031,2032],1509003)],resource=[(axe,),(axe,),(axe,change(1))])
     # The hold trigger takes 0.2 s, followed by charge states of 38, 56, and 51 frames.
-    z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=9,seconds=1.5,resource=(axe,))
-    z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=12,seconds=1.8,resource=(axe,))
+    z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=9,seconds=1.5,resource=(axe,change(1)))
+    z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=12,seconds=1.8,resource=(axe,change(1)))
     z3 = b.action(15091031,'ChargeAttack','蓄力三段',[2036],1509009,charge=11,seconds=1.7,resource=(axe,change(1)))
     aimed = change(track='auxiliary',min=1)
     enter_aim = change(track='auxiliary',set=1)
@@ -377,13 +377,13 @@ def tinsley(b):
     cuts = [gun_action(skill, label, [packet], 1509019, seconds=seconds, offsets=[hit],
                        windows=[window], resource=(axe,enter_aim))
             for skill, label, packet, seconds, hit, window in ((15094011,'派生斩击',5110,1.3,4,[5,8]),
-                (15094021,'A2 派生斩击',5112,1.4,3,[4,8]),(15094031,'A3 派生斩击',5114,1.5,4,[5,10]))]
+                (15094021,'A2 派生斩击',5112,1.4,3,[4,8]),(15094031,'三段派生斩击',5114,1.5,4,[5,10]))]
     bullet = gun_action(15094001,'发射三发钢弹',[2041,2043,2043],1509017,suffix='_shot',input_key='LMB',
                         seconds=1.2,offsets=[0,3,7],
-                        resource=(aimed,change(-1,min=1),change(track='reserve',max=0),change(3,'secondary')))
+                        resource=(aimed,change(-1,min=1),change(3,'secondary')))
     heavy = gun_action(15094001,'发射多合金重弹',[2042],1509018,suffix='_heavy',input_key='LMB',
                        seconds=2.6,offsets=[16],
-                       resource=(aimed,leave_aim,change(-1,'reserve',min=1),change(3,'secondary',tick=16)))
+                       resource=(aimed,change(max=0),leave_aim,change(-1,'reserve',min=1),change(3,'secondary',tick=16)))
     b.action(15091101,'BasicAttack','冲刺攻击',[5025],1509006,input_key='Shift 后 LMB',resource=(axe,))
     b.action(15091201,'BasicAttack','化解反击',[5022,5023],1509004,manual=True,resource=(axe,))
     b.action(15096301,'BasicAttack','极限闪反',[2052],1509005,input_key='极限闪避后 LMB',manual=True,resource=(axe,change(1)))
@@ -394,19 +394,22 @@ def tinsley(b):
                                     name='调试实验' if not layers else f'调试实验 · {layers} 层弱点击破',
                                     suffix=f'_{layers}' if layers else '',
                                     resource=(change(track='secondary',min=layers,max=layers,set=0),leave_aim))
-    b.action(15097001,'ChainSkill','奇袭',[2038,2039],1509022,resource=(change(1),leave_aim))
+    chain = b.action(15097001,'ChainSkill','奇袭',[2038,2039],1509022,resource=(change(1),leave_aim))
     b.action(15095001,'Execution','处决',[*repeated(2045,2),2046],1509013,name='处决技',resource=(leave_aim,))
-    b.route('装满钢弹接重弹与十二层引爆',[*a,cuts[2],heavy,e,*repeated(bullet,3),ultimate[12]],opening={'primary':2},
-            condition='已有两份钢弹，A3 装满并生成重弹。A3 后按 E 接重弹，重弹打完再按 E，分三次点按发射剩余钢弹，最后用绝技引爆 12 层。',
-            usage='catalog')
-    b.route('普攻三连',a,condition='A3 命中获得 1 颗钢弹',usage='rotation')
-    b.route('普攻一段接二段蓄力',[a[0],z2],condition='A1 后长按普攻，进入二段蓄力')
-    b.route('两段普攻接三段蓄力',[*a[:2],z3],condition='A2 后长按普攻，三段蓄力命中获得 1 颗钢弹')
-    b.route('蓄力一段',[z1],condition='斧形态下长按普攻起手',usage='rotation')
-    b.route('满弹派生斩击接重弹',[a[0],cuts[0],heavy],opening={'primary':3},condition='备满 3 颗钢弹时在普攻中按 E 派生斩击，切枪炮后点按普攻发射重弹并附加 3 层弱点击破',usage='rotation')
-    b.route('A2 派生斩击接钢弹',[*a[:2],cuts[1],bullet],opening={'primary':1},condition='A2 后按 E 派生斩击并进入枪炮，每次点按单独发射')
-    b.route('普攻装弹接钢弹',[*a,cuts[2],bullet],condition='A3 装弹后按 E 派生斩击并进入枪炮，点按普攻发射钢弹并附加 3 层弱点击破')
+    b.route('三段蓄力接十二层引爆',[z1,z2,z3,cuts[2],*repeated(bullet,3),heavy,ultimate[12]],
+            condition='蓄力一至三段各装一份钢弹，装满时追加一发重弹。三段蓄力后按 E 派生斩击进枪炮，点按三次发射钢弹，再打重弹，叠满 12 层弱点击破后开绝技。')
+    b.route('三段蓄力',[z1,z2,z3],condition='斧形态连续长按普攻，每段蓄力获得一份钢弹')
+    b.route('奇袭接三段蓄力',[chain,z3],
+            condition='奇袭后可直接三段蓄力，再获得一份钢弹')
+    b.route('满弹连射接重弹',[e,*repeated(bullet,3),heavy,ultimate[12]],opening={'primary':3},
+            condition='已有三份钢弹时按 E 进枪炮，发射三组钢弹后接重弹，绝技引爆 12 层弱点击破')
     b.route('瞄准连续发射钢弹',[e,bullet,bullet],opening={'primary':2},condition='备有两份钢弹，每隔 1.2 秒可再次点按，切人结束瞄准')
+    b.route('普攻三连',a,condition='A3 命中获得一份钢弹',usage='catalog')
+    b.route('普攻一段接二段蓄力',[a[0],z2],condition='A1 后长按普攻，二段蓄力获得一份钢弹',usage='catalog')
+    b.route('两段普攻接三段蓄力',[*a[:2],z3],condition='A2 后长按普攻，三段蓄力获得一份钢弹',usage='catalog')
+    b.route('A2 派生斩击接钢弹',[*a[:2],cuts[1],bullet],opening={'primary':1},
+            condition='A2 后按 E 派生斩击并进入枪炮，每次点按单独发射',usage='catalog')
+    b.route('普攻装弹接钢弹',[*a,cuts[2],bullet],condition='A3 装弹后按 E 派生斩击并进入枪炮，点按普攻发射钢弹并附加 3 层弱点击破',usage='catalog')
 
 
 def update_doc(results, roster):

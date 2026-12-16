@@ -525,7 +525,7 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 汀思黎
 
-枪炮起手第 43 帧可接开火。点一次普攻自动发射一组三发钢弹，三段判定从第 0、16、43 帧开始，第 72 帧可为下一组再次按普攻。切换形态和三发钢弹状态未见普通切人窗，排轴按各自收招处理。重弹第 92 帧出伤，出枪状态有第 0–155 帧普通切人窗，按起手后 0.2 秒可切人，重弹继续结算。切出结束瞄准并保留剩余弹药。 [枪炮运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Tinsley/Skill/Tinsley_Eskill_idle_Runtime.json)
+枪炮起手第 43 帧可接开火。点一次普攻自动发射一组三发钢弹，三段判定从第 0、16、43 帧开始，第 72 帧可为下一组再次按普攻。切换形态和三发钢弹状态未见普通切人窗，排轴按各自收招处理。重弹第 92 帧出伤，出枪状态有第 0–155 帧普通切人窗，按起手后 0.2 秒可切人，重弹继续结算。蓄力一、二、三段各装一份钢弹。装满后进枪炮，三组三连发完成后发射重弹，累计 12 层弱点击破供绝技引爆。切出结束瞄准并保留剩余弹药。 [枪炮运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Tinsley/Skill/Tinsley_Eskill_idle_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -538,9 +538,9 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 切换枪炮 `1509_15094001_SelfSkill` | 0.8 | 收招 | 斧形态，至少有一份钢弹或重弹 | `Tinsley_Eskill_idle` State1 |
 | 派生斩击 `1509_15094011_SelfSkill` | 1.3 | 0.7 | 前置 `15091011`/`15091012`/`15091013`/`15091101` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack01` State7 |
 | A2 派生斩击 `1509_15094021_SelfSkill` | 1.4 | 0.6 | 前置 `15091021`/`15091022`/`15096301`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack02` State1 |
-| A3 派生斩击 `1509_15094031_SelfSkill` | 1.5 | 0.7 | 前置 `15091031`/`15091032` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack03` State1 |
-| 发射三发钢弹 `1509_15094001_shot_SelfSkill` | 1.2 | 单次开火结束 | `auxiliary` ≥ 1 · `primary` ≥ 1 · `reserve` ≤ 0 | `Tinsley_Eskill_idle` State4 |
-| 发射多合金重弹 `1509_15094001_heavy_SelfSkill` | 2.6 | 0.2 | 点一次普攻 · `auxiliary` ≥ 1 · `reserve` ≥ 1 · 重弹可后台命中 | `Tinsley_Eskill_idle` State6 |
+| 三段派生斩击 `1509_15094031_SelfSkill` | 1.5 | 0.7 | 前置 `15091031`/`15091032` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack03` State1 |
+| 发射三发钢弹 `1509_15094001_shot_SelfSkill` | 1.2 | 单次开火结束 | `auxiliary` ≥ 1 · `primary` ≥ 1 | `Tinsley_Eskill_idle` State4 |
+| 发射多合金重弹 `1509_15094001_heavy_SelfSkill` | 2.6 | 0.2 | 点一次普攻 · `auxiliary` ≥ 1 · `primary` = 0 · `reserve` ≥ 1 · 重弹可后台命中 | `Tinsley_Eskill_idle` State6 |
 | 冲刺攻击 `1509_15091101_BasicAttack` | 0.7 估 | 收招 估 | `auxiliary` ≤ 0 · 解包标签 `4` | `Tinsley_RushAttack` |
 | 化解反击 `1509_15091201_BasicAttack` | 1.4 | 1.1 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15091201` | `Tinsley_CounterAttack` State1 |
 | 极限闪反 `1509_15096301_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15096301` | `Tinsley_PerfectDodgeAttack` |
