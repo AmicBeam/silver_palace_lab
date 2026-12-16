@@ -10,7 +10,7 @@ type ShareLocation = Pick<Location, 'search' | 'hash'>
 
 export function shareKeyFromLocation(location: ShareLocation): string {
   const hashKey = new URLSearchParams(location.hash.slice(1)).get('share')
-  return hashKey || (!shortSharesEnabled && new URLSearchParams(location.search).get('share')) || ''
+  return hashKey || new URLSearchParams(location.search).get('share') || ''
 }
 
 export function clearShareKey() {
@@ -20,7 +20,7 @@ export function clearShareKey() {
     hash.delete('share')
     url.hash = hash.toString()
   }
-  if (!shortSharesEnabled) url.searchParams.delete('share')
+  url.searchParams.delete('share')
   window.history.replaceState(window.history.state, '', url)
 }
 

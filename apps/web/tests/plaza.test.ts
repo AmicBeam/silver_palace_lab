@@ -56,6 +56,13 @@ test('opens Toy links through the query forwarded by the public wrapper', async 
   expect(toyShareLink('SP1-' + 'a'.repeat(4000))).toBe('')
 })
 
+test('accepts a short share link with a query parameter and prioritizes the fragment when present', () => {
+  const token = 'a'.repeat(24)
+  const other = 'b'.repeat(24)
+  expect(shareKeyFromLocation(new URL(`https://example.com/?share=${token}`))).toBe(token)
+  expect(shareKeyFromLocation(new URL(`https://example.com/?share=${token}#share=${other}`))).toBe(other)
+})
+
 test('Toy short links and fallback codes omit authored metadata and local action labels', async () => {
   const item = {
     ...plan, authorName: '自填署名', description: '私人备注',
