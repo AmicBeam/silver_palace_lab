@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
+  getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
   retryRepeatableRotations, searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
@@ -218,10 +218,11 @@ it('marks the actual early handoff at the next action start, including any displ
 })
 
 it.each([
-  ['1004', '1004_10041001_BasicAttack', 8],
-  ['1502', '1502_15021001_BasicAttack', 8],
-  ['1507', '1507_15071011_BasicAttack', 5],
-])('uses the ordinary switch marker for %s and still settles the hits', (characterId, actionId, release) => {
+  ['1004', '1004_10041001_BasicAttack'],
+  ['1502', '1502_15021001_BasicAttack'],
+  ['1507', '1507_15071011_BasicAttack'],
+])('uses the ordinary switch marker for %s and still settles the hits', (characterId, actionId) => {
+  const release = 2
   const party = [createDefaultMemberBuild(0, characterId), team[1]]
   const opener = action('opening-attack', 0, actionId, 0)
   const solo = simulateTimeline(party, [opener], enemy, config)
@@ -233,6 +234,35 @@ it.each([
   expect(switched.events[0].directHits?.map(({ tick }) => tick)).toEqual(solo.events[0].directHits?.map(({ tick }) => tick))
   expect(switched.events[0].damage).toBe(solo.events[0].damage)
   expect(switched.events[0].damage).toBeGreaterThan(0)
+})
+
+it('finishes both of Alf’s A2 hits and puts both rounds in reserve after a 0.2s handoff', () => {
+  const party = [createDefaultMemberBuild(0, '1004'), team[1]]
+  const setup = { ...config, initialRotationResources: { '1004': { primary: 0 } } }
+  const first = action('alf-a1', 0, '1004_10041011_BasicAttack', 0)
+  const second = action('alf-a2', 0, '1004_10041021_BasicAttack', 5)
+  const handoff = { ...ashleyA1, startTick: 7 }
+  const solo = simulateTimeline(party, [first, second], enemy, setup)
+  expect(prepareInsertionTick([first, second], setup, 1, 6, handoff.actionId, 0)).toBe(7)
+  const switched = simulateTimeline(party, [first, second, handoff], enemy, setup)
+  expect(switched.warnings).toEqual([])
+  expect(buildTimelineCardLayout(switched.events).handoffs.get(second.id)).toEqual({ tick: 7, nextStepId: handoff.id })
+  expect(switched.events[1].directHits).toHaveLength(2)
+  expect(switched.events[1].damage).toBe(solo.events[1].damage)
+  expect(getHudStateAtTick(switched, 7)?.slotResource[0]).toBe(1)
+  expect(switched.snapshots.at(-1)?.slotResource[0]).toBe(3)
+})
+
+it.each([
+  '1004_10042001_SelfSkill',
+  '1504_15044001_SelfSkill',
+  '1505_15052010_continue_SelfSkill',
+  '1505_15052010_highlight_continue_SelfSkill',
+  '1509_15094001_shot_SelfSkill',
+])('keeps the input-dependent action %s in the foreground until completion', (actionId) => {
+  const def = ACTION_MAP.get(actionId)!
+  const duration = getEffectiveDurationTicks(def, config)
+  expect(getForegroundReleaseTicks(def, duration)).toBe(duration)
 })
 
 it('records Firtho’s tap skill lock separately from its conservative handoff time', () => {

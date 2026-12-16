@@ -56,6 +56,36 @@ def runtime_state_records(runtime: list[dict], state_key: str) -> list[dict]:
     return records if all(record is not None for record in records) else []
 
 
+def ordinary_coaxial_windows(records: list[dict], action_end: int | None = None) -> list[tuple[int, int]]:
+    """Read ordinary switch windows for actions that finish without further input."""
+    locks = [(runtime_frame(props, 'Start'), runtime_frame(props, 'End'))
+             for entry in records if entry['Type'] == 'ANConfigAtomicState'
+             and (props := entry['Properties']).get('bUnSwitchable')]
+    windows = []
+    for entry in records:
+        props = entry['Properties']
+        if entry['Type'] != 'ANConfigSetCoaxialWindow' or props.get('CoaxialWindowType'):
+            continue
+        start, end = max(0, runtime_frame(props, 'Start')), runtime_frame(props, 'End')
+        if action_end is not None:
+            end = min(end, action_end)
+        intervals = [(start, end)]
+        for lock_start, lock_end in locks:
+            if lock_start >= lock_end:
+                continue
+            intervals = [
+                part
+                for lo, hi in intervals
+                for part in ((lo, min(hi, lock_start)), (max(lo, lock_end), hi))
+                if part[0] < part[1]
+            ]
+        for lo, hi in intervals:
+            first, last = (lo + 5) // 6, (hi + 5) // 6
+            if first < last:
+                windows.append((first, last))
+    return sorted(set(windows))
+
+
 # Entry states checked against the public skill data and ordered damage rows.
 REVIEWED_HIT_STATES = {
     '1003_10032010_SelfSkill': ('Firtho/Self/Firtho_SelfSkill', 'State3'),
@@ -140,31 +170,14 @@ def reviewed_action_timing(runtime: list[dict], state: str, damage_ids: list[int
                      key=lambda props: runtime_frame(props, 'Start'))
     if [props['AttackEventInfo']['AttackInfoBGID']['NetIndex'] for props in attacks] != damage_ids:
         raise ValueError(f'{state} no longer matches the reviewed damage packets')
-    blockers = [entry['Properties'] for entry in records
-                if ((entry['Type'] in ('ANConfigFieldAttack', 'ANConfigConsumeDepot', 'ANConfigModifyBuff')
-                     and not entry['Properties'].get('bTaskContinueEnable'))
-                    or (entry['Type'] == 'ANConfigAtomicState' and entry['Properties'].get('bUnSwitchable')))]
-    blocked_until = max((runtime_frame(props, 'End') for props in blockers), default=0)
     invalid_frames = {runtime_frame(entry['Properties'], 'Start') for entry in records if entry['Type'] == 'ANConfigSetInvalid'}
     if use_invalid_frame and len(invalid_frames) != 1:
         raise ValueError(f'{state} has no unique release frame for the recorded duration')
     action_end = min(invalid_frames, default=None)
-    windows = []
-    for entry in records:
-        props = entry['Properties']
-        if entry['Type'] != 'ANConfigSetCoaxialWindow' or not props.get('bTaskContinueEnable') or props.get('CoaxialWindowType'):
-            continue
-        start = (max(blocked_until, runtime_frame(props, 'Start')) + 5) // 6
-        window_end = runtime_frame(props, 'End')
-        if action_end is not None:
-            window_end = min(action_end, window_end)
-        end = (window_end + 5) // 6
-        if start < end:
-            windows.append([start, end])
     return {
         'ticks': [(runtime_frame(props, 'Start') + 3) // 6 for props in attacks],
         'timingEstimated': False,
-        'coaxialWindows': sorted(set(map(tuple, windows))),
+        'coaxialWindows': ordinary_coaxial_windows(records, action_end),
         **({'clock': {'durationTicks': (action_end + 5) // 6,
                       'durationSource': 'unpacked_clock'}} if use_invalid_frame else {}),
     }

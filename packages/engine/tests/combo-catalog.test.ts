@@ -138,8 +138,8 @@ it('uses the current runtime packets, stun state and live panel for execution pr
 })
 
 it.each([
-  { characterId: '1001', skillId: '10011091', ticks: [3, 5, 8, 9, 10, 12], window: [13, 15], scale: 1.4476 },
-  { characterId: '1002', skillId: '10021091', ticks: [3, 5, 7, 8, 8, 11], window: [12, 20], scale: 1.4113 },
+  { characterId: '1001', skillId: '10011091', ticks: [3, 5, 8, 9, 10, 12], window: [0, 15], scale: 1.4476 },
+  { characterId: '1002', skillId: '10021091', ticks: [3, 5, 7, 8, 8, 11], window: [0, 20], scale: 1.4113 },
 ])('lists the public six-hit flash counter as a manual action for $characterId', ({ characterId, skillId, ticks, window, scale }) => {
   const id = `${characterId}_${skillId}_BasicAttack`
   const guide = getCharacterSingleActionGuides(characterId).find((entry) => entry.id === id)!

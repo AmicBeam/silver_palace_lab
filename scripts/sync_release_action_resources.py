@@ -10,7 +10,8 @@ from pathlib import Path
 from sync_release_loadouts import OUTPUT, Release, read_json
 from sync_release_new_characters import verify_details
 from action_timing import (REVIEWED_ACTION_STATES, REVIEWED_HIT_STATES, apply_ultimate_clock_timing,
-                           reviewed_action_timing, reviewed_hit_ticks, runtime_frame, runtime_state_records)
+                           ordinary_coaxial_windows, reviewed_action_timing, reviewed_hit_ticks,
+                           runtime_frame, runtime_state_records)
 
 
 PUBLIC_RUNTIME_STATES = {
@@ -41,21 +42,9 @@ def public_timing(assets, damage, runtime_state):
                           if index == 0 or (interval > 0 and start + index * interval < end))
     hit_frames.sort(key=lambda item: item[0])
     rows = [damage[event['AttackInfoBGID']['NetIndex']] for _, event in hit_frames]
-    blockers = [record['Properties'] for record in records if record['Type'] == 'ANConfigConsumeDepot' or
-                (record['Type'] == 'ANConfigAtomicState' and record['Properties'].get('bUnSwitchable'))]
-    safe_release = max(runtime_frame(props, 'End') for props in [*attacks, *blockers])
-    windows = []
-    for record in records:
-        props = record['Properties']
-        if record['Type'] != 'ANConfigSetCoaxialWindow' or not props.get('bTaskContinueEnable') or props.get('CoaxialWindowType'):
-            continue
-        start = math.ceil(max(safe_release, runtime_frame(props, 'Start')) / 6)
-        end = math.ceil(runtime_frame(props, 'End') / 6)
-        if start < end:
-            windows.append([start, end])
     timing = {
         'ticks': [int((frame + 3) // 6) for frame, _ in hit_frames],
-        'coaxialWindows': windows,
+        'coaxialWindows': ordinary_coaxial_windows(records),
         'sourceIds': [str(row.get('LegacyDamageID') or event['AttackInfoID'])
                       for row, (_, event) in zip(rows, hit_frames)],
     }
