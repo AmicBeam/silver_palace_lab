@@ -17,6 +17,7 @@ const pageLoaders = {
   optimizer: () => import('./components/OptimizerPage.vue'),
   build: () => import('./components/BuildWorkspaceView.vue'),
   timeline: () => import('./components/TimelineView.vue'),
+  tiers: () => import('./components/CharacterTiers.vue'),
   catalog: () => import('./components/CatalogView.vue'),
 } satisfies Record<NavPage, () => Promise<PageModule>>
 
@@ -56,7 +57,7 @@ function loadPage(page: NavPage) {
       pageLoadingProgress[page] = start
       await nextTick()
       return loadWithProgress(async () => {
-        if (page === 'optimizer') return (await getPageModule(page)).default
+        if (page === 'optimizer' || page === 'tiers') return (await getPageModule(page)).default
         const [view, { useLabStore }] = await Promise.all([getPageModule(page), loadWorkspace()])
         void useLabStore().initFromIndexedDb()
         pagePrefetch.schedule()
@@ -76,6 +77,7 @@ const pages = {
   optimizer: loadPage('optimizer'),
   build: loadPage('build'),
   timeline: loadPage('timeline'),
+  tiers: loadPage('tiers'),
   catalog: loadPage('catalog'),
 } satisfies Record<NavPage, Component>
 const currentPage = computed(() => pages[activePage.value])
@@ -89,6 +91,7 @@ const MechanicsNotesDialog = defineAsyncComponent(() => import('./components/Mec
 
 const navItems: Array<{ id: NavPage; label: string }> = [
   { id: 'plaza', label: '轴广场' },
+  { id: 'tiers', label: '角色强度榜' },
   { id: 'optimizer', label: '仓库与寻优' },
   { id: 'build', label: '配装工作台' },
   { id: 'timeline', label: '排轴时间轴' },
@@ -150,7 +153,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-@media (max-width: 960px) {
+@media (max-width: 1200px) {
   .topbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
