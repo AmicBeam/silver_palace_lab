@@ -110,7 +110,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
       skillId: '10054001', name, shortName: name, inputKey: suffix === 'perfect' ? '长按 LMB · 完美松手' : '长按 LMB',
       skillType: 'ChargeAttack',
       durationTicks: 23, chargeTicks: 13,
-      locksForeground: true, weaponResources: [{ track: 'secondary', min: 3, set: 0, tick: 13 }],
+      weaponResources: [{ track: 'secondary', min: 3, set: 0, tick: 13 }],
     })
   }
 

@@ -6,7 +6,7 @@
 
 表中耗时、切人均以动作起手为零点，单位为秒。时长的「估」表示仍采用估算。切人的「估」表示尚无逐动作确认的合轴窗口，当前按保守规则使用记录时长或既有窗口。确认的脱手窗口在排轴中保留 0.2 秒操作容错。已能定位的配置名列于最后一列，标签列是公测指令中的条件线索。
 
-下表保留首次核查的时序记录。按公测 1.0.0.26 复核了 21 名角色的 386 条动作，已有 222 项公测窗口记录，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每项标明游戏文件和状态。普通动作的切人窗口开放后留 0.2 秒操作容错，切后台仍结算整招的命中、资源和增益。切人时点按普通窗口和明确禁切区间核定，任务的继续标记不作为额外门槛。瞄准连射、需按键续接的跃击等动作按各自的前台输入规则处理。缺少普通窗口的动作沿用已有的收招或派生规则。
+下表保留首次核查的时序记录。按公测 1.0.0.26 复核了 21 名角色的 386 条动作，已有 236 项公测窗口记录，见 [公测合轴窗口数据](../packages/engine/src/data/release-coaxial-windows.json)。每项标明游戏文件和状态。普通动作的切人窗口开放后留 0.2 秒操作容错，切后台仍结算整招的命中、资源和增益。切人时点按普通窗口和明确禁切区间核定，任务的继续标记不作为额外门槛。瞄准连射、需按键续接的跃击等动作按各自的前台输入规则处理。缺少普通窗口的动作沿用已有的收招或派生规则。
 
 专用时停或标记窗口不作为切人证据。切人点在起手后 0.2 秒以内时隐藏标线。蓄力依原窗口判断。切人后 0.5 秒内所有跨角色动作都需等待。切到后台角色放绝技时，遇到 0.5 秒压线按排轴的下一格处理。前台角色的绝技在动作结束时清除切人冷却，时停内等到该绝技的显示末端。
 
@@ -114,6 +114,8 @@
 
 零号霰弹的单次输入只结算一发霰弹的七颗弹丸。连续射击状态第 3 帧开火，第 23 帧回到可射击状态，站内按 0.1 秒步长向上对齐为 0.4 秒一发。每发使用通用切人锁，切出会退出零号霰弹形态，备用弹药保留。 [连续射击运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Alf/SelfSkill/Alf_SelfSkillNew_Runtime.json)
 
+滑铲及 A3 衔接的首枪可在切后台后结算。长按进入霰弹的接键状态尚无普通切人窗，按收招处理。拙稚的一击的攻击状态前 67 帧明确禁切，普通窗到第 142 帧，换算后在按键起手约 1.4 秒结束禁切，再留 0.2 秒切人容错。空仓蓄力从长按阈值到出枪状态约 0.7 秒。 [拙稚的一击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttack_Runtime.json) · [空仓蓄力射击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttackLow_Runtime.json)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 冲刺攻击 `1004_10041001_BasicAttack` | 1.5 估 | 收招 估 | 解包标签 `4` | `Alf_RushAttack` |
@@ -121,16 +123,16 @@
 | 普攻 A2 `1004_10041021_BasicAttack` | 0.8 估 | 0.2 | 前置 `10041011`/`10041001` · `auxiliary` ≤ 0 · 两段命中及补弹可在后台结算 | `Alf_Attack2` |
 | 普攻 A3 `1004_10041031_BasicAttack` | 1.6 估 | 收招 估 | 前置 `10041021` · `auxiliary` ≤ 0 | `Alf_Attack3` |
 | 防尘机匣 `1004_10042011_ChainSkill` | 1.8 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Alf_ChainSkill` |
-| 零号霰弹 · 滑铲射击 `1004_10044001_SelfSkill` | 0.8 估 | 收招 估 | `auxiliary` ≤ 0 · `primary` ≥ 1 | `Alf_SelfSlideAttack` |
+| 零号霰弹 · 滑铲射击 `1004_10044001_SelfSkill` | 0.8 估 | 0.2 | `auxiliary` ≤ 0 · `primary` ≥ 1 · 点 E 自动出首枪 | `Alf_SelfSlideAttack` State1 |
 | 启蒙焰火弹 `1004_10044002_Ultimate` | 1.7 | 收招 估 | 绝技能量 ≥ 120 | `Alf_UltimateNewNew` |
 | 处决技 `1004_10045001_Execution` | 2.0 估 | 收招 估 | 可处决 · 解包标签 `401` | `Alf_Execution1_Stand` |
 | 极限闪反 `1004_perfect_dodge` | 1.5 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `100401` | `Alf_DodgeAttack` |
-| 零号霰弹 · A3 衔接霰弹 `1004_10041041_SelfSkill` | 0.6 估 | 收招 估 | 前置 `10041031`/`10041002` · `auxiliary` ≤ 0 · `primary` ≥ 1 | `Alf_Attack4` |
+| 零号霰弹 · A3 衔接霰弹 `1004_10041041_SelfSkill` | 0.6 估 | 0.2 | 前置 `10041031`/`10041002` · `auxiliary` ≤ 0 · `primary` ≥ 1 · 首枪自动结算 | `Alf_Attack4` State2 |
 | 零号霰弹 · 长按进入霰弹 `1004_10042003_SelfSkill` | 0.8 估 | 收招 估 | `auxiliary` ≤ 0 · `primary` ≥ 1 | `Alf_SelfSkillPre` |
 | 零号霰弹 · 连续射击 `1004_10042001_SelfSkill` | 0.4 | 单发结束 | 前置 `10044001`/`10041041`/`10042003`/`10042001` · `auxiliary` ≥ 1 · `primary` ≥ 1 · 解包标签 `10044001` | `Alf_SelfSkillNew` State3 |
 | 空仓头槌 `1004_10042005_BasicAttack` | 1.2 估 | 收招 估 | `primary` ≤ 0 | `Alf_SelfSkillPreFD` |
-| 拙稚的一击 `1004_10042002_ChargeAttack` | 2.3 估 | 收招 估 | 蓄力 1.0 秒 · `secondary` ≥ 6 | `Alf_BlastAttack` |
-| 空仓蓄力射击 `1004_10042004_ChargeAttack` | 1.9 估 | 收招 估 | 蓄力 1.0 秒 · `primary` ≤ 0 · `secondary` ＜ 6 | `Alf_BlastAttackLow` |
+| 拙稚的一击 `1004_10042002_ChargeAttack` | 2.3 估 | 1.6 | 长按普攻或 E · `secondary` ≥ 6 · 攻击状态前 67 帧明确禁切 | `Alf_BlastAttack` State1 |
+| 空仓蓄力射击 `1004_10042004_ChargeAttack` | 1.9 估 | 0.9 | 长按普攻 · `primary` ≤ 0 · `secondary` ＜ 6 · 出枪之后可脱手 | `Alf_BlastAttackLow` State6 → State2 |
 | 化解反击 `1004_10041002_BasicAttack` | 1.4 估 | 收招 估 | 敌方动作 | `Alf_CounterAttackNew` |
 | 化解成功 `1004_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 
@@ -151,8 +153,8 @@
 | 爆炸新闻 `1005_10053002_SelfSkill` | 1.2 | 1.1 | 无爆炸新闻派生窗口 · `primary` ≥ 30 | `Grimm_Skill_1` State1 |
 | 化解反击 `1005_10051004_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 | `Grimm_StepCounter_Attack` |
 | 爆炸新闻 · 持续追踪 `1005_10053003_SelfSkill` | 1.1 估 | 收招 估 | 需爆炸新闻派生窗口 · `primary` ≥ 30 | `Grimm_Skill_2` |
-| 蓄力拍摄 `1005_10054001_standard_ChargeAttack` | 2.3 估 | 收招 估 | 蓄力 1.3 秒 · `secondary` ≥ 3 | `Grimm_Strafe_P08_Normal` |
-| 完美瞬间 `1005_10054001_perfect_ChargeAttack` | 2.3 估 | 收招 估 | 蓄力 1.3 秒 · `secondary` ≥ 3 | `Grimm_Strafe_P08_Normal` |
+| 蓄力拍摄 `1005_10054001_standard_ChargeAttack` | 2.3 估 | 1.5 估 | 长按普攻，普通松手或对焦超时 · 排轴暂用 1.3 秒蓄力 · `secondary` ≥ 3 | `Grimm_Strafe_P08_Normal` State9 |
+| 完美瞬间 `1005_10054001_perfect_ChargeAttack` | 2.3 估 | 1.5 估 | 长按普攻，在对焦区间松手 · 排轴暂用 1.3 秒蓄力 · `secondary` ≥ 3 | `Grimm_Strafe_P08_Normal` State5 |
 | 化解成功 `1005_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 
 ## 劳伦
@@ -369,7 +371,7 @@
 
 A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判定，单次最多 18 段。提前松手接 A5 时按实际滚动时长截断。牵引任务没有独立伤害倍率。 [A4 公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json#L323-L360)
 
-普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。选择自然落地时，切出后跃击继续结算，回场须等落地才可重新起跳。高亮跃击和空中强化跃击须由二世留在前台连续衔接。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json)
+普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。选择自然落地时，切出后跃击继续结算，回场须等落地才可重新起跳。普通续接和高亮续接都需留在前台再点 E，后者还需要命中转盘亮区。空中强化跃击也由二世留在前台衔接。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -401,11 +403,11 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 | 普攻 A2 `1010_10101021_BasicAttack` | 0.8 估 | 0.4 | 前置 `10101001`/`10101011` | `Skink_Attack2` State1 |
 | 普攻 A3 `1010_10101031_BasicAttack` | 0.9 估 | 收招 | 前置 `10101021` | `Skink_Attack3` State1 |
 | 普攻 A4 `1010_10101041_BasicAttack` | 0.8 估 | 收招 估 | 前置 `10101031`/`10102001`/`10102014` | `Skink_Attack4` |
-| 蓄力匿形 `1010_10102001_ChargeAttack` | 1.6 估 | 收招 估 | 蓄力 0.7 秒 · 前置 `10101031`/`10101041`/`10102011`/`10102012`/`10102013` | `Skink_Attack3-2` |
+| 蓄力匿形 `1010_10102001_ChargeAttack` | 1.6 估 | 0.9 估 | 长按普攻 · 暂按 0.7 秒起手 · 前置 `10101031`/`10101041`/`10102011`/`10102012`/`10102013` | `Skink_Attack3-2` State1 |
 | 短镖 E1 `1010_10102011_SelfSkill` | 1.0 估 | 收招 估 | `primary` ≥ 1 | `Skink_SelfAttack1` |
 | 短镖 E2 `1010_10102012_SelfSkill` | 1.0 估 | 收招 估 | 前置 `10102011` · `primary` ≥ 1 | `Skink_SelfAttack2` |
 | 短镖 E3 `1010_10102013_SelfSkill` | 1.0 估 | 收招 估 | 前置 `10102012` · `primary` ≥ 1 | `Skink_SelfAttack3` |
-| 蓄力六镖 `1010_10102014_SelfSkill` | 2.1 估 | 收招 估 | 蓄力 0.5 秒 · `primary` ≥ 6 | `Skink_SelfAttack_Hold` |
+| 蓄力六镖 `1010_10102014_SelfSkill` | 2.1 估 | 0.7 估 | 长按 E · 暂按 0.5 秒起手 · `primary` ≥ 6 · 四镖发射后自动转入后两镖 | `Skink_SelfAttack_Hold` State4 → State5 |
 | 冲刺攻击 `1010_10101001_BasicAttack` | 0.8 估 | 0.7 | 解包标签 `4` | `Skink_Dodge_Attack` State1 |
 | 化解反击 `1010_10102021_BasicAttack` | 0.8 估 | 收招 估 | 敌方动作 · 前置 `10106101`/`10106102`/`10106103`/`10106104`/`10106105`/`10106106`/`10106201`/`10106202` | `Skink_CounterAttack` |
 | 极限闪反 `1010_10102022_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · 前置 `10106001`/`10106002` · 解包标签 `101002` | `Skink_PerfectDodgeAttack` |
@@ -453,8 +455,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 普攻 A5 `1013_10131051_BasicAttack` | 0.6 估 | 收招 估 | 前置 `10131041`/`10133002`/`10133003` | `Susan_Attack5` |
 | 素白信笺 `1013_10133002_SelfSkill` | 1.1 估 | 收招 估 | `primary` ≥ 6 | `Susan_ATKSelf` |
 | 特约专送 `1013_10133003_SelfSkill` | 1.1 估 | 收招 估 | 前置 `10131041` · 解包标签 `1013004` | `Susan_ATK4Self` |
-| 蓄力暗纹信件 `1013_10133001_SelfSkill` | 1.4 估 | 收招 估 | 蓄力 0.6 秒 · `secondary` ≥ 2 | `Susan_Self` |
-| 蓄力镀银信函 `1013_10132001_ChargeAttack` | 1.3 估 | 收招 估 | 蓄力 0.7 秒 · `auxiliary` ≥ 1 | `Susan_FocusReady` |
+| 蓄力暗纹信件 `1013_10133001_SelfSkill` | 1.4 估 | 0.8 估 | 长按 E · 暂按 0.6 秒起手 · `secondary` ≥ 2 · 六段自动生成 | `Susan_Self` State1 |
+| 蓄力镀银信函 `1013_10132001_ChargeAttack` | 2.4 估 | 2.0 | 长按普攻 · 按 0.2 秒触发和 92 帧蓄力状态，出箭点向上对齐至 1.8 秒 · `auxiliary` ≥ 1 | `Susan_FocusReady` State2 → State3 |
 | 冲刺攻击 `1013_10131001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Susan_RushAttack` |
 | 化解反击 `1013_10132003_BasicAttack` | 0.7 估 | 收招 | 敌方动作 · 前置 `10136101`/`10136102`/`10136103`/`10136104`/`10136105`/`10136106`/`10136201`/`10136202` | `Susan_PerfectAttack` State1 |
 | 极限闪反 `1013_10132004_BasicAttack` | 0.7 估 | 收招 估 | 敌方动作 · 前置 `10136001`/`10136004` · 解包标签 `101301` | `Susan_PerfectDodgeAttack` |
@@ -464,6 +466,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 化解成功 `1013_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 
 ## 菲斯
+
+持续射击在长按普攻时循环；松手会退出连射。循环状态未见普通切人窗，释放压力的窗口按独立动作处理。 [射击运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Faessy/Self/Faessy_SelfAttack_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -520,22 +524,22 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 汀思黎
 
-枪炮起手第 43 帧可接开火。点按钢弹的三段判定从第 0、16、43 帧开始，第 72 帧可以再次按普攻。重弹第 92 帧出伤，第 155 帧可接续。站内分别按 0.8、1.2、2.6 秒记首发准备、钢弹间隔和重弹占用。每次开火使用通用切人锁，切出结束瞄准并保留剩余弹药。 [枪炮运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Tinsley/Skill/Tinsley_Eskill_idle_Runtime.json)
+枪炮起手第 43 帧可接开火。点一次普攻自动发射一组三发钢弹，三段判定从第 0、16、43 帧开始，第 72 帧可为下一组再次按普攻。切换形态和三发钢弹状态未见普通切人窗，排轴按各自收招处理。重弹第 92 帧出伤，出枪状态有第 0–155 帧普通切人窗，按起手后 0.2 秒可切人，重弹继续结算。切出结束瞄准并保留剩余弹药。 [枪炮运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Tinsley/Skill/Tinsley_Eskill_idle_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 普攻 A1 `1509_15091013_BasicAttack` | 0.8 估 | 收招 估 | `auxiliary` ≤ 0 | `Tinsley_Attack01_First` |
 | 普攻 A2 `1509_15091022_BasicAttack` | 1.1 估 | 收招 估 | 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02_Light` |
 | 普攻 A3 `1509_15091032_BasicAttack` | 1.0 估 | 收招 估 | 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03_Light` |
-| 蓄力一段 `1509_15091011_ChargeAttack` | 1.6 估 | 收招 估 | 蓄力 0.7 秒 · `auxiliary` ≤ 0 | `Tinsley_Attack01` |
-| 蓄力二段 `1509_15091021_ChargeAttack` | 1.5 估 | 收招 估 | 蓄力 0.7 秒 · 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02` |
-| 蓄力三段 `1509_15091031_ChargeAttack` | 1.6 估 | 收招 估 | 蓄力 0.7 秒 · 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03` |
+| 蓄力一段 `1509_15091011_ChargeAttack` | 1.8 估 | 1.1 | 0.2 秒长按触发后计 38 帧 · `auxiliary` ≤ 0 | `Tinsley_Attack01` State3 → State6 |
+| 蓄力二段 `1509_15091021_ChargeAttack` | 2.0 估 | 1.4 | 0.2 秒长按触发后计 56 帧 · 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02` State2 → State6 |
+| 蓄力三段 `1509_15091031_ChargeAttack` | 2.0 估 | 1.3 | 0.2 秒长按触发后计 51 帧 · 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03` State2 → State3 |
 | 切换枪炮 `1509_15094001_SelfSkill` | 0.8 | 收招 | 斧形态，至少有一份钢弹或重弹 | `Tinsley_Eskill_idle` State1 |
 | 派生斩击 `1509_15094011_SelfSkill` | 1.3 | 0.7 | 前置 `15091011`/`15091012`/`15091013`/`15091101` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack01` State7 |
 | A2 派生斩击 `1509_15094021_SelfSkill` | 1.4 | 0.6 | 前置 `15091021`/`15091022`/`15096301`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack02` State1 |
 | A3 派生斩击 `1509_15094031_SelfSkill` | 1.5 | 0.7 | 前置 `15091031`/`15091032` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack03` State1 |
 | 发射三发钢弹 `1509_15094001_shot_SelfSkill` | 1.2 | 单次开火结束 | `auxiliary` ≥ 1 · `primary` ≥ 1 · `reserve` ≤ 0 | `Tinsley_Eskill_idle` State4 |
-| 发射多合金重弹 `1509_15094001_heavy_SelfSkill` | 2.6 | 单次开火结束 | `auxiliary` ≥ 1 · `reserve` ≥ 1 | `Tinsley_Eskill_idle` State6 |
+| 发射多合金重弹 `1509_15094001_heavy_SelfSkill` | 2.6 | 0.2 | 点一次普攻 · `auxiliary` ≥ 1 · `reserve` ≥ 1 · 重弹可后台命中 | `Tinsley_Eskill_idle` State6 |
 | 冲刺攻击 `1509_15091101_BasicAttack` | 0.7 估 | 收招 估 | `auxiliary` ≤ 0 · 解包标签 `4` | `Tinsley_RushAttack` |
 | 化解反击 `1509_15091201_BasicAttack` | 1.4 | 1.1 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15091201` | `Tinsley_CounterAttack` State1 |
 | 极限闪反 `1509_15096301_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15096301` | `Tinsley_PerfectDodgeAttack` |

@@ -149,7 +149,7 @@ class Builder:
             'iconUrl': self.icons[SKILL_ICON[kind]], 'sourceIds': list(map(str, damage_ids)),
             **({'weaponResources': list(resource)} if resource else {}),
             **({'suppressRegenTrack': 'primary'} if suppress else {}),
-            **({'chargeTicks': charge, 'locksForeground': True} if charge else {}),
+            **({'chargeTicks': charge} if charge else {}),
             **({'teamBuff': buff} if buff else {}),
             **({'teamShield': shield} if shield else {}),
         }
@@ -258,7 +258,8 @@ def susan(b):
                     input_key='松开 E', parents=[10131041],resource=(change(1,'secondary'),))
     hold = b.action(10133001,'SelfSkill','蓄力暗纹信件',[*repeated(1992,5),1995],1013012,charge=6,input_key='长按 E',
                     resource=(change(track='secondary',min=2,set=0),change(1,'auxiliary')))
-    z = b.action(10132001,'ChargeAttack','蓄力镀银信函',[1997],1013009,charge=7,
+    # The shared hold trigger takes 0.2 s. FocusReady State2 enters the shot by frame 92.
+    z = b.action(10132001,'ChargeAttack','蓄力镀银信函',[1997],1013009,charge=18,seconds=2.4,
                  resource=(change(track='auxiliary',min=1,set=0),))
     b.action(10131001,'BasicAttack','冲刺攻击',[2005],1013006,input_key='Shift 后 LMB')
     b.action(10132003,'BasicAttack','化解反击',[1968],1013007,manual=True)
@@ -284,6 +285,7 @@ def faessy(b):
                     resource=(aim,change(-10,min=10),change(20,'secondary')))
     burst = b.action(1014400101,'SelfSkill','蓄力持续射击',repeated(1039,20),1014012,suffix='_burst',input_key='长按 LMB',
                       seconds=1.2,charge=2,resource=(aim,change(min=6)))
+    b.actions[-1]['locksForeground'] = True
     exit_aim = b.action(1014400101,'SelfSkill','射击派生',[1065],1014013,suffix='_exit',
                         resource=(change(track='auxiliary',min=1,set=0),))
     release = b.action(1014400201,'SelfSkill','释放压力',[1066],1014015,suffix='_release',input_key='派生',
@@ -317,10 +319,8 @@ def morgane(b):
     # Both variants use the State3 switch window after the held input.
     z = b.action(15071071,'ChargeAttack','蓄力攻击',repeated(1525,3),1507006,charge=7,
                  resource=(change(track='secondary',maxExclusive=10),))
-    b.actions[-1]['locksForeground'] = False
     pain = b.action(15071071,'ChargeAttack','蓄力引爆苦痛',[*repeated(1525,3),*repeated(1508,10)],suffix='_pain',
                     charge=7,seconds=1.8,resource=(change(track='secondary',min=10,set=0),))
-    b.actions[-1]['locksForeground'] = False
     verify_details([(b.details[1507007]['Values'],repeated(1508,10))],b.damage)
     for thought in range(50, 150, 10):
         hits = thought // 10
@@ -355,9 +355,10 @@ def tinsley(b):
     axe = change(track='auxiliary',max=0)
     a = b.basics([(15091013,[2017,2018],1509001),(15091022,[2022,2023,2024,2025],1509002),
                   (15091032,[2030,2031,2032],1509003)],resource=[(axe,),(axe,),(axe,change(1))])
-    z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=7,resource=(axe,))
-    z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=7,resource=(axe,))
-    z3 = b.action(15091031,'ChargeAttack','蓄力三段',[2036],1509009,charge=7,resource=(axe,change(1)))
+    # The hold trigger takes 0.2 s, followed by charge states of 38, 56, and 51 frames.
+    z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=9,seconds=1.5,resource=(axe,))
+    z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=12,seconds=1.8,resource=(axe,))
+    z3 = b.action(15091031,'ChargeAttack','蓄力三段',[2036],1509009,charge=11,seconds=1.7,resource=(axe,change(1)))
     aimed = change(track='auxiliary',min=1)
     enter_aim = change(track='auxiliary',set=1)
     leave_aim = change(track='auxiliary',set=0)
@@ -368,8 +369,6 @@ def tinsley(b):
         action.update(durationSource='unpacked_clock',hitTimingEstimated=False)
         if windows:
             action['coaxialWindows'] = windows
-        else:
-            action.update(locksForeground=True,foregroundSwitchLockTicks=action['durationTicks'])
         return action_id
 
     e = gun_action(15094001,'切换枪炮',[],seconds=0.8,resource=(axe,change(min=1),enter_aim))

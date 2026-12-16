@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ACTION_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getForegroundReleaseMarkTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+import { ACTION_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -287,6 +287,58 @@ it.each([
     expect(switched.warnings).toEqual([])
     expect(switched.events.filter(({ actionId }) => actionId === shotId)).toHaveLength(1)
     expect(switched.snapshots.at(-1)?.slotAuxiliaryResource[0]).toBe(0)
+  })
+
+it('uses the reviewed release windows for held and automatic actions', () => {
+  const starts = [
+    ['1004_10044001_SelfSkill', 2], ['1004_10041041_SelfSkill', 2],
+    ['1004_10042002_ChargeAttack', 16], ['1004_10042004_ChargeAttack', 9],
+    ['1005_10054001_standard_ChargeAttack', 15], ['1005_10054001_perfect_ChargeAttack', 15],
+    ['1010_10102001_ChargeAttack', 9], ['1010_10102014_SelfSkill', 7],
+    ['1013_10133001_SelfSkill', 8], ['1013_10132001_ChargeAttack', 20],
+    ['1509_15091011_ChargeAttack', 11], ['1509_15091021_ChargeAttack', 14],
+    ['1509_15091031_ChargeAttack', 13], ['1509_15094001_heavy_SelfSkill', 2],
+  ] as const
+  for (const [id, release] of starts) {
+    const def = ACTION_MAP.get(id)!
+    const duration = getEffectiveDurationTicks(def, config)
+    expect(getForegroundReleaseTicks(def, duration, release - 1), id).toBe(release)
+    expect(getForegroundReleaseMarkTicks(def, duration), id).toBe(release === 2 ? undefined : release)
+  }
+
+  const afterAction = [
+    '1004_10042003_SelfSkill', '1004_10042001_SelfSkill', '1505_15052010_continue_SelfSkill',
+    '1505_15052010_highlight_continue_SelfSkill', '1014_1014400101_burst_SelfSkill',
+    '1509_15094001_SelfSkill', '1509_15094001_shot_SelfSkill',
+  ]
+  for (const id of afterAction) {
+    const def = ACTION_MAP.get(id)!
+    const duration = getEffectiveDurationTicks(def, config)
+    expect(getForegroundReleaseTicks(def, duration), id).toBe(duration)
+  }
+  expect(ACTION_MAP.get('1004_10042002_ChargeAttack')?.foregroundSwitchLockTicks).toBe(14)
+})
+
+it.each([
+  ['1004', '1004_10044001_SelfSkill', { primary: 2 }, undefined, 8],
+  ['1509', '1509_15094001_heavy_SelfSkill', { primary: 3 }, '1509_15094001_SelfSkill', 1],
+] as const)('fully settles the automatic shot for %s after an early switch',
+  (character, id, resources, prefixId, hits) => {
+    const party = [createDefaultMemberBuild(0, character), createDefaultMemberBuild(1, '1501')]
+    const setup = { ...config, initialRotationResources: { [character]: resources } }
+    const display = (id: string, tick: number, slot = 0) => ({ ...action(id, tick, slot), timeBasis: 'display' as const })
+    const shot = display(id, prefixId ? 10 : 0)
+    const prefix = prefixId ? [display(prefixId, 0), shot] : [shot]
+    const ally = display('1501_15011011_BasicAttack', shot.startTick + 2, 1)
+    const alone = simulateTimeline(party, prefix, enemy, setup)
+    const switched = simulateTimeline(party, [...prefix, ally], enemy, setup)
+    expect(switched.warnings).toEqual([])
+    expect(switched.events[prefix.length - 1].directHits).toHaveLength(hits)
+    expect(switched.events[prefix.length - 1].directHits).toEqual(alone.events.at(-1)?.directHits)
+    expect(switched.snapshots.at(-1)?.slotAuxiliaryResource[0]).toBe(0)
+    for (const track of ['slotResource', 'slotReserveResource', 'slotSecondaryResource'] as const) {
+      expect(switched.snapshots.at(-1)?.[track][0], track).toBe(alone.snapshots.at(-1)?.[track][0])
+    }
   })
 
 it('replays an intermediate Morgane cast and a partial Ashley sweep as distinct hit packets', () => {

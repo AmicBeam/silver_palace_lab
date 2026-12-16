@@ -20,7 +20,7 @@ type AlfAction = Pick<ActionDef, 'skillId' | 'name' | 'shortName' | 'skillType' 
 const shotgun = (skillId: string, inputKey: string, shortName: string, durationTicks: number,
   weaponResources: WeaponResourceChange[], requiredPrevSkillIds?: string[]): AlfAction => ({
   skillId, name: `零号霰弹 · ${shortName}`, shortName, durationTicks, inputKey,
-  skillType: 'SelfSkill', weaponResources, requiredPrevSkillIds, locksForeground: true, foregroundSwitchLockTicks: durationTicks,
+  skillType: 'SelfSkill', weaponResources, requiredPrevSkillIds,
   ...(skillId === '10042001' && { durationSource: 'unpacked_clock' }),
 })
 
@@ -54,7 +54,7 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
   const charge: AlfAction = {
     skillId: '10042002', name: '拙稚的一击', shortName: '拙稚的一击', inputKey: '长按 LMB / E', durationTicks: 21,
     baseValidHitTimeSec: 2.267, hitstopSec: 0.2,
-    skillType: 'ChargeAttack', chargeTicks: 10, locksForeground: true,
+    skillType: 'ChargeAttack', chargeTicks: 10,
     weaponResources: [leaveShotgun, { track: 'secondary', min: 6, set: 0, tick: 10 }],
   }
   const ultimate = templates.get(ref('10044002_Ultimate'))!
@@ -63,12 +63,15 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
     create('10044001_SelfSkill', '10044001_SelfSkill', shotgun('10044001', 'E', '滑铲射击', 8, enter(5))),
     create('10041041_SelfSkill', '10044001_SelfSkill', shotgun('10041041', 'LMB', 'A3 衔接霰弹', 6, enter(3), ['10041031', '10041002'])),
     create('10042003_SelfSkill', '10044001_SelfSkill', shotgun('10042003', '长按 LMB', '长按进入霰弹', 8, enter(4))),
-    create('10042001_SelfSkill', '10044001_SelfSkill', shotgun('10042001', 'LMB / E', '连续射击', 4,
-      [insideShotgun, ...fire(1)], ['10044001', '10041041', '10042003', '10042001'])),
+    create('10042001_SelfSkill', '10044001_SelfSkill', {
+      ...shotgun('10042001', 'LMB / E', '连续射击', 4,
+        [insideShotgun, ...fire(1)], ['10044001', '10041041', '10042003', '10042001']),
+      locksForeground: true, foregroundSwitchLockTicks: 4,
+    }),
     create('10042005_BasicAttack', '10044001_SelfSkill', headbutt),
     create('10042002_ChargeAttack', '10041001_BasicAttack', charge),
     create('10042004_ChargeAttack', '10041001_BasicAttack', {
-      ...charge, skillId: '10042004', name: '空仓蓄力射击', shortName: '蓄力射击', inputKey: '长按 LMB', durationTicks: 17,
+      ...charge, skillId: '10042004', name: '空仓蓄力射击', shortName: '蓄力射击', inputKey: '长按 LMB', durationTicks: 17, chargeTicks: 7,
       weaponResources: [{ track: 'primary', max: 0 }, { track: 'secondary', maxExclusive: 6 }, leaveShotgun],
     }),
     create('10041001_BasicAttack', '10041001_BasicAttack', {
