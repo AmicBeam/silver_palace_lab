@@ -1,5 +1,5 @@
 import { computed, reactive, ref } from 'vue'
-import type { FormulaConfig, PlayerBoxSnapshot, RotationSearchPolicy } from '@sp-lab/engine'
+import type { FormulaConfig, PlayerBoxSnapshot, RotationSearchMode, RotationSearchPolicy } from '@sp-lab/engine'
 import { createDefaultFormulaConfig } from '../../../../packages/engine/src/equipmentCatalog'
 import { createStarterPlayerBox, DEFAULT_OPTIMIZER_TOP_K, ensureDefaultBoxOwnership } from '../../../../packages/engine/src/playerBox'
 import { storage } from '../storage/storageAdapter'
@@ -26,6 +26,7 @@ const optimizerOptions = reactive({
   twoTeams: false,
   requireSurvivalSlot: true,
   rotationPolicy: 'standard' as RotationSearchPolicy,
+  searchMode: 'deep' as RotationSearchMode,
   holdResourcesForStun: false,
   allowComboResumes: false,
   topK: DEFAULT_OPTIMIZER_TOP_K,

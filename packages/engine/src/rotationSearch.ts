@@ -24,7 +24,7 @@ import type { InsertableActionItem } from './timeline'
 import { alignCoaxialSwitches, appendVisualStep, buildVisualTimeline, calculationTickFromVisual, FOREGROUND_SWITCH_COOLDOWN_TICKS,
   getComboActionDurationTicks, getEarliestVisualStart, getForegroundReleaseTicks, moveSelectedStepEarlier,
   switchInputReadyTick, toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
-import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
+import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchMode, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
 export const STANDARD_ROTATION_LIMIT_SEC = 60
@@ -73,7 +73,7 @@ interface SearchBranch {
   timeline: TimelineResult
 }
 
-/** Counters for the opt-in fixed-team search experiment. */
+/** Diagnostics for the beam search over legal rotation prefixes. */
 export interface BeamSearchStats {
   prefixes: number
   replays: number
@@ -322,6 +322,7 @@ export interface RotationImprovementRequest {
   steps: RotationStep[]
   endTick: number
   preferredPolicy?: RotationSearchPolicy
+  searchMode?: RotationSearchMode
   holdResourcesForStun?: boolean
   allowComboResumes?: boolean
 }
@@ -685,10 +686,16 @@ function compareCycleEndings(
 export function searchRotationCandidates(
   team: TeamMemberBuild[], enemy: EnemyDef, formulaConfig: FormulaConfig,
   objective: RotationObjective, preferredPolicy?: RotationSearchPolicy,
-  { checkUltimates = compareUltimateInsertions, holdResourcesForStun, allowComboResumes }: {
-    checkUltimates?: typeof compareUltimateInsertions; holdResourcesForStun?: boolean; allowComboResumes?: boolean
+  { checkUltimates = compareUltimateInsertions, searchMode, holdResourcesForStun, allowComboResumes }: {
+    checkUltimates?: typeof compareUltimateInsertions; searchMode?: RotationSearchMode
+    holdResourcesForStun?: boolean; allowComboResumes?: boolean
   } = {},
 ): StrategySimulationResult[] {
+  if (searchMode === 'quick') {
+    return searchTeamRotations(team, enemy, formulaConfig, objective, true, preferredPolicy ?? 'standard', {
+      holdResourcesForStun, allowComboResumes, beamSearch: { prefixes: 0, replays: 0 },
+    })
+  }
   const plans = searchTeamRotations(team, enemy, formulaConfig, objective, false, preferredPolicy,
     { fundedOpening: true, holdResourcesForStun, allowComboResumes })
   if (holdResourcesForStun === false && objective === 'repeatable' &&
@@ -889,7 +896,7 @@ export function retryRepeatableRotations(
 }
 
 export function findRotationImprovements({
-  team, enemy, formulaConfig, objective, steps, endTick, preferredPolicy, holdResourcesForStun, allowComboResumes,
+  team, enemy, formulaConfig, objective, steps, endTick, preferredPolicy, searchMode, holdResourcesForStun, allowComboResumes,
 }: RotationImprovementRequest, {
   adjustLoadout, prepareLoadout,
 }: {
@@ -915,6 +922,30 @@ export function findRotationImprovements({
       archetype: 'custom', targetDurationSec: current.timeline.totalSeconds, rules: [],
     },
   } : undefined
+  if (searchMode === 'quick') {
+    if (!canSearch) return { current, candidates: [], message: '可循环单轮需要四人组队。' }
+    const search = (builds: TeamMemberBuild[]) =>
+      searchRotationCandidates(builds, enemy, formulaConfig, duration, preferredPolicy, {
+        searchMode, holdResourcesForStun, allowComboResumes,
+      }).filter((candidate) => canRecommendRotation(candidate, requireRepeatable, builds))
+    const candidates: RotationImprovementCandidate[] = search(team)
+    const draft = candidates[0]
+    if (draft) {
+      const adjusted = adjustLoadout?.(draft, reference)
+      if (adjusted && canRecommendRotation(adjusted, requireRepeatable, adjusted.team ?? team)) candidates.push(adjusted)
+    } else if (requireRepeatable) {
+      const prepared = prepareLoadout?.()
+      if (prepared) candidates.push(...search(prepared).map((candidate) => ({ ...candidate, team: prepared })))
+    }
+    const compare = (a: StrategySimulationResult, b: StrategySimulationResult) => compareTeamPlans(a, b, team)
+    const eligibleReference = reference && canRecommendRotation(reference, requireRepeatable, team)
+    return {
+      current,
+      candidates: candidates.sort(compare).filter((candidate) => !eligibleReference || compare(candidate, reference) < 0),
+      message: !candidates.length && !eligibleReference
+        ? '快速搜索未找到通过自检的候选轴，可以切换到深度搜索。' : undefined,
+    }
+  }
   const prepared = canSearch && reference ? compareOpeningBuffs(team, reference, enemy, formulaConfig) : undefined
   const repaired = prepared !== reference && prepared && canRecommendRotation(prepared, requireRepeatable, team)
     ? prepared : undefined
@@ -996,7 +1027,7 @@ export function searchTeamRotations(
   const extraChainSlot = options?.extraChainSlot
   const holdResourcesForStun = options?.holdResourcesForStun !== false
   const allowComboResumes = options?.allowComboResumes === true
-  const ordinary = allowComboResumes ? searchTeamRotations(team, enemy, config, duration, compact, preferredPolicy, {
+  const ordinary = allowComboResumes && !options?.beamSearch ? searchTeamRotations(team, enemy, config, duration, compact, preferredPolicy, {
     ...options, allowComboResumes: false,
   }) : []
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
@@ -1251,6 +1282,7 @@ export function searchTeamRotations(
       beamSearch?: {
         stopAt: number
         approach: BeamApproach
+        cache?: Map<string, TimelineResult>
         offer?: (choice: BeamChoice) => void
         checkpoint?: (branch: SearchBranch, remainingEnergyGap: number) => void
       }
@@ -1287,8 +1319,13 @@ export function searchTeamRotations(
     }
     const cycleBudgets = beam ? beamBudgets : new WeakMap<TimelineResult, UltimateBudget[]>()
     function simulateBranch(steps: RotationStep[], end = 0): TimelineResult {
+      const cache = beam?.cache
+      const key = cache ? `${end}|${steps.map(({ id, slot, actionId, startTick }) =>
+        `${id}:${slot}:${actionId}:${startTick}`).join('|')}` : ''
+      const cached = cache?.get(key)
+      if (cached) return cached
       if (beam && options?.beamSearch) options.beamSearch.prefixes++
-      if (!budgetsCycle && !timing?.openingEnergy) return simulate(steps, end)
+      if (!beam && !budgetsCycle && !timing?.openingEnergy) return simulate(steps, end)
       const budget: UltimateBudget[] = Array.from({ length: 4 }, () => ({ net: 0, needed: 0, spent: 0 }))
       const timeline = simulateTimeline(team, steps, enemy, planningConfig, end, false, {
         teamStats, initialActiveSlot: timing?.openingSlot,
@@ -1304,6 +1341,10 @@ export function searchTeamRotations(
         } : undefined,
       })
       if (budgetsCycle) cycleBudgets.set(timeline, budget)
+      if (cache) {
+        if (cache.size >= 96) cache.delete(cache.keys().next().value!)
+        cache.set(key, timeline)
+      }
       return timeline
     }
     const steps = [...initial.steps]
@@ -2140,6 +2181,8 @@ export function searchTeamRotations(
     const finished: StrategySimulationResult[] = []
     let closest: StrategySimulationResult[] = []
     const reviewed = new Set<string>()
+    const normalReplays = new Map<string, TimelineResult>()
+    const conservativeReplays = new Map<string, TimelineResult>()
     // Try an opening that can rebuild regenerating weapon resources before spending them.
     // The normal opening and all final replays still use the actual configuration.
     const conservative: FormulaConfig = { ...config, initialRotationResources: {
@@ -2159,7 +2202,7 @@ export function searchTeamRotations(
     ]
     const key = ({ steps }: SearchBranch) => steps.map(({ slot, actionId, startTick }) => `${slot}:${actionId}:${startTick}`).join('|')
     function assess(candidate: StrategySimulationResult) {
-      if (candidate.timeline.totalTicks < 240 || !satisfiesMainDamageDealerUltimate(candidate.timeline, team)) return
+      if (repeatable && (candidate.timeline.totalTicks < 240 || !satisfiesMainDamageDealerUltimate(candidate.timeline, team))) return
       const signature = key(candidate)
       if (reviewed.has(signature)) return
       reviewed.add(signature)
@@ -2167,7 +2210,7 @@ export function searchTeamRotations(
       const replayed = projectResult(candidate)
       if (!allowComboResumes && replayed.timeline.events.some(({ resumedComboFrom }) => resumedComboFrom)) return
       stats.onDraft?.(replayed, team)
-      if (!canRecommendRotation(replayed, true, team)) {
+      if (!canRecommendRotation(replayed, repeatable, team)) {
         if (!stats.bestDraft || replayed.timeline.dps > stats.bestDraft.dps) {
           stats.bestDraft = {
             dps: replayed.timeline.dps, seconds: replayed.timeline.totalSeconds,
@@ -2186,7 +2229,7 @@ export function searchTeamRotations(
         return
       }
       finished.push({ ...replayed, strategy: { ...replayed.strategy,
-        id: `search_${policy.id}_beam_${finished.length + 1}`, name: policy.name,
+        id: `search_${policy.id}_beam_${finished.length + 1}`, name: `${policy.name} · 快速搜索`,
       } })
     }
     function tryOpeningResources(carriedOpening: CursorHudState) {
@@ -2243,7 +2286,7 @@ export function searchTeamRotations(
         teamBuffActions.get(slot)?.some(({ action }) => action.id === actionId))
       return important.slice(0, 4).map(({ slot, actionId }) => `${slot}:${actionId}`).join('|')
     }
-    for (const stopAt of [130, 290, 430, limit]) {
+    for (const stopAt of [...new Set([130, 290, 430, limit].map((tick) => Math.min(tick, limit)))]) {
       const forks = new Map<string, BeamChoice & Prefix>()
       const endings = new Map<number, { branch: SearchBranch; score: number }>()
       const completed = new Map<string, Prefix & StrategySimulationResult>()
@@ -2256,7 +2299,7 @@ export function searchTeamRotations(
         }
         const checkpoint = (branch: SearchBranch, remainingEnergyGap: number) => {
           const { timeline } = branch
-          if (!satisfiesMainDamageDealerUltimate(timeline, team)) return
+          if (!repeatable || !satisfiesMainDamageDealerUltimate(timeline, team)) return
           const band = Math.floor(timeline.totalTicks / 40)
           const score = timeline.dps - typicalDps * 0.25 * remainingEnergyGap
           const earlier = endings.get(band)
@@ -2265,11 +2308,12 @@ export function searchTeamRotations(
         const draft = simulatePolicy(policy, prefix, 'team_burst', undefined, 0, undefined, {
           openingEnergy, expandResourceCycle: true, beamSearch: {
             stopAt, offer: collect ? offer : undefined, checkpoint, approach,
+            cache: openingEnergy ? conservativeReplays : normalReplays,
           },
         })
         if (!draft || draft.timeline.warnings.length || draft.steps.length <= prefix.steps.length) return
         completed.set(`${approach}:${key(draft)}`, { ...draft, openingEnergy, approach })
-        assess(draft)
+        if (repeatable || stopAt === limit || (killHp !== undefined && getEnemyKillTick(draft.timeline, killHp) !== undefined)) assess(draft)
       }
       for (const prefix of beam) continueFrom(prefix, true)
       const rankedForks = [...forks.values()].sort((a, b) => b.priority - a.priority)
@@ -2295,7 +2339,7 @@ export function searchTeamRotations(
         openings.add(order)
         beam.push(candidate)
       }
-      if (!beam.length) break
+      if (!beam.length || (killHp !== undefined && finished.some(({ timeline }) => timeline.enemyKill?.tick != null))) break
     }
     const attemptedOpening = closest[0]?.timeline.snapshots.at(-1)
     if (!finished.length && attemptedOpening) tryOpeningResources(attemptedOpening)
@@ -2306,8 +2350,8 @@ export function searchTeamRotations(
   const preferred = [...ROTATION_SEARCH_POLICIES, ...legacyPolicies].find(({ id }) => id === preferredPolicy)
   const policies = preferred ? [preferred] : compact ? legacyPolicies.slice(0, 1) : legacyPolicies
   for (const policy of policies) {
-    if (options?.beamSearch && standard && repeatable && members.length === 4) {
-      results.push(...searchWithBeam(policy, options.beamSearch))
+    if (options?.beamSearch) {
+      if (!repeatable || members.length === 4) results.push(...searchWithBeam(policy, options.beamSearch))
       continue
     }
     if (options?.retryResourceCycle) {

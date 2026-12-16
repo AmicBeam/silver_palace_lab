@@ -887,6 +887,7 @@ export interface PlayerBoxSnapshot {
 export type RotationObjective = 'repeatable' | 'kill'
 export type RotationSearchDuration = RotationObjective | number | 'stun_cycle'
 export type RotationSearchPolicy = 'standard' | 'damage' | 'break' | 'swap'
+export type RotationSearchMode = 'quick' | 'deep'
 
 export interface OptimizerRequest {
   box: PlayerBoxSnapshot
@@ -906,6 +907,7 @@ export interface OptimizerRequest {
   /** Existing callers that omit the scope retain automatic fallback. */
   searchScope?: 'templates' | 'other'
   rotationPolicy?: RotationSearchPolicy
+  searchMode?: RotationSearchMode
   holdResourcesForStun?: boolean
   allowComboResumes?: boolean
   topK: number

@@ -825,7 +825,7 @@ function replayCatalystLoadout(
 }
 
 export function optimizeTimeline(request: TimelineOptimizationRequest) {
-  const { loadoutInventory, enemy, formulaConfig, objective, preferredPolicy, holdResourcesForStun, allowComboResumes } = request
+  const { loadoutInventory, enemy, formulaConfig, objective, preferredPolicy, searchMode, holdResourcesForStun, allowComboResumes } = request
   const team = request.team.map(clearUnsupportedRevelation)
   request = { ...request, team }
   if (!loadoutInventory) return findRotationImprovements(request)
@@ -835,6 +835,19 @@ export function optimizeTimeline(request: TimelineOptimizationRequest) {
   const gearOptions = { box, enforceUniqueGear, disallowDuplicateMotives, formulaConfig, preserveEquipmentLevels: true }
   const availableCatalystIds = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
   const equipped = trackOwnedLoadout(team, box, (item, build) => revelationForBuild(build, item, box))
+  if (searchMode === 'quick') {
+    return findRotationImprovements(request, {
+      adjustLoadout(draft) {
+        const geared = improveGearFromBox(equipped, draft, enemy, gearOptions)
+        const fitted = replayCatalystLoadout(geared, enemy, formulaConfig, availableCatalystIds)
+        if (fitted.team.every((member, index) => member === team[index])) return
+        return { ...fitted.sim, team: fitted.team, strategy: {
+          ...fitted.sim.strategy, id: `${draft.strategy.id}_gear`, name: `${draft.strategy.name} · 调整配装`,
+        } }
+      },
+      prepareLoadout: () => prepareSupportChargeLoadout(equipped, gearOptions),
+    })
+  }
   const replan = (builds: TeamMemberBuild[], extraChainSlot?: number) =>
     searchTeamRotations(builds, enemy, formulaConfig, duration, true, preferredPolicy, { extraChainSlot, holdResourcesForStun, allowComboResumes })[0]
   function adjustLoadout(draft: StrategySimulationResult, current?: StrategySimulationResult) {
@@ -1030,7 +1043,8 @@ export function optimizeFromPlayerBox(
     ? rotationSettingsForObjective(duration) : req.rotationSettings
   const requireRepeatable = settings?.mode === 'repeatable'
   const requireSurvival = req.requireSurvivalSlot === true
-  const { holdResourcesForStun, allowComboResumes } = req
+  const { holdResourcesForStun, allowComboResumes, searchMode } = req
+  const quick = searchMode === 'quick'
   const searchConfig = configForRotation(req.formulaConfig, settings)
   const banned = new Set(req.bannedCharacterIds)
   const locked = new Set(req.lockedCharacterIds)
@@ -1074,6 +1088,24 @@ export function optimizeFromPlayerBox(
     { equipped, screened }: { equipped: AssignedLoadout[]; screened?: boolean },
     box = req.box, onDraft?: (draft: RankedSquad) => void,
   ): RankedSquad | undefined {
+    if (quick) {
+      const initialGear = assignWarehousePreset(equipped, box, req, searchConfig) ?? equipped
+      const team = initialGear.map(({ build }) => build)
+      const plans = searchTeamRotations(team, enemy, searchConfig, duration, true, req.rotationPolicy ?? 'standard', {
+        holdResourcesForStun, allowComboResumes, beamSearch: { prefixes: 0, replays: 0 },
+      })
+      evaluatedStrategies += plans.length
+      const sim = plans.find((candidate) => canRecommendRotation(candidate, requireRepeatable, team))
+      if (!sim) return
+      const baseline = { team, equipped: initialGear, sim }
+      const geared = improveGearFromBox(initialGear, sim, enemy, { ...req, box })
+      const available = box.availableCatalystIds ?? CATALYSTS.map(({ id }) => id)
+      const fitted = replayCatalystLoadout(geared, enemy, req.formulaConfig, available)
+      return [baseline, geared, {
+        ...fitted, equipped: geared.equipped.map((entry, index) => ({ ...entry, build: fitted.team[index] })),
+      }].filter(({ sim, team }) => canRecommendRotation(sim, requireRepeatable, team))
+        .sort((a, b) => compareRotationResults(a.sim, b.sim))[0]
+    }
     if (!req.twoTeams && (duration === 'repeatable' || duration === 'kill')) {
       const presetGear = assignWarehousePreset(equipped, box, req, searchConfig)
       if (presetGear) {
@@ -1442,11 +1474,12 @@ export function optimizeFromPlayerBox(
           publishPairs(finalists)
         }
       }
-      if (paired.length) onProgress?.({ phase: 'refining', unit: 'pairs', completed: 0, total: paired.length })
-      for (const [index, pair] of paired.entries()) {
+      const entries = quick ? paired.slice(0, topK + 1) : paired
+      if (entries.length) onProgress?.({ phase: 'refining', unit: 'pairs', completed: 0, total: entries.length })
+      for (const [index, pair] of entries.entries()) {
         if (index >= topK + 2 && finalists.length) break
         refinePair(pair)
-        onProgress?.({ phase: 'refining', unit: 'pairs', completed: index + 1, total: paired.length })
+        onProgress?.({ phase: 'refining', unit: 'pairs', completed: index + 1, total: entries.length })
       }
     }
     function searchPairs() {
@@ -1534,7 +1567,7 @@ export function optimizeFromPlayerBox(
     const sorted = entries.map(({ sq }, index) => {
       if (index === 0) onProgress?.({ phase: 'screening', unit: 'teams', completed: 0, total: entries.length })
       const result = screen(assignBestGearFromBox(sq, req.box, req))
-      if (result.sim) considerDraft({ team: result.equipped.map(({ build }) => build), equipped: result.equipped, sim: result.sim })
+      if (!quick && result.sim) considerDraft({ team: result.equipped.map(({ build }) => build), equipped: result.equipped, sim: result.sim })
       onProgress?.({ phase: 'screening', unit: 'teams', completed: index + 1, total: entries.length })
       return { ...result, screened: true }
     })
@@ -1553,13 +1586,14 @@ export function optimizeFromPlayerBox(
       ? eligible.map(({ sq }) => ({ equipped: assignBestGearFromBox(sq, req.box, req) }))
       : screenSquads(eligible)
     publishDraft()
-    if (screened.length) onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: screened.length })
-    for (const [index, entry] of screened.entries()) {
+    const entries = quick ? screened.slice(0, topK + 1) : screened
+    if (entries.length) onProgress?.({ phase: 'refining', unit: 'teams', completed: 0, total: entries.length })
+    for (const [index, entry] of entries.entries()) {
       if (index >= finalistCount && ranked.length) break
       const result = refine(entry, req.box, requireRepeatable && !ranked.length ? considerDraft : undefined)
       if (result) addRankedSquad(result)
       else publishDraft()
-      onProgress?.({ phase: 'refining', unit: 'teams', completed: index + 1, total: screened.length })
+      onProgress?.({ phase: 'refining', unit: 'teams', completed: index + 1, total: entries.length })
     }
   }
   let templateCount = 0

@@ -5,12 +5,18 @@ import { useLabStore } from '../composables/useLabStore'
 import { engineWorkerReady } from '../workers/engineClient'
 import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
+import RotationSearchModeSelect from './RotationSearchModeSelect.vue'
 
 const store = useLabStore()
 const catalystPowerLimit = computed(() => getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower))
 const expandedCandidateKey = ref<string | null>()
 watch(store.optimizerRunning, (running) => {
   if (running) expandedCandidateKey.value = undefined
+})
+watch(() => store.optimizerOptions.searchMode, () => {
+  store.optimizerResult.value = null
+  store.optimizerStandings.value = null
+  store.optimizerError.value = ''
 })
 const displayedEntries = computed(() => {
   const result = store.optimizerResult.value ?? store.optimizerStandings.value
@@ -60,6 +66,7 @@ const signedDps = new Intl.NumberFormat('zh-CN', { signDisplay: 'exceptZero' })
     </div>
 
     <div class="solver-controls">
+      <RotationSearchModeSelect v-model="store.optimizerOptions.searchMode" :disabled="store.optimizerRunning.value" />
       <label title="以 50 秒为目标，最多 60 秒">
         <span class="muted">排轴权重</span>
         <select v-model="store.optimizerOptions.rotationPolicy" class="field-select" :disabled="store.optimizerRunning.value">

@@ -41,6 +41,7 @@ import type {
   RotationStep,
   RotationImprovementCandidate,
   RotationStatistics,
+  RotationSearchMode,
   RotationSearchPolicy,
   RotationObjective,
   RotationSettings,
@@ -670,7 +671,9 @@ export function useLabStore() {
     strategyModalOpen.value = true
   }
 
-  async function runAllStrategies(preferredPolicy: RotationSearchPolicy, holdResourcesForStun: boolean, allowComboResumes: boolean) {
+  async function runAllStrategies(
+    preferredPolicy: RotationSearchPolicy, holdResourcesForStun: boolean, allowComboResumes: boolean, searchMode: RotationSearchMode,
+  ) {
     if (strategyRunning.value) return
     strategyRunning.value = true
     strategyResults.value = null
@@ -678,7 +681,7 @@ export function useLabStore() {
     const request: TimelineOptimizationRequest = {
       team: team.value, enemy: enemy.value, formulaConfig: formulaConfig.value,
       objective: rotationObjective.value, steps: steps.value, endTick: rotationEndTick.value,
-      preferredPolicy, holdResourcesForStun, allowComboResumes,
+      preferredPolicy, holdResourcesForStun, allowComboResumes, searchMode,
       loadoutInventory: {
         box: activeBox.value,
         enforceUniqueGear: false,
@@ -744,6 +747,7 @@ export function useLabStore() {
         requireSurvivalSlot: optimizerOptions.requireSurvivalSlot,
         searchScope,
         rotationPolicy: optimizerOptions.rotationPolicy,
+        searchMode: optimizerOptions.searchMode,
         holdResourcesForStun: optimizerOptions.holdResourcesForStun,
         allowComboResumes: optimizerOptions.allowComboResumes,
         topK: optimizerOptions.topK,

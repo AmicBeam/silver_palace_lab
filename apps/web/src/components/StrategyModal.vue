@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { ROTATION_SEARCH_POLICIES, type RotationSearchPolicy } from '@sp-lab/engine'
+import { ROTATION_SEARCH_POLICIES, type RotationSearchMode, type RotationSearchPolicy } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
+import RotationSearchModeSelect from './RotationSearchModeSelect.vue'
 
 const store = useLabStore()
 const policy = ref<RotationSearchPolicy>('standard')
+const searchMode = ref<RotationSearchMode>('deep')
 const holdResourcesForStun = ref(false)
 const allowComboResumes = ref(false)
-watch([policy, holdResourcesForStun, allowComboResumes], () => { store.strategyResults.value = null })
+watch([policy, searchMode, holdResourcesForStun, allowComboResumes], () => { store.strategyResults.value = null })
 </script>
 
 <template>
@@ -33,7 +35,7 @@ watch([policy, holdResourcesForStun, allowComboResumes], () => { store.strategyR
             type="button"
             class="btn btn-sm btn-primary"
             :disabled="store.strategyRunning.value"
-            @click="store.runAllStrategies(policy, holdResourcesForStun, allowComboResumes)"
+            @click="store.runAllStrategies(policy, holdResourcesForStun, allowComboResumes, searchMode)"
           >
             {{ store.strategyRunning.value ? '计算中...' : '生成候选排轴' }}
           </button>
@@ -42,6 +44,7 @@ watch([policy, holdResourcesForStun, allowComboResumes], () => { store.strategyR
       </div>
 
       <div class="strategy-options">
+        <RotationSearchModeSelect v-model="searchMode" :disabled="store.strategyRunning.value" />
         <label class="strategy-option" title="以 50 秒为目标，最多 60 秒">
           <span>策略倾向</span>
           <select v-model="policy" class="field-select" :disabled="store.strategyRunning.value">

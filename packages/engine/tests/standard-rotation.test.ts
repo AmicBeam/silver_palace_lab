@@ -362,6 +362,18 @@ it('offers the standard policy and rejects a result past 60 battle seconds', () 
   expect(canRecommendRotation({ ...result, timeline: { ...result.timeline, totalTicks: 601 } })).toBe(false)
 })
 
+it('uses beam search for a quick kill without requiring a four-member rotation', () => {
+  const result = optimizeTimeline({
+    team: [createDefaultMemberBuild(0, '1004')], enemy: { ...enemy, maxHp: 2_000, initialFullUlt: true },
+    formulaConfig: config, objective: 'kill', steps: [], endTick: 0, preferredPolicy: 'standard',
+    searchMode: 'quick', holdResourcesForStun: false,
+  })
+  const [candidate] = result.candidates
+  expect(candidate?.strategy.id).toContain('_beam_')
+  expect(candidate.timeline.enemyKill?.tick).toBeGreaterThan(0)
+  expect(candidate.timeline.warnings).toEqual([])
+})
+
 it('keeps Cordelia on field to follow a ready Q with A4', () => {
   const cordelia = [createDefaultMemberBuild(0, '1011')]
   const target = { ...ENEMY_MAP.get('boss_cinderella_9001')!, maxHp: 999_999_999 }
