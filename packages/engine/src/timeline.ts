@@ -1389,7 +1389,7 @@ export function simulateTimeline(
     }
     if (action.locksForeground || action.skillType === 'Ultimate') lockedForegroundUntil = endTick
     else if (action.chargeStages?.length) {
-      const hold = action.chargeTicks ?? 0
+      const hold = getForegroundLockTicks(action, durationTicks)
       lockedForegroundUntil = visualSpan ? calculationTick(step.startTick + hold) : startTick + hold
     }
     if (gunaSlot !== undefined && (activeSlot === gunaSlot || step.slot === gunaSlot)) {
@@ -2301,10 +2301,12 @@ export function getAllowedForegroundActionsFromTimeline(
   const usePersonalCombo = allowComboResumes || lastEvent?.slot === slot
   const precedingInput = usePersonalCombo ? comboPredecessor(lastEvent, personal) : undefined
   const precedingBasic = usePersonalCombo ? comboPredecessor(lastEvent, basic) : undefined
-  const chargeEnd = lastEvent && prevAction?.chargeStages?.length
+  const chargeLock = lastEvent && prevAction?.chargeStages?.length
+    ? getForegroundLockTicks(prevAction, lastEvent.durationTicks) : 0
+  const chargeEnd = lastEvent && chargeLock
     ? lastEvent.visualStartTick !== undefined
-      ? calculationTickFromVisual(lastEvent.visualStartTick + (prevAction.chargeTicks ?? 0), sim.timeStopIntervals)
-      : lastEvent.startTick + (prevAction.chargeTicks ?? 0)
+      ? calculationTickFromVisual(lastEvent.visualStartTick + chargeLock, sim.timeStopIntervals)
+      : lastEvent.startTick + chargeLock
     : 0
   const displayTick = lastEvent?.visualStartTick === undefined ? undefined : inputTick
   const actions = ACTIONS_BY_CHAR.get(charId) ?? []
@@ -2509,7 +2511,10 @@ function isAtomicForegroundLock(action?: ActionDef | null): boolean {
 }
 
 function getForegroundLockTicks(action: ActionDef | undefined, durationTicks: number): number {
-  return isAtomicForegroundLock(action) ? durationTicks : getChargeDurationTicks(action, durationTicks)
+  if (isAtomicForegroundLock(action)) return durationTicks
+  const charge = getChargeDurationTicks(action, durationTicks)
+  // A runtime window can let a charge finish in the background after the release input has been buffered.
+  return charge ? Math.min(charge, getForegroundReleaseTicks(action, durationTicks)) : 0
 }
 
 /**

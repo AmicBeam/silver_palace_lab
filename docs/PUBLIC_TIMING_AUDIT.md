@@ -240,7 +240,7 @@
 | 蓄力攻击 · 一级释放 `1009_10092002_level1_ChargeAttack` | 2.0 估 | 0.7 估 | 蓄力 0.5 秒 | `Lisa_FocusSkill_L3` |
 | 蓄力攻击 · 连续至2级 `1009_10092002_level2_ChargeAttack` | 4.2 估 | 3.5 估 | 蓄力 2.6 秒 · `primary` ≥ 30 | `Lisa_FocusSkill_L3` |
 | 蓄力攻击 · 连续至3级 `1009_10092002_level3_ChargeAttack` | 7.1 估 | 4.9 估 | 蓄力 3.4 秒 · `primary` ≥ 90 | `Lisa_FocusSkill_L3` |
-| 蓄力攻击 · 快速至2级 `1009_10092003_level2_ChargeAttack` | 2.7 估 | 1.7 | 蓄力 1.5 秒 · 前置 `10091021`/`10091031`/`10091041`/`10093011`/`10094001` · `primary` ≥ 30 | `Lisa_FocusSkill_L3_Quick` State2，松手即开放窗口 |
+| 蓄力攻击 · 快速至2级 `1009_10092003_level2_ChargeAttack` | 2.7 估 | 0.2 | 起手为二级，排轴按先松手再切人 · 前置 `10091021`/`10091031`/`10091041`/`10093011`/`10094001` · `primary` ≥ 30 | `Lisa_FocusSkill_L3_Quick` State1 首帧开放合轴并缓存松手，第 86–90 帧检查并转 State2 |
 | 蓄力攻击 · 快速至3级 `1009_10092003_level3_ChargeAttack` | 5.5 估 | 3.9 估 | 蓄力 2.5 秒 · 前置 `10091021`/`10091031`/`10091041` · `primary` ≥ 60 | `Lisa_FocusSkill_L3_Quick` |
 | 化解成功 `1009_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 

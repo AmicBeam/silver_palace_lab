@@ -14,7 +14,7 @@ const step = (actionId: string, startTick = 0, slot = 0) => ({ id: `${slot}-${st
 it.each([
   ['1009_10092002_level2_ChargeAttack', 33, 39],
   ['1009_10092002_level3_ChargeAttack', 47, 58],
-  ['1009_10092003_level2_ChargeAttack', 15, 27],
+  ['1009_10092003_level2_ChargeAttack', 0, 27],
   ['1009_10092003_level3_ChargeAttack', 37, 52],
 ] as const)('uses the verified Lisa switch window for %s', (id, open, close) => {
   const team = [createDefaultMemberBuild(0, '1009'), createDefaultMemberBuild(1, '1001')]
@@ -28,10 +28,13 @@ it.each([
   const duration = getEffectiveDurationTicks(action, config)
   const axis = [...opener, step(id, start)].map((row) => ({ ...row, timeBasis: 'display' as const }))
   expect(simulateTimeline(team, axis, enemy, config).warnings).toEqual([])
-  expect(getForegroundReleaseMarkTicks(action, duration)).toBe(open + 2)
-  expect(prepareInsertionTick(axis, config, 1, start + open - 1)).toBe(start + open + 2)
+  expect(getForegroundReleaseMarkTicks(action, duration)).toBe(open === 0 ? undefined : open + 2)
+  const blocked = open === 0 ? [1] : [open - 1, open]
+  expect(prepareInsertionTick(axis, config, 1, start + blocked[0])).toBe(start + open + 2)
   expect(prepareInsertionTick(axis, config, 1, start + close)).toBe(start + duration)
-  for (const [offset, allowed] of [[open - 1, false], [open, false], [open + 2, true], [close - 1, true], [close, close === duration]] as const) {
+  const bounds = [...blocked.map((offset) => [offset, false] as const),
+    [open + 2, true], [close - 1, true], [close, close === duration]] as const
+  for (const [offset, allowed] of bounds) {
     const next = { ...step('1001_10011011_BasicAttack', start + offset, 1), timeBasis: 'display' as const }
     const choices = getAllowedForegroundActionsAtTick(team, axis, enemy, config, 1, next.startTick)
     expect(choices.find(({ action }) => action.id === next.actionId)?.allowed).toBe(allowed)

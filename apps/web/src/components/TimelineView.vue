@@ -14,6 +14,7 @@ import {
   getFiniteEnemyHp,
   getChargeDurationTicks,
   getForegroundReleaseMarkTicks,
+  getForegroundReleaseTicks,
   prepareInsertionTick,
   REACTOR_MAX,
   RED_SHOES_BUFF_ID,
@@ -52,10 +53,6 @@ function displayDuration(event: TimelineEventResult) {
   return (event.visualEndTick ?? event.endTick) - (event.visualStartTick ?? event.startTick)
 }
 
-function chargeTicks(event: TimelineEventResult) {
-  return getChargeDurationTicks(ACTION_MAP.get(event.actionId), displayDuration(event))
-}
-
 function directDamage(event: TimelineEventResult) {
   return event.damage - (event.triggeredResonance?.damage ?? 0)
 }
@@ -74,9 +71,14 @@ function actionBarTitle(event: TimelineEventResult): string {
   if (event.warnings.length) return [...parts, ...event.warnings].join(' · ')
   const lock = switchLockTicks(event)
   if (lock) parts.push(`起手 ${(lock / 10).toFixed(1)}s 内锁定切人`)
-  const charge = chargeTicks(event)
-  if (charge) parts.push(`蓄力约 ${(charge / 10).toFixed(1)}s`)
-  if (ACTION_MAP.get(event.actionId)?.locksForeground) parts.push('收招后可切人')
+  const action = ACTION_MAP.get(event.actionId)
+  const duration = displayDuration(event)
+  const charge = getChargeDurationTicks(action, duration)
+  if (charge) {
+    const release = getForegroundReleaseTicks(action, duration)
+    parts.push(release < charge ? `起手 ${(release / 10).toFixed(1)}s 后可切人` : `蓄力约 ${(charge / 10).toFixed(1)}s`)
+  }
+  if (action?.locksForeground) parts.push('收招后可切人')
   if (releaseMarks.value.has(event.stepId)) parts.push('虚线标记可切人起点')
   const handoff = cardLayout.value.handoffs.get(event.stepId)
   if (handoff) parts.push(`已于 ${(calculationTickFromVisual(handoff.tick, store.timelineResult.value.timeStopIntervals) / 10).toFixed(1)}s 切人`)

@@ -930,11 +930,12 @@ describe('verified skill hits and state', () => {
     expect(rotation.events.at(-1)).toMatchObject({ actionId: quick.actionId, visualEndTick: quick.startTick + 27 })
     expect(getHudStateAtTick(rotation, quick.startTick + 1)?.slotResource[0]).toBe(15)
 
-    const next = { ...a1, id: 'swap', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: quick.startTick + 17 }
+    const next = { ...a1, id: 'swap', slot: 1, actionId: '1001_10011011_BasicAttack', startTick: quick.startTick + 2 }
     const axis = [a1, a2, quick, next]
     expect(prepareInsertionTick([a1, a2, quick], config, 1, next.startTick - 1)).toBe(next.startTick)
     const handoff = simulateTimeline(team, axis, enemy, config)
     expect(handoff.warnings).toHaveLength(0)
+    expect(handoff.events.find(({ stepId }) => stepId === quick.id)?.visualEndTick).toBe(quick.startTick + 27)
     const hits = handoff.events.find(({ stepId }) => stepId === quick.id)?.directHits
     expect(hits).toEqual(rotation.events.at(-1)?.directHits)
     expect(hits?.at(-1)?.visualTick).toBeGreaterThan(next.startTick)
