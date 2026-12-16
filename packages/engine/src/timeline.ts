@@ -168,6 +168,7 @@ interface TimelineReplayOptions {
   trackNonBreakSlots?: ReadonlySet<number>
   initialActiveSlot?: number
   initialSwitchReadyTick?: number
+  initialStamina?: { value: number; resumeTick: number }
   initialResources?: RotationResourceState
   captureResources?: (start: RotationResourceState, end: RotationResourceState) => void
   onUltimateEnergyChange?: (slot: number, delta: number) => void
@@ -564,8 +565,8 @@ export function simulateTimeline(
     slotUlt[slot] = clamp(slotUlt[slot] + delta, 0, slotUltMax[slot])
   }
 
-  let teamStamina = TEAM_STAMINA_MAX
-  let staminaResumeTick = 0
+  let teamStamina = replay?.initialStamina?.value ?? TEAM_STAMINA_MAX
+  let staminaResumeTick = replay?.initialStamina?.resumeTick ?? 0
   let executionReadyTick = 0
   const stunDurationTicks = Math.round(enemy.stunDurationSec * 10)
   const startInStun = Boolean(replay?.startInStun && stunDurationTicks > 0)

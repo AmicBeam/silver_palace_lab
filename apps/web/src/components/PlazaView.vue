@@ -384,8 +384,8 @@ onUnmounted(() => {
       <form v-show="importOpen" id="plaza-share-import" class="code-import"
         @submit.prevent="previewShare(shareInput, true)" @keydown.esc.stop.prevent="toggleImport">
         <textarea ref="importField" v-model.trim="shareInput" class="field-input" rows="2" spellcheck="false"
-          :aria-label="shortSharesEnabled ? '排轴分享链接' : '排轴分享码或链接'"
-          :placeholder="shortSharesEnabled ? '粘贴排轴分享链接' : '粘贴分享码或 Toy 链接'" maxlength="524288" />
+          aria-label="排轴分享码或链接"
+          :placeholder="shortSharesEnabled ? '粘贴排轴分享链接或分享码' : '粘贴分享码或 Toy 链接'" maxlength="524288" />
         <button type="submit" class="btn btn-sm btn-primary" :disabled="!shareInput">预览分享</button>
       </form>
     </section>

@@ -54,18 +54,23 @@ function replayRepeatableRound(
   team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef, config: FormulaConfig, endTick: number,
   teamStats = computeTeamStats(team, enemy),
   stopOnOpeningWarning?: (message: string) => boolean,
+  carryStamina = false,
 ): TimelineResult {
+  type Stamina = { value: number; resumeTick: number }
   const openingSlot = team.find(({ characterId }) => characterId)?.slot ?? 0
-  function simulate(end: number, initialResources?: RotationResourceState, initialActiveSlot = openingSlot, initialSwitchReadyTick = 0) {
+  function simulate(end: number, initialResources?: RotationResourceState, initialActiveSlot = openingSlot,
+    initialSwitchReadyTick = 0, initialStamina?: Stamina) {
     let boundary!: { start: RotationResourceState; end: RotationResourceState }
     const roundConfig = initialResources && config.captureActionDetails ? { ...config, captureActionDetails: false } : config
     const timeline = simulateTimeline(team, steps, enemy, roundConfig, end, false, {
-      teamStats, initialResources, initialActiveSlot, initialSwitchReadyTick,
+      teamStats, initialResources, initialActiveSlot, initialSwitchReadyTick, initialStamina,
       stopOnWarning: initialResources ? undefined : stopOnOpeningWarning,
       captureResources: (start, finish) => { boundary = { start, end: finish } },
     })
     const finalState = timeline.snapshots.at(-1)
-    return { timeline, ...boundary, activeSlot: finalState?.activeSlot ?? initialActiveSlot,
+    const stamina = carryStamina && finalState ? { value: finalState.teamStamina,
+      resumeTick: Math.max(0, finalState.staminaResumeTick - timeline.totalTicks) } : undefined
+    return { timeline, ...boundary, stamina, activeSlot: finalState?.activeSlot ?? initialActiveSlot,
       switchReadyTick: Math.max(0, (finalState?.switchReadyTick ?? 0) - timeline.totalTicks) }
   }
 
@@ -83,7 +88,10 @@ function replayRepeatableRound(
   let rounds = 1
   let warnings = first.timeline.warnings
   let sustainable = false
-  const checkedStarts = [{ resources: first.start, slot: openingSlot, switchReadyTick: 0 }]
+  const startHud = first.timeline.snapshots[0]
+  const firstStamina = carryStamina && startHud ? { value: startHud.teamStamina, resumeTick: startHud.staminaResumeTick } : undefined
+  const checkedStarts = [{ resources: first.start, slot: openingSlot, switchReadyTick: 0, stamina: firstStamina }]
+  let stamina = first.stamina
   const nextOpening = (end: RotationResourceState): RotationResourceState =>
     end.map((state, index) => ({ ...state, reactor: first.start[index].reactor }))
   let openingResources = nextOpening(first.end)
@@ -92,14 +100,17 @@ function replayRepeatableRound(
   const plannedActions = new Map(first.timeline.events.map(({ stepId, actionId }) => [stepId, actionId]))
   while (!warnings.length) {
     // Reaching a previously validated opening state proves that the same resource sequence can repeat.
-    if (checkedStarts.some((start) => start.slot === slot && start.switchReadyTick === switchReadyTick && start.resources.every((state, index) =>
-      RESOURCE_FIELDS.every(([resource]) => Math.abs(state[resource] - openingResources[index][resource]) <= 1e-8)))) {
+    if (checkedStarts.some((start) => start.slot === slot && start.switchReadyTick === switchReadyTick &&
+      Math.abs((start.stamina?.value ?? 0) - (stamina?.value ?? 0)) <= 1e-8 &&
+      start.stamina?.resumeTick === stamina?.resumeTick &&
+      start.resources.every((state, index) => RESOURCE_FIELDS.every(([resource]) =>
+        Math.abs(state[resource] - openingResources[index][resource]) <= 1e-8)))) {
       sustainable = true
       break
     }
     if (rounds >= 16) break
-    checkedStarts.push({ resources: openingResources, slot, switchReadyTick })
-    const next = simulate(endTick, openingResources, slot, switchReadyTick)
+    checkedStarts.push({ resources: openingResources, slot, switchReadyTick, stamina })
+    const next = simulate(endTick, openingResources, slot, switchReadyTick, stamina)
     rounds++
     warnings = next.timeline.warnings
     if (!warnings.length) {
@@ -110,6 +121,7 @@ function replayRepeatableRound(
     openingResources = nextOpening(next.end)
     slot = next.activeSlot
     switchReadyTick = next.switchReadyTick
+    stamina = next.stamina
   }
   return {
     ...first.timeline,
@@ -126,6 +138,7 @@ export function replayRotation(
   options?: {
     teamStats?: ReturnType<typeof computeTeamStats>
     stopOnOpeningWarning?: (message: string) => boolean
+    carryStamina?: boolean
   },
 ): TimelineResult {
   const teamStats = options?.teamStats
@@ -134,7 +147,7 @@ export function replayRotation(
   const clip = (timeline: TimelineResult) => killHp === undefined ? timeline : clipTimelineToEnemyKill(timeline, killHp)
   if (settings.mode === 'single') return clip(simulateTimeline(team, steps, enemy, effectiveConfig, endTick, false, { teamStats }))
   if (settings.mode === 'repeatable' && killHp === undefined) {
-    return replayRepeatableRound(team, steps, enemy, effectiveConfig, endTick, teamStats, options?.stopOnOpeningWarning)
+    return replayRepeatableRound(team, steps, enemy, effectiveConfig, endTick, teamStats, options?.stopOnOpeningWarning, options?.carryStamina)
   }
   let result: TimelineResult
   let carryoverStable: boolean | undefined

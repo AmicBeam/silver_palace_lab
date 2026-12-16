@@ -161,7 +161,7 @@ export async function decodeRotationShare(input: string, config: FormulaConfig):
       : rotationData(await decodeSnapshot(key))
     return replaySnapshot(toySnapshot(data), config)
   }
-  if (!shortSharesEnabled) return decodeShareCode(key, config)
+  if (!shortSharesEnabled || key.startsWith(prefix)) return decodeShareCode(key, config)
   if (!shortToken.test(key)) throw new Error('请输入本站生成的排轴分享链接。')
   const result = await requestShare(`${shareEndpoint}/${key}`) as { code?: string } | null
   if (typeof result?.code !== 'string') throw new Error('未收到有效的排轴数据。')
