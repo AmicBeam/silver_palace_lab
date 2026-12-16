@@ -41,7 +41,24 @@ type RotationCard = PlazaRotationItem & {
   plan?: SavedRotationPlan
 }
 
-const activeSource = ref<typeof sources[number]['value']>('all')
+const sourceStorageKey = 'sp-lab-plaza-source'
+function loadPlazaSource(): typeof sources[number]['value'] {
+  try {
+    const saved = localStorage.getItem(sourceStorageKey)
+    return sources.find(({ value }) => value === saved)?.value ?? 'all'
+  } catch {
+    return 'all'
+  }
+}
+
+const activeSource = ref(loadPlazaSource())
+watch(activeSource, (source) => {
+  try {
+    localStorage.setItem(sourceStorageKey, source)
+  } catch {
+    // The source filter still works when browser storage is unavailable.
+  }
+}, { flush: 'sync' })
 const localPublications = ref(getLocalPlazaRotations())
 const shareInput = ref('')
 const importOpen = ref(false)
