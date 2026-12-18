@@ -512,15 +512,20 @@ export function computeTeamStats(
   }
 
   const radiationCount = validMembers.filter(({ characterId }) => CHARACTER_MAP.get(characterId!)?.element === '辐射').length
+  // 神父与面包贼（903101）和人间悲剧（8005）对每位同属性受益者各只生效一次。
+  const singleRevelationAuras = new Set<string>()
   for (const owner of validMembers) {
     const rev = REVELATION_MAP.get(owner.revelationId ?? '')
     if (!rev) continue
     const element = CHARACTER_MAP.get(owner.characterId!)!.element
     const source = `启示·${rev.name}`
     const ownerAtk = members.get(owner.slot)!.stats.atk
+    const auraKey = `${rev.affixId}:${element}`
+    const appliesSingleAura = (rev.affixId === 9031 || rev.affixId === 9071) && !singleRevelationAuras.has(auraKey)
+    if (appliesSingleAura) singleRevelationAuras.add(auraKey)
     for (const target of members.values()) {
       const targetElement = CHARACTER_MAP.get(target.characterId)!.element
-      if (targetElement === element && (rev.affixId === 9031 || rev.affixId === 9071)) {
+      if (targetElement === element && appliesSingleAura) {
         const key = rev.affixId === 9031 ? 'critDmg' : 'ampMult'
         target.stats[key] += 0.192
         recordStatSource(target.statSources, key, source, 0.192)

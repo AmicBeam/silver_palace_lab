@@ -713,6 +713,7 @@ export interface TimelineBuffSpan {
   sourceSlot: number
   sourceName: string
   targetSlot: number | 'team'
+  sharedAcrossSources?: boolean
   startTick: number
   endTick: number
   summary: string

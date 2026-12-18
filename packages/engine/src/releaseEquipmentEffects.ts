@@ -12,10 +12,18 @@ export interface EquipmentEvent {
   stats: StatMap
 }
 
+// 公测 buffdata 的 Source_Limit_Any = 1。按效果与受益人共用一次，和装备者无关。
+const sharedSingleEquipmentBuffs = new Set([
+  'attendant_grace', 'attendant_shield', 'light_chain', 'healer_ultimate', 'healer_recovery',
+  'seance_chain', 'silver_spoon', 'diamond_chain', 'diamond_shield', 'departed_chain',
+  'silver_sword', 'petty_clerk', 'knight_shield', 'passage_treatment', 'fatal_blade_treatment',
+])
+
 export function createReleaseEquipmentEffects(
   team: TeamMemberBuild[],
   buffs: readonly RuntimeBuff[],
   register: (buff: RuntimeBuff, tick: number) => void,
+  members?: ReadonlyMap<number, ComputedMemberStats>,
 ) {
   const stacks = new Map<string, { count: number; endsAt: number }>()
   function add(event: Pick<EquipmentEvent, 'build' | 'tick'>, id: string, name: string, duration: number, effects: RuntimeBuff['effects'],
@@ -24,6 +32,7 @@ export function createReleaseEquipmentEffects(
     register({
       id, name, sourceSlot: build.slot, sourceName, targetSlot: target,
       startTick: tick, endTick: tick + duration * 10, effects, stackCount: count, hidden,
+      ...(sharedSingleEquipmentBuffs.has(id) || id.startsWith('flowers_and_fate_') ? { sharedAcrossSources: true } : {}),
       summary: count === undefined ? `${duration}秒` : `${count}层 · ${duration}秒`,
     }, tick)
   }
@@ -261,9 +270,11 @@ export function createReleaseEquipmentEffects(
         }
       }
     }
-    for (const member of team) {
-      if (member.characterId && recipients.includes(member.slot) && current({ build: member, tick }, 'attendant_grace')) {
-        add({ build: member, tick }, 'attendant_shield', '侍从的准则', 50, { atkPct: 0.07 }, 'team')
+    if (current(event, 'attendant_grace', true)) {
+      for (const member of team) {
+        if (recipients.includes(member.slot) && members?.get(member.slot)?.activeSuitId === '3') {
+          add({ build: member, tick }, 'attendant_shield', '侍从的准则', 50, { atkPct: 0.07 }, 'team')
+        }
       }
     }
     const affix = REVELATION_MAP.get(build.revelationId ?? '')?.affixId

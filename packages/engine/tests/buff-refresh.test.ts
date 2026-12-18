@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
-import { ACTION_MAP, ENEMY_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, computeTeamStats, simulateTimeline } from '../src/index'
+import { ACTION_MAP, ENEMY_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, computeTeamStats, getStandardSuitGear, simulateTimeline } from '../src/index'
 import { createMotiveBuffTracker } from '../src/motiveBuffs'
 import { createReleaseAffixEffects } from '../src/releaseAffixEffects'
 import { createReleaseEquipmentEffects } from '../src/releaseEquipmentEffects'
+import { hasBuffCoverage } from '../src/rotationSearch'
 import type { RuntimeBuff } from '../src/timeline'
 
 const basic = ACTION_MAP.get('1501_15011011_BasicAttack')!
@@ -80,6 +81,53 @@ it('shows consecutive Stone stacks on one buff line with a shared expiration', (
   expect(spans[1].endTick - spans[1].startTick).toBe(60)
   expect(spans[1].summary).toContain('2层 · 燃烧伤害加成+4.8%')
 })
+
+it('refreshes duplicate team equipment buffs across holders without blocking different equipment effects', () => {
+  const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, maxStun: 100_000, initialFullUlt: true }
+  const config = { ...createDefaultFormulaConfig(), captureActionDetails: true }
+  const holders = ['1505', '1509'].map((id, slot) => ({
+    ...createDefaultMemberBuild(slot, id), motiveId: null, catalystIds: [], gearIds: getStandardSuitGear('15').map(({ id }) => id),
+    suitId: '15', suitPieceCount: 4, revelationId: '72500026',
+  }))
+  const probe = { ...createDefaultMemberBuild(2, '1501'), motiveId: null, catalystIds: [], revelationId: null }
+  const team = [...holders, probe]
+  const steps = [
+    { id: 'cynthia', startTick: 0, slot: 0, actionId: '1505_15053001_Ultimate' },
+    { id: 'tinsley', startTick: 60, slot: 1, actionId: '1509_15093001_Ultimate' },
+    { id: 'probe', startTick: 100, slot: 2, actionId: basic.id },
+  ]
+  const result = simulateTimeline(team, steps, enemy, config)
+  expect(result.warnings).toEqual([])
+  for (const id of ['silver_spoon', 'silver_sword']) {
+    const spans = result.buffSpans.filter((buff) => buff.id === id)
+    expect(spans.map(({ sourceSlot }) => sourceSlot), id).toEqual([0, 1])
+    expect(spans[0].endTick).toBe(spans[1].startTick)
+    expect(spans[1].endTick - spans[1].startTick).toBe(500)
+    expect(result.events[2].activeBuffs.filter((buff) => buff.id === id)).toHaveLength(1)
+  }
+  const [first, refresh] = result.buffSpans.filter(({ id }) => id === 'silver_spoon')
+  const key = 'shared:team:silver_spoon'
+  expect(hasBuffCoverage([first, refresh], key, first.startTick, refresh.endTick)).toBe(true)
+  expect(hasBuffCoverage([first], key, refresh.startTick, refresh.endTick)).toBe(false)
+  expect(hasBuffCoverage([first, { ...refresh, startTick: refresh.startTick + 1 }], key, first.startTick, refresh.endTick)).toBe(false)
+  const base = computeTeamStats(team, enemy).members.get(2)!.stats
+  const stats = result.events[2].calculation!.stats
+  expect(stats.atkPct - base.atkPct).toBeCloseTo(0.12)
+  expect(stats.elemDmg.纯化 - base.elemDmg.纯化).toBeCloseTo(0.12)
+})
+
+it.each([['72500003', 'critDmg'], ['72500007', 'ampMult']] as const)(
+  'applies the permanent team effect of duplicate revelation %s once per eligible ally', (revelationId, stat) => {
+    const enemy = ENEMY_MAP.get('dummy_zero_def')!
+    const team = ['1505', '1509', '1016'].map((id, slot) => ({
+      ...createDefaultMemberBuild(slot, id), revelationId: null,
+    }))
+    const baseline = computeTeamStats(team, enemy).members.get(2)!.stats[stat]
+    const holders = team.map((member) => member.slot === 2 ? member : { ...member, revelationId })
+    const result = computeTeamStats(holders, enemy)
+    expect(result.members.get(2)!.stats[stat] - baseline).toBeCloseTo(0.192)
+  },
+)
 
 it('gives Red Shoes one shared expiration at the three-stack limit', () => {
   const member = { ...createDefaultMemberBuild(0, '1501'), revelationId: '72500025' }

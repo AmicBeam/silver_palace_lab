@@ -114,6 +114,7 @@ export interface RuntimeBuff {
   startTick: number
   endTick: number
   stackCount?: number
+  sharedAcrossSources?: boolean
   hidden?: boolean
   nextPulseTick?: number
   periodicHeal?: { amount: number; stepId?: string }
@@ -320,8 +321,9 @@ function getActionSkillLevelIndex(action: ActionDef, build: TeamMemberBuild): nu
 export const RED_SHOES_BUFF_ID = 'red_shoes_stacks'
 
 function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], b: RuntimeBuff) {
-  const sameEffect = (entry: Pick<RuntimeBuff, 'id' | 'sourceSlot' | 'endTick'>) =>
-    entry.id === b.id && (entry.sourceSlot === b.sourceSlot || b.id === RED_SHOES_BUFF_ID) && entry.endTick >= b.startTick
+  const sameEffect = (entry: Pick<RuntimeBuff, 'id' | 'sourceSlot' | 'targetSlot' | 'endTick'>) =>
+    entry.id === b.id && entry.endTick >= b.startTick &&
+    (b.sharedAcrossSources ? entry.targetSlot === b.targetSlot : entry.sourceSlot === b.sourceSlot || b.id === RED_SHOES_BUFF_ID)
   const idx = buffs.findIndex(sameEffect)
   if (b.id === RED_SHOES_BUFF_ID) {
     const previous = buffs[idx]
@@ -339,6 +341,7 @@ function upsertRuntimeBuff(buffs: RuntimeBuff[], buffSpans: TimelineBuffSpan[], 
   } else {
     const span = {
       id: b.id, name: b.name, sourceSlot: b.sourceSlot, sourceName: b.sourceName, targetSlot: b.targetSlot,
+      ...(b.sharedAcrossSources && { sharedAcrossSources: true }),
       startTick: b.startTick, endTick: b.endTick, summary: b.summary, color: pickBuffColor(`${b.id}_${b.sourceSlot}`),
     }
     if (existingSpan?.startTick === b.startTick) {
@@ -634,7 +637,7 @@ export function simulateTimeline(
   const talentEffects = createCharacterTalentEffects(members, buffs, registerBuff)
   const affixEffects = createReleaseAffixEffects(team, buffs, registerBuff)
   const constellationEffects = createConstellationEffects(team, buffs, registerBuff)
-  const releaseEquipment = createReleaseEquipmentEffects(team, buffs, registerBuff)
+  const releaseEquipment = createReleaseEquipmentEffects(team, buffs, registerBuff, members)
   function onHealingApplied(slot: number, target: number, tick: number, restored = true, sourceStats?: StatMap) {
     const build = team.find((member) => member.slot === slot)
     const computed = members.get(slot)

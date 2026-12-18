@@ -25,7 +25,7 @@ import type { InsertableActionItem } from './timeline'
 import { alignCoaxialSwitches, appendVisualStep, buildVisualTimeline, calculationTickFromVisual, FOREGROUND_SWITCH_COOLDOWN_TICKS,
   getComboActionDurationTicks, getEarliestVisualStart, getForegroundReleaseTicks, moveSelectedStepEarlier,
   switchInputReadyTick, toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
-import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchMode, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineResult } from './types'
+import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchMode, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineBuffSpan, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
 export const STANDARD_ROTATION_LIMIT_SEC = 60
@@ -98,8 +98,23 @@ function getAppendTick(steps: RotationStep[], timeline: TimelineResult, config: 
 
 interface TeamBuffAction {
   action: ActionDef
-  buffIds: string[]
+  buffKeys: string[]
   setup?: { stateId: string; openerId: string }
+}
+
+function buffEffectKey({ id, sourceSlot, targetSlot, sharedAcrossSources }: TimelineBuffSpan) {
+  return sharedAcrossSources ? `shared:${targetSlot}:${id}` : `${sourceSlot}:${id}`
+}
+
+export function hasBuffCoverage(spans: readonly TimelineBuffSpan[], key: string, start: number, end: number) {
+  let coveredUntil = start
+  // The replay emits buff spans in trigger order, including source changes at the same tick.
+  for (const buff of spans) {
+    if (buff.startTick > coveredUntil || buff.endTick <= coveredUntil || buffEffectKey(buff) !== key) continue
+    coveredUntil = buff.endTick
+    if (coveredUntil >= end) return true
+  }
+  return false
 }
 
 type SearchPlan = 'immediate' | 'prepare' | 'reserve' | 'rush' | 'align' | 'team_burst' | 'save_ultimate' | 'practice' | 'linked' | 'linked_save_ultimate' | 'carry_field'
@@ -177,11 +192,14 @@ function satisfiesMainDamageDealerUltimate(timeline: TimelineResult, team: TeamM
 
 function teamPlay(timeline: TimelineResult) {
   const buffs = new Set<number>()
+  const credited = new Set<string>()
   for (const buff of timeline.buffSpans) {
     if (buff.targetSlot !== 'team' || ACTION_MAP.get(buff.id)?.teamShield || !timeline.events.some((event) => !event.warnings.length &&
       event.slot === buff.sourceSlot && event.skillType !== 'Ultimate' &&
       buff.startTick >= event.startTick && buff.startTick <= event.endTick)) continue
-    buffs.add(buff.sourceSlot)
+    const key = buffEffectKey(buff)
+    if (!credited.has(key)) buffs.add(buff.sourceSlot)
+    credited.add(key)
   }
   return { ...teamActionCoverage(timeline.events), buffs: buffs.size }
 }
@@ -769,13 +787,18 @@ export function compareOpeningBuffs(
   })
   const support = new Map<number, RotationStep>()
   if (burst) {
+    const burstTick = events.get(burst.id)!.startTick
+    const covered = new Set(rotation.timeline.buffSpans.filter((buff) =>
+      buff.sharedAcrossSources && buff.startTick <= burstTick && buff.endTick > burstTick).map(buffEffectKey))
     for (const step of steps.slice(steps.indexOf(burst) + 1)) {
       const event = events.get(step.id)!
       if (step.slot === burst.slot || support.has(step.slot) || event.skillType === 'Execution') continue
-      if (rotation.timeline.buffSpans.some(({ sourceSlot, targetSlot, startTick }) =>
-        sourceSlot === step.slot && targetSlot === 'team' && startTick >= event.startTick && startTick <= event.endTick)) {
-        support.set(step.slot, step)
-      }
+      const effects = rotation.timeline.buffSpans.filter((buff) =>
+        buff.sourceSlot === step.slot && buff.targetSlot === 'team' &&
+        buff.startTick >= event.startTick && buff.startTick <= event.endTick && !covered.has(buffEffectKey(buff)))
+      if (!effects.length) continue
+      support.set(step.slot, step)
+      for (const buff of effects) if (buff.sharedAcrossSources) covered.add(buffEffectKey(buff))
     }
   }
   const idleBefore = new Map<string, number>()
@@ -853,8 +876,9 @@ function compareChargedSupportReplacements(
       return
     }
     if (opening.dps <= best.timeline.dps || opening.totalTicks > (rotation.searchLimitTicks ?? Infinity) ||
-        !preservesComboResumes(opening, rotation) || !opening.buffSpans.some(({ sourceSlot: slot, targetSlot, id }) =>
-          slot === sourceSlot && targetSlot === 'team' && !rotation.timeline.buffSpans.some((buff) => buff.sourceSlot === slot && buff.id === id))) return
+        !preservesComboResumes(opening, rotation) || !opening.buffSpans.some((buff) =>
+          buff.sourceSlot === sourceSlot && buff.targetSlot === 'team' && buff.startTick < opening.totalTicks &&
+          !hasBuffCoverage(rotation.timeline.buffSpans, buffEffectKey(buff), buff.startTick, Math.min(buff.endTick, opening.totalTicks)))) return
     const timeline = replayRotation(team, steps, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
     const recovery = getFirstStunEndTick(timeline.snapshots)
     const candidate = { ...rotation, steps, timeline,
@@ -1113,12 +1137,12 @@ export function searchTeamRotations(
   const followUpDamage = new Map<string, number>()
   const modeFollowUpDamage = new Map<number, number>()
   const teamBuffActions = new Map<number, TeamBuffAction[]>()
-  const beamBuffTimings = new Map<string, { id: string; duration: number; delay: number }[]>()
+  const beamBuffTimings = new Map<string, { key: string; duration: number; delay: number }[]>()
   const nonBreakPreview = new Map<string, number>()
   const damageSlots = new Set([...burstSlots, ...breakerSlots])
   const comboPaths = new Map<number, ActionDef[][]>()
   const chargePaths = new Map<number, ActionDef[][]>()
-  const openingBuffs = new Map(opening.buffSpans.map((buff) => [`${buff.sourceSlot}:${buff.id}`, buff.endTick]))
+  const openingBuffs = new Map(opening.buffSpans.map((buff) => [buffEffectKey(buff), buff.endTick]))
   let typicalDps = 1
   for (const member of members) {
     const actions = ACTIONS_BY_CHAR.get(member.characterId!) ?? []
@@ -1151,15 +1175,16 @@ export function searchTeamRotations(
         : sample
       const buffs = effectPreview.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot === member.slot &&
         !(action.teamShield && buff.name === action.teamShield.name) &&
-        buff.endTick > (openingBuffs.get(`${buff.sourceSlot}:${buff.id}`) ?? 0))
+        buff.endTick > (openingBuffs.get(buffEffectKey(buff)) ?? 0))
       if (buffs.length) {
-        support.push({ action, buffIds: buffs.map(({ id }) => id) })
+        support.push({ action, buffKeys: [...new Set(buffs.map(buffEffectKey))] })
         if (options?.beamSearch) {
-          const longest = new Map<string, { id: string; duration: number; delay: number }>()
-          for (const { id, startTick, endTick } of buffs) {
-            const duration = endTick - startTick
-            const previous = longest.get(id)
-            if (!previous || duration > previous.duration) longest.set(id, { id, duration, delay: startTick })
+          const longest = new Map<string, { key: string; duration: number; delay: number }>()
+          for (const buff of buffs) {
+            const key = buffEffectKey(buff)
+            const duration = buff.endTick - buff.startTick
+            const previous = longest.get(key)
+            if (!previous || duration > previous.duration) longest.set(key, { key, duration, delay: buff.startTick })
           }
           beamBuffTimings.set(key, [...longest.values()])
         }
@@ -1187,7 +1212,7 @@ export function searchTeamRotations(
   }
 
   // Plan resource-gated buffs from the same action costs and gains that the simulator validates.
-  type BuffResource = { id: string; duration: number; track: 'primary' | 'secondary' | 'auxiliary' | 'reserve'; required: number }
+  type BuffResource = { buffKey: string; duration: number; track: 'primary' | 'secondary' | 'auxiliary' | 'reserve'; required: number }
   const beamBuffResources = new Map<number, BuffResource[]>()
   const beamLongBuffs = new Map<number, Set<string>>()
   if (options?.beamSearch) {
@@ -1195,12 +1220,12 @@ export function searchTeamRotations(
       const resources = new Map<string, BuffResource>()
       const longBuffs = new Set<string>()
       for (const { action } of actions) {
-        for (const { id, duration } of beamBuffTimings.get(`${slot}:${action.id}`) ?? []) {
-          if (duration >= LONG_TEAM_BUFF_TICKS) longBuffs.add(id)
+        for (const { key: buffKey, duration } of beamBuffTimings.get(`${slot}:${action.id}`) ?? []) {
+          if (duration >= LONG_TEAM_BUFF_TICKS) longBuffs.add(buffKey)
           for (const { track, min } of action.weaponResources ?? []) {
             if (!min || action.ultCost > 0) continue
-            const key = `${id}:${track}`
-            if ((resources.get(key)?.required ?? Infinity) > min) resources.set(key, { id, duration, track, required: min })
+            const key = `${buffKey}:${track}`
+            if ((resources.get(key)?.required ?? Infinity) > min) resources.set(key, { buffKey, duration, track, required: min })
           }
         }
       }
@@ -1211,12 +1236,11 @@ export function searchTeamRotations(
 
   function forecastBeamSetup(action: ActionDef, slot: number, start: number, duration: number, horizon: number,
     timeline: TimelineResult, hud: CursorHudState, fired: ReadonlySet<number>, approach: BeamApproach) {
-    const hasCoverage = (id: string, through: number) => timeline.buffSpans.some((buff) =>
-      buff.id === id && buff.sourceSlot === slot && buff.endTick >= Math.min(horizon, through))
     let best: BeamSetup | undefined
     for (const buff of beamBuffTimings.get(`${slot}:${action.id}`) ?? []) {
-      if (hasCoverage(buff.id, start + Math.min(60, buff.duration)) || start + buff.delay >= horizon ||
-          buff.duration <= 10) continue
+      const begins = start + buff.delay
+      if (begins >= horizon || buff.duration <= 10 ||
+          hasBuffCoverage(timeline.buffSpans, buff.key, begins, Math.min(horizon, begins + Math.min(60, buff.duration)))) continue
       const enduring = buff.duration >= LONG_TEAM_BUFF_TICKS
       const remaining = Math.min(buff.duration, horizon - start - buff.delay)
       const recoversBeforeBurst = [...damageSlots].some((target) => !fired.has(target) &&
@@ -1225,20 +1249,21 @@ export function searchTeamRotations(
       const alignsWithBurst = recoversBeforeBurst && start >= 35 && remaining >= 15
       const value = enduring ? 0.9 + 0.8 * remaining / LONG_TEAM_BUFF_TICKS
         : alignsWithBurst ? (approach === 'window' ? 1.8 : 0.95) * Math.min(1, remaining / 35) : 0.08
-      if (value > (best?.value ?? 0)) best = { kind: `${enduring ? 'long' : 'short'}:${slot}:${buff.id}`, value }
+      if (value > (best?.value ?? 0)) best = { kind: `${enduring ? 'long' : 'short'}:${buff.key}`, value }
     }
     if (best) return best
     const values = { primary: hud.slotResource, secondary: hud.slotSecondaryResource,
       auxiliary: hud.slotAuxiliaryResource, reserve: hud.slotReserveResource }
-    for (const { id, duration: buffDuration, track, required } of beamBuffResources.get(slot) ?? []) {
+    for (const { buffKey, duration: buffDuration, track, required } of beamBuffResources.get(slot) ?? []) {
       const current = values[track][slot]
-      if (current >= required || hasCoverage(id, start + 60) || start + duration + 20 >= horizon) continue
+      if (current >= required || start + duration + 20 >= horizon ||
+          hasBuffCoverage(timeline.buffSpans, buffKey, start, Math.min(horizon, start + 60))) continue
       const gain = (action.weaponResources ?? []).reduce((total, change) => change.track !== track ? total
         : change.set === undefined ? total + (change.delta ?? 0) : Math.max(total, change.set - current), 0)
       if (gain <= 0) continue
       const progress = Math.min(gain, required - current) / required
       const value = (buffDuration >= LONG_TEAM_BUFF_TICKS ? 1.2 : 0.65) * progress
-      if (value > (best?.value ?? 0)) best = { kind: `prepare:${slot}:${id}`, value }
+      if (value > (best?.value ?? 0)) best = { kind: `prepare:${buffKey}`, value }
     }
     return best
   }
@@ -1474,9 +1499,8 @@ export function searchTeamRotations(
           const hud = start === earliest ? earliestHud : getHudStateAtTick(timeline, start)!
           const stunBlocked = hud.activeBuffs.some((buff) => buff.sourceSlot === member.slot && buff.id.startsWith('catalyst_') &&
             CATALYST_MAP.get(buff.id.slice('catalyst_'.length))?.effects.blockStunAndResonance)
-          const upcomingBuffs = plan === 'immediate' ? [] : (teamBuffActions.get(member.slot) ?? []).filter(({ buffIds }) =>
-            buffIds.some((id) => !timeline.buffSpans.some((buff) => buff.sourceSlot === member.slot &&
-              buff.id === id && buff.endTick >= Math.min(horizon, start + 50))))
+          const upcomingBuffs = plan === 'immediate' ? [] : (teamBuffActions.get(member.slot) ?? []).filter(({ buffKeys }) =>
+            buffKeys.some((key) => !hasBuffCoverage(timeline.buffSpans, key, start, Math.min(horizon, start + 50))))
           const carriedActions = carriedPrefix && carriedConfig && new Set(getAllowedForegroundActionsFromTimeline(
             team, carriedPrefix, enemy, carriedConfig, member.slot, start, undefined, allowComboResumes,
           ).filter(({ allowed }) => allowed).map(({ action }) => action.id))
@@ -1542,10 +1566,10 @@ export function searchTeamRotations(
             const supportCanSetUp = beam && action.ultCost > 0 && !damageSlots.has(member.slot) &&
               upcomingBuffs.some(({ action: source }) => source.ultCost === 0) && start < 45
             const deferBurst = beam && action.ultCost > 0 && damageSlots.has(member.slot) && start < BURST_SETUP_LIMIT_TICKS &&
-              [...beamLongBuffs].some(([target, ids]) => {
+              [...beamLongBuffs].some(([target, keys]) => {
                 if (target === member.slot || burstSlots.includes(target)) return false
                 if (breakerSlots.has(target) && (!burstSlots.includes(member.slot) || fired.has(target))) return false
-                return !timeline.buffSpans.some((buff) => buff.sourceSlot === target && ids.has(buff.id) &&
+                return !timeline.buffSpans.some((buff) => keys.has(buffEffectKey(buff)) &&
                   buff.startTick <= start + item.durationTicks && buff.endTick > start)
               })
             const extra = continuation + modeChange + (beam ? typicalDps * (beamSetup?.value ?? 0) * setupWeight : setupValue) + typicalDps *
@@ -1739,7 +1763,7 @@ export function searchTeamRotations(
         if (beam && damageSlots.has(option.slot)) {
           const shortBuffs = result.buffSpans.filter((buff) => buff.targetSlot === 'team' && buff.sourceSlot !== option.slot &&
             buff.endTick - buff.startTick > 10 && buff.endTick - buff.startTick < LONG_TEAM_BUFF_TICKS &&
-            !beamLongBuffs.get(buff.sourceSlot)?.has(buff.id) && buff.endTick > event.startTick)
+            !beamLongBuffs.get(buff.sourceSlot)?.has(buffEffectKey(buff)) && buff.endTick > event.startTick)
           const shortCoverage = shortBuffs.length ? (event.directHits ?? []).reduce((sum, { tick, damage }) => sum +
             (shortBuffs.some(({ startTick, endTick }) => tick >= startTick && tick < endTick) ? damage : 0), 0) : 0
           const outsideStun = breakerSlots.has(option.slot) ? event.breakdown.nonBreakDamage ?? 0 : 0
@@ -1888,17 +1912,17 @@ export function searchTeamRotations(
       let added = best.linkedSteps ?? [best.step]
       const nextStep = added[0]
       if (beam?.offer && alternatives) {
-        const baseBuffs = new Set(timeline.buffSpans.map(({ id, sourceSlot }) => `${sourceSlot}:${id}`))
+        const baseBuffs = new Set(timeline.buffSpans.map(buffEffectKey))
         for (const alternative of alternatives) {
           if (alternative === best || alternative.deferBurst) continue
           const path = alternative.linkedSteps ?? [alternative.step]
           const action = ACTION_MAP.get(alternative.step.actionId)!
-          const buff = alternative.result.buffSpans.find(({ id, sourceSlot }) => !baseBuffs.has(`${sourceSlot}:${id}`))
+          const buff = alternative.result.buffSpans.find((buff) => !baseBuffs.has(buffEffectKey(buff)))
           const handoff = last && alternative.step.slot !== last.slot && alternative.step.startTick < last.endTick
           const exitsShotgun = action.id === ALF_SLIDE_DODGE
           if (!alternative.setup && !buff && !handoff && !exitsShotgun && action.ultCost === 0 &&
               action.skillType !== 'ChainSkill' && path.length === 1) continue
-          const kind = alternative.setup?.kind ?? (buff ? `buff:${buff.sourceSlot}:${buff.id}` :
+          const kind = alternative.setup?.kind ?? (buff ? `buff:${buffEffectKey(buff)}` :
             `${alternative.step.slot}:${exitsShotgun ? action.id : action.ultCost > 0 ? 'ultimate' : action.skillType === 'ChainSkill' ? 'chain' : 'follow'}`)
           beam.offer({ steps: [...steps, ...path], timeline: alternative.result, kind,
             priority: alternative.score / typicalDps + (alternative.setup?.value ?? 0) })
@@ -2078,8 +2102,7 @@ export function searchTeamRotations(
   }
 
   type SetupBranch = { branch: SearchBranch; coverage: number }
-  const knownBuffs = new Set([...teamBuffActions].flatMap(([slot, actions]) =>
-    actions.flatMap(({ buffIds }) => buffIds.map((id) => `${slot}:${id}`))))
+  const knownBuffs = new Set([...teamBuffActions.values()].flatMap((actions) => actions.flatMap(({ buffKeys }) => buffKeys)))
 
   function collectSetups(
     prefix: SearchBranch, options: MoveOption[], horizon: number,
@@ -2087,16 +2110,13 @@ export function searchTeamRotations(
   ) {
     const currentBuffs = knownBuffs.size > 1 ? prefix.timeline.buffSpans.filter((buff) =>
       buff.endTick > (prefix.timeline.events.at(-1)?.startTick ?? 0) &&
-      knownBuffs.has(`${buff.sourceSlot}:${buff.id}`)) : []
+      knownBuffs.has(buffEffectKey(buff))) : []
     for (const [slot, support] of teamBuffActions) {
       const available = options.filter((option) => option.slot === slot)
-      for (const { action, buffIds, setup } of support) {
-        const missingBuffIds = buffIds.filter((id) => {
-          const key = `${slot}:${id}`
-          return !openings.has(key) || (!overlaps.has(key) && currentBuffs.some((buff) =>
-            buff.sourceSlot !== slot || buff.id !== id))
-        })
-        if (!missingBuffIds.length) continue
+      for (const { action, buffKeys, setup } of support) {
+        const missingBuffKeys = buffKeys.filter((key) =>
+          !openings.has(key) || (!overlaps.has(key) && currentBuffs.some((buff) => buffEffectKey(buff) !== key)))
+        if (!missingBuffKeys.length) continue
         const direct = available.find((option) => option.action.id === action.id)
         let starter = direct ?? available.find((option) => action.requiredPrevSkillIds.includes(option.action.skillId))
         const needsSetup = setup && !(
@@ -2120,16 +2140,16 @@ export function searchTeamRotations(
           if (!branch) break
         }
         if (!branch) continue
-        for (const id of missingBuffIds) {
+        for (const key of missingBuffKeys) {
           const priorEnd = prefix.timeline.buffSpans.reduce((end, span) =>
-            span.id === id && span.sourceSlot === slot ? Math.max(end, span.endTick) : end, 0)
-          const buff = branch.timeline.buffSpans.find((span) => span.id === id && span.sourceSlot === slot && span.endTick > priorEnd)
+            buffEffectKey(span) === key ? Math.max(end, span.endTick) : end, 0)
+          const buff = branch.timeline.buffSpans.find((span) =>
+            span.sourceSlot === slot && buffEffectKey(span) === key && span.endTick > priorEnd)
           if (!buff) continue
           const coverage = Math.min(horizon, buff.endTick) - Math.max(priorEnd, branch.timeline.totalTicks, buff.startTick)
-          const key = `${slot}:${id}`
           if (coverage > 0 && !openings.has(key)) openings.set(key, { branch, coverage })
           if (overlaps.has(key)) continue
-          const overlap = currentBuffs.reduce((best, prior) => prior.sourceSlot === slot && prior.id === id ? best :
+          const overlap = currentBuffs.reduce((best, prior) => buffEffectKey(prior) === key ? best :
             Math.max(best, Math.min(horizon, buff.endTick, prior.endTick) -
               Math.max(branch.timeline.totalTicks, buff.startTick, prior.startTick)), 0)
           if (overlap > 0) overlaps.set(key, { branch, coverage: overlap })
@@ -2284,8 +2304,8 @@ export function searchTeamRotations(
         const energy = [...usedUltimates].reduce((total, slot) =>
           total + Math.min(1, latest.slotUlt[slot] / (ultimateCosts.get(slot) ?? 1)), 0)
         const longBuffs = new Set(timeline.buffSpans.filter((buff) => buff.targetSlot === 'team' &&
-          beamLongBuffs.get(buff.sourceSlot)?.has(buff.id) && buff.endTick > latest.tick + 40)
-          .map(({ sourceSlot, id }) => `${sourceSlot}:${id}`))
+          beamLongBuffs.get(buff.sourceSlot)?.has(buffEffectKey(buff)) && buff.endTick > latest.tick + 40)
+          .map(buffEffectKey))
         return timeline.totalDamage / Math.max(stopAt, timeline.totalTicks, 1) * 10 +
           typicalDps * (0.11 * Math.min(5, longBuffs.size) + 0.05 * energy + 0.025 * Math.min(4, overlaps))
       }
