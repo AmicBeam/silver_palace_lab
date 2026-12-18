@@ -108,7 +108,9 @@ const localPlans = computed(() => store.savedPlans.value.map((plan) => {
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(plan.team)
   return toCard({
     id: plan.id, title: plan.title, description: plan.note, authorName: '我的排轴', tags: [],
-    enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps, rotationSettings: plan.rotationSettings,
+    enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps,
+    rotationSettings: sim.timeStopIntervals?.some(({ execution }) => execution)
+      ? { mode: 'single', ...plan.rotationSettings, executionClock: true } : plan.rotationSettings,
     charIds: plan.team.flatMap((member) => member.characterId ? [member.characterId] : []),
     elements: sim.distinctElements, goldCost, maxConstellation,
     dps: sim.dps, totalDamage: sim.totalDamage, directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage,

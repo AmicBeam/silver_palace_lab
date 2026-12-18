@@ -50,7 +50,7 @@ import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
   alignCoaxialSwitches, getActionCardTicks, getActionFollowUpOffset, getEstimatedDirectHitTimings,
   getEarliestVisualStart, getForegroundReleaseTicks, isPersistentChannel, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
-  resolveActionTiming, switchInputReadyTick,
+  getStepDurationTicks, resolveActionTiming, switchInputReadyTick,
   usesVisualTimeline, visualTickFromCalculation,
 } from './timelineTiming'
 export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
@@ -525,11 +525,52 @@ export function simulateTimeline(
   previewWeaponResources = false,
   replay?: TimelineReplayOptions,
 ): TimelineResult {
+  const pausedExecutions = new Set(steps.filter(({ actionId, timeBasis }) =>
+    timeBasis === 'display' && ACTION_MAP.get(actionId)?.skillType === 'Execution').map(({ id }) => id))
+  if (!pausedExecutions.size) {
+    return simulateTimelinePass(team, steps, enemy, formulaConfig, minimumEndTick, previewWeaponResources, replay)
+  }
+
+  // A refused execution never plays its cinematic. Rebuild the clock before committing resource callbacks.
+  const rejected = new Set<string>()
+  for (;;) {
+    const callbacks: Array<() => void> = []
+    const result = simulateTimelinePass(team, steps, enemy, formulaConfig, minimumEndTick, previewWeaponResources, {
+      ...replay,
+      captureCarryover: replay?.captureCarryover && ((state) => {
+        callbacks.push(() => replay.captureCarryover!(state))
+      }),
+      captureResources: replay?.captureResources && ((start, end) => {
+        callbacks.push(() => replay.captureResources!(start, end))
+      }),
+      onUltimateEnergyChange: replay?.onUltimateEnergyChange && ((slot, delta) => {
+        callbacks.push(() => replay.onUltimateEnergyChange!(slot, delta))
+      }),
+    }, rejected)
+    const refused = result.warnings.find(({ stepId }) => stepId && pausedExecutions.has(stepId) && !rejected.has(stepId))?.stepId
+    if (!refused) {
+      callbacks.forEach((apply) => apply())
+      return result
+    }
+    rejected.add(refused)
+  }
+}
+
+function simulateTimelinePass(
+  team: TeamMemberBuild[],
+  steps: RotationStep[],
+  enemy: EnemyDef,
+  formulaConfig: FormulaConfig,
+  minimumEndTick: number,
+  previewWeaponResources: boolean,
+  replay?: TimelineReplayOptions,
+  rejectedExecutions?: ReadonlySet<string>,
+): TimelineResult {
   const { members, distinctElements } = replay?.teamStats ?? computeTeamStats(team, enemy)
   const { steps: sortedSteps, errors: chargeErrors } = compileChargeSteps(
     resolveActionTiming([...steps].sort((a, b) => a.startTick - b.startTick)))
   let lockedForegroundUntil = 0
-  const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig) : undefined
+  const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig, undefined, rejectedExecutions) : undefined
   const calculationTick = (tick: number) => calculationTickFromVisual(tick, visualTimeline?.intervals)
 
   const slotUlt = [0, 0, 0, 0]
@@ -1284,7 +1325,7 @@ export function simulateTimeline(
     const cardDuration = getActionCardTicks(catalogAction, formulaConfig)
     const followUpOffset = nextInput !== undefined && nextInput >= cardDuration ? nextInput : undefined
     const durationTicks = visualSpan ? calculationTick(visualSpan.endTick) - startTick
-      : Math.min(followUpOffset ?? Infinity, getEffectiveDurationTicks(catalogAction, formulaConfig, step.durationTicksOverride))
+      : Math.min(followUpOffset ?? Infinity, getStepDurationTicks(catalogAction, formulaConfig, step))
     const cast = actionForBattle(catalogAction, durationTicks, weapon.values.primary[step.slot], teamStamina, build.constellation)
     const action = followUpOffset === undefined || isCynthiaContinuation(cast.id) ? cast : cancelActionTail(cast, followUpOffset)
     const visualPosition = visualSpan ? { visualStartTick: step.startTick, visualEndTick: visualSpan.endTick } : {}
@@ -1600,8 +1641,11 @@ export function simulateTimeline(
     const visualStart = visualPosition.visualStartTick ?? startTick
     const visualDuration = (visualSpan?.endTick ?? endTick) - visualStart
     const estimatedTimings = getEstimatedDirectHitTimings(action, durationTicks)
-    const timings = action.directHitTimings ?? estimatedTimings
-    const battleHitClock = action.hitTimingClock === 'battle' || Boolean(estimatedTimings)
+    const executionPaused = action.skillType === 'Execution' && (visualSpan?.duration === 0 || step.timeBasis === 'battle')
+    const rawTimings = action.directHitTimings ?? estimatedTimings
+    // The previous execution offsets were measured in battle ticks. Settle them in order at the end of the pause.
+    const timings = executionPaused ? rawTimings?.map((timing) => ({ ...timing, tick: visualDuration })) : rawTimings
+    const battleHitClock = !executionPaused && (action.hitTimingClock === 'battle' || Boolean(estimatedTimings))
     const hitDuration = battleHitClock ? durationTicks : visualDuration
     const directTimings = !stepWarnings.length && timings?.length &&
       (action.hitsContinueAfterAction || timings.every(({ tick }) => tick <= hitDuration))
@@ -1756,7 +1800,8 @@ export function simulateTimeline(
     events.push(event)
     if (!stepWarnings.length) {
       if (isPersistentChannel(action)) latestChannelBySlot.set(step.slot, event)
-      slotCardEnds.set(step.slot, visualSpan?.cardEndTick ?? Math.max(endTick, startTick + cardDuration))
+      slotCardEnds.set(step.slot, visualSpan?.cardEndTick ??
+        (executionPaused ? endTick : Math.max(endTick, startTick + cardDuration)))
       lastForegroundEvent = event
     }
     if (!stepWarnings.length && action.skillType === 'ChainSkill') triggerGrimmWarmup(event)
@@ -2200,7 +2245,7 @@ function staminaAfterRecovery(stamina: number, fromTick: number, toTick: number,
   return Math.min(TEAM_STAMINA_MAX, stamina + elapsed * TEAM_STAMINA_REGEN_PER_SEC)
 }
 
-export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tick: number, visualTick?: number): CursorHudState | null {
+export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots' | 'timeStopIntervals'>, tick: number, visualTick?: number): CursorHudState | null {
   if (!result.snapshots.length) return null
   let best = result.snapshots[0]
   for (const snap of result.snapshots) {
@@ -2221,7 +2266,9 @@ export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots'>, tic
     timeSec: cursorTick / 10,
     enemyStun: gauge,
     enemyStunned: isStunned,
-    enemyStunLocked: isStunned && cursorTick < best.enemyStunLockEndTick,
+    enemyStunLocked: isStunned && (cursorTick < best.enemyStunLockEndTick || (visualTick !== undefined &&
+      Boolean(result.timeStopIntervals?.some((interval) =>
+        interval.execution && visualTick >= interval.startTick && visualTick < interval.endTick)))),
     enemyExecutionAvailable: isStunned && !best.enemyDefeated && !best.enemyExecutionUsed &&
       cursorTick >= best.executionReadyTick,
     enemyStunRemainSec: remainTicks / 10,
@@ -2326,8 +2373,10 @@ export function getAllowedForegroundActionsFromTimeline(
   const mask = displayTick === undefined ? undefined : sim.timeStopIntervals?.find(({ stepId }) => stepId === personal?.stepId)
   const personalCardEnd = personal ? Math.max(
     displayTick === undefined ? personal.endTick : personal.visualEndTick ?? personal.endTick,
-    (personal.visualStartTick ?? personal.startTick) +
-      getActionCardTicks(ACTION_MAP.get(personal.actionId), formulaConfig) + (mask ? mask.endTick - mask.startTick : 0),
+    mask?.execution ? mask.endTick
+      : personal.skillType === 'Execution' && personal.durationTicks === 0 ? personal.endTick
+      : (personal.visualStartTick ?? personal.startTick) +
+        getActionCardTicks(ACTION_MAP.get(personal.actionId), formulaConfig) + (mask ? mask.endTick - mask.startTick : 0),
   ) : 0
   const actions = ACTIONS_BY_CHAR.get(charId) ?? []
   let latestChannel: TimelineEventResult | undefined
@@ -2557,10 +2606,11 @@ export function prepareInsertionTick(
 ): number {
   const nextAction = actionId ? ACTION_MAP.get(actionId) : undefined
   let tick = Math.max(0, Math.round(targetTick))
-  const existingUltimateAtTick = (step: RotationStep) => isUltimateStartingAt(step, tick) &&
-    nextAction?.skillType !== 'Ultimate'
+  const existingActionAtTick = (step: RotationStep) => (isUltimateStartingAt(step, tick) &&
+    nextAction?.skillType !== 'Ultimate') || (step.timeBasis === 'battle' && step.startTick === tick &&
+    ACTION_MAP.get(step.actionId)?.skillType === 'Execution')
   const preparePrefix = (sorted: RotationStep[]) => {
-    const prior = sorted.filter((step) => step.startTick < tick || existingUltimateAtTick(step))
+    const prior = sorted.filter((step) => step.startTick < tick || existingActionAtTick(step))
     if (!nextAction?.followUpWindows) return prior
     const input = { id: '', slot, actionId: nextAction.id, startTick: tick }
     return resolveActionTiming([...prior, input]).slice(0, -1)
@@ -2578,7 +2628,7 @@ export function prepareInsertionTick(
     let previousSlot = initialSlot
     let switchReady = 0
     for (const step of sorted) {
-      if (step.startTick > tick || (step.startTick === tick && !existingUltimateAtTick(step))) break
+      if (step.startTick > tick || (step.startTick === tick && !existingActionAtTick(step))) break
       switchReady = nextSwitchReadyTick(switchReady, step.startTick,
         previousSlot !== undefined && previousSlot !== step.slot, ACTION_MAP.get(step.actionId))
       previousSlot = step.slot
@@ -2592,19 +2642,19 @@ export function prepareInsertionTick(
     let previous: RotationStep | undefined
     for (const s of sorted) {
       const act = ACTION_MAP.get(s.actionId)
-      const dur = act ? getEffectiveDurationTicks(act, formulaConfig, s.durationTicksOverride) : 10
+      const dur = act ? getStepDurationTicks(act, formulaConfig, s) : 10
       const start = Math.max(0, Math.round(s.startTick))
       if (start < tick) previous = s
-      const end = start + (s.slot === slot ? Math.max(dur, getActionCardTicks(act, formulaConfig))
+      const end = start + (s.slot === slot && dur > 0 ? Math.max(dur, getActionCardTicks(act, formulaConfig))
         : getForegroundLockTicks(act, dur))
-      if ((start < tick || existingUltimateAtTick(s)) && tick < end) {
+      if ((start < tick || existingActionAtTick(s)) && tick < end) {
         tick = end
         pushed = true
       }
     }
     const action = previous && ACTION_MAP.get(previous.actionId)
     if (previous && previous.slot !== slot) {
-      const duration = action ? getEffectiveDurationTicks(action, formulaConfig, previous.durationTicksOverride) : 10
+      const duration = action ? getStepDurationTicks(action, formulaConfig, previous) : 10
       const release = previous.startTick + getForegroundReleaseTicks(action, duration, tick - previous.startTick)
       pushed ||= release > tick
       tick = release

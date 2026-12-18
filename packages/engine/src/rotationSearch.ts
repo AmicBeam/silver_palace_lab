@@ -1269,7 +1269,7 @@ export function searchTeamRotations(
   }
 
   const makeStep = (length: number, slot: number, actionId: string, startTick: number): RotationStep =>
-    ({ id: `search_${length + 1}`, slot, actionId, startTick })
+    ({ id: `search_${length + 1}`, slot, actionId, startTick, timeBasis: 'battle' })
 
   function extend(branch: SearchBranch, step: RotationStep, replay = simulate): SearchBranch | undefined {
     const action = ACTION_MAP.get(step.actionId)
@@ -1504,9 +1504,10 @@ export function searchTeamRotations(
           const carriedActions = carriedPrefix && carriedConfig && new Set(getAllowedForegroundActionsFromTimeline(
             team, carriedPrefix, enemy, carriedConfig, member.slot, start, undefined, allowComboResumes,
           ).filter(({ allowed }) => allowed).map(({ action }) => action.id))
-          for (const item of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig,
+          for (const available of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig,
             member.slot, start, undefined, allowComboResumes)) {
-            const action = item.action
+            const action = available.action
+            const item = action.skillType === 'Execution' ? { ...available, durationTicks: 0 } : available
             if (carriedActions && !carriedActions.has(action.id)) continue
             if (item.resumesCombo && !allowComboResumes) continue
             const resumesRide = start === rideResumeTick && item.resumesCombo && item.comboPredecessorId === CORDELIA_RIDE
@@ -1514,7 +1515,7 @@ export function searchTeamRotations(
             if (linkedStarts.has(start) && start !== earliest && start !== switchReady &&
                 (!comboLead || !action.followUpWindows?.[comboLead.actionId])) continue
             const mayFinishWindowCast = holdForWindow && action.ultCost > 0 && Boolean(recoveryEnd) && hud.enemyStunned && start < horizon
-            const actionHorizon = (compareExecution && action.skillType === 'Execution' && recoveryEnd) || mayFinishWindowCast
+            const actionHorizon = mayFinishWindowCast
               ? Math.min(limit, horizon + item.durationTicks) : horizon
             const previousId = last?.slot === member.slot && start - last.endTick <= 15 ? last.actionId : undefined
             if (!item.allowed || !canStartCatalogAction(action, item.comboPredecessorId ?? previousId) || start + item.durationTicks > actionHorizon) continue

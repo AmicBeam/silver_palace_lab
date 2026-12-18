@@ -65,7 +65,7 @@ function validate(snapshot: Snapshot) {
 
 export async function encodeShareCode(item: Omit<Snapshot, 'authorName'>, authorName: string): Promise<string> {
   const { title, description, enemyId, team, steps, rotationSettings, totalSeconds } = item
-  const snapshot = { title, description, authorName, enemyId, team, steps, rotationSettings, totalSeconds }
+  const snapshot: Snapshot = { title, description, authorName, enemyId, team, steps, rotationSettings, totalSeconds }
   validate(snapshot)
   const blob = new Blob([JSON.stringify(snapshot)])
   if (blob.size > limit) throw new Error('排轴过长，请精简后再分享。')
@@ -174,11 +174,14 @@ export function replaySnapshot(snapshot: Snapshot, config: FormulaConfig): Plaza
   const enemy = ENEMY_MAP.get(enemyId)
   if (!enemy) throw new Error('当前版本没有该敌对目标。')
   const { steps, delay } = alignCoaxialSwitches(snapshot.steps, config, team.find(({ characterId }) => characterId)?.slot)
-  const endTick = visualEndTickForBattleDuration(steps, config, Math.round(totalSeconds * 10)) + delay
+  const endTick = visualEndTickForBattleDuration(steps, config, Math.round(totalSeconds * 10),
+    rotationSettings?.executionClock === true) + delay
   const sim = replayRotation(team, steps, enemy, config, endTick, rotationSettings)
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(team)
   return {
-    id: 'share_preview', title, description, authorName, enemyId, enemyName: enemy.name, team, steps, rotationSettings,
+    id: 'share_preview', title, description, authorName, enemyId, enemyName: enemy.name, team, steps,
+    rotationSettings: sim.timeStopIntervals?.some(({ execution }) => execution)
+      ? { mode: 'single', ...rotationSettings, executionClock: true } : rotationSettings,
     tags: [], publishedAt: '', charIds: team.flatMap(m => m.characterId ? [m.characterId] : []),
     elements: sim.distinctElements, goldCost, maxConstellation, dps: sim.dps, totalDamage: sim.totalDamage,
     directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage, stunWindowDamage: sim.stunWindowDamage,

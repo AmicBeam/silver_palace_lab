@@ -479,6 +479,8 @@ export interface RotationSettings {
   mode: RotationMode
   startResources?: RotationStartResources
   stopAtKill?: boolean
+  /** Saved share durations use the battle clock after execution pauses. */
+  executionClock?: true
 }
 
 export interface RotationResourceBalance {
@@ -494,7 +496,7 @@ export interface RotationStep {
   slot: number
   actionId: string
   startTick: number
-  timeBasis?: 'visual' | 'display'
+  timeBasis?: 'visual' | 'display' | 'battle'
   durationTicksOverride?: number
   matchedRuleId?: string
   matchedRuleLabel?: string
@@ -755,6 +757,7 @@ export interface TimeStopInterval {
   stepId: string
   startTick: number
   endTick: number
+  execution?: true
 }
 
 export interface ComboStepRef {

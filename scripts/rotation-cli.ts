@@ -106,7 +106,8 @@ function layout(snapshot: Snapshot, config: FormulaConfig) {
 
 function replay(snapshot: Snapshot, config: FormulaConfig, carryStamina = false) {
   const { steps, delay } = layout(snapshot, config)
-  const end = visualEndTickForBattleDuration(steps, config, Math.round(snapshot.totalSeconds * 10)) + delay
+  const end = visualEndTickForBattleDuration(steps, config, Math.round(snapshot.totalSeconds * 10),
+    snapshot.rotationSettings.executionClock === true) + delay
   return replayRotation(snapshot.team, steps, ENEMY_MAP.get(snapshot.enemyId)!, config, end,
     snapshot.rotationSettings, undefined, { carryStamina })
 }
@@ -125,7 +126,8 @@ function pack(snapshot: Snapshot, config: FormulaConfig): Snapshot {
     return next
   })
   const result = replay({ ...snapshot, steps, totalSeconds: 0 }, config)
-  return { ...snapshot, steps, totalSeconds: result.totalSeconds }
+  return { ...snapshot, steps, totalSeconds: result.totalSeconds,
+    rotationSettings: { ...snapshot.rotationSettings, executionClock: true } }
 }
 
 function report(result: ReturnType<typeof replay>) {
@@ -195,7 +197,8 @@ async function main() {
       const best = plans.find(({ timeline }) => !timeline.warnings.length &&
         (kill ? timeline.enemyKill?.tick != null : timeline.rotationBalance?.sustainable))
       if (!best) throw new Error('未找到符合目标的候选轴。')
-      output({ ...snapshot, steps: best.steps, totalSeconds: best.timeline.totalSeconds, rotationSettings: best.rotationSettings })
+      output({ ...snapshot, steps: best.steps, totalSeconds: best.timeline.totalSeconds,
+        rotationSettings: { ...best.rotationSettings, executionClock: true } })
       break
     }
     default: throw new Error('未知命令。运行 --help 查看用法。')

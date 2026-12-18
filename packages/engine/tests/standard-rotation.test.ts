@@ -2,13 +2,13 @@ import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
   getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
-  retryRepeatableRotations, searchTeamRotations, simulateTimeline, teamActionCoverage,
+  retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, simulateTimeline, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
 import { createStarterPlayerBox } from '../src/playerBox'
 import {
   buildTimelineCardLayout, buildVisualTimeline, getEffectiveDurationTicks, getEarliestVisualStart, getForegroundReleaseMarkTicks,
-  getForegroundReleaseTicks, visualEndTickForBattleDuration,
+  getForegroundReleaseTicks, calculationTickFromVisual, toVisualRotationSteps, visualEndTickForBattleDuration,
 } from '../src/timelineTiming'
 import type { RotationStep, StrategySimulationResult, TeamMemberBuild } from '../src'
 import zeroGold from '../../../apps/web/tests/fixtures/zero-gold-detective.json'
@@ -176,25 +176,77 @@ it('keeps execution off an occupied foreground and lets an already detached swee
     const sweepEnd = prefix.events[0].visualEndTick ?? prefix.events[0].endTick
     expect(sweepEnd).toBeGreaterThan(execution.startTick)
     expect(getAllowedForegroundActionsFromTimeline(party, prefix, enemy, setup, 0, execution.startTick)
-      .find(({ action }) => action.id === execution.actionId)).toMatchObject({ allowed: false, reason: '处决须等前台动作收招' })
+      .find(({ action }) => action.id === execution.actionId)).toMatchObject({
+      allowed: false, reason: '同一角色的前一动作尚未结束',
+    })
     const overlapping = [steps[0], steps[2]]
     expect(prepareInsertionTick([steps[0]], setup, 0, execution.startTick, execution.actionId, 0)).toBe(sweepEnd)
     expect(normalizeRotationSteps(overlapping, setup, [execution.id], 0)[1].startTick).toBe(sweepEnd)
     const aligned = alignCoaxialSwitches(overlapping, setup, 0).steps
     expect(aligned[1].startTick).toBe(sweepEnd)
     const unsafe = simulateTimeline(party, overlapping, enemy, setup, 0, false, replay)
-    expect(unsafe.events[1]).toMatchObject({ damage: 0, warnings: ['处决须等前台动作收招'] })
+    expect(unsafe.events[1]).toMatchObject({ damage: 0, warnings: ['同一角色的前一动作尚未结束'] })
+    expect(unsafe.timeStopIntervals ?? []).toEqual([])
     expect(simulateTimeline(party, aligned, enemy, setup, 0, false, replay).warnings).toEqual([])
-    const detached = simulateTimeline(party, steps, enemy, setup, 0, false, replay)
+    const switchExecution = { ...steps[2], slot: 1, actionId: '1011_10115001_Execution' }
+    const detached = simulateTimeline(party, [...steps.slice(0, 2), switchExecution], enemy, setup, 0, false, replay)
     expect(detached.warnings).toEqual([])
-    expect(detached.events[0].directHits?.map(({ tick }) => tick)).toEqual(prefix.events[0].directHits?.map(({ tick }) => tick))
+    expect(detached.events[0].directHits?.map(({ visualTick }) => visualTick))
+      .toEqual(prefix.events[0].directHits?.map(({ visualTick }) => visualTick))
     expect(buildTimelineCardLayout(detached.events).handoffs.get(sweep.id)).toEqual({ tick: switchIn.startTick, nextStepId: switchIn.id })
-    const switchExecution = { ...steps[2], slot: 1, actionId: '1011_10115001_Execution', startTick: 2 }
-    const cross = simulateTimeline(party, [steps[0], switchExecution], enemy, setup, 0, false, replay)
+    const cross = simulateTimeline(party, [steps[0], { ...switchExecution, startTick: 2 }], enemy, setup, 0, false, replay)
     expect(cross.warnings).toEqual([])
-    expect(cross.events[0].directHits?.map(({ tick }) => tick)).toEqual(prefix.events[0].directHits?.map(({ tick }) => tick))
+    expect(cross.events[0].directHits?.map(({ visualTick }) => visualTick))
+      .toEqual(prefix.events[0].directHits?.map(({ visualTick }) => visualTick))
     expect(buildTimelineCardLayout(cross.events).handoffs.get(sweep.id)).toEqual({ tick: 2, nextStepId: execution.id })
   }
+})
+
+it('freezes the battle clock through execution, keeps the card, and blocks input until the cinematic ends', () => {
+  const party = [createDefaultMemberBuild(0, '1003'), createDefaultMemberBuild(1, '1001')]
+  const target = { ...enemy, stunDurationSec: 11, executionCooldownSec: 15 }
+  const execution = action('execution', 0, '1003_exec_default', 10)
+  const ordinary = action('follow', 0, '1003_10031011_BasicAttack', 30)
+  const replay = { startInStun: true }
+  const result = simulateTimeline(party, [execution, ordinary], target, config, 40, false, replay)
+  expect(result.warnings).toEqual([])
+  expect(result.timeStopIntervals).toEqual([{ stepId: execution.id, startTick: 10, endTick: 30, execution: true }])
+  expect(result.events[0]).toMatchObject({ startTick: 10, endTick: 10, visualStartTick: 10, visualEndTick: 30 })
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([10, 10, 10])
+  expect(result.events[1].startTick).toBe(10)
+  expect(result.totalTicks).toBe(result.visualTotalTicks! - 20)
+  const middle = calculationTickFromVisual(25, result.timeStopIntervals)
+  expect(getHudStateAtTick(result, middle, 25)).toMatchObject({
+    enemyStunLocked: true, enemyStunRemainSec: 10, executionReadyTick: 160,
+  })
+  expect(getHudStateAtTick(result, 10, 30)?.enemyStunLocked).toBe(false)
+  expect(buildTimelineCardLayout(result.events, config, result.timeStopIntervals).cards.get(execution.id)?.width).toBe(20)
+  expect(prepareInsertionTick([execution], config, ordinary.slot, 12, ordinary.actionId)).toBe(30)
+  expect(getAllowedForegroundActionsFromTimeline(party, result, target, config, 1, middle, 25)
+    .find(({ action }) => action.id === '1001_10011011_BasicAttack')?.allowed).toBe(false)
+
+  const planning = [execution, { ...ordinary, startTick: 10 }].map((step) => ({ ...step, timeBasis: 'battle' as const }))
+  expect(toVisualRotationSteps(planning, config)).toEqual([execution, ordinary])
+  const planned = simulateTimeline(party, planning, target, config, 20, false, replay)
+  expect(planned.events.map(({ startTick, endTick, damage }) => ({ startTick, endTick, damage })))
+    .toEqual(result.events.map(({ startTick, endTick, damage }) => ({ startTick, endTick, damage })))
+
+  const refused = simulateTimeline(party, [execution, ordinary], target, config, 40)
+  expect(refused.timeStopIntervals).toEqual([])
+  expect(refused.events[1].startTick).toBe(30)
+})
+
+it.each(['quick', 'deep'] as const)('keeps the execution pause when projecting %s search results', (searchMode) => {
+  const party = [createDefaultMemberBuild(0, '1001')]
+  const target = { ...ENEMY_MAP.get('boss_cinderella_9001')!, maxHp: 35_000, maxStun: 1, stunDurationSec: 11 }
+  const [found] = searchRotationCandidates(party, target, config, 'kill', 'standard', { searchMode })
+  const timeline = found.timeline
+  expect(timeline.enemyKill?.tick).toBe(timeline.totalTicks)
+  expect(timeline.warnings).toEqual([])
+  const pause = timeline.timeStopIntervals!.find(({ execution }) => execution)!
+  expect(pause.endTick).toBeGreaterThan(pause.startTick)
+  expect(timeline.visualTotalTicks! - timeline.totalTicks).toBe(pause.endTick - pause.startTick)
+  expect(timeline.events.find(({ stepId }) => stepId === pause.stepId)?.durationTicks).toBe(0)
 })
 
 it('rejects overlaps with unreleased foreground actions in both timeline clocks', () => {
