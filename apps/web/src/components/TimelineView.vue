@@ -1356,6 +1356,24 @@ function exportCsv() {
               <input v-model="showReleaseMarkers" type="checkbox" />
               切人标记
             </label>
+            <div
+              v-if="store.cursorHud.value"
+              class="stamina-meter muted"
+              role="meter"
+              aria-label="队伍体力"
+              aria-valuemin="0"
+              :aria-valuemax="store.cursorHud.value.teamStaminaMax"
+              :aria-valuenow="Math.round(store.cursorHud.value.teamStamina)"
+            >
+              <span>体力</span>
+              <span class="progress-track" aria-hidden="true">
+                <span
+                  class="progress-fill"
+                  :style="{ width: `${100 * store.cursorHud.value.teamStamina / store.cursorHud.value.teamStaminaMax}%` }"
+                />
+              </span>
+              <strong>{{ Math.round(store.cursorHud.value.teamStamina) }}/{{ store.cursorHud.value.teamStaminaMax }}</strong>
+            </div>
           </div>
           <div class="toolbar-group">
             <button type="button" class="btn btn-sm" @click="exportCsv">导出 CSV</button>
@@ -1369,10 +1387,7 @@ function exportCsv() {
             <!-- Time Ruler (Left-click moves cursor, Right-drag zooms, Double right-click resets zoom) -->
             <div class="ruler-row">
               <div class="track-label ruler-corner muted">
-                <span>角色状态 / 时间尺 (s)</span>
-                <span v-if="store.cursorHud.value" class="stamina-chip">
-                  体力 {{ Math.round(store.cursorHud.value.teamStamina) }}/{{ store.cursorHud.value.teamStaminaMax }}
-                </span>
+                角色状态 / 时间尺 (s)
               </div>
               <div
                 class="ruler-area"
@@ -2169,6 +2184,15 @@ function exportCsv() {
   gap: 4px;
   white-space: nowrap;
 }
+.stamina-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 8px;
+}
+.stamina-meter .progress-track { width: 56px; height: 6px; }
+.stamina-meter .progress-fill { display: block; background: var(--success); }
+.stamina-meter strong { min-width: 7ch; }
 .timeline-scrollbar {
   position: relative;
   height: 14px;
@@ -2577,16 +2601,6 @@ function exportCsv() {
   background: #e11d48;
   pointer-events: none;
   z-index: 15;
-}
-
-.stamina-chip {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  font-size: 11px;
-  color: var(--text-secondary);
 }
 
 /* NTE-Style Right-Click Floating Insert Popover */

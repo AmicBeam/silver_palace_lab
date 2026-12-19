@@ -283,7 +283,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   const cynthiaBasic = '1505_15051031_BasicAttack'
   const cynthiaSkill = {
     iconUrl: '/game-icons/Icon/Character/CharacterAbility/Cynthia/icon_Skill_Cynthia_Strafe01.webp',
-    comboSource: 'heuristic', suppressRegenTrack: 'primary',
+    comboSource: 'heuristic',
   } as const
   const cynthiaEnhanced: Partial<ActionDef> = {
     ...cynthiaSkill, skillType: 'SelfSkill', inputKey: 'E',
@@ -302,6 +302,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   add('1505_15051101_ChargeAttack', cynthiaBasic, {
     ...cynthiaSkill,
     skillId: '15051101', name: '糖果炸弹', shortName: '糖果炸弹', skillType: 'ChargeAttack', inputKey: '长按 LMB',
+    suppressRegenTrack: 'primary',
     // The 0.9 s hold counts at 0.2×, rounded to two battle ticks. The throw still takes nine ticks.
     durationTicks: 11, chargeTicks: 2, weaponResources: [dose(100, 2)],
   })

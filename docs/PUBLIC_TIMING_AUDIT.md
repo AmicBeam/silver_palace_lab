@@ -374,7 +374,7 @@
 
 A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判定，单次最多 18 段。同一状态开始持续回糖。糖分槽上限为 200 原始能量，滚动每秒额外回复 45 原始能量，折算为界面 22.5 点。算上每秒 2.5 点自然回复，滚动段每秒共回 25 点。提前松手接 A5 时停止滚动伤害和额外回糖。牵引任务没有独立伤害倍率。 [A4 公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json#L323-L360)
 
-普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。选择自然落地时，切出后跃击继续结算，回场须等落地才可重新起跳。普通续接和高亮续接都需留在前台再点 E，后者还需要命中转盘亮区。空中强化跃击也由二世留在前台衔接。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json)
+普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。选择自然落地时，切出后跃击继续结算，回场须等落地才可重新起跳。普通续接和高亮续接都需留在前台再点 E，后者还需要命中转盘亮区。空中强化跃击也由二世留在前台衔接。跃击操作独立的资源槽，糖分槽 #101 在前后台按相同速率自然回复，所有跃击分支照常每秒回 2.5 点。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json) · [糖分槽配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cynthia/WeaponData/BattleEmptyHand/Logic/BattleEmptyHand_Logic_AmmoDepot_Cynthia.json#L12-L30)
 
 糖果炸弹的公测运行配置在蓄力状态挂载时缓任务，最迟第 149 帧进入投掷，投掷状态另有至第 40 帧的时缓任务。录像显示按住期间挑战计时减慢，队友已启动的动作继续执行。解包还保留同名曲线，键值从 0.8 降到约 0.2，再回到 1。排轴将预计 0.9 秒的蓄力按 0.2 倍计时，0.18 秒对齐为 0.2 秒。投掷段沿用 0.9 秒记录，队友动作沿用通用时间规则。 [糖果炸弹运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json) · [慢速曲线](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Configs/Curve/TimeDilation/SpecialStateWindow/TimeDilation_Common_FocusSkill_forCynthiaFocus.json)
 

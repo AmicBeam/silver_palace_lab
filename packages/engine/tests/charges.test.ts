@@ -126,6 +126,26 @@ it('keeps Cynthia’s Candy Bomb sugar separate from Enhanced Leap fluff', () =>
   expect(leap.buffSpans.find(({ id }) => id === 'cynthia_fluffy')?.summary).toContain('+12%')
 })
 
+it('keeps natural sugar recovery through Cynthia’s leaps and can refill for another Candy Bomb after 25.4 seconds', () => {
+  const team = [createDefaultMemberBuild(0, '1505')]
+  const steps = [
+    step(candyBomb),
+    step('1505_15052010_continue_SelfSkill', 11),
+    step('1505_15052010_highlight_continue_SelfSkill', 27),
+    step('1505_15052010_highlight_SelfSkill', 40),
+    step('1505_15051011_BasicAttack', 95),
+    step('1505_15051021_BasicAttack', 99),
+    step('1505_15051031_BasicAttack', 104),
+    step('1505_15051041_BasicAttack', 110),
+    step(candyBomb, 254),
+  ]
+  const replay = simulateTimeline(team, steps, enemy, formula)
+  expect(replay.warnings).toEqual([])
+  expect(getHudStateAtTick(replay, 90)?.slotResource[0]).toBeCloseTo(19.75)
+  expect(getHudStateAtTick(replay, 254)?.slotResource[0]).toBe(100)
+  expect(getHudStateAtTick(replay, 256)?.slotResource[0]).toBe(0)
+})
+
 it('keeps Cynthia’s landing and continuation durations fixed and settles only the selected phases', () => {
   const team = [createDefaultMemberBuild(0, '1505')]
   const normal = '1505_15052010_SelfSkill'
