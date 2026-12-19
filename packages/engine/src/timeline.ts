@@ -1649,12 +1649,16 @@ function simulateTimelinePass(
     const baseScale = action.scalesLv1To20[skillLevelIndex] ?? action.scalesLv1To20[0] ?? 1
     const visualStart = visualPosition.visualStartTick ?? startTick
     const visualDuration = (visualSpan?.endTick ?? endTick) - visualStart
-    const estimatedTimings = getEstimatedDirectHitTimings(action, durationTicks)
+    const ownPause = visualTimeline?.intervals.find(({ stepId }) => stepId === step.id)
+    // A teammate's mask can compress the battle clock without moving this action's estimated hits on the timeline.
+    const estimatesUseVisualClock = visualSpan && !ownPause && action.hitTimingClock !== 'battle'
+    const estimatedTimings = getEstimatedDirectHitTimings(action, estimatesUseVisualClock ? visualDuration : durationTicks)
     const executionPaused = action.skillType === 'Execution' && (visualSpan?.duration === 0 || step.timeBasis === 'battle')
     const rawTimings = action.directHitTimings ?? estimatedTimings
     // The previous execution offsets were measured in battle ticks. Settle them in order at the end of the pause.
     const timings = executionPaused ? rawTimings?.map((timing) => ({ ...timing, tick: visualDuration })) : rawTimings
-    const battleHitClock = !executionPaused && (action.hitTimingClock === 'battle' || Boolean(estimatedTimings))
+    const battleHitClock = !executionPaused && (action.hitTimingClock === 'battle' ||
+      (!action.directHitTimings && !estimatesUseVisualClock && Boolean(estimatedTimings)))
     const hitDuration = battleHitClock ? durationTicks : visualDuration
     const directTimings = !stepWarnings.length && timings?.length &&
       (action.hitsContinueAfterAction || timings.every(({ tick }) => tick <= hitDuration))
@@ -1864,7 +1868,7 @@ function simulateTimelinePass(
       event.isStunnedHit = false
       type Hit = { scale: number; pursuit: number; resonance: number; timing: ActionHitTiming; backgroundEffect?: string }
       const batches = new Map<number, Hit[]>()
-      const ownPauseEnd = visualTimeline?.intervals.find(({ stepId }) => stepId === step.id)?.endTick ?? visualStart
+      const ownPauseEnd = ownPause?.endTick ?? visualStart
       for (const [index, timing] of directTimings.entries()) {
         const visualTick = !battleHitClock ? visualStart + timing.tick : timing.tick === 0 ? ownPauseEnd
           : visualTickFromCalculation(startTick + timing.tick, visualTimeline?.intervals, 'before')

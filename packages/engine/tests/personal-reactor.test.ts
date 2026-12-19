@@ -128,6 +128,38 @@ it('uses the reactor at the time of the switch inside a detached attack', () => 
   expect(replay.snapshots.at(-1)?.slotReactor[0]).toBeCloseTo(6.6668, 4)
 })
 
+it('keeps Cordelia’s estimated charge hits after Firtho enters with a masked ultimate', () => {
+  const members = [createDefaultMemberBuild(0, '1011'), createDefaultMemberBuild(1, '1003')]
+  const opening = { ...config, initialRotationResources: { '1011': { primary: 70, reactor: 65 } } }
+  const prefix = [
+    step('ride', 0, '1011_10114001_cancel_SelfSkill', 0),
+    step('deflect', 0, '1011_10114011_a3_BasicAttack', 15),
+    step('fourth', 0, '1011_10111041_BasicAttack', 29),
+    step('charge', 0, '1011_10112011_ChargeAttack', 39),
+  ]
+  const q = step('mask', 1, '1003_10033001_Ultimate', 43)
+  const choices = getAllowedForegroundActionsAtTick(members, prefix, enemy, opening, q.slot, q.startTick)
+  expect(choices.find(({ action }) => action.id === q.actionId)?.allowed).toBe(true)
+  expect(choices.find(({ action }) => action.id === '1003_10031101_ChainSkill')).toMatchObject({
+    allowed: false, reason: expect.stringContaining('88.1/100'),
+  })
+
+  const soloCharge = simulateTimeline(members, prefix, enemy, opening)
+  const masked = simulateTimeline(members, [...prefix, q], enemy, opening)
+  expect(masked.warnings).toEqual([])
+  expect(masked.timeStopIntervals).toEqual([{ stepId: q.id, startTick: 43, endTick: 73 }])
+  const hits = masked.events[3].directHits!
+  expect(hits).toHaveLength(46)
+  expect(hits.map(({ visualTick }) => visualTick)).toEqual(soloCharge.events[3].directHits!.map(({ visualTick }) => visualTick))
+  const entry = getHudStateAtTick(masked, 43, 43)!
+  expect(entry.activeSlot).toBe(1)
+  expect(entry.slotReactor[0]).toBeCloseTo(88.1, 1)
+  expect(getHudStateAtTick(masked, 43, 72)?.slotReactor[0]).toBe(100)
+
+  const afterFilling = simulateTimeline(members, [...prefix, { ...q, startTick: 73 }], enemy, opening)
+  expect(afterFilling.warnings[0]?.message).toContain('切人时须先发动奇袭技')
+})
+
 it.each([
   ['1001', '1001_10017001_ChainSkill', 3],
   ['1002', '1002_10027001_ChainSkill', 2],
