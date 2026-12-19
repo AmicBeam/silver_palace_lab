@@ -498,24 +498,39 @@ export function useLabStore() {
     }
   }
 
+  function applyEditedSteps(nextSteps: RotationStep[], endShift = 0) {
+    if (rotationEndTick.value > 0) {
+      const visualEnd = (rows: RotationStep[]) => {
+        const { spans } = buildVisualTimeline(rows, formulaConfig.value, initialForegroundSlot.value)
+        let end = 0
+        for (const span of spans.values()) end = Math.max(end, span.endTick)
+        return end
+      }
+      // A shorter action tail invalidates the previous search or import's replay boundary.
+      // The simulator will still include any necessary recovery for the edited rotation.
+      rotationEndTick.value = !nextSteps.length || visualEnd(nextSteps) < visualEnd(steps.value)
+        ? 0 : rotationEndTick.value + endShift
+    }
+    steps.value = nextSteps
+  }
+
   function deleteSteps(stepIds: readonly string[]) {
     if (!stepIds.length) return
     const removed = new Set(stepIds)
     pushUndo()
     const aligned = alignCoaxialSwitches(steps.value.filter((s) => !removed.has(s.id)), formulaConfig.value, initialForegroundSlot.value)
-    steps.value = aligned.steps
-    if (rotationEndTick.value > 0) rotationEndTick.value += aligned.delay
+    applyEditedSteps(aligned.steps, aligned.delay)
     if (selectedStepId.value !== null && removed.has(selectedStepId.value)) selectedStepId.value = steps.value[0]?.id ?? null
   }
 
   function updateStep(stepId: string, patch: Partial<RotationStep>) {
     pushUndo()
-    steps.value = normalizeRotationSteps(
+    applyEditedSteps(normalizeRotationSteps(
       steps.value.map((s) => (s.id === stepId ? { ...s, ...patch } : s)),
       formulaConfig.value,
       [stepId],
       initialForegroundSlot.value,
-    )
+    ))
   }
 
   function previewStepMove(stepIds: readonly string[], delta: number): RotationStep[] | undefined {
@@ -533,7 +548,7 @@ export function useLabStore() {
     if (!moved) return false
     if (moved === steps.value) return true
     pushUndo()
-    steps.value = moved
+    applyEditedSteps(moved)
     cursorTick.value = moved.find(({ id }) => id === anchorId)?.startTick ?? cursorTick.value
     return true
   }
@@ -626,8 +641,7 @@ export function useLabStore() {
     if (!result) return false
     pushUndo()
     const selected = steps.value.find((step) => step.id === selectedStepId.value)!
-    if (rotationEndTick.value >= selected.startTick) rotationEndTick.value += result.endShift
-    steps.value = result.steps
+    applyEditedSteps(result.steps, rotationEndTick.value >= selected.startTick ? result.endShift : 0)
     cursorTick.value = result.startTick
     return true
   }
