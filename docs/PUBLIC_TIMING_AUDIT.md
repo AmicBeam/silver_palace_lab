@@ -374,6 +374,8 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 
 普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。选择自然落地时，切出后跃击继续结算，回场须等落地才可重新起跳。普通续接和高亮续接都需留在前台再点 E，后者还需要命中转盘亮区。空中强化跃击也由二世留在前台衔接。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json)
 
+糖果炸弹的公测运行配置在蓄力状态挂载时缓任务，最迟第 149 帧进入投掷，投掷状态另有至第 40 帧的时缓任务。录像显示按住期间挑战计时减慢，队友已启动的动作继续执行。解包还保留同名曲线，键值从 0.8 降到约 0.2，再回到 1。运行任务的曲线引用未导出，挑战计时采用的实际倍率及与其他时缓的叠加规则待确认。排轴目前按固定走表记录。 [糖果炸弹运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json) · [慢速曲线](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Configs/Curve/TimeDilation/SpecialStateWindow/TimeDilation_Common_FocusSkill_forCynthiaFocus.json)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 冲刺攻击 `1505_15051001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Cynthia_RushAttack` |
@@ -528,29 +530,31 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 枪炮起手第 43 帧可接开火。点一次普攻自动发射一组三发钢弹，三段判定从第 0、16、43 帧开始，第 72 帧可为下一组再次按普攻。切换形态和三发钢弹状态未见普通切人窗，排轴按各自收招处理。重弹第 92 帧出伤，出枪状态有第 0–155 帧普通切人窗，按起手后 0.2 秒可切人，重弹继续结算。蓄力一、二、三段各装一份钢弹。装满后进枪炮，三组三连发完成后发射重弹，累计 12 层弱点击破供绝技引爆。切出结束瞄准并保留剩余弹药。 [枪炮运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Tinsley/Skill/Tinsley_Eskill_idle_Runtime.json)
 
+三段蓄力进入按住状态后，分别从第 32、49、45 帧松手即可转入有伤害的出招状态。再继续按住时，第 38、56、51 帧自动出招。沿用 0.2 秒长按触发估值，向上取到 0.1 秒网格，再加通用 0.2 秒合轴余量，三个脱手点为 1.0、1.3、1.2 秒。出招后伤害可在后台结算。 [一段](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Tinsley/Attack/Tinsley_Attack01_Runtime.json) · [二段](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Tinsley/Attack/Tinsley_Attack02_Runtime.json) · [三段](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Tinsley/Attack/Tinsley_Attack03_Runtime.json)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
-| 普攻 A1 `1509_15091013_BasicAttack` | 0.8 估 | 收招 估 | `auxiliary` ≤ 0 | `Tinsley_Attack01_First` |
-| 普攻 A2 `1509_15091022_BasicAttack` | 1.1 估 | 收招 估 | 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02_Light` |
-| 普攻 A3 `1509_15091032_BasicAttack` | 1.0 估 | 收招 估 | 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03_Light` |
-| 蓄力一段 `1509_15091011_ChargeAttack` | 1.8 估 | 1.1 | 0.2 秒长按触发后计 38 帧 · `auxiliary` ≤ 0 | `Tinsley_Attack01` State3 → State6 |
-| 蓄力二段 `1509_15091021_ChargeAttack` | 2.0 估 | 1.4 | 0.2 秒长按触发后计 56 帧 · 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02` State2 → State6 |
-| 蓄力三段 `1509_15091031_ChargeAttack` | 2.0 估 | 1.3 | 0.2 秒长按触发后计 51 帧 · 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03` State2 → State3 |
+| 普攻 A1 `1509_15091013_BasicAttack` | 0.8 估 | 0.2 | `auxiliary` ≤ 0 | `Tinsley_Attack01_First` |
+| 普攻 A2 `1509_15091022_BasicAttack` | 1.1 估 | 0.2 | 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02_Light` |
+| 普攻 A3 `1509_15091032_BasicAttack` | 1.0 估 | 0.2 | 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03_Light` |
+| 蓄力一段 `1509_15091011_ChargeAttack` | 1.8 估 | 1.0 | 进入蓄力后第 32 帧起可松手 · `auxiliary` ≤ 0 | `Tinsley_Attack01` State3 → State6 |
+| 蓄力二段 `1509_15091021_ChargeAttack` | 2.0 估 | 1.3 | 进入蓄力后第 49 帧起可松手 · 前置 `15091011`/`15091012`/`15091013`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Attack02` State2 → State6 |
+| 蓄力三段 `1509_15091031_ChargeAttack` | 2.0 估 | 1.2 | 进入蓄力后第 45 帧起可松手 · 前置 `15091021`/`15091022`/`15096301`/`15097001` · `auxiliary` ≤ 0 | `Tinsley_Attack03` State2 → State3 |
 | 切换枪炮 `1509_15094001_SelfSkill` | 0.8 | 收招 | 斧形态，至少有一份钢弹或重弹 | `Tinsley_Eskill_idle` State1 |
-| 派生斩击 `1509_15094011_SelfSkill` | 1.3 | 0.7 | 前置 `15091011`/`15091012`/`15091013`/`15091101` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack01` State7 |
-| A2 派生斩击 `1509_15094021_SelfSkill` | 1.4 | 0.6 | 前置 `15091021`/`15091022`/`15096301`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack02` State1 |
-| 三段派生斩击 `1509_15094031_SelfSkill` | 1.5 | 0.7 | 前置 `15091031`/`15091032` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack03` State1 |
+| 派生斩击 `1509_15094011_SelfSkill` | 1.3 | 0.2 | 前置 `15091011`/`15091012`/`15091013`/`15091101` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack01` State7 |
+| A2 派生斩击 `1509_15094021_SelfSkill` | 1.4 | 0.2 | 前置 `15091021`/`15091022`/`15096301`/`15091201` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack02` State1 |
+| 三段派生斩击 `1509_15094031_SelfSkill` | 1.5 | 0.2 | 前置 `15091031`/`15091032` · `auxiliary` ≤ 0 | `Tinsley_Eskill_Attack03` State1 |
 | 发射三发钢弹 `1509_15094001_shot_SelfSkill` | 1.2 | 单次开火结束 | `auxiliary` ≥ 1 · `primary` ≥ 1 | `Tinsley_Eskill_idle` State4 |
 | 发射多合金重弹 `1509_15094001_heavy_SelfSkill` | 2.6 | 0.2 | 点一次普攻 · `auxiliary` ≥ 1 · `primary` = 0 · `reserve` ≥ 1 · 重弹可后台命中 | `Tinsley_Eskill_idle` State6 |
-| 冲刺攻击 `1509_15091101_BasicAttack` | 0.7 估 | 收招 估 | `auxiliary` ≤ 0 · 解包标签 `4` | `Tinsley_RushAttack` |
-| 化解反击 `1509_15091201_BasicAttack` | 1.4 | 1.1 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15091201` | `Tinsley_CounterAttack` State1 |
-| 极限闪反 `1509_15096301_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15096301` | `Tinsley_PerfectDodgeAttack` |
-| 调试实验 `1509_15093001_Ultimate` | 1.6 估 | 收招 估 | 绝技能量 ≥ 120 · `secondary` ≥ 0 · `secondary` ≤ 0 | `Tinsley_Ultimate` |
-| 调试实验 · 3 层弱点击破 `1509_15093001_3_Ultimate` | 1.6 估 | 收招 估 | 绝技能量 ≥ 120 · `secondary` ≥ 3 · `secondary` ≤ 3 | `Tinsley_Ultimate` |
-| 调试实验 · 6 层弱点击破 `1509_15093001_6_Ultimate` | 1.6 估 | 收招 估 | 绝技能量 ≥ 120 · `secondary` ≥ 6 · `secondary` ≤ 6 | `Tinsley_Ultimate` |
-| 调试实验 · 9 层弱点击破 `1509_15093001_9_Ultimate` | 1.6 估 | 收招 估 | 绝技能量 ≥ 120 · `secondary` ≥ 9 · `secondary` ≤ 9 | `Tinsley_Ultimate` |
-| 调试实验 · 12 层弱点击破 `1509_15093001_12_Ultimate` | 1.6 估 | 收招 估 | 绝技能量 ≥ 120 · `secondary` ≥ 12 · `secondary` ≤ 12 | `Tinsley_Ultimate` |
-| 奇袭 `1509_15097001_ChainSkill` | 1.5 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Tinsley_ChainSkill` |
+| 冲刺攻击 `1509_15091101_BasicAttack` | 0.7 估 | 0.2 | `auxiliary` ≤ 0 · 解包标签 `4` | `Tinsley_RushAttack` |
+| 化解反击 `1509_15091201_BasicAttack` | 1.4 | 0.2 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15091201` | `Tinsley_CounterAttack` State1 |
+| 极限闪反 `1509_15096301_BasicAttack` | 1.0 估 | 0.2 | 敌方动作 · `auxiliary` ≤ 0 · 解包标签 `15096301` | `Tinsley_PerfectDodgeAttack` |
+| 调试实验 `1509_15093001_Ultimate` | 0（走表） | 绝技结束 | 绝技能量 ≥ 120 · `secondary` ≥ 0 · `secondary` ≤ 0 | `Tinsley_Ultimate` |
+| 调试实验 · 3 层弱点击破 `1509_15093001_3_Ultimate` | 0（走表） | 绝技结束 | 绝技能量 ≥ 120 · `secondary` ≥ 3 · `secondary` ≤ 3 | `Tinsley_Ultimate` |
+| 调试实验 · 6 层弱点击破 `1509_15093001_6_Ultimate` | 0（走表） | 绝技结束 | 绝技能量 ≥ 120 · `secondary` ≥ 6 · `secondary` ≤ 6 | `Tinsley_Ultimate` |
+| 调试实验 · 9 层弱点击破 `1509_15093001_9_Ultimate` | 0（走表） | 绝技结束 | 绝技能量 ≥ 120 · `secondary` ≥ 9 · `secondary` ≤ 9 | `Tinsley_Ultimate` |
+| 调试实验 · 12 层弱点击破 `1509_15093001_12_Ultimate` | 0（走表） | 绝技结束 | 绝技能量 ≥ 120 · `secondary` ≥ 12 · `secondary` ≤ 12 | `Tinsley_Ultimate` |
+| 奇袭 `1509_15097001_ChainSkill` | 1.5 估 | 0.2 | 换人时前台反应釜满 · 解包标签 `1000` | `Tinsley_ChainSkill` |
 | 处决技 `1509_15095001_Execution` | 2.4 估 | 收招 估 | 可处决 · 解包标签 `401` | `Tinsley_Execution1_Stand` |
 | 化解成功 `1509_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 

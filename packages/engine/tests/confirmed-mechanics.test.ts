@@ -349,8 +349,12 @@ it('uses the reviewed release windows for held and automatic actions', () => {
     ['1005_10054001_standard_ChargeAttack', 15], ['1005_10054001_perfect_ChargeAttack', 15],
     ['1010_10102001_ChargeAttack', 9], ['1010_10102014_SelfSkill', 7],
     ['1013_10133001_SelfSkill', 8], ['1013_10132001_ChargeAttack', 20],
-    ['1509_15091011_ChargeAttack', 11], ['1509_15091021_ChargeAttack', 14],
-    ['1509_15091031_ChargeAttack', 13], ['1509_15094001_heavy_SelfSkill', 2],
+    ['1509_15091011_ChargeAttack', 10], ['1509_15091021_ChargeAttack', 13],
+    ['1509_15091031_ChargeAttack', 12], ['1509_15094001_heavy_SelfSkill', 2],
+    ['1509_15091013_BasicAttack', 2], ['1509_15091022_BasicAttack', 2], ['1509_15091032_BasicAttack', 2],
+    ['1509_15091101_BasicAttack', 2], ['1509_15091201_BasicAttack', 2], ['1509_15096301_BasicAttack', 2],
+    ['1509_15094011_SelfSkill', 2], ['1509_15094021_SelfSkill', 2], ['1509_15094031_SelfSkill', 2],
+    ['1509_15097001_ChainSkill', 2],
   ] as const
   for (const [id, release] of starts) {
     const def = ACTION_MAP.get(id)!
@@ -371,6 +375,22 @@ it('uses the reviewed release windows for held and automatic actions', () => {
     expect(getForegroundReleaseTicks(def, duration), id).toBe(duration)
   }
   expect(ACTION_MAP.get('1004_10042002_ChargeAttack')?.foregroundSwitchLockTicks).toBe(14)
+})
+
+it('uses the early Tinsley release without clipping the charged hit or the action card', () => {
+  const party = [createDefaultMemberBuild(0, '1509'), createDefaultMemberBuild(1, '1501')]
+  const charge = { ...action('1509_15091011_ChargeAttack', 0), timeBasis: 'display' } as const
+  const ally = { ...action('1501_15011011_BasicAttack', 10, 1), timeBasis: 'display' } as const
+  expect(prepareInsertionTick([charge], config, ally.slot, 9, ally.actionId, 0)).toBe(10)
+
+  const alone = simulateTimeline(party, [charge], enemy, config, 50)
+  const switched = simulateTimeline(party, [charge, ally], enemy, config, 50)
+  expect(switched.warnings).toEqual([])
+  const chargeEvent = switched.events[0]
+  expect(chargeEvent.endTick - chargeEvent.startTick).toBe(18)
+  expect(chargeEvent.directHits).toEqual(alone.events[0].directHits)
+  expect(chargeEvent.directHits?.[0]?.tick).toBeGreaterThan(ally.startTick)
+  expect(switched.snapshots.at(-1)?.slotResource[0]).toBe(1)
 })
 
 it.each([

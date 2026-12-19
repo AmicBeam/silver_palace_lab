@@ -364,10 +364,11 @@ def tinsley(b):
     axe = change(track='auxiliary',max=0)
     a = b.basics([(15091013,[2017,2018],1509001),(15091022,[2022,2023,2024,2025],1509002),
                   (15091032,[2030,2031,2032],1509003)],resource=[(axe,),(axe,),(axe,change(1))])
-    # The hold trigger takes 0.2 s, followed by charge states of 38, 56, and 51 frames.
-    z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=9,seconds=1.5,resource=(axe,change(1)))
-    z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=12,seconds=1.8,resource=(axe,change(1)))
-    z3 = b.action(15091031,'ChargeAttack','蓄力三段',[2036],1509009,charge=11,seconds=1.7,resource=(axe,change(1)))
+    # After the estimated 0.2 s hold trigger, releasing at frames 32, 49, and 45
+    # already enters the charged attack. Later timeouts are only for continued holding.
+    z1 = b.action(15091011,'ChargeAttack','蓄力一段',[2019],1509007,charge=8,seconds=1.5,resource=(axe,change(1)))
+    z2 = b.action(15091021,'ChargeAttack','蓄力二段',[2026],1509008,charge=11,seconds=1.8,resource=(axe,change(1)))
+    z3 = b.action(15091031,'ChargeAttack','蓄力三段',[2036],1509009,charge=10,seconds=1.7,resource=(axe,change(1)))
     aimed = change(track='auxiliary',min=1)
     enter_aim = change(track='auxiliary',set=1)
     leave_aim = change(track='auxiliary',set=0)
