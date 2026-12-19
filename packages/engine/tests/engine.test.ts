@@ -846,9 +846,10 @@ describe('verified skill hits and state', () => {
 
     const ally = createDefaultMemberBuild(1, '1505')
     const withBuff = simulateTimeline([lisa, ally], [pump, {
-      id: 'sweetness', slot: 1, actionId: '1505_15051101_ChargeAttack', startTick: 4,
-      durationTicksOverride: 18, timeBasis: 'display',
+      id: 'sweetness', slot: 1, actionId: '1505_15051101_ChargeAttack', startTick: 11, timeBasis: 'display',
     }], enemy, config)
+    expect(withBuff.warnings).toEqual([])
+    expect(withBuff.events[0].directHits?.map(({ tick }) => tick)).toEqual([13, 19])
     expect(withBuff.events[0].directHits?.[0].damage).toBe(first.damage)
     expect(withBuff.events[0].directHits?.[1].damage).toBeGreaterThan(second.damage)
 
@@ -876,9 +877,12 @@ describe('verified skill hits and state', () => {
       return [hud.reactorEnergy, hud.slotUlt.slice(0, 2), hud.enemyStun, hud.enemyResonance['辐射'], hud.slotResource[0]] as const
     }
     expect(read(12)).toEqual([0, [0, 0], 0, 0, 30])
-    expect(read(13)[0]).toBeGreaterThan(0)
-    expect(read(18)).toEqual(read(13))
-    expect(read(19)[0]).toBeGreaterThan(read(13)[0])
+    const [reactor, ultimate, stunGauge, resonance, ammo] = read(13)
+    const [laterReactor, laterUltimate, laterStunGauge, laterResonance, laterAmmo] = read(18)
+    expect(reactor).toBeGreaterThan(0)
+    expect([laterReactor, laterUltimate, laterResonance, laterAmmo]).toEqual([reactor, ultimate, resonance, ammo])
+    expect(laterStunGauge).toBeLessThan(stunGauge)
+    expect(read(19)[0]).toBeGreaterThan(reactor)
     expect(resources.events[0].resonanceBuildup?.hits.map(({ visualTick }) => visualTick)).toEqual([13, 19])
     expect(resources.resonances[0]).toMatchObject({ triggerTick: 19, visualTick: 19 })
     expect(resources.resonances[0].hits[0]).toMatchObject({ tick: 19 + RESONANCE_SPECS.辐射.hits[0][0], isStunned: true })

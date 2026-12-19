@@ -227,7 +227,7 @@
     "1505_15051031_BasicAttack": {"source":"SPSkill/Cynthia/Attack/Cynthia_Attack3_Runtime.json","state":"State2","windows":[[0,9]]},
     "1505_15051041_BasicAttack": {"source":"SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json","state":"State1","windows":[[0,7]]},
     "1505_15051051_BasicAttack": {"source":"SPSkill/Cynthia/Attack/Cynthia_Attack5_Runtime.json","state":"State1","windows":[[0,17]]},
-    "1505_15051101_ChargeAttack": {"source":"SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json","state":"State1 → State3","windows":[[9,16]]},
+    "1505_15051101_ChargeAttack": {"source":"SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json","state":"State1 → State3","windows":[[2,9]]},
     "1505_15052010_SelfSkill": {"source":"SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json","state":"State1","windows":[[0,10]]},
     "1505_15052010_enhanced_SelfSkill": {"source":"SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json","state":"State1","windows":[[0,10]]},
     "1505_15052010_highlight_SelfSkill": {"source":"SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json","state":"State1","windows":[[0,10]]},

@@ -87,17 +87,18 @@ it('spends Cynthia’s sugar at Candy Bomb release and applies Sweetness on impa
   const action = ACTION_MAP.get(candyBomb)!
   const charge = action.chargeTicks!
   const duration = getEffectiveDurationTicks(action, formula)
-  expect(action).toMatchObject({ shortName: '糖果炸弹', requiredPrevSkillIds: [], isComboStarter: true })
+  expect(action).toMatchObject({ shortName: '糖果炸弹', requiredPrevSkillIds: [], isComboStarter: true, chargeTicks: 2 })
+  expect(duration).toBe(11)
   const full = simulateTimeline(team, [step(candyBomb)], enemy, formula)
   expect(full.warnings).toEqual([])
   expect(full.snapshots.find(({ tick }) => tick === 0)?.slotResource[0]).toBe(100)
   expect(full.snapshots.find(({ tick }) => tick === charge)?.slotResource[0]).toBe(0)
-  expect(full.events[0].directHits).toHaveLength(6)
+  expect(full.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 4, 5, 6, 7, 8])
   expect(full.buffSpans.find(({ id }) => id === 'cynthia_sweetness')?.startTick).toBe(full.events[0].directHits![0].tick)
   const blocked = simulateTimeline(team, [step(candyBomb), step(grimmBasic, 3, 1)], enemy, formula)
   expect(blocked.events[1].warnings[0]).toContain('合轴窗口')
   const release = getForegroundReleaseMarkTicks(action, duration)!
-  expect(release).toBe(charge + 2)
+  expect(release).toBe(4)
   expect(prepareInsertionTick([step(candyBomb)], formula, 1, charge, grimmBasic, 0)).toBe(release)
   const detached = simulateTimeline(team, [step(candyBomb), step(grimmBasic, release, 1)], enemy, formula)
   expect(detached.warnings).toEqual([])

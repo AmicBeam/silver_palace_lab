@@ -302,7 +302,8 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   add('1505_15051101_ChargeAttack', cynthiaBasic, {
     ...cynthiaSkill,
     skillId: '15051101', name: '糖果炸弹', shortName: '糖果炸弹', skillType: 'ChargeAttack', inputKey: '长按 LMB',
-    durationTicks: 18, chargeTicks: 9, weaponResources: [dose(100, 9)],
+    // The 0.9 s hold counts at 0.2×, rounded to two battle ticks. The throw still takes nine ticks.
+    durationTicks: 11, chargeTicks: 2, weaponResources: [dose(100, 2)],
   })
   add(CYNTHIA_LEAP, cynthiaBasic, {
     ...cynthiaSkill, skillType: 'SelfSkill',
