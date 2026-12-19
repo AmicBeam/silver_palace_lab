@@ -257,20 +257,24 @@ it('lets Alf leave between the slide hit and aiming without firing the shotgun',
   expect(normal.events[0].directHits).toHaveLength(8)
 })
 
-it('links an immediate Cordelia ride cancel into A3 deflect without paying for the full ride', () => {
+it('replays Cordelia’s fast ride finish, A3 deflect, and A4 with the recorded timing', () => {
   const party = [createDefaultMemberBuild(0, '1011')]
   const opening = { ...config, initialRotationResources: { '1011': { primary: 0 } } }
   const cancel = { ...action('1011_10114001_cancel_SelfSkill', 0), timeBasis: 'display' } as const
-  const deflect = { ...action('1011_10114011_a3_BasicAttack', 2), timeBasis: 'display' } as const
+  const deflect = { ...action('1011_10114011_a3_BasicAttack', 15), timeBasis: 'display' } as const
+  const fourth = { ...action('1011_10111041_BasicAttack', 29), timeBasis: 'display' } as const
   const prefix = simulateTimeline(party, [cancel], enemy, opening)
-  expect(getAllowedForegroundActionsFromTimeline(party, prefix, enemy, opening, 0, 2, 2)
+  expect(getAllowedForegroundActionsFromTimeline(party, prefix, enemy, opening, 0, 15, 15)
     .find(({ action }) => action.id === deflect.actionId)).toMatchObject({ allowed: true, isComboFollowUp: true })
-  const result = simulateTimeline(party, [cancel, deflect], enemy, opening)
+  const result = simulateTimeline(party, [cancel, deflect, fourth], enemy, opening)
   expect(result.warnings).toEqual([])
-  expect(result.events[0]).toMatchObject({ durationTicks: 2, damage: 0 })
-  expect(result.events[1].directHits?.map(({ tick }) => tick)).toEqual([8])
-  expect(getHudStateAtTick(result, 2)).toMatchObject({ teamStamina: 100, slotResource: [0, 0, 0, 0] })
-  expect(getHudStateAtTick(result, 8)?.slotResource[0]).toBe(40)
+  expect(result.events.map(({ startTick, durationTicks }) => [startTick, durationTicks]).slice(0, 2))
+    .toEqual([[0, 15], [15, 14]])
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([6, 7, 7, 8, 8, 10])
+  expect(result.events[1].directHits?.map(({ tick }) => tick)).toEqual([22])
+  expect(getHudStateAtTick(result, 10)?.slotResource[0]).toBe(11)
+  expect(getHudStateAtTick(result, 22)?.slotResource[0]).toBe(51)
+  expect(result.events[2].damage).toBeGreaterThan(0)
 })
 
 it('credits Grimm’s automatic camera hit to him when another teammate enters with Chain', () => {

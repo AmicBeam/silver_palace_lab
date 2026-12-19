@@ -85,7 +85,7 @@ it('lets Cordelia use the A3 parry branch without an incoming attack', () => {
     ({ id, slot: 0, actionId: id, startTick: starts[i], timeBasis: 'display' }))
   const result = simulateTimeline([member], steps, enemy, formula)
   expect(result.warnings).toEqual([])
-  const hitTick = starts[1] + 6
+  const hitTick = starts[1] + 7
   expect(result.events[1].directHits?.map(({ tick }) => tick)).toEqual([hitTick])
   const before = getHudStateAtTick(result, hitTick - 1)!
   const after = getHudStateAtTick(result, hitTick)!

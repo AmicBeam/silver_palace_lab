@@ -223,19 +223,21 @@ def cordelia(b):
     e = b.action(10114001,'SelfSkill','骑乘接收尾',[900,901],seconds=1.6,
                  resource=(change(16),),suppress=True)
     b.actions[-1]['staminaCost'] = 24
-    # Use the E-to-A3 command's 0.2 s protection window for the immediate cancel.
-    cancel = b.action(10114001,'SelfSkill','E取消',[],name='骑乘 · 立即取消',seconds=0.2,
-                      suffix='_cancel',input_key='E → 立即取消',suppress=True)
+    # The recorded fastest cancel skips the sustained ride and still plays its finisher.
+    cancel = b.action(10114001,'SelfSkill','E取消',[*repeated(900,5),901],name='骑乘 · 快速收尾',
+                      seconds=1.5,offsets=[6,7,7,8,8,10],suffix='_cancel',
+                      input_key='E → 快速接左键',resource=(change(1,tick=7),change(10,tick=10)),suppress=True)
+    b.actions[-1].update(durationSource='measured',staminaCost=6,staminaThreshold=1)
     rush = b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',
                     resource=(change(10),),suppress=True)
     # Cordelia_RushAttack_Runtime: ANConfigTeamResourcesModify at action start.
     b.actions[-1]['staminaCost'] = -10
-    # The combined action assumes RMB at 0.2 s, before A3's first hit.
+    # The recorded deflect replaces A3 before its first hit. Measure from A3 startup.
     a3_parry = b.action(10114011,'BasicAttack','A3 化解',[903],1011006,name='A3 化解',
-                         suffix='_a3',input_key='LMB 后短按 RMB',seconds=0.8,offsets=[6],
-                         parents=[10111021,10114001,10114002],resource=(change(40,tick=6),),suppress=True)
-    b.actions[-1].update(staminaCost=-90,staminaRecoveryTick=6,staminaThreshold=1,
-                         inputBranchReason='需在 A2 或骑乘收尾后衔接')
+                         suffix='_a3',input_key='LMB 后短按 RMB',seconds=1.4,offsets=[7],
+                         parents=[10111021,10114001,10114002],resource=(change(40,tick=7),),suppress=True)
+    b.actions[-1].update(durationSource='measured',staminaCost=-90,staminaRecoveryTick=7,staminaThreshold=1,
+                         inputBranchReason='需在 A2 或骑乘收尾后衔接，化解按钮亮起时短按右键')
     b.action(10111032,'BasicAttack','化解接三段',third_hits,1011010,manual=True,**third_timing)
     b.actions[-1]['hitTimingEstimated'] = False
     b.action(10111042,'BasicAttack','极限闪反',[890,891,892],1011011,input_key='极限闪避后 LMB',manual=True,suppress=True)
@@ -249,9 +251,9 @@ def cordelia(b):
     b.route('绝技接四段和二级蓄力',[q,a[3],full],condition='绝技获得 80 点链锯转速并直接 A4，随后长按普攻消耗 80 点')
     b.route('E 收尾接 A3、A4',[e,*a[2:]],condition='短按 E 骑乘，可切后台；切回等骑乘收尾后，可直接接 A3')
     b.route('E 收尾接 A3 化解和 A4',[e,a3_parry,a[3]],
-            condition='E 收尾后起手 A3，0.2 秒接右键。化解在 0.6 秒命中，获得 40 点链锯转速并恢复 90 点体力')
-    b.route('E 立即取消接 A3 化解和 A4',[cancel,a3_parry,a[3]],
-            condition='点按 E 后约 0.2 秒接 A3，再短按右键化解。取消骑乘伤害和收尾回转速。')
+            condition='E 收尾后起手 A3，化解按钮亮起时短按右键。化解命中获得 40 点链锯转速并恢复 90 点体力')
+    b.route('E 快速收尾接 A3 化解和 A4',[cancel,a3_parry,a[3]],
+            condition='点按 E 后尽早按左键接 A3。快速收尾约 1.5 秒，结算骑乘命中和收尾击。化解按钮亮起时短按右键，再接 A4。')
     b.route('普攻接 A3 化解和二级蓄力',[*a[:2],a3_parry,a[3],full],opening={'primary':10},
             condition='起手至少有 10 点链锯转速。A3 化解回 40 点，接 A4 后转速满 80 时长按普攻')
 
@@ -438,7 +440,8 @@ def update_doc(results, roster):
                 pending += f'、蓄力门槛（暂用 {a["chargeTicks"]/10:g} 秒）'
             if not a['hitCount']:
                 pending = '走表时间、形态切换时点'
-            recorded = (a['durationTicks'] + math.floor(a['hitstopSec'] * 10 + 0.5)) / 10
+            hitstop_ticks = 0 if a['durationSource'] == 'measured' else math.floor(a['hitstopSec'] * 10 + 0.5)
+            recorded = (a['durationTicks'] + hitstop_ticks) / 10
             rows.append(f'| {roster[int(result["character"]["id"])]["name"]} | {a["name"]} | `{a["id"]}` | '
                         f'{recorded:g} | {a["hitCount"]} | {pending} |')
     rows += ['', '### 尚待核对的角色分支', '',

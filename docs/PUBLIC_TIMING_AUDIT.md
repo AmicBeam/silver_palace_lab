@@ -423,7 +423,7 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 
 E 骑乘收尾后可直接接 A3。普通 A3 和化解接三段都发放 `101101`，可主动按右键接特殊化解，再接 A4。A3 的基础伤害分别从第 22、40、59、61 帧开始，转速在第 22、40、59 帧恢复 3、3、4 点。派生前已经结算的命中和转速保留，后续段数取消。特殊化解在自身第 22 帧结算一次伤害，并恢复 40 点链锯转速和 90 点体力。 [A3 运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cordelia/Attack/Cordelia_Attack3_Runtime.json) · [公测指令表](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cordelia/CommandData/DT_Command_Cordelia.json#L272-L299) · [特殊化解运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cordelia/SelfSkill/Cordelia_SpecialCharge_Runtime.json)
 
-图鉴、手动排轴和自动搜索使用单个「A3 化解」动作。统一按 A3 起手 0.2 秒接右键，约 0.6 秒结算化解的伤害和资源，动作约 1.0 秒。右键时点早于 A3 首次命中，因此该动作只结算化解的一段伤害。
+图鉴、手动排轴和自动搜索使用单个「A3 化解」动作。2026-12-19 的快速收尾实录中，E 在录像约 0.9 秒起手，约 1.53～1.75 秒出现五段骑乘伤害，约 1.9 秒出现收尾伤害。约 2.4 秒衔接 A3，右下角化解按钮约 2.46 秒亮起，约 3.1 秒化解命中，约 3.76 秒起手 A4。按录像取整到 0.1 秒。这个衔接保留骑乘和收尾命中，提前化解使 A3 本身未出伤。快速收尾的体力和转速按解包的起手、收尾任务折算。
 E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切人容错。骑乘前台期间每 0.1 秒消耗 4 点体力，切后台时停止该次骑乘的后续体力消耗。切回等待原骑乘收尾后，可续接 A3 或 A3 化解，再衔接 A4。智能排轴在开启「允许切回续段」时探索这条路线。 [骑乘窗口与体力任务](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cordelia/SelfSkill/Cordelia_SelfSkill_Runtime.json)
 
 
@@ -436,9 +436,9 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 蓄力一级 `1011_10112012_ChargeAttack` | 1.8 估 | 0.9 | 蓄力 0.7 秒（估） · 前置 `10111041` · `primary` ≥ 40 · `primary` ＜ 80 · 攻击阶段合轴窗口至第 120 帧，叠加蓄力用时和 0.2 秒容错 | `Cordelia_FocusSkill_Lite` |
 | 蓄力二级 `1011_10112011_ChargeAttack` | 3.4 估 | 0.4 | A4 后转速 ≥ 80，左键长按 0.2 秒触发。入口 `State2` 的普通切人窗从第 0 帧到第 110 帧，另计 0.2 秒操作容错 | [左键长按阈值](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/LogicRes/Input/Actions/IA_Mouse0.json#L42-L53)、[二级蓄力运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Full_Runtime.json) |
 | 骑乘接收尾 `1011_10114001_SelfSkill` | 1.7 估 | 0.2 | 按键见图鉴 | `Cordelia_SelfSkill` |
-| 骑乘 · 立即取消 `1011_10114001_cancel_SelfSkill` | 0.2 估 | 收招 | E 后直接接 A3 或 A3 化解。取消分支无骑乘伤害、体力消耗或收尾回转速 | E 后接 A3 的指令保护时长 |
+| 骑乘 · 快速收尾 `1011_10114001_cancel_SelfSkill` | 1.5 实录 | 收招 | E 后尽早接 A3 或 A3 化解，保留五段骑乘伤害和一段收尾伤害 | 实录跳字与 `Cordelia_SelfSkill` 伤害段 |
 | 冲刺攻击 `1011_10111001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Cordelia_RushAttack` |
-| A3 化解 `1011_10114011_a3_BasicAttack` | 1.0 估 | 收招 估 | A2 或骑乘收尾后接 A3，0.2 秒接右键，0.6 秒命中并回资源 · 解包标签 `101101` | `Cordelia_Attack3` → `Cordelia_SpecialCharge` |
+| A3 化解 `1011_10114011_a3_BasicAttack` | 1.4 实录 | 收招 估 | A2 或骑乘收尾后接 A3，化解按钮亮起时右键，从 A3 起手约 0.7 秒命中并回资源 · 解包标签 `101101` | `Cordelia_Attack3` → `Cordelia_SpecialCharge` |
 | 化解接三段 `1011_10111032_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · 前置 `10116101`/`10116102`/`10116103`/`10116104`/`10116105`/`10116106`/`10116201`/`10116202` | `Cordelia_StepCounter_Attack` |
 | 极限闪反 `1011_10111042_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · 解包标签 `101102` | `Cordelia_PerfectDodge_Attack` |
 | 恶作剧大作战 `1011_10113001_Ultimate` | 2.0 估 | 收招 估 | 绝技能量 ≥ 120 | `Cordelia_Ultimate` |
