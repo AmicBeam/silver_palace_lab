@@ -223,6 +223,9 @@ def cordelia(b):
     e = b.action(10114001,'SelfSkill','骑乘接收尾',[900,901],seconds=1.6,
                  resource=(change(16),),suppress=True)
     b.actions[-1]['staminaCost'] = 24
+    # Use the E-to-A3 command's 0.2 s protection window for the immediate cancel.
+    cancel = b.action(10114001,'SelfSkill','E取消',[],name='骑乘 · 立即取消',seconds=0.2,
+                      suffix='_cancel',input_key='E → 立即取消',suppress=True)
     rush = b.action(10111001,'BasicAttack','冲刺攻击',[896],1011012,input_key='Shift 后 LMB',
                     resource=(change(10),),suppress=True)
     # Cordelia_RushAttack_Runtime: ANConfigTeamResourcesModify at action start.
@@ -247,6 +250,8 @@ def cordelia(b):
     b.route('E 收尾接 A3、A4',[e,*a[2:]],condition='短按 E 骑乘，可切后台；切回等骑乘收尾后，可直接接 A3')
     b.route('E 收尾接 A3 化解和 A4',[e,a3_parry,a[3]],
             condition='E 收尾后起手 A3，0.2 秒接右键。化解在 0.6 秒命中，获得 40 点链锯转速并恢复 90 点体力')
+    b.route('E 立即取消接 A3 化解和 A4',[cancel,a3_parry,a[3]],
+            condition='点按 E 后约 0.2 秒接 A3，再短按右键化解。取消骑乘伤害和收尾回转速。')
     b.route('普攻接 A3 化解和二级蓄力',[*a[:2],a3_parry,a[3],full],opening={'primary':10},
             condition='起手至少有 10 点链锯转速。A3 化解回 40 点，接 A4 后转速满 80 时长按普攻')
 

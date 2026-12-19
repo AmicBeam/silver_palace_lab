@@ -114,7 +114,7 @@
 
 零号霰弹的单次输入只结算一发霰弹的七颗弹丸。连续射击状态第 3 帧开火，第 23 帧回到可射击状态，站内按 0.1 秒步长向上对齐为 0.4 秒一发。每发使用通用切人锁，切出会退出零号霰弹形态，备用弹药保留。 [连续射击运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Alf/SelfSkill/Alf_SelfSkillNew_Runtime.json)
 
-滑铲解包窗口允许首枪在切后台后结算，排轴中普通 E 按连射起手保留前台至收招。A3 衔接首枪可后台结算。长按进入霰弹的接键状态尚无普通切人窗，按收招处理。拙稚的一击的攻击状态前 67 帧明确禁切，普通窗到第 142 帧，换算后在按键起手约 1.4 秒结束禁切，再留 0.2 秒切人容错。空仓蓄力从长按阈值到出枪状态约 0.7 秒。 [拙稚的一击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttack_Runtime.json) · [空仓蓄力射击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttackLow_Runtime.json)
+滑铲在公测第 18 帧命中。站内以 0.3 秒为最早切人点，起手后 0.3–0.4 秒衔接队友时使用「滑铲切人」动作，只结算滑铲命中。开镜前窗口的上界沿用站内 0.5 秒首枪时点。A3 衔接首枪可后台结算。长按进入霰弹的接键状态尚无普通切人窗，按收招处理。拙稚的一击的攻击状态前 67 帧明确禁切，普通窗到第 142 帧，换算后在按键起手约 1.4 秒结束禁切，再留 0.2 秒切人容错。空仓蓄力从长按阈值到出枪状态约 0.7 秒。 [滑铲](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Alf/SelfSkill/Alf_SelfSlideAttack_Runtime.json) · [拙稚的一击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttack_Runtime.json) · [空仓蓄力射击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttackLow_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -436,6 +436,7 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 蓄力一级 `1011_10112012_ChargeAttack` | 1.8 估 | 0.9 | 蓄力 0.7 秒（估） · 前置 `10111041` · `primary` ≥ 40 · `primary` ＜ 80 · 攻击阶段合轴窗口至第 120 帧，叠加蓄力用时和 0.2 秒容错 | `Cordelia_FocusSkill_Lite` |
 | 蓄力二级 `1011_10112011_ChargeAttack` | 3.4 估 | 0.4 | A4 后转速 ≥ 80，左键长按 0.2 秒触发。入口 `State2` 的普通切人窗从第 0 帧到第 110 帧，另计 0.2 秒操作容错 | [左键长按阈值](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/LogicRes/Input/Actions/IA_Mouse0.json#L42-L53)、[二级蓄力运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Cordelia/Focus/Cordelia_FocusSkill_Full_Runtime.json) |
 | 骑乘接收尾 `1011_10114001_SelfSkill` | 1.7 估 | 0.2 | 按键见图鉴 | `Cordelia_SelfSkill` |
+| 骑乘 · 立即取消 `1011_10114001_cancel_SelfSkill` | 0.2 估 | 收招 | E 后直接接 A3 或 A3 化解。取消分支无骑乘伤害、体力消耗或收尾回转速 | E 后接 A3 的指令保护时长 |
 | 冲刺攻击 `1011_10111001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Cordelia_RushAttack` |
 | A3 化解 `1011_10114011_a3_BasicAttack` | 1.0 估 | 收招 估 | A2 或骑乘收尾后接 A3，0.2 秒接右键，0.6 秒命中并回资源 · 解包标签 `101101` | `Cordelia_Attack3` → `Cordelia_SpecialCharge` |
 | 化解接三段 `1011_10111032_BasicAttack` | 1.0 估 | 收招 估 | 敌方动作 · 前置 `10116101`/`10116102`/`10116103`/`10116104`/`10116105`/`10116106`/`10116201`/`10116202` | `Cordelia_StepCounter_Attack` |

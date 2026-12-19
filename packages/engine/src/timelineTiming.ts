@@ -1,5 +1,6 @@
 import { ACTION_MAP, CHARGE_SEGMENT_MAP, getExplicitReleaseActionId, getInputReleaseActionId } from './catalog'
 import { isCynthiaAirborneLeap } from './cynthiaLeaps'
+import { ALF_SLIDE, ALF_SLIDE_SWITCH, isAlfSlideSwitchWindow } from './alfActions'
 import { createDefaultFormulaConfig } from './equipmentCatalog'
 import type { ActionDef, FormulaConfig, RotationStep, TimelineEventResult, TimeStopInterval } from './types'
 
@@ -176,7 +177,10 @@ export function resolveActionTiming(steps: RotationStep[]): RotationStep[] {
     const inputRelease = next?.slot === step.slot && ACTION_MAP.get(next.actionId)?.followUpWindows
       ? getInputReleaseActionId(step.actionId, next.actionId, next.startTick - step.startTick)
       : undefined
-    const actionId = explicitRelease ?? inputRelease
+    const previous = steps[index - 1]
+    const slideSwitch = step.actionId === ALF_SLIDE && next && next.slot !== step.slot &&
+      (!previous || previous.slot === step.slot) && isAlfSlideSwitchWindow(next.startTick - step.startTick)
+    const actionId = explicitRelease ?? inputRelease ?? (slideSwitch ? ALF_SLIDE_SWITCH : undefined)
     if (actionId) {
       resolved ??= steps.slice()
       resolved[index] = { ...step, actionId, durationTicksOverride: undefined }

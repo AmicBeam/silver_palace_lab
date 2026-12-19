@@ -1,10 +1,14 @@
 import type { ActionDef, WeaponResourceChange } from './types'
+import { selectHits } from './actionHitSelection'
 
 const alf = '1004'
 const ref = (id: string) => `${alf}_${id}`
 const dodgeId = ref('10046002_Dodge')
 export const ALF_SLIDE = ref('10044001_SelfSkill')
 export const ALF_SLIDE_DODGE = ref('10044001_flash_SelfSkill')
+export const ALF_SLIDE_SWITCH = ref('10044001_switch_SelfSkill')
+const SLIDE_CONTACT_TICK = 3
+const SLIDE_FIRST_SHOT_TICK = 5
 export const ALF_CONTINUOUS_SHOT = ref('10042001_SelfSkill')
 const leaveShotgun: WeaponResourceChange = { track: 'auxiliary', set: 0 }
 const outsideShotgun: WeaponResourceChange = { track: 'auxiliary', max: 0 }
@@ -120,7 +124,7 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
     ...updated.filter(({ id }) => !templates.has(id)), slideDodge]
 }
 
-export function addAlfSlideDodge(actions: ActionDef[]): ActionDef[] {
+export function addAlfSlideVariants(actions: ActionDef[]): ActionDef[] {
   const dodge = actions.find(({ id }) => id === dodgeId)!
   const dodgeTick = dodge.followUpWindows![ALF_SLIDE].preferred
   return actions.flatMap((action) => action.id === ALF_SLIDE ? [action, {
@@ -132,5 +136,26 @@ export function addAlfSlideDodge(actions: ActionDef[]): ActionDef[] {
     staminaCost: dodge.staminaCost, staminaThreshold: dodge.staminaThreshold, dodgeStaminaSpendTick: dodgeTick,
     weaponResources: [...(action.weaponResources ?? []), { ...leaveShotgun, tick: dodgeTick }],
     coaxialWindows: undefined, foregroundReleaseTicks: undefined, switchTimingEstimated: false,
+  }, {
+    ...selectHits(action, action.directHitTimings!, [[0, SLIDE_CONTACT_TICK]]),
+    id: ALF_SLIDE_SWITCH,
+    name: '滑铲 · 开镜前切人', shortName: '滑铲切人', inputKey: 'E → 切人',
+    durationTicks: SLIDE_CONTACT_TICK, durationSource: 'unpacked_clock',
+    baseValidHitTimeSec: SLIDE_CONTACT_TICK / 10, hitstopSec: 0,
+    weaponResources: [outsideShotgun, { track: 'primary', min: 1 }],
+    coaxialWindows: undefined, foregroundReleaseTicks: undefined, locksForeground: true,
   }] : [action])
+}
+
+export function alfSlideSwitchWarning(offset: number, staying: boolean): string | undefined {
+  if (staying) return '滑铲切人须衔接队友动作'
+  if (offset >= SLIDE_FIRST_SHOT_TICK) return '已错过滑铲后的开镜前切人窗口'
+}
+
+export function isAlfSlideSwitchWindow(offset: number): boolean {
+  return offset >= SLIDE_CONTACT_TICK && offset < SLIDE_FIRST_SHOT_TICK
+}
+
+export function canStartAlfSlideSwitch(startTick: number, switchReadyTick: number, staying: boolean): boolean {
+  return staying && switchReadyTick < startTick + SLIDE_FIRST_SHOT_TICK
 }

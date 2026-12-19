@@ -1,6 +1,6 @@
 import { CORDELIA_RIDE } from './variableActionHits'
 import { isCynthiaContinuation } from './cynthiaLeaps'
-import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE } from './alfActions'
+import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE, ALF_SLIDE_SWITCH } from './alfActions'
 import { ACTIONS_BY_CHAR, ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, REACTOR_PIP_COST, canAutoScheduleAction, isBreakRole } from './catalog'
 import { computeTeamStats } from './stats'
 import { canScheduleCatalogAction, canStartCatalogAction, getCharacterComboGuides } from './characterCombos'
@@ -1693,6 +1693,8 @@ export function searchTeamRotations(
       const ranked = ordered.slice(0, beam ? 1 : compact ? 2 : 4)
       const slideDodge = ordered.find(({ action }) => action.id === ALF_SLIDE_DODGE)
       if (slideDodge && !ranked.includes(slideDodge)) ranked.push(slideDodge)
+      const slideSwitch = ordered.find(({ action }) => action.id === ALF_SLIDE_SWITCH)
+      if (slideSwitch && !ranked.includes(slideSwitch)) ranked.push(slideSwitch)
       if (allowComboResumes) {
         const resumed = ordered.find((option) => option.resumesCombo)
         if (resumed && !ranked.includes(resumed)) ranked.push(resumed)
@@ -1920,7 +1922,7 @@ export function searchTeamRotations(
           const action = ACTION_MAP.get(alternative.step.actionId)!
           const buff = alternative.result.buffSpans.find((buff) => !baseBuffs.has(buffEffectKey(buff)))
           const handoff = last && alternative.step.slot !== last.slot && alternative.step.startTick < last.endTick
-          const exitsShotgun = action.id === ALF_SLIDE_DODGE
+          const exitsShotgun = action.id === ALF_SLIDE_DODGE || action.id === ALF_SLIDE_SWITCH
           if (!alternative.setup && !buff && !handoff && !exitsShotgun && action.ultCost === 0 &&
               action.skillType !== 'ChainSkill' && path.length === 1) continue
           const kind = alternative.setup?.kind ?? (buff ? `buff:${buffEffectKey(buff)}` :

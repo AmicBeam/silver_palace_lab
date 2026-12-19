@@ -29,6 +29,7 @@ import {
 import { calculateHitDamage, calculateResonanceHit, getResonanceResistanceMultiplier, getRollProbability } from './damage'
 import type { HitDamageInput } from './damage'
 import { resolveHitFlat, resolveHitSource } from './executionDamage'
+import { ALF_SLIDE, ALF_SLIDE_SWITCH, alfSlideSwitchWarning, canStartAlfSlideSwitch } from './alfActions'
 import { getRevelationResearchSkillBonus } from './revelationResearch'
 import { consumeResonanceSnapshot, type ResonanceContribution } from './resonanceSnapshot'
 import { RATE_BASE, clamp, trunc4 } from './fixed'
@@ -268,6 +269,10 @@ function continuesCombo(action: ActionDef, previous: TimelineEventResult | undef
 
 function followUpInputWarning(action: ActionDef, foreground: TimelineEventResult | undefined,
   personal: TimelineEventResult | undefined, slot: number, tick: number, allowComboResumes = true) {
+  if (foreground?.actionId === ALF_SLIDE_SWITCH) {
+    const warning = alfSlideSwitchWarning(tick - (foreground.visualStartTick ?? foreground.startTick), foreground.slot === slot)
+    if (warning) return warning
+  }
   const groundLeap = isCynthiaGroundLeap(action)
   const groundShield = action.id === '1502_15022011_SelfSkill'
   if (foreground && foreground.slot !== slot && !foreground.warnings.length && isCynthiaContinuation(foreground.actionId)) {
@@ -1377,6 +1382,10 @@ function simulateTimelinePass(
     if (!blockedReason && !previewWeaponResources && activeSlot !== step.slot && startTick < switchInputTick) {
       blockedReason = `切人冷却中（剩 ${((switchInputTick - startTick) / 10).toFixed(1)}s）`
     }
+    if (!blockedReason && !previewWeaponResources && action.id === ALF_SLIDE_SWITCH &&
+        !canStartAlfSlideSwitch(startTick, switchReadyTick, activeSlot === step.slot)) {
+      blockedReason = '须在阿芙已在前台且能及时切人时使用'
+    }
     if (!blockedReason && !previewWeaponResources && action.skillType !== 'ChainSkill' &&
       requiresChainSkillOnSwitch(activeSlot, step.slot, slotReactor[activeSlot])) {
       blockedReason = SWITCH_REQUIRES_CHAIN
@@ -2312,7 +2321,11 @@ export function getAllowedForegroundActionsAtTick(
   const priorSteps = steps.filter((step) => step.startTick < cursorTick ||
     (isUltimateStartingAt(step, cursorTick) &&
       getEffectiveDurationTicks(ACTION_MAP.get(step.actionId)!, formulaConfig, step.durationTicksOverride) === 0))
-  const sim = simulateTimeline(team, priorSteps, enemy, formulaConfig)
+  const last = priorSteps.at(-1)
+  const prefix = last?.actionId === ALF_SLIDE && last.slot !== slot
+    ? resolveActionTiming([...priorSteps, { id: '', slot, actionId: '', startTick: cursorTick }]).slice(0, -1)
+    : priorSteps
+  const sim = simulateTimeline(team, prefix, enemy, formulaConfig)
   return getAllowedForegroundActionsFromTimeline(team, sim, enemy, formulaConfig, slot,
     calculationTickFromVisual(cursorTick, sim.timeStopIntervals), cursorTick)
 }
@@ -2431,6 +2444,10 @@ export function getAllowedForegroundActionsFromTimeline(
     }
     if (hud && hud.activeSlot !== slot && cursorTick < switchInputReadyTick(hud.switchReadyTick ?? 0, action)) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '切人冷却中' }
+    }
+    if (action.id === ALF_SLIDE_SWITCH && (validTeamCount < 2 || !hud ||
+        !canStartAlfSlideSwitch(cursorTick, hud.switchReadyTick ?? 0, hud.activeSlot === slot))) {
+      return { action, durationTicks, allowed: false, isComboFollowUp, reason: '须在阿芙已在前台且能及时切给队友时使用' }
     }
 
     if (mustEnterWithChain && action.skillType !== 'ChainSkill') {
@@ -2611,8 +2628,9 @@ export function prepareInsertionTick(
     ACTION_MAP.get(step.actionId)?.skillType === 'Execution')
   const preparePrefix = (sorted: RotationStep[]) => {
     const prior = sorted.filter((step) => step.startTick < tick || existingActionAtTick(step))
-    if (!nextAction?.followUpWindows) return prior
-    const input = { id: '', slot, actionId: nextAction.id, startTick: tick }
+    const last = prior.at(-1)
+    if (!nextAction?.followUpWindows && !(last?.actionId === ALF_SLIDE && last.slot !== slot)) return prior
+    const input = { id: '', slot, actionId: nextAction?.id ?? '', startTick: tick }
     return resolveActionTiming([...prior, input]).slice(0, -1)
   }
   if (usesVisualTimeline(steps)) {

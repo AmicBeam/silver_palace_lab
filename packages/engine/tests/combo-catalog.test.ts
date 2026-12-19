@@ -7,7 +7,7 @@ import {
 } from '../src'
 import type { RotationStep, StrategySimulationResult } from '../src'
 import { resolveHitFlat } from '../src/executionDamage'
-import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE } from '../src/alfActions'
+import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE, ALF_SLIDE_SWITCH } from '../src/alfActions'
 
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
@@ -352,6 +352,7 @@ it('checks all character guides and independently previews each playable prefix'
     for (const guide of guides) {
       const team = [{ ...createDefaultMemberBuild(0, character.id),
         constellation: Math.max(0, ...guide.actions.map((action) => action.requiredConstellation ?? 0)) }]
+      if (guide.actions.some(({ id }) => id === ALF_SLIDE_SWITCH)) team.push(createDefaultMemberBuild(1, '1501'))
       const { prefixes } = previewCharacterCombo(guide, team[0], enemy, formula)
       expect(prefixes.every(({ warning }) => !warning), guide.name).toBe(true)
       const config = { ...formula, initialRotationResources: {

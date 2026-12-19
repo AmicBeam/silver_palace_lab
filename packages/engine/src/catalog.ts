@@ -9,7 +9,7 @@ import guideExperiments from './data/guide-v3-experiments.json'
 import { clamp } from './fixed'
 import { applyExecutionProfile } from './executionDamage'
 import { addAshleySweepVariants, annotateActionTiming, applyReleaseActionResources } from './releaseActionResources'
-import { addAlfSlideDodge, alfPublicActions } from './alfActions'
+import { addAlfSlideVariants, alfPublicActions } from './alfActions'
 import {
   CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, cynthiaLeapWindows,
 } from './cynthiaLeaps'
@@ -210,7 +210,7 @@ function addCynthiaLeapContinuations(action: ActionDef): ActionDef[] {
   }]
 }
 
-export const ACTIONS = [...addAlfSlideDodge(addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources))),
+export const ACTIONS = [...addAlfSlideVariants(addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources))),
   ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions]
   .map(annotateActionTiming).flatMap(addCynthiaLeapContinuations)
 

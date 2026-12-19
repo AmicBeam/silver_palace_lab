@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ACTION_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+import { ACTION_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -232,6 +232,45 @@ it('stops Cordelia’s ride stamina drain on handoff and delays her return until
   expect(getHudStateAtTick(switched, 8)?.teamStamina).toBeGreaterThan(92)
   expect(getHudStateAtTick(solo, 8)?.teamStamina).toBe(68)
   expect(switched.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 24])
+})
+
+it('lets Alf leave between the slide hit and aiming without firing the shotgun', () => {
+  const party = [createDefaultMemberBuild(0, '1004'), createDefaultMemberBuild(1, '1501')]
+  const opening = { ...config, initialRotationResources: { '1004': { primary: 6, secondary: 0 } } }
+  const slide = { ...action('1004_10044001_switch_SelfSkill', 0), timeBasis: 'display' } as const
+  const fullSlide = { ...slide, actionId: '1004_10044001_SelfSkill' }
+  const ally = { ...action('1501_15011011_BasicAttack', 3, 1), timeBasis: 'display' } as const
+  expect(prepareInsertionTick([fullSlide], opening, ally.slot, 3, ally.actionId)).toBe(3)
+  expect(getAllowedForegroundActionsAtTick(party, [fullSlide], enemy, opening, ally.slot, 3)
+    .find(({ action }) => action.id === ally.actionId)).toMatchObject({ allowed: true })
+  const result = simulateTimeline(party, [fullSlide, ally], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].actionId).toBe(slide.actionId)
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([3])
+  expect(result.events[0].damage).toBeGreaterThan(0)
+  const hud = getHudStateAtTick(result, 3)!
+  expect([hud.activeSlot, hud.slotResource[0], hud.slotSecondaryResource[0], hud.slotAuxiliaryResource[0], hud.teamStamina])
+    .toEqual([1, 6, 0, 0, 100])
+  const late = simulateTimeline(party, [slide, { ...ally, startTick: 5 }], enemy, opening)
+  expect(late.events[1].warnings).toContain('已错过滑铲后的开镜前切人窗口')
+  const normal = simulateTimeline(party, [fullSlide], enemy, opening)
+  expect(normal.events[0].directHits).toHaveLength(8)
+})
+
+it('links an immediate Cordelia ride cancel into A3 deflect without paying for the full ride', () => {
+  const party = [createDefaultMemberBuild(0, '1011')]
+  const opening = { ...config, initialRotationResources: { '1011': { primary: 0 } } }
+  const cancel = { ...action('1011_10114001_cancel_SelfSkill', 0), timeBasis: 'display' } as const
+  const deflect = { ...action('1011_10114011_a3_BasicAttack', 2), timeBasis: 'display' } as const
+  const prefix = simulateTimeline(party, [cancel], enemy, opening)
+  expect(getAllowedForegroundActionsFromTimeline(party, prefix, enemy, opening, 0, 2, 2)
+    .find(({ action }) => action.id === deflect.actionId)).toMatchObject({ allowed: true, isComboFollowUp: true })
+  const result = simulateTimeline(party, [cancel, deflect], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0]).toMatchObject({ durationTicks: 2, damage: 0 })
+  expect(result.events[1].directHits?.map(({ tick }) => tick)).toEqual([8])
+  expect(getHudStateAtTick(result, 2)).toMatchObject({ teamStamina: 100, slotResource: [0, 0, 0, 0] })
+  expect(getHudStateAtTick(result, 8)?.slotResource[0]).toBe(40)
 })
 
 it('credits Grimm’s automatic camera hit to him when another teammate enters with Chain', () => {

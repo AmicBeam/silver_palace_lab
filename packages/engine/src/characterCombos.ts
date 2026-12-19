@@ -3,7 +3,7 @@ import {
   CYNTHIA_AIR_ENHANCED, CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE,
 } from './cynthiaLeaps'
 import type { ActionDef, RotationResource } from './types'
-import { ALF_SLIDE_DODGE } from './alfActions'
+import { ALF_SLIDE_DODGE, ALF_SLIDE_SWITCH } from './alfActions'
 
 export interface CharacterComboGuide {
   id: string
@@ -64,6 +64,8 @@ const routes: Record<string, CharacterComboGuide[]> = {
     route('1004', '滑铲射击转拙稚的一击', `10044001_SelfSkill ${alfFireToCharge}`, { condition: '以 6 发备用弹药起手' }),
     guideFromActions('滑铲射击接闪避', [ALF_SLIDE_DODGE],
       { opening: { primary: 2 }, condition: '至少 1 发备用弹药，点按 E 自动开一枪后按 Shift 前闪退出零号霰弹。0.6 秒接键，消耗 20 点战术耐力。' }),
+    guideFromActions('滑铲命中后切人', [ALF_SLIDE_SWITCH],
+      { opening: { primary: 1 }, condition: '滑铲命中后、开镜前在 0.3 至 0.4 秒接队友。只结算滑铲命中。' }),
     route('1004', '普攻装填转零号霰弹', `${alfBasics} 10041041_SelfSkill ${alfFireToCharge}`, { opening: { primary: 0 } }),
     route('1004', '长按普攻转零号霰弹', `10042003_SelfSkill ${alfFireToCharge}`, { condition: '以 6 发备用弹药起手' }),
     route('1004', '奇袭补弹转零号霰弹', `10042011_ChainSkill 10044001_SelfSkill ${alfFireToCharge}`),
