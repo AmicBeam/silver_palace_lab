@@ -34,7 +34,7 @@ it('uses the public boss rows and keeps the carriage center’s ice weakness', (
 
 it('keeps timing estimates separate from the public action packets', () => {
   const ultimate = ACTION_MAP.get('1504_15041005_Ultimate')!
-  expect(ultimate).toMatchObject({ hitTimingEstimated: true, durationSource: 'unpacked_clock', timeStopMaskTicks: 40 })
+  expect(ultimate).toMatchObject({ hitTimingEstimated: true, durationSource: 'unpacked_clock', timeStopMaskTicks: 30 })
   expect(getEffectiveDurationTicks(ultimate, createDefaultFormulaConfig())).toBe(0)
   const counter = ACTION_MAP.get('1001_10011091_BasicAttack')!
   expect(counter.hitTimingEstimated).toBe(false)

@@ -636,12 +636,21 @@ describe('visual timeline timing', () => {
     expect(standalone.intervals).toEqual([])
     expect(standalone.spans.get('q')?.endTick).toBe(20)
     const covered = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20)], config)
-    expect(covered.intervals[0].endTick).toBe(60)
-    expect(calculationTickFromVisual(72, covered.intervals)).toBe(32)
+    expect(covered.intervals[0].endTick).toBe(50)
+    expect(calculationTickFromVisual(72, covered.intervals)).toBe(42)
     expect(visualTickFromCalculation(20, covered.intervals, 'before')).toBe(20)
-    expect(visualTickFromCalculation(20, covered.intervals)).toBe(60)
+    expect(visualTickFromCalculation(20, covered.intervals)).toBe(50)
     const following = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20), alf('next', 33, 5)], config)
     expect(following.intervals[0].endTick).toBe(33)
+  })
+
+  it('uses the public Alf mask cap only when a teammate action is covered', () => {
+    const q: RotationStep = { id: 'alf-q', slot: 2, actionId: '1004_10044002_Ultimate', startTick: 10, timeBasis: 'display' }
+    const pending: RotationStep = { id: 'pending', slot: 3, actionId: '1504_15044002_SelfSkill',
+      startTick: 0, durationTicksOverride: 80, timeBasis: 'display' }
+    expect(ACTION_MAP.get(q.actionId)).toMatchObject({ cinematicPauseSec: 5.15, timeStopMaskTicks: 51 })
+    expect(buildVisualTimeline([q], config).intervals).toEqual([])
+    expect(buildVisualTimeline([pending, q], config).intervals).toEqual([{ stepId: q.id, startTick: 10, endTick: 61 }])
   })
 
   it('widens the masked Q card without widening the other card it covers', () => {

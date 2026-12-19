@@ -1,5 +1,6 @@
 import raw from './data/release-action-resources.json'
 import publicCoaxialWindows from './data/release-coaxial-windows.json'
+import publicUltimatePauses from './data/release-ultimate-pauses.json'
 import type { ActionDef } from './types'
 
 type HitResources = [id: number, reactor: number, ultimate: number, stun: number, resonanceByLevel: number[],
@@ -7,6 +8,9 @@ type HitResources = [id: number, reactor: number, ultimate: number, stun: number
 type HealPacket = [id: number, scales: number[], flatValues: number[]]
 const { actions: windowProfiles } = publicCoaxialWindows as {
   actions: Record<string, { windows?: number[][]; lockTicks?: number }>
+}
+const { profiles: ultimatePauseProfiles } = publicUltimatePauses as {
+  profiles: Partial<Record<string, { frames: number[] }>>
 }
 const profiles = raw as unknown as Record<string, {
   hits: HitResources[]
@@ -43,8 +47,14 @@ export function annotateActionTiming(action: ActionDef): ActionDef {
   const windows: ActionDef['coaxialWindows'] = timing?.windows?.map(([start, end]) => [start, end])
   // Public runtime frame mappings carry an explicit window array, which can be empty.
   const hasPublicFrames = profile?.coaxialWindows !== undefined
+  const ultimatePause = action.skillType === 'Ultimate' ? ultimatePauseProfiles[action.skillId] : undefined
+  const pausedFrames = ultimatePause ? ultimatePause.frames[1] - ultimatePause.frames[0] : undefined
   return {
     ...action,
+    ...(pausedFrames !== undefined && {
+      cinematicPauseSec: pausedFrames / 60,
+      timeStopMaskTicks: Math.floor(pausedFrames / 6),
+    }),
     ...(windows && { coaxialWindows: windows, foregroundReleaseTicks: undefined }),
     ...(timing?.lockTicks && { foregroundSwitchLockTicks: timing.lockTicks }),
     ...(action.hitCount > 0 && { hitTimingEstimated: profile?.timingEstimated ??
