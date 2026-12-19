@@ -1,6 +1,7 @@
 import {
   CYNTHIA_AIR_ENHANCED, CYNTHIA_GROUND_ENHANCED, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, cynthiaLeapWindows,
 } from './cynthiaLeaps'
+import { cynthiaRollSugarChanges } from './releaseActionResources'
 import type { ActionDef, WeaponResourceChange } from './types'
 
 const dose = (min: number, tick = 0): WeaponResourceChange => ({ track: 'primary', min, delta: -min, tick })
@@ -291,8 +292,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   }
   add('1505_15051041_BasicAttack', cynthiaBasic, {
     skillId: '15051041', name: '普攻 A4 · 滚动冲刺', shortName: 'A4', inputKey: 'LMB', skillType: 'BasicAttack',
-    durationTicks: 25, weaponResources: [gain(5, 2), gain(5, 4), gain(5, 6), gain(5, 8), gain(5, 10),
-      gain(5, 12), gain(5, 14), gain(5, 16), gain(5, 18), gain(5, 20)],
+    durationTicks: 25, weaponResources: cynthiaRollSugarChanges(25),
     ...follow('15051031'),
   })
   add('1505_15051051_BasicAttack', cynthiaBasic, {

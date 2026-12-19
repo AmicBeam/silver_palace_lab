@@ -78,8 +78,18 @@ it('stops Cynthia’s rolling damage and sugar when A5 follows an early release'
     action('1505_15051041_BasicAttack', 6), action('1505_15051051_BasicAttack', 31)], enemy, opening, 45)
   expect(full.warnings).toEqual([])
   expect(full.events[1].directHits?.map(({ tick }) => tick)).toEqual(Array.from({ length: 18 }, (_, i) => i + 12))
-  // The rolled 20 points are in addition to the passive 2.5 points per second.
-  expect(getHudStateAtTick(result, 14)?.slotResource[0]).toBe(23.5)
+  // The first 37 frames are startup. Rolling adds 22.5 sugar per second to the passive 2.5.
+  expect(getHudStateAtTick(result, 12)?.slotResource[0]).toBeCloseTo(3, 8)
+  expect(getHudStateAtTick(result, 13)?.slotResource[0]).toBeCloseTo(5.125, 8)
+  expect(getHudStateAtTick(result, 14)?.slotResource[0]).toBeCloseTo(7.625, 8)
+  expect(getHudStateAtTick(result, 15)?.slotResource[0]).toBeCloseTo(7.875, 8)
+  expect(getHudStateAtTick(full, 31)?.slotResource[0]).toBeCloseTo(50.125, 8)
+
+  const team = [...party, createDefaultMemberBuild(1, '1001')]
+  const switched = simulateTimeline(team, [action('1505_15051031_BasicAttack', 0),
+    action('1505_15051041_BasicAttack', 6), action('1001_10011011_BasicAttack', 8, 1)], enemy, opening, 31)
+  expect(switched.warnings).toEqual([])
+  expect(getHudStateAtTick(switched, 31)?.slotResource[0]).toBeCloseTo(50.125, 8)
 })
 
 it('routes Lorin’s ordinary sway to each corresponding attack and applies the third constellation', () => {

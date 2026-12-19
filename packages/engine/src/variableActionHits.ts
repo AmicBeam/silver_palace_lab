@@ -1,4 +1,5 @@
 import { selectHits } from './actionHitSelection'
+import { cynthiaRollSugarChanges } from './releaseActionResources'
 import { getChargeDurationTicks } from './timelineTiming'
 import type { ActionDef, WeaponResourceChange } from './types'
 
@@ -17,8 +18,7 @@ export function actionForBattle(action: ActionDef, duration: number, primary: nu
     const original = action.directHitTimings!
     const ticks = Math.min(25, duration)
     const hits = original.flatMap(({ tick }, index) => tick <= ticks ? [[index, tick] as const] : [])
-    return { ...selectHits(action, original, hits), weaponResources: Array.from({ length: ticks }, (_, index) =>
-      ({ track: 'primary', delta: 2.5, tick: index + 1 })) }
+    return { ...selectHits(action, original, hits), weaponResources: cynthiaRollSugarChanges(duration) }
   }
   if (constellation >= 4 && ['1001_10013001_Ultimate', '1002_10023001_Ultimate'].includes(action.id)) {
     const original = action.directHitTimings!

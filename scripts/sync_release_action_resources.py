@@ -150,11 +150,12 @@ PUBLIC_REVIEWED_PACKETS = {
     '1505_15051003_BasicAttack': ([968], None),
 }
 
-def cynthia_roll_hits(runtime):
+def cynthia_roll_timing(runtime, depots):
     preparation = next(record['Properties'] for record in runtime_state_records(runtime, 'State1')
                        if record['Type'] == 'ANConfigSkillStateTimeOut'
                        and record['Properties'].get('TargetState') == 'ESkillState::State2')
-    attack = next(record['Properties'] for record in runtime_state_records(runtime, 'State2')
+    roll = runtime_state_records(runtime, 'State2')
+    attack = next(record['Properties'] for record in roll
                   if record['Type'] == 'ANConfigFieldAttack'
                   and record['Properties']['AttackEventInfo'].get('AttackInfoBGID'))
     event = attack['AttackEventInfo']
@@ -165,7 +166,16 @@ def cynthia_roll_hits(runtime):
     assert interval > 0
     ticks = [round((preparation_frames + start + index * interval) / 6)
              for index in range(event['TickTraceMaxCount']) if index * interval < width]
-    return event['AttackInfoBGID']['NetIndex'], ticks
+    recovery = next(record['Properties'] for record in roll if record['Type'] == 'ANConfigConsumeDepot'
+                    and record['Properties'].get('DepotOperationType') == 'EDepotOperationType::RegainContinuous'
+                    and record['Properties'].get('bOperationEnergy'))
+    depot = next(depot for depot in depots[0]['Properties']['AmmoDepots'] if depot['ID'] == recovery['DepotID'])
+    sugar = {
+        'startFrame': preparation_frames + runtime_frame(recovery, 'Start'),
+        'endFrame': preparation_frames + runtime_frame(recovery, 'End'),
+        'perSecond': recovery['OperationEnergyValue'] * 100 / depot['BulletMaxEnergy'],
+    }
+    return event['AttackInfoBGID']['NetIndex'], ticks, sugar
 
 
 def cynthia_leap_hits(runtime, enhanced_runtime):
@@ -337,8 +347,12 @@ def build_profiles(assets, actions, executions):
         if ticks is not None:
             profile.update(ticks=ticks, timingEstimated=False)
     cynthia_roll = read_json(assets / 'SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json')
-    roll_damage_id, roll_ticks = cynthia_roll_hits(cynthia_roll)
+    cynthia_depots = read_json(assets / (
+        'LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cynthia/WeaponData/'
+        'BattleEmptyHand/Logic/BattleEmptyHand_Logic_AmmoDepot_Cynthia.json'))
+    roll_damage_id, roll_ticks, roll_sugar = cynthia_roll_timing(cynthia_roll, cynthia_depots)
     profiles['1505_15051041_BasicAttack'] = {
+        'rollSugar': roll_sugar,
         'hits': packets([damage[roll_damage_id]] * len(roll_ticks)),
         'ticks': roll_ticks,
         'sourceIds': [str(roll_damage_id)] * len(roll_ticks),

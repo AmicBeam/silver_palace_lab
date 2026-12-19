@@ -1,7 +1,7 @@
 import raw from './data/release-action-resources.json'
 import publicCoaxialWindows from './data/release-coaxial-windows.json'
 import publicUltimatePauses from './data/release-ultimate-pauses.json'
-import type { ActionDef } from './types'
+import type { ActionDef, WeaponResourceChange } from './types'
 
 type HitResources = [id: number, reactor: number, ultimate: number, stun: number, resonanceByLevel: number[],
   damageByLevel: number[], pursuit: number]
@@ -15,6 +15,7 @@ const { profiles: ultimatePauseProfiles } = publicUltimatePauses as {
 const profiles = raw as unknown as Record<string, {
   hits: HitResources[]
   castReactor?: number
+  rollSugar?: { startFrame: number; endFrame: number; perSecond: number }
   quenchHit?: HitResources
   summonHit?: HitResources
   conditionalHit?: HitResources
@@ -37,6 +38,18 @@ export const cordeliaTalentHit = profiles['1011_10111011_BasicAttack'].condition
 export const rexLightningHit = profiles['1503_15034031_SelfSkill'].conditionalHit!
 export const cynthiaRollSweetnessHit = profiles['1505_15051041_BasicAttack'].conditionalHit!
 export const cynthiaFinisherSweetnessHit = profiles['1505_15051051_BasicAttack'].conditionalHit!
+
+export function cynthiaRollSugarChanges(durationTicks: number): WeaponResourceChange[] {
+  const { startFrame, endFrame, perSecond } = profiles['1505_15051041_BasicAttack'].rollSugar!
+  const framesPerTick = 6
+  const startTick = Math.floor(startFrame / framesPerTick)
+  const lastTick = Math.min(durationTicks, Math.ceil(endFrame / framesPerTick))
+  return Array.from({ length: Math.max(0, lastTick - startTick) }, (_, index) => {
+    const tick = startTick + index + 1
+    const frames = Math.min(endFrame, tick * framesPerTick) - Math.max(startFrame, (tick - 1) * framesPerTick)
+    return { track: 'primary', tick, delta: frames * (perSecond / 60) }
+  })
+}
 
 export function annotateActionTiming(action: ActionDef): ActionDef {
   const profile = profiles[action.id]
