@@ -52,6 +52,9 @@ export function annotateActionTiming(action: ActionDef): ActionDef {
   return {
     ...action,
     ...(pausedFrames !== undefined && {
+      durationTicks: 0,
+      durationSource: 'unpacked_clock',
+      durationTimingEstimated: false,
       cinematicPauseSec: pausedFrames / 60,
       timeStopMaskTicks: Math.floor(pausedFrames / 6),
     }),

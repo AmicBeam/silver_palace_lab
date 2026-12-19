@@ -20,6 +20,7 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
     return Math.max(1, end - segment.offset)
   }
   if (isCynthiaAirborneLeap(action.id) || action.dodgeStaminaSpendTick !== undefined) return action.durationTicks
+  if (action.skillType === 'Ultimate' && action.timeStopMaskTicks && action.durationTicks === 0) return 0
   const minimum = (action.chargeTicks ?? 0) + 1
   if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.max(minimum, Math.round(stepOverride))
   if (action.durationSource === 'measured' || action.durationSource === 'unpacked_clock') return action.durationTicks

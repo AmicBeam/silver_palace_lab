@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
-  ACTION_MAP, ACTIONS_BY_CHAR, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP,
-  getAllowedForegroundActionsAtTick, getHudStateAtTick, replayRotation, searchTeamRotations, simulateTimeline,
+  ACTION_MAP, ACTIONS_BY_CHAR, analyzeRotationUltimateEfficiency, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP,
+  getAllowedForegroundActionsAtTick, getHudStateAtTick, replayRotation, searchTeamRotations, simulateTimeline, summarizeRotation,
 } from '../src/index'
 import { getAshleyQuenchEndTick } from '../src/timeline'
 
@@ -148,6 +148,8 @@ it('keeps Cordelia’s estimated charge hits after Firtho enters with a masked u
   const masked = simulateTimeline(members, [...prefix, q], enemy, opening)
   expect(masked.warnings).toEqual([])
   expect(masked.timeStopIntervals).toEqual([{ stepId: q.id, startTick: 43, endTick: 73 }])
+  expect(masked.events.at(-1)).toMatchObject({ startTick: 43, endTick: 43, visualEndTick: 73 })
+  expect(summarizeRotation(members, masked).members[1].actions[0]).toMatchObject({ fieldSeconds: 0 })
   const hits = masked.events[3].directHits!
   expect(hits).toHaveLength(46)
   expect(hits.map(({ visualTick }) => visualTick)).toEqual(soloCharge.events[3].directHits!.map(({ visualTick }) => visualTick))
@@ -158,6 +160,22 @@ it('keeps Cordelia’s estimated charge hits after Firtho enters with a masked u
 
   const afterFilling = simulateTimeline(members, [...prefix, { ...q, startTick: 73 }], enemy, opening)
   expect(afterFilling.warnings[0]?.message).toContain('切人时须先发动奇袭技')
+})
+
+it('uses the opening gauge for one-off ultimates and still checks the next cast for a repeatable axis', () => {
+  const member = { ...createDefaultMemberBuild(0, '1003'), motiveId: null, suitId: null, revelationId: null,
+    enableTalents: false, talentLevels: {} }
+  const basic = step('basic', 0, '1003_10031011_BasicAttack', 0)
+  const q = step('q', 0, '1003_10033001_Ultimate', 30)
+  const steps = [basic, q]
+  const displayed = simulateTimeline([member], steps, enemy, config, 200)
+  const read = (mode: 'single' | 'repeatable', target = enemy) =>
+    analyzeRotationUltimateEfficiency([member], steps, target, config, 200, { mode }, displayed).get(0)!
+  expect(read('single')).toMatchObject({ current: 1, minimum: 0 })
+  const gain = ACTION_MAP.get(basic.actionId)!.ultGain + ACTION_MAP.get(q.actionId)!.ultGain
+  expect(read('repeatable').minimum).toBeCloseTo(100 / gain, 2)
+  expect(read('single', { ...enemy, initialFullUlt: false }).minimum)
+    .toBeCloseTo(100 / ACTION_MAP.get(basic.actionId)!.ultGain, 2)
 })
 
 it.each([

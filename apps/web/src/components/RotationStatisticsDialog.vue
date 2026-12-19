@@ -66,6 +66,8 @@ function actionFieldTime(action: ActionContribution | undefined) {
   return action ? action.fieldSeconds ?? null : 0
 }
 const title = computed(() => props.mode === 'build' ? '配装对比' : '排轴统计')
+const minimumEfficiencyHint = '按当前轴每次绝技前的回能计算，计入队友分成、固定回能和已触发的效率增益。循环轴一并检查跨轮回能。'
+const efficiencyPercent = (value?: number | null) => value == null ? null : value * 100
 
 const damageParts = [
   { label: '直伤', amount: (s: RotationStatistics | MemberContribution) => s.directDamage },
@@ -130,6 +132,15 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
               unit=" 秒"
             />
           </div>
+          <div v-if="person && mode === 'timeline'" class="stat-tile" :title="minimumEfficiencyHint">
+            <span>绝技准备效率（最低 / 当前）</span>
+            <span class="efficiency-values">
+              <span v-if="person.current?.ultimateEfficiency?.minimum === null">无法满足</span>
+              <ComparisonValue v-else :value="efficiencyPercent(person.current?.ultimateEfficiency?.minimum)" :digits="1" unit="%" />
+              <span class="muted">/</span>
+              <ComparisonValue :value="efficiencyPercent(person.current?.ultimateEfficiency?.current)" :digits="1" unit="%" />
+            </span>
+          </div>
         </div>
 
         <section class="damage-parts" aria-label="伤害构成">
@@ -163,6 +174,8 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
                   <th scope="col">站场时间</th>
                   <th scope="col">每秒站场伤害</th>
                   <th scope="col">每秒站场削韧</th>
+                  <th v-if="mode === 'timeline'" scope="col" :title="minimumEfficiencyHint">最低绝技准备效率</th>
+                  <th v-if="mode === 'timeline'" scope="col">当前绝技准备效率</th>
                 </tr>
               </thead>
               <tbody>
@@ -173,8 +186,15 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
                   <td><ComparisonValue :value="entry.current?.fieldSeconds ?? 0" :baseline="baseline && (entry.previous?.fieldSeconds ?? 0)" :digits="1" unit=" 秒" /></td>
                   <td><ComparisonValue :value="damageRate(entry.current)" :baseline="baseline && damageRate(entry.previous)" :digits="1" /></td>
                   <td><ComparisonValue :value="stunRate(entry.current)" :baseline="baseline && stunRate(entry.previous)" :digits="1" /></td>
+                  <td v-if="mode === 'timeline'">
+                    <span v-if="entry.current?.ultimateEfficiency?.minimum === null">无法满足</span>
+                    <ComparisonValue v-else :value="efficiencyPercent(entry.current?.ultimateEfficiency?.minimum)"
+                      :baseline="efficiencyPercent(entry.previous?.ultimateEfficiency?.minimum)" :digits="1" unit="%" />
+                  </td>
+                  <td v-if="mode === 'timeline'"><ComparisonValue :value="efficiencyPercent(entry.current?.ultimateEfficiency?.current)"
+                    :baseline="efficiencyPercent(entry.previous?.ultimateEfficiency?.current)" :digits="1" unit="%" /></td>
                 </tr>
-                <tr v-if="!members.length"><td colspan="6" class="muted">队伍为空</td></tr>
+                <tr v-if="!members.length"><td :colspan="mode === 'timeline' ? 8 : 6" class="muted">队伍为空</td></tr>
               </tbody>
             </table>
           </div>
@@ -256,6 +276,7 @@ const baselineScope = computed(() => person.value ? person.value.previous : base
 h2, h3 { margin: 0; font-size: 1rem; }
 .stats-scroll { display: grid; gap: 16px; overflow: auto; padding: 16px 18px 20px; }
 .stats-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.efficiency-values { display: flex; align-items: baseline; gap: 5px; }
 .stats-summary, .damage-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .damage-parts meter { display: block; width: 100%; height: 0.55rem; margin: 4px 0; accent-color: var(--accent); }
 .stat-tile :deep(.comparison-value > span) { color: var(--text-primary); font-size: 1rem; font-weight: 650; }

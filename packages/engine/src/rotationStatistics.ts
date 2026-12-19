@@ -1,5 +1,10 @@
 import { ACTION_MAP, CHARACTER_MAP } from './catalog'
-import type { TeamMemberBuild, TimelineEventResult, TimelineResult } from './types'
+import { trunc4 } from './fixed'
+import { configForRotation } from './rotationModes'
+import { computeTeamStats } from './stats'
+import { simulateTimeline } from './timeline'
+import type { EnemyDef, FormulaConfig, RotationSettings, RotationStep, TeamMemberBuild,
+  TimelineEventResult, TimelineResult, UltimateEnergyTrace } from './types'
 
 export interface ActionContribution {
   id: string
@@ -23,6 +28,7 @@ export interface MemberContribution {
   stunWindowDamage: number
   stunApplied: number
   stunPotentialWhileStunned: number
+  ultimateEfficiency?: { current: number; minimum?: number | null }
   actions: ActionContribution[]
 }
 
@@ -41,7 +47,66 @@ export function getActionResonanceGain(event: TimelineEventResult): number {
   return event.resonanceBuildup?.hits.reduce((total, hit) => total + hit.gain, 0) ?? 0
 }
 
-export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineResult): RotationStatistics {
+function minimumUltimateEfficiency(trace: UltimateEnergyTrace, repeat: boolean): number | null | undefined {
+  if (!trace.changes.some((change) => 'cost' in change)) return undefined
+  const canFund = (efficiency: number) => {
+    let energy = trace.opening
+    for (let round = 0; round < (repeat ? 2 : 1); round++) {
+      for (const change of trace.changes) {
+        if ('cost' in change) {
+          if (energy < change.cost) return false
+          energy -= change.cost
+        } else {
+          const gain = change.efficiencyBonus === undefined ? change.gain
+            : trunc4(change.gain * Math.max(0, efficiency + change.efficiencyBonus))
+          energy = Math.min(trace.capacity, energy + gain)
+        }
+      }
+    }
+    return true
+  }
+  if (canFund(0)) return 0
+  // One scalable hit can fill the entire gauge at this upper bound.
+  let upper = 0
+  for (const change of trace.changes) {
+    if ('gain' in change && change.efficiencyBonus !== undefined && change.gain > 0) {
+      upper = Math.max(upper, Math.ceil((trace.capacity / change.gain - change.efficiencyBonus + 0.001) * 1000))
+    }
+  }
+  if (!canFund(upper / 1000)) return null
+  let lower = 1
+  while (lower < upper) {
+    const middle = Math.floor((lower + upper) / 2)
+    if (canFund(middle / 1000)) upper = middle
+    else lower = middle + 1
+  }
+  return lower / 1000
+}
+
+export function analyzeRotationUltimateEfficiency(team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef,
+  formula: FormulaConfig, endTick: number, settings: RotationSettings, displayed: TimelineResult,
+): Map<number, NonNullable<MemberContribution['ultimateEfficiency']>> {
+  const teamStats = computeTeamStats(team, enemy)
+  const efficiencies = new Map([...teamStats.members].map(([slot, { stats }]) => [slot,
+    { current: stats.ultChargeEff, minimum: undefined as number | null | undefined },
+  ]))
+  const killed = displayed.enemyKill?.tick != null
+  const visible = killed ? new Set(displayed.events.map(({ stepId }) => stepId)) : undefined
+  const played = visible ? steps.filter(({ id }) => visible.has(id)) : steps
+  if (!played.some(({ actionId }) => (ACTION_MAP.get(actionId)?.ultCost ?? 0) > 0)) return efficiencies
+  const forecast = simulateTimeline(team, played, enemy, configForRotation(formula, settings), endTick, false,
+    { teamStats, analyzeUltimateRequirements: true })
+  if (forecast.warnings.length) return efficiencies
+  for (const [slot, entry] of efficiencies) {
+    const trace = forecast.ultimateEnergyTraces?.[slot]
+    if (trace) entry.minimum = minimumUltimateEfficiency(trace, !settings.stopAtKill && settings.mode !== 'single')
+  }
+  return efficiencies
+}
+
+export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineResult,
+  efficiencies?: ReadonlyMap<number, MemberContribution['ultimateEfficiency']>,
+): RotationStatistics {
   const members = new Map<number, MemberContribution>()
   for (const { characterId, slot } of team) {
     const character = characterId && CHARACTER_MAP.get(characterId)
@@ -52,6 +117,7 @@ export function summarizeRotation(team: TeamMemberBuild[], timeline: TimelineRes
     members.set(slot, {
       id, name: character.name, fieldSeconds: 0, normalFieldSeconds: 0, damage: 0, directDamage: 0,
       resonanceDamage: 0, resonanceCount: 0, stunWindowDamage: 0, stunApplied: 0, stunPotentialWhileStunned: 0, actions: [],
+      ultimateEfficiency: efficiencies?.get(slot),
     })
   }
 

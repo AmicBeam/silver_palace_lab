@@ -722,6 +722,17 @@ export interface TimelineBuffSpan {
   color: string
 }
 
+export type UltimateEnergyChange =
+  | { cost: number }
+  | { gain: number; efficiencyBonus?: number }
+
+export interface UltimateEnergyTrace {
+  opening: number
+  capacity: number
+  currentEfficiency: number
+  changes: UltimateEnergyChange[]
+}
+
 export interface TimelineResult {
   totalTicks: number
   visualTotalTicks?: number
@@ -745,6 +756,7 @@ export interface TimelineResult {
   enemyKill?: { maxHp: number; tick: number | null }
   executionKillReductionTicks?: number
   initialCooldowns?: Array<Partial<Record<SkillType, number>>>
+  ultimateEnergyTraces?: Record<number, UltimateEnergyTrace>
   rotationBalance?: {
     resources: RotationResourceBalance[]
     sustainable: boolean

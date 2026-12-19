@@ -74,6 +74,7 @@ import type {
   TimelineDirectHit,
   TimelineResonanceEvent,
   TimelineResult,
+  UltimateEnergyTrace,
   WeaponResourceChange,
 } from './types'
 
@@ -172,6 +173,7 @@ interface TimelineReplayOptions {
   initialResources?: RotationResourceState
   captureResources?: (start: RotationResourceState, end: RotationResourceState) => void
   onUltimateEnergyChange?: (slot: number, delta: number) => void
+  analyzeUltimateRequirements?: boolean
   stopOnWarning?: (message: string) => boolean
 }
 
@@ -613,8 +615,19 @@ function simulateTimelinePass(
     primary: weapon.values.primary[slot], secondary: weapon.values.secondary[slot], auxiliary: weapon.values.auxiliary[slot], reserve: weapon.values.reserve[slot],
   }))
   const openingResources = replay?.captureResources && readResources()
-  const changeUltimateEnergy = (slot: number, delta: number) => {
+  const ultimateEnergyTraces: Record<number, UltimateEnergyTrace> | undefined = replay?.analyzeUltimateRequirements
+    ? Object.fromEntries([...members].map(([slot, { stats }]) => [slot, {
+        opening: slotUlt[slot], capacity: slotUltMax[slot], currentEfficiency: stats.ultChargeEff, changes: [],
+      }]))
+    : undefined
+  const changeUltimateEnergy = (slot: number, delta: number, scalable?: { gain: number; efficiency: number }) => {
     replay?.onUltimateEnergyChange?.(slot, delta)
+    const trace = ultimateEnergyTraces?.[slot]
+    if (trace) {
+      if (delta < 0) trace.changes.push({ cost: -delta })
+      else if (scalable) trace.changes.push({ gain: scalable.gain, efficiencyBonus: scalable.efficiency - trace.currentEfficiency })
+      else if (delta > 0) trace.changes.push({ gain: delta })
+    }
     slotUlt[slot] = clamp(slotUlt[slot] + delta, 0, slotUltMax[slot])
   }
 
@@ -955,7 +968,8 @@ function simulateTimelinePass(
   const grantHitEnergy = (slot: number, reactorGain: number, ultGain: number, ultChargeEff: number) => {
     if (reactorGain) grantReactorEnergy(slot, reactorGain)
     if (ultGain <= 0) return
-    changeUltimateEnergy(slot, trunc4(ultGain * ultChargeEff))
+    changeUltimateEnergy(slot, trunc4(ultGain * ultChargeEff),
+      ultimateEnergyTraces && { gain: ultGain, efficiency: ultChargeEff })
     // §4.2.3: teammates share the unscaled base gain.
     const shared = trunc4(ultGain * formulaConfig.offFieldUltShareRatio)
     if (shared > 0) {
@@ -1414,7 +1428,7 @@ function simulateTimelinePass(
     if (!blockedReason && action.reactorCost > payerBefore) {
       blockedReason = `${reactorPayerName}反应釜未满（${payerBefore.toFixed(1)}/${action.reactorCost}）`
     }
-    if (!blockedReason && action.ultCost > slotUlt[step.slot]) {
+    if (!blockedReason && action.ultCost > slotUlt[step.slot] && !replay?.analyzeUltimateRequirements) {
       blockedReason = `绝技能量不足（当前 ${slotUlt[step.slot].toFixed(1)}/${action.ultCost}）`
     }
     const dodgeVisualTick = step.startTick + (action.dodgeStaminaSpendTick ?? 0)
@@ -1654,10 +1668,13 @@ function simulateTimelinePass(
     const estimatesUseVisualClock = visualSpan && !ownPause && action.hitTimingClock !== 'battle'
     const estimatedTimings = getEstimatedDirectHitTimings(action, estimatesUseVisualClock ? visualDuration : durationTicks)
     const executionPaused = action.skillType === 'Execution' && (visualSpan?.duration === 0 || step.timeBasis === 'battle')
+    const cinematicUltimateHits = action.skillType === 'Ultimate' && action.timeStopMaskTicks &&
+      durationTicks === 0 && !action.hitsContinueAfterAction
     const rawTimings = action.directHitTimings ?? estimatedTimings
     // The previous execution offsets were measured in battle ticks. Settle them in order at the end of the pause.
-    const timings = executionPaused ? rawTimings?.map((timing) => ({ ...timing, tick: visualDuration })) : rawTimings
-    const battleHitClock = !executionPaused && (action.hitTimingClock === 'battle' ||
+    const timings = executionPaused ? rawTimings?.map((timing) => ({ ...timing, tick: visualDuration }))
+      : cinematicUltimateHits ? rawTimings?.map((timing) => ({ ...timing, tick: 0 })) : rawTimings
+    const battleHitClock = !executionPaused && (cinematicUltimateHits || action.hitTimingClock === 'battle' ||
       (!action.directHitTimings && !estimatesUseVisualClock && Boolean(estimatedTimings)))
     const hitDuration = battleHitClock ? durationTicks : visualDuration
     const directTimings = !stepWarnings.length && timings?.length &&
@@ -2245,6 +2262,7 @@ function simulateTimelinePass(
     snapshots,
     warnings,
     initialCooldowns: replay?.carryover?.cooldowns,
+    ...(ultimateEnergyTraces && { ultimateEnergyTraces }),
   }
 }
 

@@ -70,14 +70,15 @@ it('keeps five display ticks for a short Q without overlapping the next skill or
   const team = [createDefaultMemberBuild(0, '1007')]
   const config = createDefaultFormulaConfig()
   const q = { id: 'q', slot: 0, actionId: '1007_10073001_Ultimate', startTick: 0, timeBasis: 'display' } as const
-  const skill = { id: 'e', slot: 0, actionId: '1007_10074001_SelfSkill', startTick: 4, timeBasis: 'display' } as const
+  const skill = { id: 'e', slot: 0, actionId: '1007_10074001_SelfSkill', startTick: 0, timeBasis: 'display' } as const
   const rotation = simulateTimeline(team, [q, skill], getDefaultEnemy(), config)
   const layout = buildTimelineCardLayout(rotation.events)
   expect(rotation.timeStopIntervals).toEqual([])
-  expect(rotation.events[1].startTick).toBe(4)
+  expect(rotation.events[0].durationTicks).toBe(0)
+  expect(rotation.events[1].startTick).toBe(0)
   expect(layout.cards.get('q')).toEqual({ start: 0, width: 5 })
   expect(layout.cards.get('e')?.start).toBe(5)
-  expect(layout.fromCanvas(5)).toBe(4)
+  expect(layout.fromCanvas(5)).toBe(0)
 })
 
 it('keeps the full card for a lethal charged shot without moving the kill marker', () => {
@@ -669,12 +670,12 @@ describe('visual timeline timing', () => {
     expect(sharedCards.get('sweep')?.width).toBe(singleCards.get('sweep')?.width)
   })
 
-  it('uses the unpacked countdown for both detectives even when hitstop is enabled', () => {
+  it('keeps both detectives’ confirmed full-stop casts off the battle clock even with hitstop enabled', () => {
     const male = ACTION_MAP.get('1002_10023001_Ultimate')!
     const female = ACTION_MAP.get('1001_10013001_Ultimate')!
     const withHitstop = { ...config, includeHitstopInDuration: true }
-    expect(getEffectiveDurationTicks(female, withHitstop)).toBe(3)
-    expect(getEffectiveDurationTicks(male, withHitstop)).toBe(9)
+    expect(getEffectiveDurationTicks(female, withHitstop)).toBe(0)
+    expect(getEffectiveDurationTicks(male, withHitstop)).toBe(0)
     expect(female.timeStopMaskTicks).toBe(43)
     expect(male.timeStopMaskTicks).toBe(38)
   })

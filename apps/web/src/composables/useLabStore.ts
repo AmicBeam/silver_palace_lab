@@ -8,6 +8,7 @@ import {
   CHARACTER_MAP,
   ENEMY_MAP,
   alignCoaxialSwitches,
+  analyzeRotationUltimateEfficiency,
   buildVisualTimeline,
   calculationTickFromVisual,
   clearUnsupportedRevelation,
@@ -261,7 +262,12 @@ export function useLabStore() {
       activePage.value === 'timeline' ? { ...formulaConfig.value, captureActionDetails: true } : formulaConfig.value,
       rotationEndTick.value, rotationSettings.value),
   )
-  const rotationStatistics = computed(() => summarizeRotation(team.value, timelineResult.value))
+  const rotationStatistics = computed(() => {
+    const timeline = timelineResult.value
+    const efficiencies = analyzeRotationUltimateEfficiency(team.value, steps.value, enemy.value,
+      formulaConfig.value, rotationEndTick.value, rotationSettings.value, timeline)
+    return summarizeRotation(team.value, timeline, efficiencies)
+  })
 
   function setComparisonSnapshot(snapshot: ComparisonSnapshot | null) {
     baselineSnapshot.value = snapshot
