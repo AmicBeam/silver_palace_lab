@@ -210,8 +210,15 @@ function addCynthiaLeapContinuations(action: ActionDef): ActionDef[] {
   }]
 }
 
+const detachDodges: ActionDef[] = parryActions.map((action) => ({
+  ...action,
+  id: `${action.characterId}_dodge`, skillId: `${action.characterId}_dodge`,
+  name: '闪避', shortName: '闪避', skillType: 'Dodge', inputKey: 'Shift',
+  durationTicks: 4, staminaCost: 20, staminaThreshold: 1, weaponResources: undefined,
+}))
+
 export const ACTIONS = [...addAlfSlideVariants(addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources))),
-  ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions]
+  ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions, ...detachDodges]
   .map(annotateActionTiming).flatMap(addCynthiaLeapContinuations)
 
 export function isPerfectDodgeAction(action: ActionDef): boolean {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ACTION_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
+import { ACTION_MAP, alignCoaxialSwitches, buildTimelineCardLayout, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, prepareInsertionTick, simulateTimeline } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -348,7 +348,7 @@ it('uses the reviewed release windows for held and automatic actions', () => {
     ['1004_10042002_ChargeAttack', 16], ['1004_10042004_ChargeAttack', 9],
     ['1005_10054001_standard_ChargeAttack', 15], ['1005_10054001_perfect_ChargeAttack', 15],
     ['1010_10102001_ChargeAttack', 9], ['1010_10102014_SelfSkill', 7],
-    ['1013_10133001_SelfSkill', 8], ['1013_10132001_ChargeAttack', 20],
+    ['1013_10133001_SelfSkill', 4], ['1013_10132001_ChargeAttack', 4],
     ['1509_15091011_ChargeAttack', 10], ['1509_15091021_ChargeAttack', 13],
     ['1509_15091031_ChargeAttack', 12], ['1509_15094001_heavy_SelfSkill', 2],
     ['1509_15091013_BasicAttack', 2], ['1509_15091022_BasicAttack', 2], ['1509_15091032_BasicAttack', 2],
@@ -427,4 +427,53 @@ it('replays an intermediate Morgane cast and a partial Ashley sweep as distinct 
   expect(ashley.warnings).toEqual([])
   expect(ashley.events[0].directHits).toHaveLength(13)
   expect(ashley.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(36)
+})
+
+
+it.each([
+  ['1013_10133001_SelfSkill', { secondary: 2 }, 6],
+  ['1013_10132001_ChargeAttack', { auxiliary: 1 }, 1],
+] as const)('allows Susan to hand off %s at 0.4 seconds while the original hits finish', (actionId, resources, hitCount) => {
+  const party = [createDefaultMemberBuild(0, '1013'), createDefaultMemberBuild(1, '1001')]
+  const setup = { ...config, initialRotationResources: { '1013': resources } }
+  const cast = { ...action(actionId, 0), timeBasis: 'display' } as const
+  const ally = { ...action('1001_10011011_BasicAttack', 4, 1), timeBasis: 'display' } as const
+  const alone = simulateTimeline(party, [cast], enemy, setup, 40)
+  const switched = simulateTimeline(party, [cast, ally], enemy, setup, 40)
+  expect(switched.warnings).toEqual([])
+  expect(switched.events[0].directHits).toHaveLength(hitCount)
+  expect(switched.events[0].directHits?.map(({ tick }) => tick)).toEqual(alone.events[0].directHits?.map(({ tick }) => tick))
+})
+
+it('uses the manual detach point for the action card and preserves hits through the following dodge', () => {
+  const party = [createDefaultMemberBuild(0, '1505'), createDefaultMemberBuild(1, '1001')]
+  const bomb = { ...action('1505_15051101_ChargeAttack', 0), detachAtRelease: true, timeBasis: 'display' } as const
+  const dodge = { ...action('1505_dodge', 4), timeBasis: 'display' } as const
+  const options = getAllowedForegroundActionsAtTick(party, [bomb], enemy, config, 0, 4)
+  expect(options.find(({ action: def }) => def.id === dodge.actionId)?.allowed).toBe(true)
+  expect(options.find(({ action: def }) => def.id === '1505_15051011_BasicAttack')?.allowed).toBe(false)
+  expect(prepareInsertionTick([bomb], config, 0, 3, dodge.actionId, 0)).toBe(4)
+
+  const result = simulateTimeline(party, [bomb, dodge], enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0]).toMatchObject({ visualEndTick: 4, detachDurationTicks: 4 })
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([3, 4, 5, 6, 7, 8])
+  expect(buildTimelineCardLayout(result.events, config).cards.get(bomb.id)?.width).toBe(4)
+  expect(result.snapshots.at(-1)?.teamStamina).toBe(80)
+})
+
+it('requires an immediate same-character execution, ultimate or dodge after manual detach', () => {
+  const party = [createDefaultMemberBuild(0, '1504'), createDefaultMemberBuild(1, '1001')]
+  const dash = { ...action('1504_15041001_BasicAttack', 0), detachAtRelease: true, timeBasis: 'display' } as const
+  const manual = { ...config, includeHitstopInDuration: false }
+  const exec = { ...action('1504_15045001_Execution', 2), timeBasis: 'display' } as const
+  const ultimate = { ...action('1504_15041005_Ultimate', 2), timeBasis: 'display' } as const
+  expect(simulateTimeline(party, [dash, exec], enemy, manual, 0, false, { startInStun: true }).warnings).toEqual([])
+  expect(simulateTimeline(party, [dash, ultimate], enemy, manual).warnings).toEqual([])
+  for (const steps of [[dash], [dash, { ...ultimate, startTick: 3 }],
+    [dash, { ...ultimate, slot: 1, actionId: '1001_10013001_Ultimate' }],
+    [dash, { ...action('1504_15041011_BasicAttack', 2), timeBasis: 'display' as const }]]) {
+    expect(simulateTimeline(party, steps, enemy, manual).warnings.find(({ stepId }) => stepId === dash.id)?.message)
+      .toContain('须在脱手点接同一角色的处决、绝技或闪避')
+  }
 })

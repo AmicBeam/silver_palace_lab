@@ -13,6 +13,7 @@ import {
   getDamageAtVisualTick,
   getFiniteEnemyHp,
   getChargeDurationTicks,
+  getDetachPointTicks,
   getForegroundReleaseMarkTicks,
   getForegroundReleaseTicks,
   prepareInsertionTick,
@@ -62,7 +63,7 @@ function directDamage(event: TimelineEventResult) {
 
 function barWidth(event: TimelineEventResult): number {
   const width = (dragCardLayout.value ?? cardLayout.value).cards.get(event.stepId)!.width
-  return width * pxPerTick.value - (width > 5 ? 2 : 0)
+  return width * pxPerTick.value - (event.detachDurationTicks === undefined && width > 5 ? 2 : 0)
 }
 
 function switchLockTicks(event: TimelineEventResult): number {
@@ -82,6 +83,7 @@ function actionBarTitle(event: TimelineEventResult): string {
     parts.push(release < charge ? `起手 ${(release / 10).toFixed(1)}s 后可切人` : `蓄力约 ${(charge / 10).toFixed(1)}s`)
   }
   if (action?.locksForeground) parts.push('收招后可切人')
+  if (event.detachDurationTicks !== undefined) parts.push('已在脱手点收招')
   if (releaseMarks.value.has(event.stepId)) parts.push('虚线标记可切人起点')
   const handoff = cardLayout.value.handoffs.get(event.stepId)
   if (handoff) parts.push(`已于 ${(calculationTickFromVisual(handoff.tick, store.timelineResult.value.timeStopIntervals) / 10).toFixed(1)}s 切人`)
@@ -392,7 +394,24 @@ const selectedHandoff = computed(() => {
   const end = event.visualEndTick ?? event.endTick
   if (switchAt > start && switchAt < end) return actionTime(switchAt - start)
 })
-const actionCalculationEvent = ref<TimelineEventResult | null>(null)
+const actionCalculationStepId = ref<string | null>(null)
+const actionCalculationEvent = computed(() =>
+  store.timelineResult.value.events.find(({ stepId }) => stepId === actionCalculationStepId.value))
+const actionCalculationStep = computed(() =>
+  store.steps.value.find(({ id }) => id === actionCalculationStepId.value))
+const actionCalculationDetachPoint = computed(() => {
+  const step = actionCalculationStep.value
+  if (step) return getDetachPointTicks(ACTION_MAP.get(step.actionId), store.formulaConfig.value, step)
+})
+
+function toggleActionDetach(detached: boolean) {
+  const step = actionCalculationStep.value
+  if (!step) return
+  store.updateStep(step.id, { detachAtRelease: detached || undefined })
+  if (detached && actionCalculationDetachPoint.value !== undefined) {
+    store.cursorTick.value = step.startTick + actionCalculationDetachPoint.value
+  }
+}
 const selectedActionPanel = computed(() => {
   const event = selectedEvent.value
   if (!event) return undefined
@@ -715,7 +734,7 @@ function selectEvent(stepId: string, startTick: number) {
 
 function openActionCalculation(event: TimelineEventResult) {
   selectEvent(event.stepId, event.visualStartTick ?? event.startTick)
-  actionCalculationEvent.value = event
+  actionCalculationStepId.value = event.stepId
 }
 
 function selectWarningAction(stepId: string, tick: number) {
@@ -1547,7 +1566,7 @@ function exportCsv() {
                   />
                   <div class="bar-text-col">
                     <span class="bar-name">{{ barLabel(ev) }}</span>
-                    <span v-if="ev.warnings.length" class="bar-dmg">未结算</span>
+                    <span v-if="ev.warnings.length" class="bar-dmg">{{ ev.pendingDetachFollowUp ? '待衔接' : '未结算' }}</span>
                     <span v-else-if="ev.skillType !== 'Parry' && !ev.chargePreparation" class="bar-dmg">
                       {{ (directDamage(ev) / 1000).toFixed(1) }}k
                     </span>
@@ -1817,8 +1836,11 @@ function exportCsv() {
       v-if="actionCalculationEvent"
       :event="actionCalculationEvent"
       :resources="selectedActionResources"
+      :detach-point="actionCalculationDetachPoint"
+      :detached="actionCalculationStep?.detachAtRelease"
+      @detach="toggleActionDetach"
       @jump="store.cursorTick.value = $event"
-      @close="actionCalculationEvent = null"
+      @close="actionCalculationStepId = null"
     />
 
     <!-- Build + Compact Rotation PNG Export Modal -->

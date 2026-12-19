@@ -498,6 +498,7 @@ export interface RotationStep {
   startTick: number
   timeBasis?: 'visual' | 'display' | 'battle'
   durationTicksOverride?: number
+  detachAtRelease?: boolean
   matchedRuleId?: string
   matchedRuleLabel?: string
   comboId?: string
@@ -585,6 +586,8 @@ export interface TimelineEventResult {
   durationTicks: number
   visualStartTick?: number
   visualEndTick?: number
+  detachDurationTicks?: number
+  pendingDetachFollowUp?: boolean
   damage: number
   chargePreparation?: boolean
   resumedComboFrom?: string

@@ -14,6 +14,8 @@
 
 手动排轴在保存动作位置前处理前台冲突，智能排轴在试算前排除冲突位置。后续角色的动作从实际切人时刻开始，原动作条仍显示脱手后继续结算的时段。已切到后台的动作继续结算全部命中、资源和增益。处决占用前台，起手也遵守同一套交接规则。
 
+在动作计算详情中手动勾选「脱手」，动作块会结束在原有脱手点。自检要求下一动作在该点紧接同一角色的处决、绝技或闪避。已脱手的后续命中仍按原时点结算。
+
 图鉴蓝字汇总技能声明的额外效果和本条连招实际模拟的增益。资源同时列绝技回能、消耗和净变化，合轴和不合轴分别按各自的前台时长显示每秒回能。
 
 | 角色 | 可用动作 | 已定位公测状态 | 有窗口来源 | 逐段命中已核 |
@@ -450,6 +452,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 梭闪
 
+公测输入配置将 E 和左键的长按触发阈值都设为 0.2 秒。暗纹信件的 `State1` 从第 0 帧开窗，第 58 帧自动生成信件。镀银信函的 `State2` 也从第 0 帧开窗，松手缓存可从第 90 帧触发出箭，第 92 帧的超时任务会自动出箭。两招的站内脱手点均为 0.4 秒，含长按阈值和通用 0.2 秒合轴余量。 [E 键输入](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Input/Actions/IA_E.json) · [左键输入](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Input/Actions/IA_Mouse0.json) · [暗纹信件](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Susan/Self/Susan_Self_Runtime.json) · [镀银信函](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Susan/Focus/Susan_FocusReady_Runtime.json)
+
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
 | 普攻 A1 `1013_10131011_BasicAttack` | 0.6 估 | 收招 估 | 按键见图鉴 | `Susan_Attack1` |
@@ -459,8 +463,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 普攻 A5 `1013_10131051_BasicAttack` | 0.6 估 | 收招 估 | 前置 `10131041`/`10133002`/`10133003` | `Susan_Attack5` |
 | 素白信笺 `1013_10133002_SelfSkill` | 1.1 估 | 收招 估 | `primary` ≥ 6 | `Susan_ATKSelf` |
 | 特约专送 `1013_10133003_SelfSkill` | 1.1 估 | 收招 估 | 前置 `10131041` · 解包标签 `1013004` | `Susan_ATK4Self` |
-| 蓄力暗纹信件 `1013_10133001_SelfSkill` | 1.4 估 | 0.8 估 | 长按 E · 暂按 0.6 秒起手 · `secondary` ≥ 2 · 六段自动生成 | `Susan_Self` State1 |
-| 蓄力镀银信函 `1013_10132001_ChargeAttack` | 2.4 估 | 2.0 | 长按普攻 · 按 0.2 秒触发和 92 帧蓄力状态，出箭点向上对齐至 1.8 秒 · `auxiliary` ≥ 1 | `Susan_FocusReady` State2 → State3 |
+| 蓄力暗纹信件 `1013_10133001_SelfSkill` | 1.4 估 | 0.4 | 长按 E · 0.2 秒触发 · 状态首帧开合轴窗 · `secondary` ≥ 2 · 六段自动生成 | `Susan_Self` State1 |
+| 蓄力镀银信函 `1013_10132001_ChargeAttack` | 2.4 估 | 0.4 | 长按普攻 · 0.2 秒触发 · 蓄力状态首帧开合轴窗，第 92 帧自动出箭 · `auxiliary` ≥ 1 | `Susan_FocusReady` State2 → State3 |
 | 冲刺攻击 `1013_10131001_BasicAttack` | 0.7 估 | 收招 估 | 解包标签 `4` | `Susan_RushAttack` |
 | 化解反击 `1013_10132003_BasicAttack` | 0.7 估 | 收招 | 敌方动作 · 前置 `10136101`/`10136102`/`10136103`/`10136104`/`10136105`/`10136106`/`10136201`/`10136202` | `Susan_PerfectAttack` State1 |
 | 极限闪反 `1013_10132004_BasicAttack` | 0.7 估 | 收招 估 | 敌方动作 · 前置 `10136001`/`10136004` · 解包标签 `101301` | `Susan_PerfectDodgeAttack` |

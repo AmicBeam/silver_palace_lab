@@ -29,8 +29,23 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
 }
 
 export function getStepDurationTicks(action: ActionDef, config: FormulaConfig, step: RotationStep): number {
-  return step.timeBasis === 'battle' && action.skillType === 'Execution'
-    ? 0 : getEffectiveDurationTicks(action, config, step.durationTicksOverride)
+  if (step.timeBasis === 'battle' && action.skillType === 'Execution') return 0
+  return getDetachDurationTicks(action, config, step) ?? getEffectiveDurationTicks(action, config, step.durationTicksOverride)
+}
+
+export function getDetachPointTicks(action: ActionDef | undefined, config: FormulaConfig, step: RotationStep): number | undefined {
+  if (!action || CHARGE_SEGMENT_MAP.has(action.id) || isPersistentChannel(action)) return
+  const duration = getEffectiveDurationTicks(action, config, step.durationTicksOverride)
+  const release = getForegroundReleaseTicks(action, duration)
+  if (release > 0 && release < duration) return release
+}
+
+export function getDetachDurationTicks(action: ActionDef | undefined, config: FormulaConfig, step: RotationStep) {
+  return step.detachAtRelease ? getDetachPointTicks(action, config, step) : undefined
+}
+
+export function isDetachFollowUp(action: ActionDef | undefined): boolean {
+  return action?.skillType === 'Execution' || action?.skillType === 'Ultimate' || action?.skillType === 'Dodge'
 }
 
 export function isActionDurationEstimated(action: ActionDef): boolean {
@@ -135,7 +150,8 @@ export function usesVisualTimeline(steps: readonly RotationStep[]): boolean {
 export function appendVisualStep(layout: VisualTimeline, step: RotationStep, config: FormulaConfig, nextStart = Infinity,
   executionStopsClock = true) {
   const action = ACTION_MAP.get(step.actionId)
-  const fullDuration = action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10
+  const detach = getDetachDurationTicks(action, config, step)
+  const fullDuration = detach ?? (action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10)
   const start = step.startTick
   const legacy = step.timeBasis === 'visual'
   const executionPause = executionStopsClock && !legacy && action?.skillType === 'Execution'
@@ -161,7 +177,7 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
     step,
     endTick: start + mask + duration,
     releaseTick: start + mask + getForegroundReleaseTicks(action, duration),
-    cardEndTick: executionPause ? start + mask : start + mask + Math.max(duration, getActionCardTicks(action, config)),
+    cardEndTick: executionPause ? start + mask : start + mask + Math.max(duration, getActionCardTicks(action, config, step)),
     duration,
   }
   layout.spans.set(step.id, span)
@@ -172,6 +188,7 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
 export function resolveActionTiming(steps: RotationStep[]): RotationStep[] {
   let resolved: RotationStep[] | undefined
   for (const [index, step] of steps.entries()) {
+    if (step.detachAtRelease) continue
     const next = steps[index + 1]
     const explicitRelease = step.durationTicksOverride === undefined
       ? undefined : getExplicitReleaseActionId(step.actionId, step.durationTicksOverride)
@@ -232,7 +249,7 @@ export function alignCoaxialSwitches(steps: RotationStep[], config: FormulaConfi
     const span = visual && appendVisualStep(alignedLayout, moved, config)
     const duration = action ? getStepDurationTicks(action, config, moved) : 10
     const end = span ? span.cardEndTick : moved.startTick +
-      (moved.timeBasis === 'battle' && action?.skillType === 'Execution' ? 0 : Math.max(duration, getActionCardTicks(action, config)))
+      (moved.timeBasis === 'battle' && action?.skillType === 'Execution' ? 0 : Math.max(duration, getActionCardTicks(action, config, moved)))
     slotEnds.set(step.slot, end)
     previous = moved
     return moved
@@ -291,8 +308,9 @@ export function visualEndTickForBattleDuration(steps: RotationStep[], config: Fo
     : battleEnd
 }
 
-export function getActionCardTicks(action: ActionDef | undefined, config: FormulaConfig): number {
-  return action ? getEffectiveDurationTicks(action, config) : 10
+export function getActionCardTicks(action: ActionDef | undefined, config: FormulaConfig, step?: RotationStep): number {
+  const detach = step && getDetachDurationTicks(action, config, step)
+  return detach ?? (action ? getEffectiveDurationTicks(action, config) : 10)
 }
 
 /** Lay out full action cards using their configured duration and their own time-stop mask. */
@@ -305,9 +323,10 @@ export function buildTimelineCardLayout(
   const bounds = events.map((event) => {
     const start = event.visualStartTick ?? event.startTick
     const action = ACTION_MAP.get(event.actionId)
-    const duration = action ? getActionCardTicks(action, config) : event.durationTicks
+    const detach = event.detachDurationTicks
+    const duration = detach ?? (action ? getActionCardTicks(action, config) : event.durationTicks)
     const mask = masks.get(event.stepId)
-    return { start, duration: mask?.execution ? mask.endTick - mask.startTick
+    return { start, minWidth: detach === undefined ? MIN_ACTION_CARD_TICKS : 0, duration: mask?.execution ? mask.endTick - mask.startTick
       : duration + (mask ? mask.endTick - mask.startTick : 0) }
   })
   const handoffs = new Map<string, { tick: number; nextStepId: string }>()
@@ -326,8 +345,8 @@ export function buildTimelineCardLayout(
     }
     next = event
   }
-  const padding = bounds.flatMap(({ start, duration }, order) => {
-    const width = MIN_ACTION_CARD_TICKS - duration
+  const padding = bounds.flatMap(({ start, duration, minWidth }, order) => {
+    const width = minWidth - duration
     return width > 0 ? [{ tick: start + duration, width, order }] : []
   }).sort((a, b) => a.tick - b.tick || a.order - b.order)
   const toCanvas = (tick: number, beforeOrder = Infinity) => tick + padding.reduce((offset, item) =>
@@ -345,9 +364,9 @@ export function buildTimelineCardLayout(
   const cards = new Map<string, { start: number; width: number }>()
   let canvasEnd = 0
   events.forEach((event, order) => {
-    const { start: startTick, duration } = bounds[order]
+    const { start: startTick, duration, minWidth } = bounds[order]
     const start = toCanvas(startTick, order)
-    const width = Math.max(MIN_ACTION_CARD_TICKS, duration)
+    const width = Math.max(minWidth, duration)
     canvasEnd = Math.max(canvasEnd, start + width)
     cards.set(event.stepId, { start, width })
   })

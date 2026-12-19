@@ -7,8 +7,10 @@ import { actionNumber, actionPanelRows, actionPercent, actionTime } from './acti
 const props = defineProps<{
   event: TimelineEventResult
   resources: Array<{ label: string; value: string }>
+  detachPoint?: number
+  detached?: boolean
 }>()
-const emit = defineEmits<{ close: []; jump: [visualTick: number] }>()
+const emit = defineEmits<{ close: []; jump: [visualTick: number]; detach: [enabled: boolean] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
 onMounted(() => dialog.value?.showModal())
 
@@ -80,6 +82,14 @@ function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, bre
         <div><dt>直伤期望</dt><dd>{{ actionNumber.format(directDamage) }}</dd></div>
         <div v-if="event.triggeredResonance"><dt>触发谐振伤害</dt><dd>{{ actionNumber.format(event.triggeredResonance.damage) }}</dd></div>
       </dl>
+
+      <section v-if="detachPoint !== undefined || detached">
+        <label>
+          <input type="checkbox" :checked="detached" @change="emit('detach', ($event.target as HTMLInputElement).checked)" />
+          脱手<span v-if="detachPoint !== undefined">（{{ actionTime(detachPoint) }}）</span>
+        </label>
+        <p class="muted">在脱手点接同一角色的处决、Q 或闪避。</p>
+      </section>
 
       <section>
         <h3>资源变化</h3>

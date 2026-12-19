@@ -265,9 +265,9 @@ def susan(b):
                  resource=(change(min=6,set=0),change(1,'secondary')))
     free = b.action(10133003,'SelfSkill','特约专送',[1999,2001,2003],1013011,
                     input_key='松开 E', parents=[10131041],resource=(change(1,'secondary'),))
-    hold = b.action(10133001,'SelfSkill','蓄力暗纹信件',[*repeated(1992,5),1995],1013012,charge=6,input_key='长按 E',
+    hold = b.action(10133001,'SelfSkill','蓄力暗纹信件',[*repeated(1992,5),1995],1013012,charge=2,input_key='长按 E',
                     resource=(change(track='secondary',min=2,set=0),change(1,'auxiliary')))
-    # The shared hold trigger takes 0.2 s. FocusReady State2 enters the shot by frame 92.
+    # IA_Mouse0 starts the skill after 0.2 s. The background charge enters the shot by frame 92.
     z = b.action(10132001,'ChargeAttack','蓄力镀银信函',[1997],1013009,charge=18,seconds=2.4,
                  resource=(change(track='auxiliary',min=1,set=0),))
     b.action(10131001,'BasicAttack','冲刺攻击',[2005],1013006,input_key='Shift 后 LMB')
