@@ -397,10 +397,10 @@ export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   重力: {
     element: '重力',
     name: '暗星',
-    // Damage rows 4561 (impact) and 4564 (pulse).
-    hits: [[2, 1.87263], [6, 1.4044725]],
-    durationSec: 1,
-    description: '满槽后 1 秒截止。0.20 秒重击，0.55 秒脉冲，基础总倍率 327.71025%。',
+    // The field opens at 0.20 s and pulses again 0.35 s and 0.85 s after opening.
+    hits: [[2, 1.87263], [6, 1.4044725], [11, 1.4044725]],
+    durationSec: 1.05,
+    description: '满槽后约 0.20 秒首爆，约 0.55、1.05 秒各脉冲一次，共三段，合计 468.16%。',
   },
   辐射: {
     element: '辐射',

@@ -90,18 +90,21 @@ it('applies public release hit frames and updated Argos break values', () => {
   }
 })
 
-it('keeps the Dark Star cutoff and includes all five Decay hits', () => {
-  expect(RESONANCE_SPECS.重力).toMatchObject({ durationSec: 1, hits: [[2, 1.87263], [6, 1.4044725]] })
+it('includes every Dark Star and Decay hit without a one-second cutoff', () => {
+  expect(RESONANCE_SPECS.重力).toMatchObject({
+    durationSec: 1.05,
+    hits: [[2, 1.87263], [6, 1.4044725], [11, 1.4044725]],
+  })
   expect(RESONANCE_SPECS.辐射).toMatchObject({
     durationSec: 1.4,
     hits: [[4, 0.936315], [7, 0.936315], [9, 0.936315], [12, 0.936315], [14, 0.936315]],
   })
-  expect(RESONANCE_SPECS.重力.hits.reduce((sum, [, scale]) => sum + scale, 0)).toBeCloseTo(3.2771025, 10)
+  expect(RESONANCE_SPECS.重力.hits.reduce((sum, [, scale]) => sum + scale, 0)).toBeCloseTo(4.681575, 10)
   expect(RESONANCE_SPECS.辐射.hits.reduce((sum, [, scale]) => sum + scale, 0)).toBeCloseTo(4.681575, 10)
 })
 
 it.each([
-  ['1001', '重力', [2, 6]],
+  ['1001', '重力', [2, 6, 11]],
   ['1003', '辐射', [4, 7, 9, 12, 14]],
 ] as const)('settles delayed resonance hits for %s on the battle clock', (id, element, offsets) => {
   const original = ACTIONS_BY_CHAR.get(id)!.find(({ skillType }) => skillType === 'BasicAttack')!
