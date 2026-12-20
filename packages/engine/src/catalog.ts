@@ -372,7 +372,6 @@ export const ZERO_DEGREE_HIT_COUNT = 5
 export const SUPERCONDUCT_HIT_SCALE = 0.936315
 export const SUPERCONDUCT_HIT_LIMIT = 5
 
-/** v3.1 §3.4. Dark Star and Decay are clipped at 1 s after filling the gauge. */
 export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   燃烧: {
     element: '燃烧',
@@ -406,10 +405,10 @@ export const RESONANCE_SPECS: Record<ElementType, ResonanceEffectSpec> = {
   辐射: {
     element: '辐射',
     name: '衰变',
-    // Damage row 4559 repeats at 15-frame intervals within each round.
-    hits: [[4, 0.936315], [7, 0.936315], [9, 0.936315]],
-    durationSec: 1,
-    description: '满槽后 1 秒截止。0.40、0.65、0.90 秒各跳一次，基础总倍率 280.8945%。',
+    // Damage row 4559 repeats every 15 frames from the first hit at 0.40 s.
+    hits: [4, 7, 9, 12, 14].map((tick) => [tick, 0.936315]),
+    durationSec: 1.4,
+    description: '满槽后 0.40 秒起，每 0.25 秒结算一次，共 5 跳，每跳 93.63%，合计 468.15%。',
   },
   纯化: {
     element: '纯化',
