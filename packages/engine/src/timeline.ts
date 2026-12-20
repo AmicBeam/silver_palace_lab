@@ -35,7 +35,7 @@ import { consumeResonanceSnapshot, type ResonanceContribution } from './resonanc
 import { RATE_BASE, clamp, trunc4 } from './fixed'
 import { createMotiveBuffTracker } from './motiveBuffs'
 import { createReleaseAffixEffects } from './releaseAffixEffects'
-import { ashleyQuenchHit, cordeliaTalentHit, cynthiaFinisherSweetnessHit, cynthiaRollSweetnessHit,
+import { ashleyQuenchHit, cordeliaTalentHit, cynthiaFinisherSweetnessHit, cynthiaRollSugarChanges, cynthiaRollSweetnessHit,
   firthoVitality, grimmWarmupHit, gratiaShields, gunaFireflyHit, rexLightningHit, rosyFlowerHit } from './releaseActionResources'
 import { createConstellationEffects } from './constellationEffects'
 import { applyStatBonus, computeTeamStats, createZeroElemMap } from './stats'
@@ -46,7 +46,7 @@ import {
 } from './stun'
 import { getFiniteEnemyHp } from './enemyKill'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
-import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming } from './variableActionHits'
+import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming, isCynthiaRoll } from './variableActionHits'
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
   alignCoaxialSwitches, getActionCardTicks, getActionFollowUpOffset, getEstimatedDirectHitTimings,
@@ -1524,7 +1524,9 @@ function simulateTimelinePass(
         }
       }
     }
-    const resourceChanges = action.weaponResources ?? []
+    // A teammate's ultimate can mask the challenge clock while the roll continues in the background.
+    const rollsForSugar = isCynthiaRoll(action)
+    const resourceChanges = rollsForSugar ? cynthiaRollSugarChanges(visualSpan?.duration ?? durationTicks) : action.weaponResources ?? []
     const additionalResources: WeaponResourceChange[] = []
     if (build.constellation >= 2 && action.id === '1501_15014002_SelfSkill') {
       additionalResources.push({ track: 'auxiliary', delta: 40, tick: durationTicks })
@@ -1542,7 +1544,7 @@ function simulateTimelinePass(
     }
     const timeAdjustsResources = visualSpan && !action.timeStopMaskTicks && resourceChanges.length && !hasVariableResourceTiming(action)
     const doublesPetals = build.constellation >= 4 && action.characterId === '1504' && action.skillType === 'BasicAttack'
-    const durationAdjusted = timeAdjustsResources || doublesPetals || additionalResources.length
+    const durationAdjusted = rollsForSugar || timeAdjustsResources || doublesPetals || additionalResources.length
       ? { ...action, weaponResources: [
           ...resourceChanges.map((change) => ({ ...change,
             tick: timeAdjustsResources ? calculationTick(step.startTick + (change.tick ?? 0)) - startTick : change.tick,

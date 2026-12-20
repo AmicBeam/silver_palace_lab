@@ -90,6 +90,13 @@ it('stops Cynthia’s rolling damage and sugar when A5 follows an early release'
     action('1505_15051041_BasicAttack', 6), action('1001_10011011_BasicAttack', 8, 1)], enemy, opening, 31)
   expect(switched.warnings).toEqual([])
   expect(getHudStateAtTick(switched, 31)?.slotResource[0]).toBeCloseTo(50.125, 8)
+
+  const masked = simulateTimeline(team, [action('1505_15051031_BasicAttack', 0),
+    action('1505_15051041_BasicAttack', 6), action('1001_10013001_Ultimate', 8, 1)]
+    .map((step) => ({ ...step, timeBasis: 'display' })), enemy, opening)
+  expect(masked.warnings).toEqual([])
+  expect(masked.events[1].durationTicks).toBeLessThan(25)
+  expect(getHudStateAtTick(masked, masked.totalTicks)?.slotResource[0]).toBeCloseTo(42.375 + masked.totalSeconds * 2.5, 8)
 })
 
 it('routes Lorin’s ordinary sway to each corresponding attack and applies the third constellation', () => {

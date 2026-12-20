@@ -1,16 +1,15 @@
 import { selectHits } from './actionHitSelection'
-import { cynthiaRollSugarChanges } from './releaseActionResources'
 import { getChargeDurationTicks } from './timelineTiming'
 import type { ActionDef, WeaponResourceChange } from './types'
 
-const isCynthiaRoll = (action: ActionDef) => action.characterId === '1505' && action.skillId === '15051041'
+export const isCynthiaRoll = (action: ActionDef) => action.characterId === '1505' && action.skillId === '15051041'
 const CYNTHIA_ULTIMATE = '1505_15053001_Ultimate'
 export const CORDELIA_RIDE = '1011_10114001_SelfSkill'
 export const CORDELIA_STAMINA_PER_TICK = 4
 const FAESSY_BURST = '1014_1014400101_burst_SelfSkill'
 
 export function hasVariableResourceTiming(action: ActionDef) {
-  return isCynthiaRoll(action) || action.id === CORDELIA_RIDE || action.id === FAESSY_BURST
+  return action.id === CORDELIA_RIDE || action.id === FAESSY_BURST
 }
 
 export function actionForBattle(action: ActionDef, duration: number, primary: number, stamina: number, constellation: number): ActionDef {
@@ -18,7 +17,7 @@ export function actionForBattle(action: ActionDef, duration: number, primary: nu
     const original = action.directHitTimings!
     const ticks = Math.min(25, duration)
     const hits = original.flatMap(({ tick }, index) => tick <= ticks ? [[index, tick] as const] : [])
-    return { ...selectHits(action, original, hits), weaponResources: cynthiaRollSugarChanges(duration) }
+    return selectHits(action, original, hits)
   }
   if (constellation >= 4 && ['1001_10013001_Ultimate', '1002_10023001_Ultimate'].includes(action.id)) {
     const original = action.directHitTimings!
