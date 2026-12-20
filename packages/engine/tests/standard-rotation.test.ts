@@ -199,6 +199,16 @@ it('keeps execution off an occupied foreground and lets an already detached swee
     expect(cross.events[0].directHits?.map(({ visualTick }) => visualTick))
       .toEqual(prefix.events[0].directHits?.map(({ visualTick }) => visualTick))
     expect(buildTimelineCardLayout(cross.events).handoffs.get(sweep.id)).toEqual({ tick: 2, nextStepId: execution.id })
+    if (timeBasis === 'display') {
+      const lateExecution = { ...switchExecution, startTick: sweepEnd - 1 }
+      const late = simulateTimeline(party, [steps[0], lateExecution], enemy, setup, 0, false, replay)
+      expect(late.warnings).toEqual([])
+      const [pause] = late.timeStopIntervals!
+      expect(pause.endTick).toBeGreaterThan(sweepEnd)
+      const layout = buildTimelineCardLayout(late.events, setup, late.timeStopIntervals)
+      expect(layout.maskBands).toEqual([{ ...pause, endTick: sweepEnd }])
+      expect(layout.cards.get(execution.id)?.width).toBe(pause.endTick - pause.startTick)
+    }
   }
 })
 
@@ -220,7 +230,9 @@ it('freezes the battle clock through execution, keeps the card, and blocks input
     enemyStunLocked: true, enemyStunRemainSec: 10, executionReadyTick: 160,
   })
   expect(getHudStateAtTick(result, 10, 30)?.enemyStunLocked).toBe(false)
-  expect(buildTimelineCardLayout(result.events, config, result.timeStopIntervals).cards.get(execution.id)?.width).toBe(20)
+  const layout = buildTimelineCardLayout(result.events, config, result.timeStopIntervals)
+  expect(layout.cards.get(execution.id)?.width).toBe(20)
+  expect(layout.maskBands).toEqual([])
   expect(prepareInsertionTick([execution], config, ordinary.slot, 12, ordinary.actionId)).toBe(30)
   expect(getAllowedForegroundActionsFromTimeline(party, result, target, config, 1, middle, 25)
     .find(({ action }) => action.id === '1001_10011011_BasicAttack')?.allowed).toBe(false)

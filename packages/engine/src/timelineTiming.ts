@@ -147,6 +147,12 @@ export function usesVisualTimeline(steps: readonly RotationStep[]): boolean {
   return steps.some(({ timeBasis }) => timeBasis === 'display' || timeBasis === 'visual')
 }
 
+function canBeCoveredByTimeStop(actionId: string, legacy = false): boolean {
+  const action = ACTION_MAP.get(actionId)
+  const hasOwnMask = legacy ? legacyMaskLimits.has(actionId) : action?.timeStopMaskTicks
+  return !hasOwnMask && !action?.locksForeground && action?.skillType !== 'Execution'
+}
+
 export function appendVisualStep(layout: VisualTimeline, step: RotationStep, config: FormulaConfig, nextStart = Infinity,
   executionStopsClock = true) {
   const action = ACTION_MAP.get(step.actionId)
@@ -162,10 +168,8 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
   if (!executionPause && maxMask > 0) {
     let covered = minimum
     for (const span of layout.spans.values()) {
-      const prior = ACTION_MAP.get(span.step.actionId)
-      const priorMask = legacy ? legacyMaskLimits.has(span.step.actionId) : prior?.timeStopMaskTicks
       if (span.step.slot !== step.slot && span.step.startTick < start &&
-          !priorMask && !prior?.locksForeground && prior?.skillType !== 'Execution') {
+          canBeCoveredByTimeStop(span.step.actionId, legacy)) {
         covered = Math.max(covered, span.endTick - start)
       }
     }
@@ -362,6 +366,7 @@ export function buildTimelineCardLayout(
     return canvasTick - offset
   }
   const cards = new Map<string, { start: number; width: number }>()
+  const maskBands: TimeStopInterval[] = []
   let canvasEnd = 0
   events.forEach((event, order) => {
     const { start: startTick, duration, minWidth } = bounds[order]
@@ -369,8 +374,25 @@ export function buildTimelineCardLayout(
     const width = Math.max(minWidth, duration)
     canvasEnd = Math.max(canvasEnd, start + width)
     cards.set(event.stepId, { start, width })
+    const mask = masks.get(event.stepId)
+    if (!mask) return
+    if (!mask.execution) {
+      maskBands.push(mask)
+      return
+    }
+    // Execution always pauses the clock. Its shading, like Q shading, only marks covered teammate actions.
+    let coveredUntil = mask.startTick
+    for (let priorOrder = 0; priorOrder < order; priorOrder++) {
+      const prior = events[priorOrder]
+      if (prior.slot !== event.slot && bounds[priorOrder].start < mask.startTick &&
+          canBeCoveredByTimeStop(prior.actionId)) {
+        coveredUntil = Math.max(coveredUntil, prior.visualEndTick ?? prior.endTick)
+      }
+    }
+    const endTick = Math.min(mask.endTick, coveredUntil)
+    if (endTick > mask.startTick) maskBands.push({ ...mask, endTick })
   })
-  return { cards, handoffs, toCanvas, fromCanvas, canvasEnd }
+  return { cards, handoffs, maskBands, toCanvas, fromCanvas, canvasEnd }
 }
 
 export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0, useCoaxialWindows = true, nextAction?: ActionDef): number {

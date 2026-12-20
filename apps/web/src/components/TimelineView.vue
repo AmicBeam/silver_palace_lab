@@ -1503,7 +1503,7 @@ function exportCsv() {
                 @contextmenu="onLaneContextMenu($event, m.slot)"
               >
                 <div
-                  v-for="interval in timeStopIntervals"
+                  v-for="interval in cardLayout.maskBands"
                   :key="interval.stepId"
                   v-show="!isDraggingStep(interval.stepId)"
                   class="time-stop-band"

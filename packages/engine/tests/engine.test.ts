@@ -662,12 +662,14 @@ describe('visual timeline timing', () => {
     const shared = simulateTimeline(team, [sweep, rosyQ(10)], enemy, config)
     expect(single.warnings).toEqual([])
     expect(shared.warnings).toEqual([])
-    const singleCards = buildTimelineCardLayout(single.events, config, single.timeStopIntervals).cards
-    const sharedCards = buildTimelineCardLayout(shared.events, config, shared.timeStopIntervals).cards
+    const singleLayout = buildTimelineCardLayout(single.events, config, single.timeStopIntervals)
+    const sharedLayout = buildTimelineCardLayout(shared.events, config, shared.timeStopIntervals)
     expect(shared.timeStopIntervals).toEqual([{ stepId: 'q', startTick: 10, endTick: 30 }])
-    expect(singleCards.get('q')?.width).toBe(5)
-    expect(sharedCards.get('q')?.width).toBe(20)
-    expect(sharedCards.get('sweep')?.width).toBe(singleCards.get('sweep')?.width)
+    expect(singleLayout.maskBands).toEqual([])
+    expect(sharedLayout.maskBands).toEqual(shared.timeStopIntervals)
+    expect(singleLayout.cards.get('q')?.width).toBe(5)
+    expect(sharedLayout.cards.get('q')?.width).toBe(20)
+    expect(sharedLayout.cards.get('sweep')?.width).toBe(singleLayout.cards.get('sweep')?.width)
   })
 
   it('keeps both detectives’ confirmed full-stop casts off the battle clock even with hitstop enabled', () => {
