@@ -12,11 +12,26 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; jump: [visualTick: number]; detach: [enabled: boolean] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
+let pressedBackdrop = false
 onMounted(() => dialog.value?.showModal())
 
 function closeDialog() {
   dialog.value?.close()
   emit('close')
+}
+
+function isOutsideDialog({ clientX, clientY }: MouseEvent) {
+  const bounds = dialog.value?.getBoundingClientRect()
+  return Boolean(bounds && (clientX < bounds.left || clientX >= bounds.right ||
+    clientY < bounds.top || clientY >= bounds.bottom))
+}
+
+function trackBackdropPress(event: PointerEvent) {
+  pressedBackdrop = isOutsideDialog(event)
+}
+
+function closeOnBackdrop(event: MouseEvent) {
+  if (pressedBackdrop && isOutsideDialog(event)) closeDialog()
 }
 
 const pipelineLabels: Record<DamagePipeline, string> = {
@@ -67,7 +82,14 @@ function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, bre
 
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" class="modal-panel action-calculation-dialog" aria-labelledby="action-calculation-title" @cancel.prevent="closeDialog">
+    <dialog
+      ref="dialog"
+      class="modal-panel action-calculation-dialog"
+      aria-labelledby="action-calculation-title"
+      @pointerdown="trackBackdropPress"
+      @click.self="closeOnBackdrop"
+      @cancel.prevent="closeDialog"
+    >
       <header class="action-dialog-header">
         <div>
           <h2 id="action-calculation-title">计算详情</h2>
