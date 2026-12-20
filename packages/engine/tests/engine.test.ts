@@ -3,6 +3,7 @@ import warehouseUltimate from './fixtures/warehouse-ultimate-insertion.json'
 import {
   ACTION_MAP,
   ACTIONS_BY_CHAR,
+  alignCoaxialSwitches,
   buildTimelineCardLayout,
   buildVisualTimeline,
   calculationTickFromVisual,
@@ -720,15 +721,39 @@ describe('visual timeline timing', () => {
 })
 
 describe('verified skill hits and state', () => {
-  it('uses twenty Ashley shots and one finisher, plus the separate four-hit quench skill', () => {
+  it('uses twenty Ashley shots and one finisher for the full normal sweep', () => {
     const burst = ACTION_MAP.get('1501_15014002_SelfSkill')!
     expect(burst.hitCount).toBe(21)
     expect(burst.sourceIds.slice(0, 20)).toEqual(Array(20).fill('1501400101'))
     expect(burst.sourceIds.at(-1)).toBe('1501400201')
     expect(burst.scalesLv1To20[0]).toBeCloseTo(2.2551, 4)
     expect(burst.scalesLv1To20[9]).toBeCloseTo(4.5079, 4)
-    expect(ACTION_MAP.get('1501_15014201_SelfSkill')).toMatchObject({ hitCount: 4, ashleyMode: 'flare' })
-    expect(ACTION_MAP.get('1501_15014202_BasicAttack')).toMatchObject({ hitCount: 9, requiredPrevSkillIds: ['15014201'] })
+  })
+
+  it('settles Ashley’s four-hit flare volley and nine-hit pursuit from one input, including after a switch', () => {
+    const team = ['1501', '1504'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const config = createDefaultFormulaConfig()
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true }
+    const q = { id: 'quench', slot: 0, actionId: '1501_15013001_Ultimate', startTick: 0, timeBasis: 'display' } as const
+    const e = { id: 'flare', slot: 0, actionId: '1501_15014201_SelfSkill', startTick: 5, timeBasis: 'display' } as const
+    const next = { id: 'switch', slot: 1, actionId: '1504_15041001_BasicAttack', startTick: 7, timeBasis: 'display' } as const
+    const skill = ACTION_MAP.get(e.actionId)!
+    expect(skill).toMatchObject({ hitCount: 13, ashleyMode: 'flare', durationTicks: 21, coaxialWindows: [[0, 15]] })
+    expect(skill.scalesLv1To20[0]).toBeCloseTo(2.1979, 4)
+    expect(skill.directHitTimings?.map(({ tick }) => tick)).toEqual([2, 3, 4, 5, 8, 12, 12, 12, 12, 12, 12, 12, 12])
+    const steps = [q, e, next]
+    expect(alignCoaxialSwitches(steps, config).delay).toBe(0)
+    const result = simulateTimeline(team, steps, enemy, config)
+    expect(result.warnings).toEqual([])
+    expect(result.events.find(({ stepId }) => stepId === e.id)?.directHits).toHaveLength(13)
+
+    const legacy = { ...e, id: 'legacy-pursuit', actionId: '1501_15014202_BasicAttack', startTick: 15 }
+    expect(ACTIONS_BY_CHAR.get('1501')?.some(({ id }) => id === legacy.actionId)).toBe(false)
+    expect(alignCoaxialSwitches([...steps, legacy], config).steps).toEqual(steps)
+    expect(simulateTimeline(team, [...steps, legacy], enemy, config).totalDamage).toBe(result.totalDamage)
+    const oldQuickA4 = { ...e, id: 'quick-a4', actionId: '1501_15011141_BasicAttack', startTick: 29 }
+    expect(alignCoaxialSwitches([...steps, legacy, oldQuickA4], config).steps.at(-1)?.actionId)
+      .toBe('1501_15011141_quick_BasicAttack')
   })
 
   it('excludes the unverified outlier in Firtho’s tap skill charge and preserves the hold skill share', () => {

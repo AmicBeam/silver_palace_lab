@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import {
-  ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, alignCoaxialSwitches, buildVisualTimeline,
+  ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, OLD_ASHLEY_PURSUIT_STEP, alignCoaxialSwitches, buildVisualTimeline,
   createDefaultFormulaConfig, getCharacterCatalogComboGuides, getEffectiveDurationTicks,
   getForegroundReleaseTicks, replayRotation, searchRotationCandidates, toVisualRotationSteps, visualEndTickForBattleDuration,
 } from '../packages/engine/src'
@@ -175,7 +175,8 @@ async function main() {
     case 'catalog': output(snapshot.team.flatMap(({ slot, characterId }) => {
       if (!characterId) return []
       return [{ slot, name: CHARACTER_MAP.get(characterId)!.name,
-        actions: [...ACTION_MAP.values()].filter((action) => action.characterId === characterId).map((action) => {
+        actions: [...ACTION_MAP.values()].filter((action) => action.characterId === characterId &&
+          action.id !== OLD_ASHLEY_PURSUIT_STEP).map((action) => {
           const durationTicks = getEffectiveDurationTicks(action, config)
           return {
             id: action.id, name: action.name, skillType: action.skillType, durationTicks,

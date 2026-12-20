@@ -24,6 +24,7 @@ const profiles = raw as unknown as Record<string, {
   ticks?: number[]
   timingEstimated?: boolean
   clock?: Pick<ActionDef, 'durationTicks' | 'durationSource' | 'durationTimingEstimated' | 'cinematicPauseSec' | 'timeStopMaskTicks' | 'hitTimingClock' | 'hitsContinueAfterAction'>
+    & Partial<Pick<ActionDef, 'baseValidHitTimeSec'>>
   coaxialWindows?: ActionDef['coaxialWindows']
   sourceIds?: ActionDef['sourceIds']
 }>

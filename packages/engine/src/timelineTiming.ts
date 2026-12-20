@@ -1,4 +1,4 @@
-import { ACTION_MAP, CHARGE_SEGMENT_MAP, getExplicitReleaseActionId, getInputReleaseActionId } from './catalog'
+import { ACTION_MAP, CHARGE_SEGMENT_MAP, OLD_ASHLEY_PURSUIT_STEP, getExplicitReleaseActionId, getInputReleaseActionId } from './catalog'
 import { isCynthiaAirborneLeap } from './cynthiaLeaps'
 import { ALF_SLIDE, ALF_SLIDE_SWITCH, isAlfSlideSwitchWindow } from './alfActions'
 import { createDefaultFormulaConfig } from './equipmentCatalog'
@@ -190,6 +190,18 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
 
 /** Turn deliberate early inputs into fixed-duration actions before placing cards. */
 export function resolveActionTiming(steps: RotationStep[]): RotationStep[] {
+  if (steps.some(({ actionId }) => actionId === OLD_ASHLEY_PURSUIT_STEP)) {
+    const previousBySlot = new Map<number, string>()
+    steps = steps.flatMap((step) => {
+      const previous = previousBySlot.get(step.slot)
+      previousBySlot.set(step.slot, step.actionId)
+      if (step.actionId === OLD_ASHLEY_PURSUIT_STEP) return []
+      if (previous === OLD_ASHLEY_PURSUIT_STEP && step.actionId === '1501_15011141_BasicAttack') {
+        return [{ ...step, actionId: '1501_15011141_quick_BasicAttack' }]
+      }
+      return [step]
+    })
+  }
   let resolved: RotationStep[] | undefined
   for (const [index, step] of steps.entries()) {
     if (step.detachAtRelease) continue

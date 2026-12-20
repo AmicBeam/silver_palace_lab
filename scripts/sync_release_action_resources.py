@@ -29,6 +29,18 @@ PUBLIC_RUNTIME_STATES = {
 def public_timing(assets, damage, runtime_state):
     runtime, state = runtime_state
     records = runtime_state_records(read_json(assets / f'SPSkill/{runtime}_Runtime.json'), state)
+    hit_frames = public_attack_frames(records)
+    rows = [damage[event['AttackInfoBGID']['NetIndex']] for _, event in hit_frames]
+    timing = {
+        'ticks': [int((frame + 3) // 6) for frame, _ in hit_frames],
+        'coaxialWindows': ordinary_coaxial_windows(records),
+        'sourceIds': [str(row.get('LegacyDamageID') or event['AttackInfoID'])
+                      for row, (_, event) in zip(rows, hit_frames)],
+    }
+    return rows, timing
+
+
+def public_attack_frames(records):
     attacks = sorted((record['Properties'] for record in records if record['Type'] == 'ANConfigFieldAttack'),
                      key=lambda props: runtime_frame(props, 'Start'))
     hit_frames = []
@@ -40,15 +52,40 @@ def public_timing(assets, damage, runtime_state):
         max_count = max(1, event.get('TickTraceMaxCount', 1))
         hit_frames.extend((start + index * interval, event) for index in range(max_count)
                           if index == 0 or (interval > 0 and start + index * interval < end))
-    hit_frames.sort(key=lambda item: item[0])
+    return sorted(hit_frames, key=lambda item: item[0])
+
+
+def ashley_flare_skill(assets, damage):
+    runtime = read_json(assets / 'SPSkill/Ashley/Self/Ashley_FlareSelfSkill_Runtime.json')
+    opening, ranged, pursuit = (runtime_state_records(runtime, state) for state in ('State2', 'State3', 'State4'))
+
+    def pursuit_start(records):
+        return next(runtime_frame(record['Properties'], 'End') for record in records
+                    if record['Type'] == 'ANConfigSkillStateTimeOut'
+                    and record['Properties'].get('TargetState') == 'ESkillState::State4')
+
+    transition = pursuit_start(opening)
+    # The initial distance check selects one of two equivalent opening volleys.
+    assert transition == pursuit_start(ranged) and public_attack_frames(opening) == public_attack_frames(ranged)
+    opening_hits = public_attack_frames(opening)
+    pursuit_hits = public_attack_frames(pursuit)
+    assert len(opening_hits) == 4 and len(pursuit_hits) == 9
+    hit_frames = opening_hits + [(transition + frame, event) for frame, event in pursuit_hits]
+    end = transition + next(runtime_frame(record['Properties'], 'Start') for record in pursuit
+                            if record['Type'] == 'ANConfigSetInvalid')
+    # The opening switch window runs up to the state transition. The pursuit keeps it open.
+    switch_windows = ordinary_coaxial_windows(opening, transition)
+    follow_up_windows = ordinary_coaxial_windows(pursuit, end - transition)
+    assert transition % 6 == 0 and switch_windows == [(0, transition // 6)] and follow_up_windows[0][0] == 0
     rows = [damage[event['AttackInfoBGID']['NetIndex']] for _, event in hit_frames]
-    timing = {
+    return rows, {
         'ticks': [int((frame + 3) // 6) for frame, _ in hit_frames],
-        'coaxialWindows': ordinary_coaxial_windows(records),
-        'sourceIds': [str(row.get('LegacyDamageID') or event['AttackInfoID'])
-                      for row, (_, event) in zip(rows, hit_frames)],
+        'coaxialWindows': [(0, transition // 6 + follow_up_windows[0][1])],
+        'sourceIds': [str(row['LegacyDamageID']) for row in rows],
+        'timingEstimated': False,
+        'clock': {'durationTicks': (end + 5) // 6, 'durationSource': 'unpacked_clock',
+                  'baseValidHitTimeSec': end / 60},
     }
-    return rows, timing
 
 
 def detective_ultimate(assets, damage, action_id, code):
@@ -297,7 +334,11 @@ def build_profiles(assets, actions, executions):
         if action.get('combatUnavailableReason'):
             continue
         timing = {}
-        if action_id in PUBLIC_RUNTIME_STATES:
+        if action_id == '1501_15014202_BasicAttack':
+            continue  # Legacy editor step. These damage packets now belong to the automatic pursuit.
+        if action_id == '1501_15014201_SelfSkill':
+            rows, timing = ashley_flare_skill(assets, damage)
+        elif action_id in PUBLIC_RUNTIME_STATES:
             rows, timing = public_timing(assets, damage, PUBLIC_RUNTIME_STATES[action_id])
         elif action['skillType'] == 'Execution':
             rows = [damage[hit['id']] for hit in executions[action_id]['hits']]

@@ -240,6 +240,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   change('1501_15014201_SelfSkill', {
     weaponResources: [], stateGate: { id: 'ashley_flare_cooling', name: '烈焰灰烟充能中', active: false },
   })
+  change('1501_15011141_BasicAttack', { requiredPrevSkillIds: ['15011131'] })
   for (const [index, skillId] of ['15031011', '15031021', '15031031', '15031041'].entries()) {
     const shortName = `A${index + 1}`
     change(`1503_${skillId}_BasicAttack`, { name: `普攻 ${shortName}`, shortName })

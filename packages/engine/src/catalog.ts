@@ -217,7 +217,11 @@ const detachDodges: ActionDef[] = parryActions.map((action) => ({
   durationTicks: 4, staminaCost: 20, staminaThreshold: 1, weaponResources: undefined,
 }))
 
-export const ACTIONS = [...addAlfSlideVariants(addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions)).map(applyReleaseActionResources))),
+export const OLD_ASHLEY_PURSUIT_STEP = '1501_15014202_BasicAttack'
+const legacyAshleyPursuit = unpackedActions.find(({ id }) => id === OLD_ASHLEY_PURSUIT_STEP)!
+
+export const ACTIONS = [...addAlfSlideVariants(addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions))
+  .filter(({ id }) => id !== OLD_ASHLEY_PURSUIT_STEP).map(applyReleaseActionResources))),
   ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions, ...detachDodges]
   .map(annotateActionTiming).flatMap(addCynthiaLeapContinuations)
 
@@ -244,6 +248,8 @@ export const GUIDE_EXPERIMENT_ROOMS = guideExperiments
 
 export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
+// Accept the obsolete ID in saved plans. Timing normalization drops the duplicate input.
+ACTION_MAP.set(OLD_ASHLEY_PURSUIT_STEP, { ...legacyAshleyPursuit, combatUnavailableReason: '追击由淬火战技自动触发' })
 
 const inputReleaseVariants = new Map<string, Map<number, string>>()
 const explicitReleaseVariants = new Map<string, Map<number, string>>()

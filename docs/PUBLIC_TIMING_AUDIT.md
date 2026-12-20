@@ -280,13 +280,13 @@
 | 机枪点射·首发 `1501_15014001_SelfSkill` | 0.8 估 | 收招 估 | 常态 · `auxiliary` ≥ 25 | `Ashley_Strafe_MachineGun_Normal` |
 | 再熔炼 · 完整连射 `1501_15014002_SelfSkill` | 3.0 估 | 收招 估 | 常态 · `auxiliary` ≥ 80 | `Ashley_SelfSkill` |
 | 奇袭技 `1501_15014003_ChainSkill` | 2.0 估 | 收招 估 | 换人时前台反应釜满 | `Ashley_ChainSkill_Rogue`等 2 项 |
-| 淬火战技 `1501_15014201_SelfSkill` | 1.1 估 | 0.8 估 | 无烈焰灰烟充能中 · 淬火 | `Ashley_FlareSelfSkill` |
+| 淬火战技 `1501_15014201_SelfSkill` | 2.1 | 0.2 | 无烈焰灰烟充能中 · 淬火 · 短按一次，四段扫射后自动接九段追击 | `Ashley_FlareSelfSkill` State2/3 → State4 |
 | 处决技 `1501_15015001_Execution` | 2.6 估 | 收招 估 | 可处决 · 解包标签 `401` | `Ashley_Execution1_Stand` |
 | 处决技2 `1501_15015101_Execution` | 2.2 估 | 收招 估 | 可处决 · 地面特殊处决，需要目标匹配专用处决规则 · 解包标签 `403` | `Ashley_Execution2_Stand` |
 | 极限闪反 `1501_perfect_dodge` | 1.1 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `6021` | `Ashley_CounterAttack` |
 | 爆发普攻2 `1501_15011121_BasicAttack` | 0.8 估 | 收招 估 | 淬火 · 前置 `15011111`/`15014201` | `Ashley_FlareAttack2` |
 | 爆发普攻3 `1501_15011131_BasicAttack` | 1.2 估 | 收招 估 | 淬火 · 前置 `15011121` | `Ashley_FlareAttack3` |
-| 爆发普攻4 `1501_15011141_BasicAttack` | 1.6 估 | 收招 估 | 淬火 · 前置 `15011131`/`15014202` | `Ashley_FlareAttack4` |
+| 爆发普攻4 `1501_15011141_BasicAttack` | 1.6 估 | 收招 估 | 淬火 · 前置 `15011131` | `Ashley_FlareAttack4` |
 | 爆发普攻4 · 速接 `1501_15011141_quick_BasicAttack` | 1.6 估 | 收招 估 | 本性 ≥ 1 · 淬火 · 前置 `15014201` | `Ashley_FlareAttack4` |
 | 蓄力·强化重击 `1501_15014102_ChargeAttack` | 1.8 估 | 0.2 | 热能满，出招状态的切人窗从首帧开放 | `Ashley_EnhancedSelfSkill` State1 |
 | 机枪扫射 · 6发 `1501_15014101_SelfSkill` | 1.6 估 | 收招 估 | 常态 · `auxiliary` ≥ 25 · `auxiliary` ＜ 28 | `Ashley_SelfSkill` |
@@ -305,7 +305,6 @@
 | 机枪扫射 · 19发 `1501_15014101_19shots_SelfSkill` | 2.5 估 | 收招 估 | 常态 · `auxiliary` ≥ 76 · `auxiliary` ＜ 80 | `Ashley_SelfSkill` |
 | 战技装填 `1501_15014103_SelfSkill` | 1.1 估 | 0.3 估 | 常态 · 前置 `15011041` | `Ashley_SelfSkill_Reload` |
 | 共燃于烬 `1501_15013002_Ultimate` | 2.4 | 收招 估 | 淬火 · `primary` ≥ 0.1 | `Ashley_Ultimate2` |
-| 淬火战技派生追击 `1501_15014202_BasicAttack` | 1.2 估 | 收招 估 | 淬火 · 前置 `15014201` | `Ashley_Attack_FlareSkillDerived` |
 | 化解成功 `1501_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 
 ## 库拉蒂
