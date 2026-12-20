@@ -1800,14 +1800,20 @@ function simulateTimelinePass(
     const timedUlt = directTimings?.some((hit) => hit.ultGain !== undefined)
     const timedStun = directTimings?.some((hit) => hit.stunGain !== undefined)
     const fixedReactor = action.reactorGain - timedReactor
-    const skillHitReactor = !directTimings && hitDamage > 0
-      ? affixEffects.actionReactorGain(step.slot, 'hit', action) * action.hitCount : 0
+    // The video shows the charge covering allies whose actions still overlap its opening.
+    // Count actors once; a teammate's coverage only repeats the reactor affix, not the enemy hit.
+    const firthoCoveredAllies = action.id === '1003_10032011_SelfSkill'
+      ? new Set(events.filter((event) => event.slot !== step.slot && !event.warnings.length &&
+        (event.visualEndTick ?? event.endTick) > step.startTick).map(({ slot }) => slot)).size
+      : 0
+    const skillHitReactor = affixEffects.actionReactorGain(step.slot, 'hit', action)
     const normalTalentReactor = !directTimings && hitDamage > 0 && action.skillType === 'BasicAttack'
       ? talentReactorGain(step.slot, startTick, 'basicReactor') : 0
     const catalystReactor = !directTimings && !dodging && action.element === '燃烧' ? catalystMods.reactorGainOnHit : 0
     if (!stepWarnings.length) {
       grantHitEnergy(step.slot, successfulParry ? enemy.parryReactorGain ?? 0 :
-        (Math.abs(fixedReactor) > 0.00051 ? fixedReactor : 0) + catalystReactor + normalTalentReactor + skillHitReactor,
+        (Math.abs(fixedReactor) > 0.00051 ? fixedReactor : 0) + catalystReactor + normalTalentReactor +
+          (!directTimings && hitDamage > 0 ? skillHitReactor * (action.hitCount + firthoCoveredAllies) : 0),
         timedUlt ? 0 : action.ultGain, liveStats.ultChargeEff)
     }
 
@@ -1901,7 +1907,6 @@ function simulateTimelinePass(
 
     if (directTimings) {
       const hitAction = action
-      const skillHitReactor = affixEffects.actionReactorGain(step.slot, 'hit', hitAction)
       const hits: NonNullable<TimelineEventResult['directHits']> = []
       const morganeUltimate = hitAction.id === '1507_15073001_Ultimate'
       let morganeDetonationPending = hitAction.id === '1507_15071071_pain_ChargeAttack'
@@ -2013,7 +2018,9 @@ function simulateTimelinePass(
             ? current.catalystMods.reactorGainOnHit : 0
           const talentGain = damage.expectedDamage > 0 && hitAction.skillType === 'BasicAttack'
             ? talentReactorGain(step.slot, tick, 'basicReactor') : 0
-          const totalReactorGain = reactorGain + catalystGain + talentGain + (!attachedHit && damage.expectedDamage > 0 ? skillHitReactor : 0)
+          const skillReactor = !attachedHit && damage.expectedDamage > 0
+            ? skillHitReactor * (1 + (firstBatch && index === 0 ? firthoCoveredAllies : 0)) : 0
+          const totalReactorGain = reactorGain + catalystGain + talentGain + skillReactor
           if (totalReactorGain || ultGain) grantHitEnergy(step.slot, totalReactorGain, ultGain, current.stats.ultChargeEff)
           if (stunGain && !current.catalystMods.blockStunAndResonance) {
             const gain = estimateActionStunGain({ stunGain }, current.stats.stunGainRate ?? 0, enemy)
