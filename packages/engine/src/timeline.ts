@@ -1637,6 +1637,14 @@ function simulateTimelinePass(
         consumedUltimateDmg = affixEffects.consumeTinsleyUltimateBonus(step.slot, startTick, expireBuff)
       }
       triggerBuiltinBuffs(buffs, (buff) => registerBuff(buff, startTick), startTick, step.slot, build, action, computed)
+      if (action.skillType === 'ChainSkill' && enemy.envChainDamageBuff) {
+        const { amount, durationSec } = enemy.envChainDamageBuff
+        registerBuff({
+          id: 'environment_chain_damage', name: '奇袭增伤', sourceSlot: step.slot, sourceName: enemy.name,
+          targetSlot: step.slot, startTick, endTick: startTick + Math.round(durationSec * 10),
+          effects: { allDmg: amount }, summary: `伤害 +${Math.round(amount * 100)}% · ${durationSec} 秒`,
+        }, startTick)
+      }
       if (action.teamBuff && !action.teamBuff.afterLastHit) {
         const { name, summary, effects, durationTicks } = action.teamBuff
         registerBuff({ id: action.skillId, name, summary, effects, sourceSlot: step.slot, sourceName: ch.name,

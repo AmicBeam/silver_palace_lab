@@ -134,7 +134,7 @@ test('reads anonymous pages without credentials and replays compatible entries',
     expect(fetcher).toHaveBeenCalledWith('https://amicbeam.fun/silver-palace/plaza.json?before=50',
       expect.objectContaining({ credentials: 'omit', headers: {}, method: 'GET' }))
     expect(page).toMatchObject({ before: 25, skipped: 1, items: [{
-      dps: 5213, authorName: '作者', description: '简介', tags: ['破韧爆发'],
+      dps: 4275, authorName: '作者', description: '简介', tags: ['破韧爆发'],
     }] })
   } finally {
     vi.unstubAllGlobals()
@@ -161,7 +161,7 @@ test('preserves the zero-gold detective share with the 0.5s switch cooldown', as
   const copy = await decodeShareCode(await encodeShareCode(seed, seed.authorName), config)
   expect(copy).toMatchObject({
     title: '0金主角配队', enemyId: 'boss_cinderella_9001', goldCost: 0,
-    totalSeconds: 44.8, totalDamage: 233563, dps: 5213,
+    totalSeconds: 44.8, totalDamage: 191541, dps: 4275,
     team: seed.team, rotationSettings: { ...seed.rotationSettings, executionClock: true },
   })
   expect(copy.steps).toEqual(alignCoaxialSwitches(seed.steps, config, seed.team[0].slot).steps)

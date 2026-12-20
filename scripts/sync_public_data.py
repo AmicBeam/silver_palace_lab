@@ -13,9 +13,10 @@ from sync_release_loadouts import OUTPUT, Release, read_json
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_BOSSES = {
-    'boss_rex_71001': (71001, None),
-    'boss_lord_soulless_76001': (76001, None),
-    'boss_cinderella_9001': (9001, 9003),  # Carriage center hit region.
+    'boss_rex_71001': (71001, None, 'Rex/CDA_ElementState_Rex.json'),
+    'boss_lord_soulless_76001': (76001, None, 'LordSoulless/CDA_ElementState_LordSoulless.json'),
+    'boss_cinderella_9001': (9001, 9003, 'BossAshley/CDA_ElementState_AshleyBoss.json'),
+    'boss_clam_treasury_74001': (74001, None, 'ClamTreasury/CDA_ElementState_ClamTreasury.json'),
 }
 ELEMENT_FIELDS = dict(zip('燃烧 凝结 电激 重力 辐射 纯化 腐化'.split(),
                           'Fire Ice Thunder Gravity Radiation Silver BlackIron'.split()))
@@ -30,11 +31,14 @@ def sync_enemies(assets):
     for enemy in enemies:
         if enemy['id'] not in PUBLIC_BOSSES:
             continue
-        monster_id, armor_override = PUBLIC_BOSSES[enemy['id']]
+        monster_id, armor_override, element_state = PUBLIC_BOSSES[enemy['id']]
         monster = monsters[monster_id]
         resistances = armor[armor_override or monster['ArmorID']]
+        element_path = assets / 'LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData' / element_state
+        levels = read_json(element_path)[0]['Properties']['ElementStateConfigList']
         enemy.update(
             parryReactorGain=monster['ParrySuccessBleedValue'],
+            resonanceThreshold=next(level['SPES_RequirementStateValue'] for level in levels if level['SPES_StateLevel'] == 5),
             stunDurationSec=monster.get('StaticWeakenDuration', monster['StunTime']) / 1000,
             stunRecoverDelaySec=monster['StunRecoverTime'] / 1000,
             unstunnedDamageReduction=monster['DEF_UnStun_Dam_Sub_Rate'] / 10_000,

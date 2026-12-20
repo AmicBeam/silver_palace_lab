@@ -23,13 +23,40 @@ it('reads public base break damage for all 21 characters without adding a flat 3
 })
 
 it('uses the public boss rows and keeps the carriage center’s ice weakness', () => {
-  for (const id of ['boss_rex_71001', 'boss_lord_soulless_76001', 'boss_cinderella_9001']) {
+  for (const [id, resonanceThreshold] of [
+    ['boss_rex_71001', 1000], ['boss_lord_soulless_76001', 2400],
+    ['boss_cinderella_9001', 2400], ['boss_clam_treasury_74001', 1000],
+  ] as const) {
     expect(ENEMY_MAP.get(id)).toMatchObject({ parryReactorGain: 10, unstunnedDamageReduction: 0,
-      stunDurationSec: 5, executionStunReductionSec: 12, executionKillReductionSec: 12 })
+      resonanceThreshold, stunDurationSec: 11, executionStunReductionSec: 12, executionKillReductionSec: 12 })
   }
   expect(Object.values(ENEMY_MAP.get('boss_rex_71001')!.resistances)).toEqual(Array(7).fill(0.1))
   expect(Object.values(ENEMY_MAP.get('boss_lord_soulless_76001')!.resistances)).toEqual(Array(7).fill(0.1))
   expect(ENEMY_MAP.get('boss_cinderella_9001')!.resistances).toEqual({ ...createZeroElemMap(), 凝结: -0.20 })
+})
+
+it('applies the limited treasury encounter’s chain damage buff to the caster for twenty seconds', () => {
+  const enemy = ENEMY_MAP.get('boss_clam_treasury_74001')!
+  const team = [bare(0, '1001'), bare(1, '1008')]
+  const chain = ACTIONS_BY_CHAR.get('1008')!.find(action => action.skillType === 'ChainSkill')!
+  const otherAttack = ACTIONS_BY_CHAR.get('1001')!.find(action => action.shortName === 'A1')!
+  const casterAttack = ACTIONS_BY_CHAR.get('1008')!.find(action => action.shortName === 'A1')!
+  const steps = [
+    { id: 'chain', slot: 1, actionId: chain.id, startTick: 0 },
+    { id: 'other', slot: 0, actionId: otherAttack.id, startTick: 30 },
+    { id: 'expired', slot: 1, actionId: casterAttack.id, startTick: 200 },
+  ]
+  const config = { ...createDefaultFormulaConfig(), initialReactorEnergy: 100 }
+  const result = simulateTimeline(team, steps, enemy, config, 220)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].activeBuffs).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 'environment_chain_damage', sourceSlot: 1, endTick: 200 }),
+  ]))
+  expect(result.events[1].activeBuffs.some(buff => buff.id === 'environment_chain_damage')).toBe(false)
+  const withoutAffix = simulateTimeline(team, steps, { ...enemy, envChainDamageBuff: undefined }, config, 220)
+  expect(result.events[0].damage).toBeGreaterThan(withoutAffix.events[0].damage)
+  expect(result.events[1].damage).toBe(withoutAffix.events[1].damage)
+  expect(result.events[2].damage).toBe(withoutAffix.events[2].damage)
 })
 
 it('keeps timing estimates separate from the public action packets', () => {

@@ -67,7 +67,7 @@
     "maxStun": 8000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 1500,
+    "resonanceThreshold": 1000,
     "abnormalRes": 0.5,
     "critRes": 0.0,
     "resistances": {
@@ -81,7 +81,7 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "公测首领，七系抗性均为 10%。生命、防御、槽值与开局增益沿用模拟预设。",
+    "note": "公测首领，七系抗性均为 10%。生命、防御、破韧槽与开局增益沿用模拟预设。",
     "unstunnedDamageReduction": 0.0,
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0
@@ -99,7 +99,7 @@
     "unstunnedDamageReduction": 0.0,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 2000,
+    "resonanceThreshold": 2400,
     "abnormalRes": 0.5,
     "critRes": 0.0,
     "resistances": {
@@ -113,7 +113,7 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "公测首领，七系抗性均为 10%，未入晕减伤为 0%。生命、防御、槽值与开局增益沿用模拟预设。",
+    "note": "公测首领开场形态，七系抗性均为 10%，未入晕减伤为 0%。生命、防御、破韧槽与开局增益沿用模拟预设。",
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0
   },
@@ -131,7 +131,7 @@
     "maxStun": 8000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 1500,
+    "resonanceThreshold": 2400,
     "abnormalRes": 0.5,
     "critRes": 0.0,
     "resistances": {
@@ -145,8 +145,40 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "公测车厢中心部位的凝结抗性为 -20%，其余属性为 0%。生命、防御、槽值与开局增益沿用模拟预设。",
+    "note": "公测车厢中心部位的凝结抗性为 -20%，其余属性为 0%。生命、防御、破韧槽与开局增益沿用模拟预设。",
     "unstunnedDamageReduction": 0.0
+  },
+  {
+    "id": "boss_clam_treasury_74001",
+    "parryReactorGain": 10,
+    "name": "小型金库“重蚌型” · 限时 7-1",
+    "category": "首领",
+    "level": 110,
+    "maxHp": 2929877,
+    "baseDef": 200,
+    "def": 1300,
+    "maxStun": 8000,
+    "stunDurationSec": 11.0,
+    "stunRecoverDelaySec": 20.0,
+    "resonanceThreshold": 1000,
+    "abnormalRes": 0.5,
+    "critRes": 0.0,
+    "resistances": {
+      "燃烧": 0.1,
+      "凝结": 0.1,
+      "电激": 0.1,
+      "重力": 0.1,
+      "辐射": 0.1,
+      "纯化": 0.1,
+      "腐化": 0.1
+    },
+    "envTeamAtkPct": 0.0,
+    "envChainDamageBuff": { "amount": 1.0, "durationSec": 20 },
+    "initialFullUlt": true,
+    "unstunnedDamageReduction": 0.0,
+    "executionStunReductionSec": 12.0,
+    "executionKillReductionSec": 12.0,
+    "note": "限时假想实验「奇袭与暴击」第 7 层上半。开局绝技全满，释放奇袭技后自身伤害 +100%，持续 20 秒。生命和防御为导论参考值，破韧槽及未确认的抗性参数沿用模拟估值。"
   },
   {
     "id": "dummy_zero_def",

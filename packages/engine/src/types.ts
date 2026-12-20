@@ -401,6 +401,7 @@ export interface EnemyDef {
   critRes: number
   resistances: Record<ElementType, number>
   envTeamAtkPct: number
+  envChainDamageBuff?: { amount: number; durationSec: number }
   initialFullUlt?: boolean
   note: string
 }

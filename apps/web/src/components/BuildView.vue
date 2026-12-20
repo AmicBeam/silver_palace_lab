@@ -698,8 +698,8 @@ function clearAllTeamCatalysts() {
             <strong>{{ store.enemy.value.maxStun }} / {{ store.enemy.value.stunDurationSec }}s</strong>
           </div>
           <div class="stat-tile">
-            <span>谐振满槽 / 环境攻</span>
-            <strong>{{ store.enemy.value.resonanceThreshold }} / +{{ Math.round(store.enemy.value.envTeamAtkPct * 100) }}%</strong>
+            <span>谐振满槽 / {{ store.enemy.value.envChainDamageBuff ? '奇袭后增伤' : '环境攻' }}</span>
+            <strong>{{ store.enemy.value.resonanceThreshold }} / +{{ Math.round((store.enemy.value.envChainDamageBuff?.amount ?? store.enemy.value.envTeamAtkPct) * 100) }}%</strong>
           </div>
         </div>
         <p class="muted" style="margin: 8px 0 0">{{ store.enemy.value.note }}</p>
