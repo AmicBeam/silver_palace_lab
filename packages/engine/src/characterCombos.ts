@@ -141,7 +141,7 @@ const routes: Record<string, CharacterComboGuide[]> = {
     route('1501', '战技装填', '15011011_BasicAttack 15011021_BasicAttack 15011031_BasicAttack 15011041_BasicAttack 15014103_SelfSkill'),
     route('1501', '普攻五连', '15011011_BasicAttack 15011021_BasicAttack 15011031_BasicAttack 15011041_BasicAttack 15011051_BasicAttack'),
     route('1501', '淬火普攻四连', '15013001_Ultimate 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack'),
-    route('1501', '淬火战技接爆发普攻', '15013001_Ultimate 15014201_SelfSkill 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack'),
+    route('1501', '淬火战技接爆发普攻', '15013001_Ultimate 15014201_SelfSkill 15011111_BasicAttack 15011121_BasicAttack 15011131_BasicAttack 15011141_BasicAttack'),
     route('1501', '淬火战技直达四段', '15013001_Ultimate 15014201_SelfSkill 15011141_quick_BasicAttack',
       { condition: '本性 I，淬火战技后可直接接爆发普攻四段' }),
     route('1501', '强化重击', '15014102_ChargeAttack', { opening: { secondary: 120 }, condition: '满 120 热能，普通与淬火状态均可用' }),

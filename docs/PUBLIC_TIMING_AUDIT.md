@@ -279,12 +279,12 @@
 | 绝技 Q · 淬火 `1501_15013001_Ultimate` | 0.3 | 收招 估 | 绝技能量 ≥ 120 · 常态 | `Ashley_Ultimate` |
 | 机枪点射·首发 `1501_15014001_SelfSkill` | 0.8 估 | 收招 估 | 常态 · `auxiliary` ≥ 25 | `Ashley_Strafe_MachineGun_Normal` |
 | 再熔炼 · 完整连射 `1501_15014002_SelfSkill` | 3.0 估 | 收招 估 | 常态 · `auxiliary` ≥ 80 | `Ashley_SelfSkill` |
-| 奇袭技 `1501_15014003_ChainSkill` | 2.0 估 | 收招 估 | 换人时前台反应釜满 | `Ashley_ChainSkill_Rogue`等 2 项 |
+| 奇袭技 `1501_15014003_ChainSkill` | 2.0 估 | 收招 估 | 换人时前台反应釜满 · 施放回复 30 点热能 | `Ashley_ChainSkill` State5 |
 | 淬火战技 `1501_15014201_SelfSkill` | 2.1 | 0.2 | 无烈焰灰烟充能中 · 淬火 · 短按一次，四段扫射后自动接九段追击 | `Ashley_FlareSelfSkill` State2/3 → State4 |
 | 处决技 `1501_15015001_Execution` | 2.6 估 | 收招 估 | 可处决 · 解包标签 `401` | `Ashley_Execution1_Stand` |
 | 处决技2 `1501_15015101_Execution` | 2.2 估 | 收招 估 | 可处决 · 地面特殊处决，需要目标匹配专用处决规则 · 解包标签 `403` | `Ashley_Execution2_Stand` |
 | 极限闪反 `1501_perfect_dodge` | 1.1 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `6021` | `Ashley_CounterAttack` |
-| 爆发普攻2 `1501_15011121_BasicAttack` | 0.8 估 | 收招 估 | 淬火 · 前置 `15011111`/`15014201` | `Ashley_FlareAttack2` |
+| 爆发普攻2 `1501_15011121_BasicAttack` | 0.8 估 | 收招 估 | 淬火 · 前置 `15011111` | `Ashley_FlareAttack2` |
 | 爆发普攻3 `1501_15011131_BasicAttack` | 1.2 估 | 收招 估 | 淬火 · 前置 `15011121` | `Ashley_FlareAttack3` |
 | 爆发普攻4 `1501_15011141_BasicAttack` | 1.6 估 | 收招 估 | 淬火 · 前置 `15011131` | `Ashley_FlareAttack4` |
 | 爆发普攻4 · 速接 `1501_15011141_quick_BasicAttack` | 1.6 估 | 收招 估 | 本性 ≥ 1 · 淬火 · 前置 `15014201` | `Ashley_FlareAttack4` |

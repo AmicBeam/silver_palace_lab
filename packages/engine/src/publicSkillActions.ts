@@ -228,7 +228,6 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   change('1501_15011001_BasicAttack', { weaponResources: [gain(4, 4, 'auxiliary')] })
   change('1501_15012001_ChargeAttack', { weaponResources: [gain(4, 6, 'auxiliary')] })
   change('1501_15014103_SelfSkill', { weaponResources: [gain(6, 6, 'auxiliary')] })
-  change('1501_15014003_ChainSkill', { weaponResources: [] })
   for (const id of ['15014001', '15014002', '15014101']) {
     const action = byId.get(`1501_${id}_SelfSkill`)!
     change(action.id, { weaponResources: action.weaponResources?.map((resource) => {
@@ -240,6 +239,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   change('1501_15014201_SelfSkill', {
     weaponResources: [], stateGate: { id: 'ashley_flare_cooling', name: '烈焰灰烟充能中', active: false },
   })
+  change('1501_15011121_BasicAttack', follow('15011111'))
   change('1501_15011141_BasicAttack', { requiredPrevSkillIds: ['15011131'] })
   for (const [index, skillId] of ['15031011', '15031021', '15031031', '15031041'].entries()) {
     const shortName = `A${index + 1}`

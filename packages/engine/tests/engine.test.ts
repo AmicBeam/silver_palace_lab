@@ -730,6 +730,38 @@ describe('verified skill hits and state', () => {
     expect(burst.scalesLv1To20[9]).toBeCloseTo(4.5079, 4)
   })
 
+  it('grants Ashley 30 heat from a valid tactical entry, capped at 120', () => {
+    const team = ['1004', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
+    const tactical = { id: 'tactical', slot: 1, actionId: '1501_15014003_ChainSkill', startTick: 0 }
+    const config = { ...createDefaultFormulaConfig(), initialReactorEnergy: 100 }
+    const enemy = getDefaultEnemy()
+    const opened = simulateTimeline(team, [tactical], enemy, config)
+    expect(opened.warnings).toEqual([])
+    expect(opened.snapshots.at(-1)?.slotSecondaryResource[1]).toBe(30)
+    const capped = simulateTimeline(team, [tactical], enemy, {
+      ...config, initialRotationResources: { '1501': { secondary: 105 } },
+    })
+    expect(capped.snapshots.at(-1)?.slotSecondaryResource[1]).toBe(120)
+  })
+
+  it('starts Ashley’s basic chain at A1 after flare E and preserves the C1 route to A4', () => {
+    const build = createDefaultMemberBuild(0, '1501')
+    const config = createDefaultFormulaConfig()
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true }
+    const q = { id: 'quench', slot: 0, actionId: '1501_15013001_Ultimate', startTick: 0, timeBasis: 'display' } as const
+    const e = { ...q, id: 'flare', actionId: '1501_15014201_SelfSkill', startTick: 5 }
+    const a1 = { ...e, id: 'a1', actionId: '1501_15011111_BasicAttack', startTick: 26 }
+    const a2 = { ...a1, id: 'a2', actionId: '1501_15011121_BasicAttack' }
+    const a4 = { ...a1, id: 'a4', actionId: '1501_15011141_quick_BasicAttack' }
+
+    expect(simulateTimeline([build], [q, e, a2], enemy, config).warnings[0]?.stepId).toBe(a2.id)
+    expect(simulateTimeline([build], [q, e, a1, { ...a2, startTick: 34 }], enemy, config).warnings).toEqual([])
+    expect(simulateTimeline([build], [q, e, a4], enemy, config).warnings[0]?.stepId).toBe(a4.id)
+    expect(simulateTimeline([{ ...build, constellation: 1 }], [q, e, a4], enemy, config).warnings).toEqual([])
+    const guide = getCharacterComboGuides('1501').find(({ name }) => name === '淬火战技接爆发普攻')
+    expect(guide?.actions[2].id).toBe(a1.actionId)
+  })
+
   it('settles Ashley’s four-hit flare volley and nine-hit pursuit from one input, including after a switch', () => {
     const team = ['1501', '1504'].map((id, slot) => createDefaultMemberBuild(slot, id))
     const config = createDefaultFormulaConfig()
