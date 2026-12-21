@@ -8,7 +8,8 @@ import {
   getRevelationDisplayName,
   getStandardRevelation,
 } from './catalog'
-import { equipGear, getEquippedGear, getSuitGearMatchingLoadout, resolveOwnedGear } from './gear'
+import { GEAR_SLOTS, equipGear, getEquippedGear, getSuitGearMatchingLoadout, resolveOwnedGear } from './gear'
+import type { GearPiece } from './gear'
 import { computeTeamStats, getMotiveRefinement } from './stats'
 import { replayRotation, teamUsesStunWindow } from './rotationModes'
 import { compareRotationResults } from './rotationSearch'
@@ -132,9 +133,36 @@ function replaceSlot(
   return team.map((m) => (m.slot === slot ? { ...m, ...patch } : m))
 }
 
+function* mixedGearOptions(pool: readonly GearPiece[]) {
+  // Pieces with the same stats replay identically once the four-piece bonus is excluded.
+  const groupsBySlot = GEAR_SLOTS.map((slot) => {
+    const groups = new Map<string, GearPiece[]>()
+    for (const piece of pool.filter((piece) => piece.slot === slot)) {
+      const key = JSON.stringify([piece.main, piece.sub])
+      const group = groups.get(key)
+      if (group) group.push(piece)
+      else groups.set(key, [piece])
+    }
+    return [...groups.values()]
+  })
+  const combinations = groupsBySlot.reduce<GearPiece[][][]>(
+    (previous, groups) => previous.flatMap((parts) => groups.map((group) => [...parts, group])), [[]],
+  )
+  for (const groups of combinations) {
+    const pieces = groups.map(([piece]) => piece)
+    const firstSuitId = pieces[0].suitId
+    if (pieces.every(({ suitId }) => suitId === firstSuitId)) {
+      const index = groups.findIndex((group) => group.some(({ suitId }) => suitId !== firstSuitId))
+      if (index < 0) continue
+      pieces[index] = groups[index].find(({ suitId }) => suitId !== firstSuitId)!
+    }
+    yield pieces
+  }
+}
+
 /**
  * Pure frontend JS/TS Single-Character Loadout Lab & Ranking Engine.
- * Evaluates matching motives, four-piece suits and revelations on the current rotation.
+ * Evaluates matching motives, outfits and revelations on the current rotation.
  */
 export function rankLoadoutForSlot(params: {
   team: TeamMemberBuild[]
@@ -234,7 +262,7 @@ export function rankLoadoutForSlot(params: {
     pctOfBest: Number(((x.dps / bestMotiveDps) * 100).toFixed(1)),
   }))
 
-  // 2. Four-piece outfit ranking
+  // 2. Outfits: four-piece sets and the best mixed loadout
   const availableParts = new Map<string, ReturnType<typeof getEquippedGear>[number]>()
   if (suitInventory?.mode === 'exact') {
     for (const item of suitInventory.exactGears) {
@@ -242,10 +270,11 @@ export function rankLoadoutForSlot(params: {
       if (piece && piece.refinement >= (availableParts.get(piece.id)?.refinement ?? 0)) availableParts.set(piece.id, piece)
     }
   }
+  const matchingGear = new Map(SUITS.map(({ id }) => [id, getSuitGearMatchingLoadout(id, equipped)]))
   const suitRaw = SUITS.map((s) => {
     const candidate = { ...member }
     const isCurrent = member.suitId === s.id && member.suitPieceCount === 4
-    const proposed = getSuitGearMatchingLoadout(s.id, equipped)
+    const proposed = matchingGear.get(s.id)!
     const pieces = !isCurrent && suitInventory?.mode === 'exact'
       ? proposed.map((piece) => availableParts.get(piece.id) ?? piece) : proposed
     equipGear(candidate, pieces)
@@ -276,6 +305,36 @@ export function rankLoadoutForSlot(params: {
       effectText: s.effectText,
     }
   })
+  const catalogParts = [...matchingGear.values()].flat()
+  const stockedParts = suitInventory?.mode === 'exact'
+    ? catalogParts.flatMap(({ id }) => availableParts.get(id) ?? [])
+    : suitInventory ? catalogParts.filter(({ suitId }) => suitInventory.availableSuitIds.includes(suitId)) : catalogParts
+  const findBestMixed = (pool: GearPiece[]) => {
+    const currentBySlot = new Map(equipped.map((piece) => [piece.slot, piece]))
+    const ordered = [...pool].sort((a, b) => Number(currentBySlot.get(b.slot)?.id === b.id) - Number(currentBySlot.get(a.slot)?.id === a.id))
+    let best: { build: TeamMemberBuild; score: ReturnType<typeof score>; isCurrent: boolean } | undefined
+    for (const pieces of mixedGearOptions(ordered)) {
+      const isCurrent = pieces.every(({ slot, id, refinement }) => {
+        const previous = currentBySlot.get(slot)
+        return previous?.id === id && previous.refinement === refinement
+      })
+      const build = { ...member }
+      equipGear(build, pieces)
+      const evaluation = isCurrent || !steps.length ? baseline : score(replaceSlot(team, slot, build))
+      const order = best ? compare({ score: evaluation }, best) : -1
+      if (order < 0 || (order === 0 && isCurrent)) best = { build, score: evaluation, isCurrent }
+    }
+    return best
+  }
+  const stockedMixed = findBestMixed(stockedParts)
+  const mixed = stockedMixed ?? (suitInventory && findBestMixed(catalogParts))
+  if (mixed) {
+    suitRaw.push({
+      id: 'mixed', name: '散件', iconUrl: '', gearIds: mixed.build.gearIds, gearRefinements: mixed.build.gearRefinements,
+      score: mixed.score, rotationCheck: check(mixed.score), stockIssue: stockedMixed ? undefined : '仓库可用件中凑不齐排行所用的散件',
+      ...dpsComparison(mixed.score), thresholdDesc: null, thresholdMet: false, isCurrent: mixed.isCurrent, effectText: '',
+    })
+  }
   suitRaw.sort(compare)
   const bestSuitDps = bestAvailableDps(suitRaw)
   const suits: SuitRankItem[] = suitRaw.map(({ score: _score, ...x }) => ({
@@ -403,7 +462,7 @@ export function rankLoadoutForSlot(params: {
   const choices = [{ gear: current, score: baseline }]
   if (motive) choices.push({ gear: { ...current, motiveId: motive.id, motiveRefinement: motive.refinement }, score: motive.score })
   const suitPatch = suit && {
-    suitId: suit.id, gearIds: suit.gearIds, gearRefinements: suit.gearRefinements,
+    suitId: suit.id === 'mixed' ? null : suit.id, gearIds: suit.gearIds, gearRefinements: suit.gearRefinements,
   }
   if (suit && suitPatch) choices.push({ gear: { ...current, ...suitPatch }, score: suit.score })
   if (revelation && revelationPatch) choices.push({ gear: { ...current, ...revelationPatch }, score: revelation.score })
@@ -415,7 +474,7 @@ export function rankLoadoutForSlot(params: {
       ...(research && { revelationResearch: research.research }),
     }
     const combined = { ...member, ...gear }
-    if (suit) combined.suitPieceCount = suit.gearIds?.length ?? 0
+    if (suit) combined.suitPieceCount = suitPatch?.suitId ? suit.gearIds?.length ?? 0 : 0
     const evaluation = score(replaceSlot(team, slot, combined))
     if (canRecommend({ score: evaluation, rotationCheck: check(evaluation) })) choices.push({ gear, score: evaluation })
   }

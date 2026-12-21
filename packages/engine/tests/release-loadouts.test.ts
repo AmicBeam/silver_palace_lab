@@ -171,6 +171,29 @@ describe('1.0.0.17 loadouts', () => {
     expect(member.gearRefinements).toBeUndefined()
   })
 
+  it('ranks a single mixed outfit from owned pieces and includes it in the combined loadout', () => {
+    const member = { ...createDefaultMemberBuild(0, '1001'), gearIds: [], suitId: null, suitPieceCount: 0 }
+    const head = getStandardSuitGear('1')[0]
+    const necklace = refineGear(getStandardSuitGear('1')[1], 5)
+    const weapon = refineGear(getStandardSuitGear('15')[2], 3)
+    const accessories = [getStandardSuitGear('1')[3], refineGear(getStandardSuitGear('13')[3], 5)]
+    const steps = [{ id: 'basic', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }]
+    const score = (gear: typeof accessories) => {
+      const build = { ...member }
+      equipGear(build, gear)
+      return simulateTimeline([build], steps, enemy, config, 40).dps
+    }
+    const exactGears = [head, necklace, weapon, ...accessories].map(({ id, refinement }) => ({ uid: id, gearId: id, refinement }))
+    const result = rankLoadoutForSlot({ team: [member], slot: 0, steps, enemy, formulaConfig: config, endTick: 40,
+      ownedMotives: [], ownedRevelations: [], suitInventory: { mode: 'exact', availableSuitIds: [], exactGears } })!
+    const mixed = result.suits.filter(({ id }) => id === 'mixed')
+    expect(mixed).toHaveLength(1)
+    expect(mixed[0].stockIssue).toBeUndefined()
+    expect(mixed[0].dps).toBe(Math.max(...accessories.map((accessory) => score([head, necklace, weapon, accessory]))))
+    expect(result.bestLoadout).toMatchObject({ suitId: null, gearIds: mixed[0].gearIds, combinedDps: mixed[0].dps, improved: true })
+    expect(result.bestLoadout.gearRefinements).toMatchObject({ 项链: 5, 副武器: 3 })
+  })
+
   it('uses every unlocked talent for the loadout ranking baseline', () => {
     const member = { ...createDefaultMemberBuild(0, '1001'), level: 60 }
     const edited = { ...member, talentNodeIds: [5] }

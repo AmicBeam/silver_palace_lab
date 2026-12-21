@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { getRevelationResearchEffects } from '@sp-lab/engine'
-import type { CharacterLoadoutRankingResult, RevelationRankItem, RevelationResearchRankItem } from '@sp-lab/engine'
+import { GEAR_SLOTS, equipGear, formatGearAttribute, getEquippedGear, getRevelationResearchEffects } from '@sp-lab/engine'
+import type { CharacterLoadoutRankingResult, RevelationRankItem, RevelationResearchRankItem, SuitRankItem, TeamMemberBuild } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import LoadoutRankComparison from './LoadoutRankComparison.vue'
 
@@ -14,6 +14,19 @@ const rankTab = ref<'motives' | 'suits' | 'revelations' | 'researchNotes'>('moti
 const loading = ref(false)
 const result = ref<CharacterLoadoutRankingResult | null>(null)
 const dpsHeading = computed(() => store.rotationSettings.value.mode === 'repeatable' ? '全队首轮 DPS' : '全队期望 DPS')
+const mixedGearStats = computed(() => {
+  const item = result.value?.suits.find(({ id }) => id === 'mixed')
+  const member = store.team.value[props.slotIndex]
+  if (!item?.gearIds || !member) return []
+  return getEquippedGear({ ...member, gearIds: item.gearIds, gearRefinements: item.gearRefinements })
+    .filter(({ slot }) => slot !== '头部')
+    .map((piece) => ({
+      slot: piece.slot,
+      position: GEAR_SLOTS.indexOf(piece.slot) + 1,
+      name: piece.name,
+      stats: piece.sub.map((stat) => formatGearAttribute(stat)).map(({ label, valueText }) => `${label} ${valueText}`).join(' / '),
+    }))
+})
 const noImprovementLabel = computed(() => {
   const ranks = result.value
   if (ranks) {
@@ -47,15 +60,15 @@ function equipMotive(id: string, refinement: number) {
   refreshRanking()
 }
 
-function equipSuit(id: string) {
+function applyRankedGear(member: TeamMemberBuild, candidate: Pick<TeamMemberBuild, 'gearIds' | 'gearRefinements'>) {
+  if (!candidate.gearIds) return
+  equipGear(member, getEquippedGear({ ...member, gearIds: candidate.gearIds, gearRefinements: candidate.gearRefinements }))
+}
+
+function equipSuit(candidate: SuitRankItem) {
   const m = store.team.value[props.slotIndex]
-  if (!m) return
-  const candidate = result.value?.suits.find((suit) => suit.id === id)
-  if (!candidate?.gearIds) return
-  m.gearIds = [...candidate.gearIds]
-  m.gearRefinements = candidate.gearRefinements && { ...candidate.gearRefinements }
-  m.suitId = id
-  m.suitPieceCount = candidate.gearIds.length
+  if (!m || !candidate.gearIds) return
+  applyRankedGear(m, candidate)
   refreshRanking()
 }
 
@@ -83,14 +96,7 @@ function applyBestAll() {
     m.motiveId = best.motiveId
     m.motiveRefinement = best.motiveRefinement
   }
-  if (best.suitId && (best.suitId !== m.suitId || m.suitPieceCount !== 4)) {
-    if (best.gearIds) {
-      m.gearIds = [...best.gearIds]
-      m.gearRefinements = best.gearRefinements && { ...best.gearRefinements }
-      m.suitId = best.suitId
-      m.suitPieceCount = best.gearIds.length
-    }
-  }
+  applyRankedGear(m, best)
   m.revelationId = best.revelationId
   m.revelationStudyLevels = [...best.revelationStudyLevels]
   m.revelationResearch = best.revelationResearch?.map((entry) => entry && { ...entry })
@@ -124,7 +130,7 @@ watch(
           :class="{ 'btn-primary': rankTab === 'suits' }"
           @click="rankTab = 'suits'"
         >
-          行装套装排行（{{ result?.suits.length ?? 0 }}）
+          行装排行（{{ result?.suits.length ?? 0 }}）
         </button>
         <button
           type="button"
@@ -219,7 +225,7 @@ watch(
         <thead>
           <tr>
             <th>#</th>
-            <th>行装 4 件套</th>
+            <th>行装</th>
             <th>阈值门槛</th>
             <th>{{ dpsHeading }}</th>
             <th>相对当前 / 校验</th>
@@ -234,7 +240,12 @@ watch(
                 <img v-if="item.iconUrl" :src="item.iconUrl" class="rank-ic" alt="" loading="lazy" />
                 <div>
                   <strong>{{ item.name }}</strong>
-                  <div class="muted rank-desc suit-effect" :title="item.effectText">{{ item.effectText }}</div>
+                  <template v-if="item.id === 'mixed'">
+                    <div v-for="part in mixedGearStats" :key="part.slot" class="muted rank-desc" :title="part.name">
+                      {{ part.position }}号位 {{ part.slot }} · {{ part.stats }}
+                    </div>
+                  </template>
+                  <div v-else class="muted rank-desc suit-effect" :title="item.effectText">{{ item.effectText }}</div>
                 </div>
               </div>
             </td>
@@ -256,7 +267,7 @@ watch(
             </td>
             <td>
               <span v-if="item.isCurrent" class="pill pill-success">已装配</span>
-              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipSuit(item.id)">
+              <button v-else type="button" class="btn btn-sm" :disabled="loading" @click="equipSuit(item)">
                 {{ item.rotationCheck ? '试配' : '装配' }}
               </button>
             </td>

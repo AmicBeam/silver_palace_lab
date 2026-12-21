@@ -66,15 +66,19 @@ function barWidth(event: TimelineEventResult): number {
   return width * pxPerTick.value - (event.detachDurationTicks === undefined && width > 5 ? 2 : 0)
 }
 
-function switchLockTicks(event: TimelineEventResult): number {
-  return ACTION_MAP.get(event.actionId)?.foregroundSwitchLockTicks ?? 0
+function switchLock(event: TimelineEventResult): number | 'full' | undefined {
+  const action = ACTION_MAP.get(event.actionId)
+  if (!action) return
+  const duration = releaseSpans.value.get(event.stepId)?.duration ?? event.durationTicks
+  return getForegroundReleaseTicks(action, duration) >= duration ? 'full' : action.foregroundSwitchLockTicks
 }
 
 function actionBarTitle(event: TimelineEventResult): string {
   const parts = [`${event.actionName} (${(event.startTick / 10).toFixed(1)}s~${(event.endTick / 10).toFixed(1)}s)`]
   if (event.warnings.length) return [...parts, ...event.warnings].join(' · ')
-  const lock = switchLockTicks(event)
-  if (lock) parts.push(`起手 ${(lock / 10).toFixed(1)}s 内锁定切人`)
+  const lock = switchLock(event)
+  if (lock === 'full') parts.push('收招后可切人')
+  else if (lock) parts.push(`起手 ${(lock / 10).toFixed(1)}s 内锁定切人`)
   const action = ACTION_MAP.get(event.actionId)
   const duration = displayDuration(event)
   const charge = getChargeDurationTicks(action, duration)
@@ -82,7 +86,6 @@ function actionBarTitle(event: TimelineEventResult): string {
     const release = getForegroundReleaseTicks(action, duration)
     parts.push(release < charge ? `起手 ${(release / 10).toFixed(1)}s 后可切人` : `蓄力约 ${(charge / 10).toFixed(1)}s`)
   }
-  if (action?.locksForeground) parts.push('收招后可切人')
   if (event.detachDurationTicks !== undefined) parts.push('已在脱手点收招')
   if (releaseMarks.value.has(event.stepId)) parts.push('虚线标记可切人起点')
   const handoff = cardLayout.value.handoffs.get(event.stepId)
@@ -530,6 +533,16 @@ watch(selectedResonance, (resonance) => {
 })
 
 const releaseSpans = computed(() => buildVisualTimeline(store.steps.value, store.formulaConfig.value).spans)
+const switchLockWidths = computed(() => {
+  const widths = new Map<string, string>()
+  if (!showReleaseMarkers.value) return widths
+  for (const event of store.timelineResult.value.events) {
+    if (event.warnings.length) continue
+    const lock = switchLock(event)
+    if (lock) widths.set(event.stepId, lock === 'full' ? '100%' : `${lock * pxPerTick.value}px`)
+  }
+  return widths
+})
 const releaseMarks = computed(() => {
   const marks = new Map<string, number>()
   if (!showReleaseMarkers.value) return marks
@@ -1568,9 +1581,9 @@ function exportCsv() {
                     aria-hidden="true"
                   />
                   <span
-                    v-if="!ev.warnings.length && showReleaseMarkers && switchLockTicks(ev)"
+                    v-if="switchLockWidths.has(ev.stepId)"
                     class="action-switch-lock"
-                    :style="{ width: `${switchLockTicks(ev) * pxPerTick}px` }"
+                    :style="{ width: switchLockWidths.get(ev.stepId) }"
                     aria-hidden="true"
                   />
                   <img

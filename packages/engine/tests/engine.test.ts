@@ -1622,9 +1622,8 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const replacement = { ...member }
     equipGear(replacement, piecesFor('13'))
     expect(rank.suits.find(({ id }) => id === '13')?.dps).toBe(replay(replacement))
-    const { suitId, motiveId, revelationId, combinedDps } = rank.bestLoadout
-    const combined = { ...member, motiveId, revelationId }
-    equipGear(combined, piecesFor(suitId!))
+    const { suitId, gearIds, gearRefinements, motiveId, revelationId, combinedDps } = rank.bestLoadout
+    const combined = { ...member, motiveId, revelationId, suitId, gearIds, gearRefinements }
     expect(combinedDps).toBe(replay(combined))
     expect(getEquippedGear(member).map(({ level, rarity }) => [level, rarity])).toEqual(profile)
   })
