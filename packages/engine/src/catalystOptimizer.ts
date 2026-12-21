@@ -1,6 +1,6 @@
 import { CATALYST_PREREQUISITES } from './catalystEffects'
 import {
-  ACTION_MAP, CATALYSTS, CHARACTER_MAP, MAX_CATALYSTS_PER_MEMBER, computeMemberCatalystPower, getTeamCatalystPowerLimit,
+  ACTION_MAP, CATALYSTS, MAX_CATALYSTS_PER_MEMBER, computeMemberCatalystPower, getTeamCatalystPowerLimit,
 } from './catalog'
 import { replayRotation } from './rotationModes'
 import { computeTeamStats } from './stats'
@@ -27,10 +27,8 @@ export interface CatalystRecommendation {
 export function optimizeTeamCatalysts({
   team, steps, enemy, formulaConfig, endTick, availableCatalystIds, rotationSettings, requiredUserSlot,
 }: CatalystOptimizationRequest): CatalystRecommendation {
-  const elements = new Set(team.map((member) => CHARACTER_MAP.get(member.characterId ?? '')?.element))
   const owned = availableCatalystIds && new Set(availableCatalystIds)
-  const candidates = CATALYSTS.filter((item) => (!owned || owned.has(item.id)) &&
-    (item.element === '通用' || elements.has(item.element)))
+  const candidates = owned ? CATALYSTS.filter(({ id }) => owned.has(id)) : CATALYSTS
   const limit = getTeamCatalystPowerLimit(formulaConfig.maxTeamCatalystPower)
   const chainSlots = new Set(steps.filter((step) => ACTION_MAP.get(step.actionId)?.skillType === 'ChainSkill').map((step) => step.slot))
   const owners = team.flatMap((member, index) => member.characterId && chainSlots.has(member.slot) ? [index] : [])

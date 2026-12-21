@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTIONS_BY_CHAR, ACTION_MAP, ENEMY_MAP, calculateHitDamage, computeTeamStats, createDefaultFormulaConfig,
-  createDefaultMemberBuild, simulateTimeline } from '../src'
+  createDefaultMemberBuild, optimizeTeamCatalysts, simulateTimeline } from '../src'
 import { createCatalystEffects } from '../src/catalystEffects'
 import type { RuntimeBuff } from '../src/timeline'
 import type { ActionDef } from '../src/types'
@@ -32,6 +32,28 @@ function createTracker(catalystIds: string[], characterId = '1005') {
 }
 
 describe('1.0.0.17 catalyst settlement', () => {
+  it('recommends and settles black RDX on a team without an Electric character', () => {
+    const team = [createDefaultMemberBuild(0, '1001')]
+    const steps = [
+      { id: 'entry', slot: 0, actionId: '1001_10017001_ChainSkill', startTick: 0 },
+      { id: 'attack', slot: 0, actionId: basic.id, startTick: 30 },
+    ]
+    const formulaConfig = { ...createDefaultFormulaConfig(), initialReactorEnergy: 100 }
+    const endTick = 60
+    const baseline = simulateTimeline(team, steps, enemy, formulaConfig, endTick)
+    const recommendation = optimizeTeamCatalysts({ team, steps, enemy, formulaConfig, endTick,
+      availableCatalystIds: ['21501021'], rotationSettings: { mode: 'single' } })
+
+    expect(recommendation.idsByMember).toEqual([['21501021']])
+    expect(recommendation.power).toBe(1)
+    const result = simulateTimeline([{ ...team[0], catalystIds: recommendation.idsByMember[0] }],
+      steps, enemy, formulaConfig, endTick)
+    expect(result.warnings).toEqual([])
+    expect(result.events[1].activeBuffs).toContainEqual(expect.objectContaining({ id: 'catalyst_21501021' }))
+    expect(result.events[1].damage).toBeGreaterThan(baseline.events[1].damage)
+    expect(result.dps).toBe(recommendation.dps)
+  })
+
   it('caps hunting at 20 and applies its crit damage only to charge hits', () => {
     const { track, base } = createTracker(['21501018'])
     track.onCast(0, entry, 0)

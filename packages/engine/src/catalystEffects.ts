@@ -1,4 +1,4 @@
-import { CATALYST_MAP, CHARACTER_MAP, isPerfectDodgeAction } from './catalog'
+import { CATALYST_MAP, isPerfectDodgeAction } from './catalog'
 import type { RuntimeBuff } from './timeline'
 import type { ActionDef, StatMap, TeamMemberBuild } from './types'
 
@@ -26,12 +26,8 @@ export function createCatalystEffects(
   checkpoint: (tick: number) => void,
   onHeal: (slot: number, target: number, tick: number) => void = () => {},
 ) {
-  const elements = new Set(team.map(({ characterId }) => CHARACTER_MAP.get(characterId ?? '')?.element))
   const equipped = new Map(team.filter((member) => member.characterId && member.catalystIds?.length)
-    .map(({ slot, catalystIds }) => [slot, new Set(catalystIds!.filter((id) => {
-      const catalyst = CATALYST_MAP.get(id)
-      return catalyst && (catalyst.element === '通用' || elements.has(catalyst.element))
-    }))]))
+    .map(({ slot, catalystIds }) => [slot, new Set(catalystIds!.filter((id) => CATALYST_MAP.has(id)))]))
   const has = (slot: number, id: string) => equipped.get(slot)?.has(id)
   const party = team.filter(({ characterId }) => characterId).map(({ slot }) => slot)
 

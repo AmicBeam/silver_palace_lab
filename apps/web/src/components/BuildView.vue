@@ -438,8 +438,6 @@ function setGearRefinement(slot: GearSlot, level: number) {
 
 const comparisonBaseline = computed(() => store.baselineSnapshot.value?.statistics)
 
-const teamElementSet = computed(() => new Set(store.teamStats.value.distinctElements))
-
 const teamCatalystPower = computed(() => computeTeamCatalystPower(store.team.value))
 const catalystPowerLimit = computed(() => getTeamCatalystPowerLimit(store.formulaConfig.value.maxTeamCatalystPower))
 const totalEquippedCatalysts = computed(() =>
@@ -449,7 +447,7 @@ const totalEquippedCatalysts = computed(() =>
 const filteredCatalysts = computed(() =>
   CATALYSTS.filter((c) => reactorElemFilter.value === '全部' || c.element === reactorElemFilter.value),
 )
-const reactorElemTabs = ['全部', '通用', '燃烧', '凝结', '重力']
+const reactorElemTabs = ['全部', ...new Set(['通用', ...CATALYSTS.map(({ element }) => element)])]
 
 function getCatalystOwner(catId: string): { slot: number; name: string } | null {
   for (const m of store.team.value) {
@@ -459,10 +457,6 @@ function getCatalystOwner(catId: string): { slot: number; name: string } | null 
     }
   }
   return null
-}
-
-function isCatalystElementUnlocked(cat: CatalystDef): boolean {
-  return cat.element === '通用' || teamElementSet.value.has(cat.element)
 }
 
 function canSetCatalysts(slot: number, ids: string[], movedId?: string): boolean {
@@ -500,7 +494,6 @@ function toggleCatalystForSlot(slot: number, cat: CatalystDef) {
     member.catalystIds.splice(idx, 1)
     return
   }
-  if (!isCatalystElementUnlocked(cat)) return
   const owner = getCatalystOwner(cat.id)
   if (owner && owner.slot !== member.slot) return
   if (member.catalystIds.length >= MAX_CATALYSTS_PER_MEMBER) return
@@ -526,9 +519,8 @@ function allowCatalystDrop(event: DragEvent, slot?: number, index?: number) {
   if (!id) return
   if (slot !== undefined) {
     const member = store.team.value[slot]
-    const catalyst = CATALYST_MAP.get(id)
     const ids = member?.catalystIds ?? []
-    if (!member?.characterId || !catalyst || !isCatalystElementUnlocked(catalyst)) return
+    if (!member?.characterId || !CATALYST_MAP.has(id)) return
     if (index === undefined && ids.length >= MAX_CATALYSTS_PER_MEMBER && !ids.includes(id)) return
     if (!canSetCatalysts(slot, rearrangeCatalysts(ids, id, index), id)) return
   } else if (!getCatalystOwner(id)) return
@@ -848,17 +840,15 @@ function clearAllTeamCatalysts() {
           :class="{
             equipped: (store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id),
             occupied: getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot,
-            locked: !isCatalystElementUnlocked(cat),
           }"
           :aria-disabled="
             !store.team.value[reactorTargetSlot]?.characterId ||
-            !isCatalystElementUnlocked(cat) ||
             Boolean(getCatalystOwner(cat.id) && getCatalystOwner(cat.id)!.slot !== reactorTargetSlot) ||
             (!(store.team.value[reactorTargetSlot]?.catalystIds ?? []).includes(cat.id) &&
               ((store.team.value[reactorTargetSlot]?.catalystIds?.length ?? 0) >= MAX_CATALYSTS_PER_MEMBER ||
                 !canSetCatalysts(reactorTargetSlot, [...(store.team.value[reactorTargetSlot]?.catalystIds ?? []), cat.id])))
           "
-          :draggable="isCatalystElementUnlocked(cat)"
+          draggable="true"
           :title="cat.desc"
           @dragstart="startCatalystDrag($event, cat.id)"
           @dragend="draggedCatalyst = null"
@@ -887,9 +877,6 @@ function clearAllTeamCatalysts() {
               class="cat-status"
             >
               {{ getCatalystOwner(cat.id)!.name }} 已用
-            </span>
-            <span v-else-if="!isCatalystElementUnlocked(cat)" class="cat-status warn">
-              需队含{{ cat.element }}
             </span>
           </div>
         </button>
@@ -1775,12 +1762,8 @@ function clearAllTeamCatalysts() {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.catalyst-card.occupied,
-.catalyst-card.locked {
+.catalyst-card.occupied {
   opacity: 0.52;
-}
-.catalyst-card.locked {
-  cursor: not-allowed;
 }
 .cat-top {
   display: flex;
@@ -1816,9 +1799,6 @@ function clearAllTeamCatalysts() {
 }
 .cat-status.ok {
   color: var(--accent);
-}
-.cat-status.warn {
-  color: var(--danger);
 }
 .gear-piece-grid {
   display: grid;

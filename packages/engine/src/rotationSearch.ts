@@ -1085,7 +1085,7 @@ export function searchTeamRotations(
   const gunaCharge = ACTION_MAP.get('1016_10162102_ChargeAttack')!
   const finisherDuration = getEffectiveDurationTicks(ACTION_MAP.get(ASHLEY_FINISHER_ID)!, config)
   const teamStats = computeTeamStats(team, enemy)
-  const { members: computedMembers, distinctElements } = teamStats
+  const { members: computedMembers } = teamStats
   const simulate = (steps: RotationStep[], end = 0, previewResources = false, trackNonBreakSlots?: ReadonlySet<number>) =>
     simulateTimeline(team, steps, enemy, config, end, previewResources, { teamStats, trackNonBreakSlots })
   const opening = simulate([])
@@ -1124,10 +1124,7 @@ export function searchTeamRotations(
   const burstReady = (hud: CursorHudState) => (burstSlots.length ? burstSlots : members.map(({ slot }) => slot))
     .some((slot) => hud.slotUlt[slot] >= hud.slotUltMax[slot])
   const blockingCatalystSlots = new Set(members.filter((member) =>
-    (member.catalystIds ?? []).some((id) => {
-      const cat = CATALYST_MAP.get(id)
-      return cat?.effects.blockStunAndResonance && (cat.element === '通用' || distinctElements.includes(cat.element))
-    })).map(({ slot }) => slot))
+    (member.catalystIds ?? []).some((id) => CATALYST_MAP.get(id)?.effects.blockStunAndResonance)).map(({ slot }) => slot))
   const stunGain = (action: InsertableActionItem['action'], slot: number) =>
     estimateActionStunGain(action, computedMembers.get(slot)?.stats.stunGainRate ?? 0, enemy)
   const actionDamage = new Map<string, number>()

@@ -465,14 +465,12 @@ export function simulateStrategy(
   const slotUltMax = [100, 100, 100, 100]
   const slotCooldowns: Array<Record<string, number>> = [{}, {}, {}, {}]
   const slotStunBlockUntil = [0, 0, 0, 0]
-  const teamElements = new Set<string>()
   for (const m of team) {
     const ch = m.characterId ? CHARACTER_MAP.get(m.characterId) : null
     if (ch && m.slot >= 0 && m.slot < 4) {
       slotUltMax[m.slot] = ch.ultMax
       // 假想实验开局全队 4 人绝技满能
       slotUlt[m.slot] = enemy.initialFullUlt ? ch.ultMax : 0
-      teamElements.add(ch.element)
     }
   }
 
@@ -624,7 +622,7 @@ export function simulateStrategy(
         const curBuild = team.find((m) => m.slot === pickedRule.slot)
         for (const catId of curBuild?.catalystIds ?? []) {
           const cat = CATALYST_MAP.get(catId)
-          if (!cat || (cat.element !== '通用' && !teamElements.has(cat.element))) continue
+          if (!cat) continue
           if (cat.effects.reactorRefundPct) {
             slotReactor[reactorPayer] = clamp(
               slotReactor[reactorPayer] + REACTOR_PIP_COST * cat.effects.reactorRefundPct, 0, REACTOR_MAX,
