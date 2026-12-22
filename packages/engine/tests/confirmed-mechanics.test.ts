@@ -395,6 +395,33 @@ it.each([
   })
 
 it.each([
+  ['1011_10112001_ChainSkill', 28, 2, [9, 13, 22], [882, 882, 883], '1011_10114001_SelfSkill'],
+  ['1014_1014700103_ChainSkill', 26, 2, [2, 5, 20], [1035, 1036, 1037], '1014_1014101101_BasicAttack'],
+  [
+    '1507_15072012_ChainSkill', 30, 2, [4, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+    [1516, ...Array<number>(8).fill(1517), 1518], '1507_15071011_BasicAttack',
+  ],
+  ['1010_10102033_ChainSkill', 22, 22, [8, 14, 16], [1914, 5004, 5005], '1010_10101011_BasicAttack'],
+] as const)('uses the earliest continuation and release hit frames for %s', (id, duration, release, hitOffsets, damageIds, followUp) => {
+  const definition = ACTION_MAP.get(id)!
+  const party = ['1001', definition.characterId, '1011'].map((character, slot) => createDefaultMemberBuild(slot, character))
+  const setup = { ...config, initialReactorEnergy: 100 }
+  const chain = { ...action(id, 0, 1), timeBasis: 'display' } as const
+  const ally = { ...action('1011_10111011_BasicAttack', Math.max(release, 5), 2), timeBasis: 'display' } as const
+
+  expect(getEffectiveDurationTicks(definition, config)).toBe(duration)
+  expect(getForegroundReleaseTicks(definition, duration)).toBe(release)
+  expect(definition.directHitTimings?.map(({ damageId }) => damageId)).toEqual(damageIds)
+  expect(ACTION_MAP.has(followUp)).toBe(true)
+  expect(prepareInsertionTick([chain], setup, 1, duration - 1, followUp, 0)).toBe(duration)
+
+  const result = simulateTimeline(party, [chain, ally], enemy, setup)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0]).toMatchObject({ durationTicks: duration })
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual(hitOffsets)
+})
+
+it.each([
   ['1013_10132101_ChainSkill', [6, 10, 14, 18], '1013_10131011_BasicAttack', 24],
   ['1509_15097001_ChainSkill', [5, 21], '1509_15091031_ChargeAttack', 27],
 ] as const)('settles every hit of the 2.4-second tactical %s after switching away', (id, hitOffsets, followUp, ready) => {

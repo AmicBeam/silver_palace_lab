@@ -243,7 +243,7 @@ def cordelia(b):
     b.action(10111042,'BasicAttack','极限闪反',[890,891,892],1011011,input_key='极限闪避后 LMB',manual=True,suppress=True)
     q = b.action(10113001,'Ultimate','Q',[909,*repeated(910,4)],1011018,name='恶作剧大作战',
                  resource=(change(80),),suppress=True)
-    b.action(10112001,'ChainSkill','奇袭',[882,883,883],1011017,suppress=True)
+    b.action(10112001,'ChainSkill','奇袭',[882,882,883],1011017,suppress=True)
     b.action(10115001,'Execution','处决',[885,886],1011013,name='处决技',suppress=True)
     b.route('普攻四连',a,condition='每段普攻获得 10 点链锯转速')
     b.route('冲刺攻击',[rush],usage='rotation')
@@ -353,7 +353,7 @@ def morgane(b):
     b.action(15073001,'Ultimate','Q',[1552,*repeated(1554,30),1556],1507015,name='终末降临于此',
              seconds=1.5,offsets=[5,*range(10,156,5),155],
              buff=team_buff('直面真实',50,{'damageDeepening':0.12},'全队伤害加深 +12% · 50秒',last_hit=True))
-    b.action(15072012,'ChainSkill','奇袭',[1516,1517,*repeated(1518,8)],1507014,seconds=1.8,resource=(change(50),))
+    b.action(15072012,'ChainSkill','奇袭',[1516,*repeated(1517,8),1518],1507014,seconds=1.8,resource=(change(50),))
     b.action(15075001,'Execution','处决',[1520,1521,1522,1523],1507011,name='处决技')
     b.route('普攻五连',a,condition='A4 和 A5 每次命中叠 1 层苦痛，上限 10 层')
     b.route('普攻蓄力',[z],condition='目标苦痛低于 10 层时，长按普攻打出普通蓄力')
