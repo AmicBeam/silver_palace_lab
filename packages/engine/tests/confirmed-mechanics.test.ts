@@ -439,6 +439,14 @@ it('uses separate Cordelia A4 times for a charged follow-up, a normal follow-up,
     .toBe(result.events.find((event) => event.stepId === a4.id)?.damage)
 })
 
+it('uses Lisa A4 active frames and a separate wait for the ordinary attack group', () => {
+  const a4 = { ...action('1009_10091041_BasicAttack', 0), timeBasis: 'display' as const }
+  expect(getEffectiveDurationTicks(ACTION_MAP.get(a4.actionId)!, config)).toBe(20)
+  expect(prepareInsertionTick([a4], config, 0, 1, '1009_10092002_level1_ChargeAttack', 0)).toBe(20)
+  expect(prepareInsertionTick([a4], config, 0, 1, '1009_10091011_BasicAttack', 0)).toBe(32)
+  expect(prepareInsertionTick([a4], config, 1, 1, '1001_10011011_BasicAttack', 0)).toBe(2)
+})
+
 it.each([
   ['1509', '1509_15094001_heavy_SelfSkill', { primary: 0, reserve: 1 }, '1509_15094001_SelfSkill', 1],
 ] as const)('fully settles the automatic shot for %s after an early switch',

@@ -1476,7 +1476,7 @@ export function searchTeamRotations(
         const continuationStarts = new Set<number>()
         if (comboLead && !comboLead.warnings.length) {
           const pending = ACTION_MAP.get(comboLead.actionId)
-          for (const offset of getContinuationOffsets(pending, ACTIONS_BY_CHAR.get(member.characterId!) ?? [], planningConfig)) {
+          for (const offset of getContinuationOffsets(pending, planningConfig, earliest - comboLead.startTick)) {
             const start = comboLead.startTick + offset
             if (start <= earliest || starts.has(start) || (switchReady !== undefined && start < switchReady)) continue
             continuationStarts.add(start)

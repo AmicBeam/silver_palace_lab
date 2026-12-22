@@ -30,9 +30,18 @@ function toReadyTick(frames: number) {
   return Math.ceil(frames / 6 - 1e-9)
 }
 
+function getProfileTicks(profile: ActionTimingProfile, frames: number): [plain: number, withHitstop: number] {
+  return [toReadyTick(frames), toReadyTick(withSelfHitstop(profile, frames, { includeHitstopInDuration: true }))]
+}
+
+const timingTicks = new Map(Object.entries(actionTimingProfiles).flatMap(([id, profile]) => profile
+  ? [[id, {
+    duration: profile.durationFrames === undefined ? undefined : getProfileTicks(profile, profile.durationFrames),
+    locks: new Map(Object.entries(profile.lockFrames ?? {}).map(([group, until]) => [group, getProfileTicks(profile, until)])),
+  }] as const] : []))
+
 export function getProfileDurationTicks(action: ActionDef, config: FormulaConfig) {
-  const profile = actionTimingProfiles[action.id]
-  if (profile?.durationFrames !== undefined) return toReadyTick(withSelfHitstop(profile, profile.durationFrames, config))
+  return timingTicks.get(action.id)?.duration?.[config.includeHitstopInDuration ? 1 : 0]
 }
 
 /** Same-character input lock. Explicit cancel routes retain their own verified windows. */
@@ -41,10 +50,9 @@ export function getContinuationReadyTicks(previous: ActionDef | undefined, next:
 ) {
   if (!previous || !next || previous.characterId !== next.characterId || next.followUpWindows?.[previous.id] ||
       next.canWeaveIntoBasic || (next.skillType !== 'BasicAttack' && next.skillType !== 'ChargeAttack' && next.skillType !== 'SelfSkill')) return 0
-  const profile = actionTimingProfiles[previous.id]
   const group = skillGroups[next.skillId]
-  const until = group && profile?.lockFrames?.[group]
-  return profile && until ? toReadyTick(withSelfHitstop(profile, until, config)) : 0
+  if (!group) return 0
+  return timingTicks.get(previous.id)?.locks.get(group)?.[config.includeHitstopInDuration ? 1 : 0] ?? 0
 }
 
 export function applyActionTimingPreset(action: ActionDef): ActionDef {
@@ -73,7 +81,9 @@ export function applyActionTimingPreset(action: ActionDef): ActionDef {
 }
 
 /** Probe only the distinct additional unlock times for the same-character actions in search. */
-export function getContinuationOffsets(previous: ActionDef | undefined, actions: readonly ActionDef[], config: FormulaConfig) {
-  if (!previous || !actionTimingProfiles[previous.id]?.lockFrames) return []
-  return new Set(actions.map((next) => getContinuationReadyTicks(previous, next, config)).filter(Boolean))
+export function getContinuationOffsets(previous: ActionDef | undefined, config: FormulaConfig, after: number) {
+  const locks = previous && timingTicks.get(previous.id)?.locks
+  if (!locks?.size) return []
+  const index = config.includeHitstopInDuration ? 1 : 0
+  return new Set([...locks.values()].map((value) => value[index]).filter((value) => value > after))
 }
