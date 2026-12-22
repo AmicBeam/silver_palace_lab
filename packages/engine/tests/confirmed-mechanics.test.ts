@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ACTION_MAP, alignCoaxialSwitches, buildTimelineCardLayout, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, getRotationInsertableActions, prepareInsertionTick, simulateTimeline } from '../src/index'
+import { ACTION_MAP, alignCoaxialSwitches, buildTimelineCardLayout, createDefaultFormulaConfig, createDefaultMemberBuild, ENEMY_MAP, getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick, getRotationInsertableActions, MORGANE_RETURN, prepareInsertionTick, simulateTimeline, SWITCH_CHARACTER_ACTION_ID } from '../src/index'
 
 const enemy = { ...ENEMY_MAP.get('dummy_zero_def')!, initialFullUlt: true, maxStun: 100_000 }
 const config = createDefaultFormulaConfig()
@@ -186,8 +186,16 @@ it('keeps Cynthia in the leap branch after handing off to a teammate', () => {
 it('switches away after Morgane’s ultimate and detonates on the first return', () => {
   const party = [createDefaultMemberBuild(0, '1507'), createDefaultMemberBuild(1, '1001')]
   const q = action('1507_15073001_Ultimate', 0)
-  const result = simulateTimeline(party, [q, action('1507_15071011_BasicAttack', 60)], enemy,
-    { ...config, captureActionDetails: true }, 180)
+  const basic = action('1507_15071011_BasicAttack', 60)
+  const opening = { ...config, captureActionDetails: true }
+  expect(getAllowedForegroundActionsAtTick(party, [q], enemy, opening, 0, 60)
+    .filter(({ allowed }) => allowed).map(({ action }) => action.id)).toEqual([MORGANE_RETURN])
+  for (const cast of [basic, action(SWITCH_CHARACTER_ACTION_ID, 60)]) {
+    expect(simulateTimeline(party, [q, cast], enemy, opening).events.at(-1)?.warnings[0]).toContain('须先发动「切回引爆」')
+  }
+  expect(getAllowedForegroundActionsAtTick(party, [q], enemy, opening, 0, 250)
+    .find(({ action }) => action.id === basic.actionId)?.allowed).toBe(true)
+  const result = simulateTimeline(party, [q, action(MORGANE_RETURN, 60)], enemy, opening, 180)
   expect(result.warnings).toEqual([])
   expect(getHudStateAtTick(result, result.events[0].endTick)?.activeSlot).toBe(1)
   expect(result.events[0].directHits?.[0].backgroundEffect).toBeUndefined()

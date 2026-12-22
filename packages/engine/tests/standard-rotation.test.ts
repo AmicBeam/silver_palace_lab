@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
   getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
-  retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, simulateTimeline, teamActionCoverage,
+  retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, simulateTimeline, SWITCH_CHARACTER_ACTION_ID, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
 import { createStarterPlayerBox } from '../src/playerBox'
@@ -294,6 +294,23 @@ it('hands off a normal action 0.2s after opening, hides an immediate marker and 
   expect(layout.handoffs.get(lisaE.id)).toEqual({ tick: 2, nextStepId: ashleyA1.id })
   const tooEarly = simulateTimeline(team, [lisaE, { ...ashleyA1, startTick: 1 }], enemy, config)
   expect(tooEarly.events[1].warnings.join(' ')).toContain('合轴窗口')
+})
+
+it('switches back over a detached action at the marked tick without extending it', () => {
+  const teammate = { ...ashleyA1, startTick: 2 }
+  const marker = action('switch', 0, SWITCH_CHARACTER_ACTION_ID, 7)
+  const steps = [lisaE, teammate, marker]
+  expect(normalizeRotationSteps(steps, config, [], 0).find(({ id }) => id === marker.id)?.startTick).toBe(7)
+  const result = simulateTimeline(team, steps, enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(result.events.at(-1)).toMatchObject({ startTick: 7, endTick: 7, damage: 0 })
+  expect(getHudStateAtTick(result, 6)?.activeSlot).toBe(1)
+  expect(getHudStateAtTick(result, 7)).toMatchObject({ activeSlot: 0, switchReadyTick: 12 })
+  expect(result.totalTicks).toBe(simulateTimeline(team, [lisaE, teammate], enemy, config).totalTicks)
+  const blocked = simulateTimeline(team, [lisaE, teammate, { ...marker, startTick: 6 }], enemy, config)
+  expect(blocked.events.at(-1)?.warnings[0]).toContain('切人冷却中')
+  const alreadyActive = simulateTimeline(team, [lisaE, marker], enemy, config)
+  expect(alreadyActive.events.at(-1)?.warnings[0]).toContain('已经在前台')
 })
 
 it('marks the actual early handoff at the next action start, including any display padding', () => {

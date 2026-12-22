@@ -19,6 +19,7 @@ import {
   REACTOR_MAX,
   RESONANCE_SPECS,
   SUPERCONDUCT_HIT_LIMIT,
+  SWITCH_CHARACTER_ACTION_ID,
   TEAM_STAMINA_MAX,
   TEAM_STAMINA_REGEN_PER_SEC,
   ZERO_DEGREE_HIT_SCALE,
@@ -89,6 +90,7 @@ export const EXECUTION_OVERLAP = '处决须等前台动作收招'
 export const SWITCH_REQUIRES_CHAIN = '前台角色反应釜已满，切人时须先发动奇袭技'
 const MORGANE_ENTRY_REQUIRED = '须在摩戈绝技结束时由自动切人带入阿芙'
 const MORGANE_RETURN_REQUIRED = '须在巨花存在时从后台切回摩戈'
+const MORGANE_SWITCH_REQUIRES_RETURN = '巨花存在时切回摩戈，须先发动「切回引爆」'
 
 function morganeEntryPayer(previous: TimelineEventResult | undefined, slot: number, activeSlot: number | undefined,
   inputTick: number, visual: boolean) {
@@ -258,7 +260,7 @@ function lastValidActionForSlot(events: readonly TimelineEventResult[], slot: nu
   visualTick = Infinity, skipWeavedBasics = false) {
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i]
-    if (event.slot === slot && event.startTick <= throughTick && (event.visualStartTick ?? event.startTick) <= visualTick &&
+    if (event.actionId !== SWITCH_CHARACTER_ACTION_ID && event.slot === slot && event.startTick <= throughTick && (event.visualStartTick ?? event.startTick) <= visualTick &&
         !event.warnings.length && !(skipWeavedBasics && ACTION_MAP.get(event.actionId)?.canWeaveIntoBasic)) return event
   }
 }
@@ -269,7 +271,8 @@ export function canResumeComboFrom(actionId: string): boolean {
 }
 
 function comboPredecessor(foreground: TimelineEventResult | undefined, personal: TimelineEventResult | undefined) {
-  if (!personal || personal.slot === foreground?.slot || canResumeComboFrom(personal.actionId)) return personal
+  if (!personal || (personal.slot === foreground?.slot && foreground.actionId !== SWITCH_CHARACTER_ACTION_ID) ||
+      canResumeComboFrom(personal.actionId)) return personal
 }
 
 function continuesCombo(action: ActionDef, previous: TimelineEventResult | undefined, tick: number, inputTick: number) {
@@ -293,7 +296,7 @@ function followUpInputWarning(action: ActionDef, foreground: TimelineEventResult
   if (foreground && foreground.slot !== slot && !foreground.warnings.length && isCynthiaContinuation(foreground.actionId)) {
     return '跃击续接须保持前台，接完后才可切人'
   }
-  if (foreground?.slot !== slot && personal && isCynthiaLeap(personal.actionId) &&
+  if ((foreground?.slot !== slot || foreground.actionId === SWITCH_CHARACTER_ACTION_ID) && personal && isCynthiaLeap(personal.actionId) &&
       isCynthiaLeap(action.id) && action.followUpWindows) {
     return '跃击切人后不能续接，须等自然落地'
   }
@@ -936,6 +939,7 @@ function simulateTimelinePass(
       timeSec: Number((tick / 10).toFixed(1)),
       activeSlot,
       switchReadyTick,
+      ...(morganeFlowerBursts.size && { morganeFlowerSlots: [...morganeFlowerBursts.keys()] }),
       enemyStun: isStunned ? getStunWindowGauge(enemy.maxStun, remainTicks, stunDurationTicks) : Math.round(enemyStun),
       enemyMaxStun: enemy.maxStun,
       enemyStunned: isStunned,
@@ -1343,6 +1347,21 @@ function simulateTimelinePass(
   recordSnapshot(0)
   const detachWarnings = new Map<string, string>()
 
+  const switchForeground = (slot: number, tick: number, visualTick: number, action?: ActionDef) => {
+    const switched = activeSlot !== slot
+    switchReadyTick = nextSwitchReadyTick(switchReadyTick, tick, switched, action)
+    if (!switched) return
+    if (rideStaminaTicks.size) {
+      rideStaminaTicks.clear()
+      staminaResumeTick = tick
+    }
+    catalysts.onSwitch(activeSlot, tick)
+    motiveBuffs.onSwitch(activeSlot, tick)
+    activeSlot = slot
+    weapon.setActiveSlot(slot)
+    morganeFlowerBursts.get(slot)?.(tick, visualTick)
+  }
+
   for (const [index, step] of sortedSteps.entries()) {
     const build = team.find((m) => m.slot === step.slot)
     const computed = members.get(step.slot)
@@ -1379,6 +1398,8 @@ function simulateTimelinePass(
     const reactorBefore = slotReactor[step.slot]
     const autoEntry = action.id === ALF_MORGANE_ENTRY
     const morganeReturn = action.id === MORGANE_RETURN
+    const mustReturnMorgane = activeSlot !== step.slot && morganeFlowerBursts.has(step.slot)
+    const switchOnly = action.id === SWITCH_CHARACTER_ACTION_ID
     const autoEntryPayer = autoEntry ? morganeEntryPayer(lastForegroundEvent, step.slot, activeSlot,
       visualSpan ? step.startTick : startTick, !!visualSpan) : undefined
     const reactorPayer = autoEntryPayer ?? (action.skillType === 'ChainSkill' ? activeSlot : step.slot)
@@ -1399,9 +1420,13 @@ function simulateTimelinePass(
       events.at(-1), step.slot, startTick, visualTimeline?.intervals,
     ) : undefined
     let blockedReason = chargeErrors.get(step.id) ?? action.combatUnavailableReason
+    if (!blockedReason && switchOnly && activeSlot === step.slot) blockedReason = '该角色已经在前台'
     if (!blockedReason && autoEntry && autoEntryPayer === undefined) blockedReason = MORGANE_ENTRY_REQUIRED
-    if (!blockedReason && morganeReturn && (activeSlot === step.slot || !morganeFlowerBursts.has(step.slot))) {
-      blockedReason = MORGANE_RETURN_REQUIRED
+    if (!blockedReason && morganeReturn && !mustReturnMorgane) blockedReason = MORGANE_RETURN_REQUIRED
+    if (!blockedReason && !morganeReturn && mustReturnMorgane) blockedReason = MORGANE_SWITCH_REQUIRES_RETURN
+    if (!blockedReason && switchOnly && lastForegroundEvent?.detachDurationTicks !== undefined &&
+        (lastForegroundEvent.visualEndTick ?? lastForegroundEvent.endTick) === (visualSpan ? step.startTick : startTick)) {
+      blockedReason = DETACH_FOLLOW_UP
     }
     if (!blockedReason && action.skillId === `${ch.id}_dodge`) {
       const previous = sortedSteps[index - 1]
@@ -1426,10 +1451,10 @@ function simulateTimelinePass(
       const personal = lastCastBySlot.get(step.slot)
       if (overlapsSameSkill(previousCast, action, step.slot, startTick, displayTick)) {
         blockedReason = REPEATED_ACTION_OVERLAP
-      } else if ((displayTick ?? startTick) < (slotCardEnds.get(step.slot) ?? 0)) {
+      } else if (!switchOnly && (displayTick ?? startTick) < (slotCardEnds.get(step.slot) ?? 0)) {
         blockedReason = followUpInputWarning(action, lastForegroundEvent,
           personal, step.slot, step.startTick) ?? SAME_SLOT_OVERLAP
-      } else if (personal && (displayTick ?? startTick) < startOfContinuation(personal, action, formulaConfig)) {
+      } else if (!switchOnly && personal && (displayTick ?? startTick) < startOfContinuation(personal, action, formulaConfig)) {
         blockedReason = '前一动作的续招输入尚未解锁'
       } else if (overlapsForeground(lastForegroundEvent, step.slot, startTick, displayTick)) {
         blockedReason = action.skillType === 'Execution' ? EXECUTION_OVERLAP : FOREGROUND_OVERLAP
@@ -1443,12 +1468,12 @@ function simulateTimelinePass(
         !canStartAlfSlideSwitch(startTick, switchReadyTick, activeSlot === step.slot)) {
       blockedReason = '须在阿芙已在前台且能及时切人时使用'
     }
-    if (!blockedReason && !previewWeaponResources && action.skillType !== 'ChainSkill' &&
+    if (!blockedReason && !previewWeaponResources && action.skillType !== 'ChainSkill' && !morganeReturn &&
       requiresChainSkillOnSwitch(activeSlot, step.slot, slotReactor[activeSlot])) {
       blockedReason = SWITCH_REQUIRES_CHAIN
     }
     let resumedComboFrom: string | undefined
-    if (!blockedReason && !previewWeaponResources && !autoFinisher) {
+    if (!blockedReason && !previewWeaponResources && !autoFinisher && !switchOnly) {
       const foreground = lastForegroundEvent
       const priorInput = lastValidActionForSlot(events, step.slot, startTick, step.startTick)
       const priorBasic = ch.id === '1007' && action.skillType === 'BasicAttack'
@@ -1462,7 +1487,7 @@ function simulateTimelinePass(
       const previous = comboPredecessor(foreground, priorBasic)
       const linked = continuesCombo(action, previous, startTick, step.startTick)
       if (!blockedReason && action.enforceCombo && !linked) blockedReason = '需在前置动作后衔接'
-      if (linked && foreground?.slot !== step.slot) resumedComboFrom = previous?.stepId
+      if (linked && (foreground?.slot !== step.slot || foreground.actionId === SWITCH_CHARACTER_ACTION_ID)) resumedComboFrom = previous?.stepId
     }
     if (!blockedReason && action.skillType === 'ChainSkill' && !autoEntry && !previewWeaponResources &&
       activeSlot === step.slot && memberBySlot.size > 1) {
@@ -1484,10 +1509,12 @@ function simulateTimelinePass(
     if (!blockedReason && (action.requiresStunned || action.skillType === 'Execution') && startTick < executionReadyTick) {
       blockedReason = `处决冷却中（剩 ${((executionReadyTick - startTick) / 10).toFixed(1)}s）`
     }
-    if (blockedReason) {
-      warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${blockedReason}` })
-      if (replay?.stopOnWarning?.(blockedReason)) break
-      events.push({
+    if (blockedReason || switchOnly) {
+      if (blockedReason) {
+        warnings.push({ tick: startTick, stepId: step.id, message: `${ch.name} ${action.name}: ${blockedReason}` })
+        if (replay?.stopOnWarning?.(blockedReason)) break
+      }
+      const event: TimelineEventResult = {
         stepId: step.id, slot: step.slot, characterId: ch.id, characterName: ch.name,
         actionId: action.id, actionName: action.name, shortName: action.shortName, skillType: action.skillType,
         element: action.element, startTick, endTick, durationTicks, damage: 0,
@@ -1502,8 +1529,15 @@ function simulateTimelinePass(
         isStunnedHit: false, reactorBefore, reactorAfter: reactorBefore, ultBefore, ultAfter: ultBefore,
         stunBefore: Math.round(stunBefore), stunAfter: Math.round(stunBefore),
         stunApplied: 0, stunPotentialWhileStunned: 0,
-        warnings: [blockedReason], weaponResourceBlocked: !action.combatUnavailableReason, activeBuffs: [],
-      })
+        warnings: blockedReason ? [blockedReason] : [],
+        weaponResourceBlocked: !!blockedReason && !action.combatUnavailableReason, activeBuffs: [],
+      }
+      events.push(event)
+      if (!blockedReason) {
+        switchForeground(step.slot, startTick, step.startTick)
+        lastForegroundEvent = event
+        recordSnapshot(startTick, visualPosition.visualStartTick)
+      }
       pendingCheckpoints.add(endTick)
       continue
     }
@@ -1521,23 +1555,11 @@ function simulateTimelinePass(
       }
       weapon.clearTrack(gunaSlot, 'auxiliary')
     }
-    const switchesIn = activeSlot !== step.slot
-    if (switchesIn && rideStaminaTicks.size) {
-      rideStaminaTicks.clear()
-      staminaResumeTick = startTick
-    }
-    switchReadyTick = nextSwitchReadyTick(switchReadyTick, startTick, switchesIn, autoEntry ? action : undefined)
+    switchForeground(step.slot, startTick, step.startTick, autoEntry ? action : undefined)
     if (action.skillType === 'Ultimate') {
       queueActionEvent(endTick, visualSpan?.endTick ?? endTick, () => { switchReadyTick = 0 })
       pendingDirectHits.sort((a, b) => a.visualTick - b.visualTick)
     }
-    if (switchesIn) {
-      catalysts.onSwitch(activeSlot, startTick)
-      motiveBuffs.onSwitch(activeSlot, startTick)
-    }
-    activeSlot = step.slot
-    weapon.setActiveSlot(step.slot)
-    if (switchesIn) morganeFlowerBursts.get(step.slot)?.(startTick, step.startTick)
     const pendingQuenchEnd = ashleyQuenchEndTicks[step.slot]
     const pausesQuench = action.id === '1501_15014102_ChargeAttack' && build.constellation >= 2 &&
       pendingQuenchEnd !== undefined && startTick < pendingQuenchEnd
@@ -2422,13 +2444,14 @@ export function getAllowedForegroundActionsAtTick(
   cursorTick: number,
 ): InsertableActionItem[] {
   const priorSteps = steps.filter((step) => step.startTick < cursorTick ||
+    (step.startTick === cursorTick && step.actionId === SWITCH_CHARACTER_ACTION_ID) ||
     (isUltimateStartingAt(step, cursorTick) &&
       getEffectiveDurationTicks(ACTION_MAP.get(step.actionId)!, formulaConfig, step.durationTicksOverride) === 0))
   const last = priorSteps.at(-1)
   const prefix = last?.actionId === ALF_SLIDE && last.slot !== slot
     ? resolveActionTiming([...priorSteps, { id: '', slot, actionId: '', startTick: cursorTick }]).slice(0, -1)
     : priorSteps
-  const sim = simulateTimeline(team, prefix, enemy, formulaConfig)
+  const sim = simulateTimeline(team, prefix, enemy, formulaConfig, cursorTick)
   return getAllowedForegroundActionsFromTimeline(team, sim, enemy, formulaConfig, slot,
     calculationTickFromVisual(cursorTick, sim.timeStopIntervals), cursorTick)
 }
@@ -2518,6 +2541,7 @@ export function getAllowedForegroundActionsFromTimeline(
   )
 
   const validTeamCount = team.filter((m) => m.characterId).length
+  const mustReturnMorgane = hud?.activeSlot !== slot && hud?.morganeFlowerSlots?.includes(slot)
   const mustEnterWithChain = hud && requiresChainSkillOnSwitch(hud.activeSlot, slot, hud.slotReactor[hud.activeSlot])
   const canAutoFinishAshley = charId === '1501' && getPendingAshleyFinisherTick(sim.events, slot) === cursorTick
   const skillIdToName = new Map<string, string>()
@@ -2565,17 +2589,15 @@ export function getAllowedForegroundActionsFromTimeline(
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '须在阿芙已在前台且能及时切给队友时使用' }
     }
 
+    if (action.id === MORGANE_RETURN) {
+      return { action, durationTicks, allowed: !!mustReturnMorgane, isComboFollowUp,
+        ...(mustReturnMorgane ? {} : { reason: MORGANE_RETURN_REQUIRED }) }
+    }
+    if (mustReturnMorgane) {
+      return { action, durationTicks, allowed: false, isComboFollowUp, reason: MORGANE_SWITCH_REQUIRES_RETURN }
+    }
     if (mustEnterWithChain && action.skillType !== 'ChainSkill') {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: SWITCH_REQUIRES_CHAIN }
-    }
-
-    if (action.id === MORGANE_RETURN) {
-      const flower = sim.events.filter((event) => event.slot === slot && event.actionId === MORGANE_ULTIMATE &&
-        !event.warnings.length && (event.visualEndTick ?? event.endTick) <= inputTick).at(-1)
-      const ended = flower?.directHits?.some((hit) => hit.backgroundEffect === '巨花引爆' &&
-        (displayTick === undefined ? hit.tick : hit.visualTick ?? hit.tick) <= inputTick)
-      const ready = hud?.activeSlot !== slot && !!flower && !ended
-      return { action, durationTicks, allowed: ready, isComboFollowUp, ...(ready ? {} : { reason: MORGANE_RETURN_REQUIRED }) }
     }
 
     if (action.gunaPractice) {
@@ -2752,7 +2774,8 @@ export function prepareInsertionTick(
 ): number {
   const nextAction = actionId ? ACTION_MAP.get(actionId) : undefined
   let tick = Math.max(0, Math.round(targetTick))
-  const existingActionAtTick = (step: RotationStep) => (isUltimateStartingAt(step, tick) &&
+  const existingActionAtTick = (step: RotationStep) =>
+    (step.actionId === SWITCH_CHARACTER_ACTION_ID && step.startTick === tick) || (isUltimateStartingAt(step, tick) &&
     nextAction?.skillType !== 'Ultimate') || (step.timeBasis === 'battle' && step.startTick === tick &&
     ACTION_MAP.get(step.actionId)?.skillType === 'Execution')
   const preparePrefix = (sorted: RotationStep[]) => {
@@ -2857,7 +2880,9 @@ export function normalizeRotationSteps(
     if (visual) {
       const layout = buildVisualTimeline([], formulaConfig, initialSlot)
       for (const step of ordered) {
-        step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, true, ACTION_MAP.get(step.actionId))
+        if (step.actionId !== SWITCH_CHARACTER_ACTION_ID) {
+          step.startTick = getEarliestVisualStart(layout, step.slot, step.startTick, true, ACTION_MAP.get(step.actionId))
+        }
         appendVisualStep(layout, step, formulaConfig)
       }
       return

@@ -2,6 +2,7 @@ import { ACTIONS_BY_CHAR, ACTION_MAP, RELEASE_CHARACTER_COMBOS, canAutoScheduleA
 import {
   CYNTHIA_AIR_ENHANCED, CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE,
 } from './cynthiaLeaps'
+import { MORGANE_RETURN } from './morganeActions'
 import type { ActionDef, RotationResource } from './types'
 import { ALF_SLIDE_DODGE, ALF_SLIDE_SWITCH } from './alfActions'
 
@@ -304,7 +305,7 @@ for (const [characterId, guides] of Object.entries(routes)) {
   const singles = (ACTIONS_BY_CHAR.get(characterId) ?? []).filter((action) =>
     unresolvedReactiveActions[action.id] || (!action.combatUnavailableReason &&
       (action.skillType === 'Ultimate' || action.skillType === 'ChainSkill' ||
-        action.skillType === 'Execution' || !canAutoScheduleAction(action))))
+        action.skillType === 'Execution' || action.id === MORGANE_RETURN || !canAutoScheduleAction(action))))
     .map((action): CharacterComboGuide => ({
       id: action.id, name: unresolvedReactiveActions[action.id] ?? action.name, actions: [action],
       buffs: getCharacterActionGuideBuffs(action), condition: singleActionCondition(action),

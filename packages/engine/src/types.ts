@@ -673,6 +673,7 @@ export interface CursorHudState {
   activeSlot: number
   /** Earliest battle tick for another ordinary switch. */
   switchReadyTick?: number
+  morganeFlowerSlots?: number[]
   enemyStun: number
   enemyMaxStun: number
   enemyStunned: boolean

@@ -19,6 +19,7 @@ import {
   prepareInsertionTick,
   REACTOR_MAX,
   RED_SHOES_BUFF_ID,
+  SWITCH_CHARACTER_ACTION_ID,
   visualTickFromCalculation,
 } from '@sp-lab/engine'
 import type { ActiveBuffInfo, ElementType, TimelineBuffSpan, TimelineDirectHit, TimelineEventResult, TimelineResonanceEvent } from '@sp-lab/engine'
@@ -248,6 +249,7 @@ interface InsertMenuState {
   open: boolean
   slot: number
   tick: number
+  switchTick: number
   afterUltimateId?: string
   x: number
   y: number
@@ -256,6 +258,7 @@ const insertMenu = ref<InsertMenuState>({
   open: false,
   slot: 0,
   tick: 0,
+  switchTick: 0,
   x: 120,
   y: 120,
 })
@@ -375,6 +378,25 @@ const menuInsertableItems = computed(() =>
       )
     : [],
 )
+
+const manualSwitchMarkers = computed(() => store.timelineResult.value.events.filter(({ actionId }) =>
+  actionId === SWITCH_CHARACTER_ACTION_ID))
+const existingSwitchMarker = computed(() => {
+  if (!insertMenu.value.open) return
+  const { slot, switchTick } = insertMenu.value
+  return manualSwitchMarkers.value.find((event) => event.slot === slot &&
+    (event.visualStartTick ?? event.startTick) === switchTick)
+})
+const manualSwitchWarning = computed(() => {
+  if (!insertMenu.value.open || existingSwitchMarker.value) return
+  return store.manualSwitchWarning(insertMenu.value.slot, insertMenu.value.switchTick)
+})
+function toggleManualSwitch() {
+  const existing = existingSwitchMarker.value
+  if (existing) store.deleteSteps([existing.stepId])
+  else if (!manualSwitchWarning.value) store.insertManualSwitch(insertMenu.value.slot, insertMenu.value.switchTick)
+  insertMenu.value.open = false
+}
 
 const visibleMenuActions = computed(() => {
   const list = showUnavailableActions.value
@@ -682,6 +704,7 @@ function clampPopoverPos(clientX: number, clientY: number) {
 
 function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number, afterUltimateId?: string) {
   if (!store.team.value[slot]?.characterId) return
+  const switchTick = tick
   const previous = [...releaseSpans.value.values()].reverse().find(({ step }) => step.startTick < tick)
   const ultimateAtCursor = store.steps.value.some(({ startTick, actionId }) =>
     startTick === tick && ACTION_MAP.get(actionId)?.skillType === 'Ultimate')
@@ -695,6 +718,7 @@ function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: 
     open: true,
     slot,
     tick: Math.max(0, tick),
+    switchTick,
     afterUltimateId,
     x: pos.x,
     y: pos.y,
@@ -1550,9 +1574,24 @@ function exportCsv() {
                   @click.stop
                 />
 
+                <button
+                  v-for="marker in manualSwitchMarkers.filter((event) => event.slot === m.slot)"
+                  :key="marker.stepId"
+                  :data-switch-marker="marker.stepId"
+                  type="button"
+                  class="timeline-switch-marker"
+                  :class="{ invalid: marker.warnings.length }"
+                  :style="{ left: `${(dragCardLayout ?? cardLayout).cards.get(marker.stepId)!.start * pxPerTick}px` }"
+                  :title="marker.warnings[0] ?? `切换至${marker.characterName} · ${(marker.startTick / 10).toFixed(1)}s`"
+                  :aria-label="`切换至${marker.characterName}`"
+                  @pointerdown.stop
+                  @click.stop="store.cursorTick.value = marker.visualStartTick ?? marker.startTick"
+                  @contextmenu.stop.prevent="openInsertMenuAt(marker.slot, marker.visualStartTick ?? marker.startTick, $event.clientX, $event.clientY)"
+                />
+
                 <!-- Draggable Action Bars (centered cleanly in fixed 108px row) -->
                 <button
-                  v-for="ev in store.timelineResult.value.events.filter((event) => event.slot === m.slot)"
+                  v-for="ev in store.timelineResult.value.events.filter((event) => event.slot === m.slot && event.actionId !== SWITCH_CHARACTER_ACTION_ID)"
                   :key="ev.stepId"
                   :data-step-id="ev.stepId"
                   type="button"
@@ -1835,6 +1874,19 @@ function exportCsv() {
               </div>
             </div>
           </div>
+        </button>
+        <button
+          type="button"
+          class="action-btn manual-switch-option"
+          :class="{ locked: manualSwitchWarning }"
+          :disabled="Boolean(manualSwitchWarning)"
+          @click="toggleManualSwitch"
+        >
+          <div class="action-btn-head">
+            <strong>{{ existingSwitchMarker ? '移除切人标记' : '切人' }}</strong>
+            <span class="pill">{{ (calculationTickFromVisual(insertMenu.switchTick, timeStopIntervals) / 10).toFixed(1) }}s</span>
+          </div>
+          <div v-if="manualSwitchWarning" class="lock-reason">{{ manualSwitchWarning }}</div>
         </button>
       </div>
     </div>
@@ -2511,6 +2563,44 @@ function exportCsv() {
   max-width: calc(100% - 8px);
   border-bottom: 2px dashed rgb(255 255 255 / 90%);
   pointer-events: none;
+}
+.manual-switch-option .action-btn-head {
+  justify-content: space-between;
+}
+.timeline-switch-marker {
+  position: absolute;
+  top: calc(var(--action-bar-top) - 5px);
+  z-index: 21;
+  width: 13px;
+  height: calc(var(--action-bar-height) + 10px);
+  transform: translateX(-50%);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #2dd4bf;
+  cursor: pointer;
+}
+.timeline-switch-marker::before,
+.timeline-switch-marker::after {
+  position: absolute;
+  left: 50%;
+  content: '';
+  background: currentColor;
+  box-shadow: 0 0 0 1px #134e4a;
+}
+.timeline-switch-marker::before {
+  inset-block: 3px;
+  width: 2px;
+  transform: translateX(-50%);
+}
+.timeline-switch-marker::after {
+  top: 0;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%) rotate(45deg);
+}
+.timeline-switch-marker.invalid {
+  color: #f87171;
 }
 .action-release-mark {
   position: absolute;
