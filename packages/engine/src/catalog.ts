@@ -237,7 +237,7 @@ export function isPerfectDodgeAction(action: ActionDef): boolean {
 
 export function canAutoScheduleAction(action: ActionDef): boolean {
   // Cordelia's dash attack can be performed without an incoming enemy attack.
-  return !action.combatUnavailableReason && !action.requiresEnemyAttack &&
+  return action.durationSource !== 'placeholder' && !action.combatUnavailableReason && !action.requiresEnemyAttack &&
     action.id !== SWITCH_CHARACTER_ACTION_ID && action.id !== ALF_MORGANE_ENTRY &&
     action.skillType !== 'Parry' && (!action.inputKey.startsWith('Shift') || action.id === '1011_10111001_BasicAttack')
 }

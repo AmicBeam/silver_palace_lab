@@ -12,8 +12,11 @@ const defaultFormula = createDefaultFormulaConfig()
 const isHitEstimated = (action: ActionDef) => Boolean(action.hitCount && (action.estimatedDirectHits?.length || action.hitTimingEstimated))
 function estimatedTiming(action: ActionDef): string {
   const fields = []
-  if (isActionDurationEstimated(action)) fields.push(`默认耗时 ${(getEffectiveDurationTicks(action, defaultFormula) / 10).toFixed(1)} 秒`)
-  if (action.hitstopSec || action.timeStopMaskTicks) fields.push('顿帧或时停')
+  if (action.durationSource === 'placeholder') fields.push('时长缺少已核定的动作帧')
+  else if (isActionDurationEstimated(action)) {
+    const label = action.durationSource === 'unpacked_clock' ? '含顿帧推算的耗时' : '待复核的默认耗时'
+    fields.push(`${label} ${(getEffectiveDurationTicks(action, defaultFormula) / 10).toFixed(1)} 秒`)
+  }
   if (isHitEstimated(action)) fields.push('命中时点')
   if (action.switchTimingEstimated) fields.push('切人时点')
   return fields.join(' · ')
@@ -25,12 +28,12 @@ const estimatedActions = computed(() => (ACTIONS_BY_CHAR.get(estimateCharacterId
 const pendingMechanics = [
   ['动作时长与命中', '已定位公测帧的动作按 0.1 秒刻结算。缺少可对齐的命中时点时，单段暂放在有效动作时长的 50%，多段均匀分布在 25% 到 75%。蓄力招式从松手后计算。切人窗口待核时沿用现有估算，缺少估算则暂按动作结束可切人。'],
   ['法索', '长按技能的扣血字段为 5。单位和扣血下限待实测，暂按每次消耗 5% 生命上限，并保留至少 1 点生命。'],
-  ['阿芙', '散弹暂按同刻命中。绝技时停上限已校对公测帧数，走表时长仍按估算。拙稚的一击后的自动走火缺少计时和命中数据。'],
+  ['阿芙', '散弹暂按同刻命中。拙稚的一击后的自动走火缺少计时和命中数据。'],
   ['红蔷薇、古科', '单目标按生成数量结算。深红烂漫暂在收招时生成花朵，飞萤暂在古科收招时命中。绝技飞萤暂用战技飞萤的倍率，技能 Lv.1 每只为攻击力的 10%。实际覆盖和到达时间仍待实测。'],
-  ['劳伦、馨西亚二世', '摇闪暂占 0.3 秒。滚动 A4 默认 2.5 秒，提前松手按设定的命中时点截取，并按实际滚动时长给糖分。实际摇闪窗口和滚动命中节奏仍待实测。'],
+  ['馨西亚二世', '滚动 A4 默认 2.5 秒。提前松手按设定的命中时点截取，并按实际滚动时长给糖分。'],
   ['馨西亚二世跃击', '排轴中普通跃击自然落地 3.4 秒、续接 1.6 秒，高亮跃击自然落地 5.0 秒、续接 1.3 秒。续接动作在结束时接高亮或空中强化跃击。游戏内转盘亮区和最快连按节奏待实测。'],
   ['厄什栗', '淬火生效满 1 秒结算首跳，之后每秒一跳。与共燃于烬同刻到期的伤害按约定先结算。首跳时点和非满弹扫射的收尾帧仍待实测。'],
-  ['考狄莱', '骑乘暂按 0.3 秒时首次命中一次，此后转速恢复翻倍，收尾暂用 1 秒。实际翻倍时长和对同一目标的命中次数仍待实测。'],
+  ['考狄莱', '骑乘接收尾采用进入骑乘后立即输入收尾的预设。蓄力二级的扫掠和分支收尾时点仍待复核。'],
   ['梭闪', '特约专送暂沿用普通素白信笺的三段伤害。A4 后的免耗窗口和专送是否有独立伤害段仍待实测。'],
   ['菲斯', '持续射击按每 0.05 秒消耗 6 点慵懒感并结算一次，映射到 0.1 秒轴刻。摸鱼按 A2 至 A4 收招后起算。实际摸鱼起始帧和松手或资源耗尽时最后一发是否命中仍待实测。'],
   ['摩戈', '巨花暂按每 0.5 秒一跳。回场引爆和周期伤害同刻时，暂先结算周期伤害。战技引导逐 0.2 秒扣思绪并结算。50 至 150 点各档的实际收招帧仍待实测。'],

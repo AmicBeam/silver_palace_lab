@@ -12,6 +12,14 @@ import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE, ALF_SLIDE_SWITCH } fro
 const enemy = getDefaultEnemy()
 const formula = createDefaultFormulaConfig()
 
+it.each(['1011_10112011_ChargeAttack', '1014_1014400101_burst_SelfSkill'])(
+  'publishes the unresolved action %s in the catalog without inviting automatic scheduling', (id) => {
+    const action = ACTION_MAP.get(id)!
+    expect(canScheduleCatalogAction(action)).toBe(false)
+    expect(getCharacterSingleActionGuides(action.characterId).find((guide) => guide.id === id)?.manual).toBe(true)
+  },
+)
+
 it('lets Ashley restart the burst normals after A4 without an opening sweep', () => {
   const guide = getCharacterComboGuides('1501').find(({ name }) => name === '淬火普攻接强化重击')!
   const [quench, a1, , , a4] = guide.actions

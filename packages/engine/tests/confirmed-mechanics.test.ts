@@ -70,29 +70,29 @@ it('allows Susan’s delivery from A4 without spending the ordinary delivery res
 it('stops Cynthia’s rolling damage and sugar when A5 follows an early release', () => {
   const party = [createDefaultMemberBuild(0, '1505')]
   const opening = { ...config, initialRotationResources: { '1505': { primary: 0 } } }
-  const result = simulateTimeline(party, [action('1505_15051031_BasicAttack', 0),
-    action('1505_15051041_BasicAttack', 6, 0, 8), action('1505_15051051_BasicAttack', 14)], enemy, opening, 25)
+  const a3 = action('1505_15051031_BasicAttack', 0)
+  const rollStart = 7
+  const roll = action('1505_15051041_BasicAttack', rollStart)
+  const result = simulateTimeline(party, [a3, { ...roll, durationTicksOverride: 8 },
+    action('1505_15051051_BasicAttack', rollStart + 8)], enemy, opening, 25)
   expect(result.warnings).toEqual([])
-  expect(result.events[1].directHits?.map(({ tick }) => tick)).toEqual([12, 13, 14])
-  const full = simulateTimeline(party, [action('1505_15051031_BasicAttack', 0),
-    action('1505_15051041_BasicAttack', 6), action('1505_15051051_BasicAttack', 31)], enemy, opening, 45)
+  expect(result.events[1].directHits?.map(({ tick }) => tick - rollStart)).toEqual([6, 7, 8])
+  const full = simulateTimeline(party, [a3, roll, action('1505_15051051_BasicAttack', rollStart + 25)], enemy, opening, 45)
   expect(full.warnings).toEqual([])
-  expect(full.events[1].directHits?.map(({ tick }) => tick)).toEqual(Array.from({ length: 18 }, (_, i) => i + 12))
+  expect(full.events[1].directHits?.map(({ tick }) => tick - rollStart)).toEqual(Array.from({ length: 18 }, (_, i) => i + 6))
   // The first 37 frames are startup. Rolling adds 22.5 sugar per second to the passive 2.5.
-  expect(getHudStateAtTick(result, 12)?.slotResource[0]).toBeCloseTo(3, 8)
-  expect(getHudStateAtTick(result, 13)?.slotResource[0]).toBeCloseTo(5.125, 8)
-  expect(getHudStateAtTick(result, 14)?.slotResource[0]).toBeCloseTo(7.625, 8)
-  expect(getHudStateAtTick(result, 15)?.slotResource[0]).toBeCloseTo(7.875, 8)
-  expect(getHudStateAtTick(full, 31)?.slotResource[0]).toBeCloseTo(50.125, 8)
+  expect(getHudStateAtTick(result, rollStart + 6)?.slotResource[0]).toBeCloseTo(3.25, 8)
+  expect(getHudStateAtTick(result, rollStart + 7)?.slotResource[0]).toBeCloseTo(5.375, 8)
+  expect(getHudStateAtTick(result, rollStart + 8)?.slotResource[0]).toBeCloseTo(7.875, 8)
+  expect(getHudStateAtTick(result, rollStart + 9)?.slotResource[0]).toBeCloseTo(8.125, 8)
+  expect(getHudStateAtTick(full, rollStart + 25)?.slotResource[0]).toBeCloseTo(50.375, 8)
 
   const team = [...party, createDefaultMemberBuild(1, '1001')]
-  const switched = simulateTimeline(team, [action('1505_15051031_BasicAttack', 0),
-    action('1505_15051041_BasicAttack', 6), action('1001_10011011_BasicAttack', 8, 1)], enemy, opening, 31)
+  const switched = simulateTimeline(team, [a3, roll, action('1001_10011011_BasicAttack', rollStart + 2, 1)], enemy, opening, rollStart + 25)
   expect(switched.warnings).toEqual([])
-  expect(getHudStateAtTick(switched, 31)?.slotResource[0]).toBeCloseTo(50.125, 8)
+  expect(getHudStateAtTick(switched, rollStart + 25)?.slotResource[0]).toBeCloseTo(50.375, 8)
 
-  const masked = simulateTimeline(team, [action('1505_15051031_BasicAttack', 0),
-    action('1505_15051041_BasicAttack', 6), action('1001_10013001_Ultimate', 8, 1)]
+  const masked = simulateTimeline(team, [a3, roll, action('1001_10013001_Ultimate', rollStart + 2, 1)]
     .map((step) => ({ ...step, timeBasis: 'display' })), enemy, opening)
   expect(masked.warnings).toEqual([])
   expect(masked.events[1].durationTicks).toBeLessThan(25)
@@ -393,6 +393,18 @@ it.each([
     expect(switched.events.filter(({ actionId }) => actionId === shotId)).toHaveLength(1)
     expect(switched.snapshots.at(-1)?.slotAuxiliaryResource[0]).toBe(0)
   })
+
+it.each([
+  ['1011_10111021_BasicAttack', 15, [3, 6, 7], [867, 869, 868]],
+  ['1014_1014101104_BasicAttack', 24, [4, 5, 6, 12, 16], [1056, 1056, 1056, 1058, 1058]],
+  ['1507_15071051_BasicAttack', 23, [1, 5, 14], [1542, 1543, 1544]],
+] as const)('keeps the released normal attack duration and every authored hit for %s', (id, duration, ticks, damageIds) => {
+  const definition = ACTION_MAP.get(id)!
+  expect(getEffectiveDurationTicks(definition, config)).toBe(duration)
+  expect(definition.directHitTimings?.map(({ tick }) => tick)).toEqual(ticks)
+  expect(definition.directHitTimings?.map(({ damageId }) => damageId)).toEqual(damageIds)
+  expect(definition.hitTimingEstimated).toBe(false)
+})
 
 it.each([
   ['1011_10112001_ChainSkill', 28, 2, [9, 13, 22], [882, 882, 883], '1011_10114001_SelfSkill'],

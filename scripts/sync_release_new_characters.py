@@ -287,7 +287,7 @@ def faessy(b):
     normal = change(track='auxiliary',max=0)
     aim = change(track='auxiliary',min=1)
     a = b.basics([(1014101101,[1042],1014001),(1014101102,[1045,1045,1046],1014002),
-                  (1014101103,[1049,1051],1014003),(1014101104,repeated(1056,5),1014004)],
+                  (1014101103,[1049,1051],1014003),(1014101104,[*repeated(1056,3),1058,1058],1014004)],
                   resource=[(normal,change(points)) for points in (15,30,30,45)])
     e = b.action(1014400101,'SelfSkill','手雷',[1040],1014019,resource=(normal,change(track='auxiliary',set=1)))
     shot = b.action(1014400101,'SelfSkill','点按射击',repeated(1038,5),1014011,suffix='_shot',input_key='LMB',
@@ -309,7 +309,7 @@ def faessy(b):
                          inputBranchReason='A3 起手后 0.883–1.417 秒内短按化解，不消耗慵懒感')
     b.action(1014100101,'BasicAttack','冲刺攻击',[5303],1014007,input_key='Shift 后 LMB',resource=(normal,change(15)))
     b.action(1014200201,'BasicAttack','化解反击',[1050,1052],1014005,manual=True,resource=(normal,change(30)))
-    b.action(1014200101,'BasicAttack','极限闪反',[*repeated(1069,3),1060,1060],1014006,input_key='极限闪避后 LMB',manual=True,
+    b.action(1014200101,'BasicAttack','极限闪反',[*repeated(1069,4),1060],1014006,input_key='极限闪避后 LMB',manual=True,
              resource=(normal,change(30)))
     b.action(1014800101,'Ultimate','Q',[1067],1014017,name='我要认真了')
     b.action(1014700103,'ChainSkill','奇袭',[1035,1036,1037],1014018,resource=(change(set=120),))
@@ -322,7 +322,7 @@ def faessy(b):
 
 
 def morgane(b):
-    a = b.basics([(15071011,[1527],1507001),(15071021,[1530,1531],1507002),(15071031,[1533,1534,1534],1507003),
+    a = b.basics([(15071011,[1527],1507001),(15071021,[1530,1531],1507002),(15071031,[1533,1533,1534],1507003),
                   (15071041,[1536,1537,1538,1539,1540],1507004),(15071051,[1542,1543,1544],1507005)],
                   resource=[(),(),(),(change(5,'secondary'),),(change(3,'secondary'),)])
     # Both variants use the State3 switch window after the held input.
@@ -349,7 +349,7 @@ def morgane(b):
                               *(change(1,'secondary',tick=tick) for tick in range(3,34,2))))
     b.action(15071001,'BasicAttack','冲刺攻击',[1546],1507010,input_key='Shift 后 LMB')
     b.action(15071061,'BasicAttack','极限闪反',[1528],1507009,input_key='极限闪避后 LMB',manual=True,resource=(change(3,'secondary'),))
-    b.action(15071081,'BasicAttack','化解反击',[1533,1534,1534],1507008,manual=True)
+    b.action(15071081,'BasicAttack','化解反击',[1533,1533,1534],1507008,manual=True)
     b.action(15073001,'Ultimate','Q',[1552,*repeated(1554,30),1556],1507015,name='终末降临于此',
              seconds=1.5,offsets=[5,*range(10,156,5),155],
              buff=team_buff('直面真实',50,{'damageDeepening':0.12},'全队伤害加深 +12% · 50秒',last_hit=True))
