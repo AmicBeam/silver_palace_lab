@@ -57,6 +57,8 @@ const routes: Record<string, CharacterComboGuide[]> = {
   '1003': [
     route('1003', '满蓄第二心脏', '10032011_SelfSkill',
       { condition: '18 支特制针剂', buffs: ['全队攻击力最多 +12%，持续 50 秒', '本性 II 提供全队谐振暴击 +12%'] }),
+    route('1003', '短蓄第二心脏', '10032011_short_SelfSkill',
+      { condition: '18 支特制针剂，长按 E 0.5 秒松手。0.9 秒可脱手接自己的绝技、处决或闪避。' }),
     route('1003', '截肢锯普攻六连', '10031011_BasicAttack 10031021_BasicAttack 10031031_BasicAttack 10031041_BasicAttack 10031053_BasicAttack 10031063_BasicAttack'),
     route('1003', '点按第二心脏', '10032010_SelfSkill'),
   ],

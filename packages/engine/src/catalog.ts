@@ -10,6 +10,7 @@ import { clamp } from './fixed'
 import { applyExecutionProfile } from './executionDamage'
 import { addAshleySweepVariants, annotateActionTiming, applyReleaseActionResources } from './releaseActionResources'
 import { addAlfSlideVariants, alfPublicActions } from './alfActions'
+import { addFirthoShortCharge } from './firthoActions'
 import {
   CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, cynthiaLeapWindows,
 } from './cynthiaLeaps'
@@ -224,7 +225,7 @@ const legacyAshleyPursuit = unpackedActions.find(({ id }) => id === OLD_ASHLEY_P
 export const ACTIONS = [...addAlfSlideVariants(addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions))
   .filter(({ id }) => id !== OLD_ASHLEY_PURSUIT_STEP).map(applyReleaseActionResources))),
   ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions, ...detachDodges]
-  .map(annotateActionTiming).map(applyActionTimingPreset).flatMap(addCynthiaLeapContinuations)
+  .map(annotateActionTiming).map(applyActionTimingPreset).flatMap(addCynthiaLeapContinuations).flatMap(addFirthoShortCharge)
 
 export function isPerfectDodgeAction(action: ActionDef): boolean {
   return action.inputKey.startsWith('极限闪避后') || action.id.endsWith('_perfect_dodge')

@@ -151,6 +151,7 @@
 | 绝技 Q `1003_10033001_Ultimate` | 0.2 | 收招 估 | 绝技能量 ≥ 100 | `Firtho_Ultimate` |
 | 第二心脏 · 点按E `1003_10032010_SelfSkill` | 0.8 估 | 收招 估 | `primary` ≥ 6 | `Firtho_SelfSkill` |
 | 蓄力技能 · 第二心脏 `1003_10032011_SelfSkill` | 3.2 估 | 2.2 | 按八层针剂的 1.6 秒计时，放出阶段有 24 帧切人锁 | `Firtho_EnhancedSelfSkill` State1 → State4 |
+| 第二心脏 · 短蓄 `1003_10032011_short_SelfSkill` | 2.6 | 0.9 | `State1` 第 30 帧松手，`State4` 第 10 帧命中，第 24 帧为脱手点；接自己 Q 时可裁掉后摇 | `Firtho_EnhancedSelfSkill` State1 → State4 |
 | 普攻 A5 `1003_10031053_BasicAttack` | 0.9 估 | 收招 估 | 前置 `10031041`/`10032022`/`10031063` | `Firtho_Attack5_2` |
 | 普攻 A6 `1003_10031063_BasicAttack` | 0.9 估 | 收招 估 | 前置 `10031053` | `Firtho_Attack6_2` |
 | 冲刺攻击 `1003_10031001_BasicAttack` | 0.9 估 | 收招 估 | 解包标签 `4` | `Firtho_RushAttack` |

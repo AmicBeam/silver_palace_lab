@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
-  clipTimelineToEnemyKill, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
-  ENEMY_MAP, equipGear, getHudStateAtTick, getStandardSuitGear, simulateTimeline,
+  ACTION_MAP, clipTimelineToEnemyKill, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
+  ENEMY_MAP, equipGear, getDetachPointTicks, getHudStateAtTick, getStandardSuitGear, normalizeRotationSteps, simulateTimeline,
   type TeamMemberBuild,
 } from '../src/index'
 
@@ -70,6 +70,35 @@ it('credits Firtho for the allies overlapping his held skill and enables the nex
   expect(singleOverlap.events[1].reactorAfter).toBe(60.2)
   const expired = simulateTimeline(team, [morgane, { ...firtho, startTick: 60, detachAtRelease: false }], enemy, config)
   expect(expired.events[1].reactorAfter).toBe(40.1)
+})
+
+it('settles short Second Heart before the 0.9s Q cancel and keeps its recovery and ally coverage', () => {
+  const team = [member(0, '1507'), member(1, '1011'), member(2, '1003'), member(3, '1004')]
+  const config = { ...formula, initialRotationResources: { '1003': { ultimate: 100 } } }
+  const short = { ...held, actionId: '1003_10032011_short_SelfSkill', slot: 2, startTick: 10, detachAtRelease: true }
+  const ult = { ...held, id: 'firtho-q', actionId: '1003_10033001_Ultimate', slot: 2, startTick: 19 }
+  const tactical = { ...held, id: 'alf-tactical', actionId: '1004_10042011_ChainSkill', slot: 3, startTick: 23 }
+  const steps = normalizeRotationSteps([
+    { ...held, id: 'morgane-e', actionId: '1507_15074001_SelfSkill' },
+    { ...held, id: 'cordelia-e', actionId: '1011_10114001_SelfSkill', slot: 1, startTick: 5 },
+    short, ult, tactical,
+  ], config, [], 0)
+  expect(getDetachPointTicks(ACTION_MAP.get(short.actionId), config, short)).toBe(9)
+  expect(steps.map(({ startTick }) => startTick)).toEqual([0, 5, 10, 19, 23])
+  const result = simulateTimeline(team, steps, enemy, config)
+  expect(result.warnings).toEqual([])
+  const [, , cast, q, entry] = result.events
+  expect(cast).toMatchObject({ durationTicks: 9, detachDurationTicks: 9, reactorAfter: 80.2 })
+  expect(cast.directHits?.map(({ tick }) => tick)).toEqual([17])
+  expect(cast.healthChanges?.filter(({ kind }) => kind === 'cost').map(({ tick }) => tick)).toEqual([12, 14])
+  expect(cast.healthChanges?.find(({ kind }) => kind === 'heal')?.tick).toBe(19)
+  expect(q.activeBuffs.find(({ id }) => id === 'firtho_needle_team_atk')?.summary).toContain('攻击力+3%')
+  expect(entry.reactorPayment).toMatchObject({ slot: 2, before: 100, after: 0 })
+
+  const uncut = simulateTimeline([team[2]], [{ ...short, slot: 2, startTick: 0, detachAtRelease: false }], enemy, config)
+  expect(uncut.warnings).toEqual([])
+  expect(uncut.events[0]).toMatchObject({ durationTicks: 26 })
+  expect(uncut.events[0].healthChanges?.find(({ kind }) => kind === 'heal')?.tick).toBe(9)
 })
 
 it('does not apply vitality effects on a blocked cast or extend the requested battle window', () => {

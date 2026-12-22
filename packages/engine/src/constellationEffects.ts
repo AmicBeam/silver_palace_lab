@@ -1,4 +1,5 @@
 import { CHARACTER_MAP } from './catalog'
+import { isFirthoHeldSkill } from './firthoActions'
 import { isMotiveSkillCast } from './motiveBuffs'
 import type { RuntimeBuff } from './timeline'
 import type { ActionDef, StatMap, TeamMemberBuild } from './types'
@@ -7,7 +8,6 @@ const isDetective = (id: string) => id === '1001' || id === '1002'
 const detectiveCharge = (action: ActionDef) => isDetective(action.characterId) && action.inputKey === '长按 E'
 const ashleyCharge = '1501_15014102_ChargeAttack'
 const ashleyFinisher = '1501_15013002_Ultimate'
-const firthoCharge = '1003_10032011_SelfSkill'
 
 export function createConstellationEffects(
   team: TeamMemberBuild[], buffs: readonly RuntimeBuff[], register: (buff: RuntimeBuff, tick: number) => void,
@@ -73,7 +73,7 @@ export function createConstellationEffects(
       if (detectiveCharge(action)) use(slot, 'detective_mark', tick, 1)
       else if (isMotiveSkillCast(action) || action.skillType === 'ChainSkill') add(slot, 'detective_mark', 3, tick, 1)
     }
-    if (action.id === firthoCharge && level >= 6 && hitIndex === 0) {
+    if (isFirthoHeldSkill(action) && level >= 6 && hitIndex === 0) {
       const layers = current(slot, 'firtho_targets', tick)?.stackCount ?? 0
       add(slot, 'firtho_targets', 6, tick, Math.min(3, layers + 1))
     }

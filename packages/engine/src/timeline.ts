@@ -1,4 +1,5 @@
 import { cancelActionTail } from './actionHitSelection'
+import { FIRTHO_SHORT_CHARGE, FIRTHO_SHORT_RELEASE_TICKS, isFirthoHeldSkill } from './firthoActions'
 import {
   CYNTHIA_GROUND_ENHANCED, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, isCynthiaAirborneLeap, isCynthiaContinuation, isCynthiaLeap,
 } from './cynthiaLeaps'
@@ -1202,6 +1203,7 @@ function simulateTimelinePass(
   function scheduleFirthoVitality(action: ActionDef, event: TimelineEventResult, build: TeamMemberBuild, computed: ComputedMemberStats,
     skillLevel: number) {
     const { slot, startTick, endTick, durationTicks, characterName } = event
+    const healTick = action.id === FIRTHO_SHORT_CHARGE ? startTick + FIRTHO_SHORT_RELEASE_TICKS : endTick
     const { costValue, costIntervalTicks, costPulseCount, heals } = firthoVitality
     const count = Math.min(costPulseCount, Math.floor(getChargeDurationTicks(action, durationTicks) / costIntervalTicks))
     const firstPulse = startTick + costIntervalTicks
@@ -1243,15 +1245,15 @@ function simulateTimelinePass(
       }
     }
     const periodicHeal = { amount: 0 }
-    queueActionEvent(endTick, visualAt(endTick), () => {
+    queueActionEvent(healTick, visualAt(healTick), () => {
       // Guide §1.5 freezes the source panel when the periodic effect is applied.
-      const source = buildRuntimeStats(computed.stats, buffs, slot, endTick).stats
+      const source = buildRuntimeStats(computed.stats, buffs, slot, healTick).stats
       periodicHeal.amount = scaleHeal(heals[1], source)
       activeFirthoHealing.set(slot, periodicHeal)
-      healParty(endTick, scaleHeal(heals[0], source), source)
+      healParty(healTick, scaleHeal(heals[0], source), source)
     })
     for (let second = 1; second <= 12; second++) {
-      const tick = endTick + second * 10
+      const tick = healTick + second * 10
       queueActionEvent(tick, visualAt(tick), () => {
         if (activeFirthoHealing.get(slot) !== periodicHeal) return
         const source = buildRuntimeStats(computed.stats, buffs, slot, tick).stats
@@ -1353,6 +1355,7 @@ function simulateTimelinePass(
     const cast = actionForBattle(catalogAction, durationTicks, weapon.values.primary[step.slot], teamStamina, build.constellation)
     const action = detach !== undefined || followUpOffset === undefined || isCynthiaContinuation(cast.id)
       ? cast : cancelActionTail(cast, followUpOffset)
+    const firthoHeldSkill = isFirthoHeldSkill(action)
     const visualPosition = visualSpan ? { visualStartTick: step.startTick, visualEndTick: visualSpan.endTick } : {}
     const endTick = startTick + durationTicks
     if (endTick > lastEndTick) lastEndTick = endTick
@@ -1661,7 +1664,7 @@ function simulateTimelinePass(
       if (skillReactorGain) grantReactorEnergy(step.slot, skillReactorGain)
       const constellationUlt = constellationEffects.onCast(step.slot, action, startTick, endTick)
       if (constellationUlt) changeUltimateEnergy(step.slot, constellationUlt)
-      if (action.id === '1003_10032011_SelfSkill' && build.constellation >= 4) {
+      if (firthoHeldSkill && build.constellation >= 4) {
         const chargeTicks = Math.min(16, getChargeDurationTicks(action, endTick - startTick))
         for (let elapsed = 2; elapsed <= chargeTicks; elapsed += 2) {
           scheduleTalentEnergy({ slot: step.slot, tick: startTick + elapsed, energy: 2, ultimate: true })
@@ -1807,7 +1810,7 @@ function simulateTimelinePass(
     const fixedReactor = action.reactorGain - timedReactor
     // The video shows the charge covering allies whose actions still overlap its opening.
     // Count actors once; a teammate's coverage only repeats the reactor affix, not the enemy hit.
-    const firthoCoveredAllies = action.id === '1003_10032011_SelfSkill'
+    const firthoCoveredAllies = firthoHeldSkill
       ? new Set(events.filter((event) => event.slot !== step.slot && !event.warnings.length &&
         (event.visualEndTick ?? event.endTick) > step.startTick).map(({ slot }) => slot)).size
       : 0
@@ -2177,7 +2180,7 @@ function simulateTimelinePass(
       settleDirectHitsThrough(startTick, visualStart)
     }
 
-    if (!stepWarnings.length && action.id === '1003_10032011_SelfSkill') {
+    if (!stepWarnings.length && firthoHeldSkill) {
       scheduleFirthoVitality(action, event, build, computed, skillLevelIndex)
     }
 
