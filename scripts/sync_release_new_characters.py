@@ -89,7 +89,7 @@ class Builder:
         self.guides = []
 
     def action(self, sid, kind, short, damage_ids, detail=None, *, name=None, seconds=None, suffix='', input_key=None,
-               resource=(), parents=None, manual=False, charge=0, offsets=None, suppress=False, buff=None, shield=None):
+               resource=(), parents=None, manual=False, charge=0, offsets=None, battle_clock=True, suppress=False, buff=None, shield=None):
         skill = str(sid)
         assert skill in self.skills, skill
         assert all(str(packet) in self.attacks for packet in damage_ids), (skill, damage_ids)
@@ -159,8 +159,10 @@ class Builder:
             offsets = ticks
         if offsets is not None:
             assert len(offsets) == len(packets) and offsets == sorted(offsets)
-            action.update(directHitTimings=[{'tick': tick, **packet} for tick, packet in zip(offsets, packets)],
-                          hitTimingClock='battle', hitsContinueAfterAction=offsets[-1] > duration)
+            action['directHitTimings'] = [{'tick': tick, **packet} for tick, packet in zip(offsets, packets)]
+            if battle_clock:
+                action['hitTimingClock'] = 'battle'
+            action['hitsContinueAfterAction'] = offsets[-1] > duration
         elif packets:
             action['estimatedDirectHits'] = packets
         self.actions.append(action)
@@ -337,14 +339,14 @@ def morgane(b):
         cast = b.action(15074001, 'SelfSkill', f'触碰真实·{thought}思绪',
                         [*repeated(1513, 3), *repeated(1514, hits - 3)],
                         suffix='_short' if thought == 50 else f'_thought{thought}', seconds=(offsets[-1] + 2) / 10,
-                        offsets=offsets, suppress=True,
+                        offsets=offsets, battle_clock=False, suppress=True,
                         resource=(change(min=thought, maxExclusive=thought + 10),
                                   *(effect for tick in offsets for effect in
                                     (change(-10, tick=tick), change(1, 'secondary', tick=tick)))))
         b.route(f'{thought}思绪引导', [cast], opening={'primary':thought},
                 condition=f'起手有 {thought}–{thought + 9} 点思绪，每档结算一段并叠加苦痛')
     full = b.action(15074001,'SelfSkill','触碰真实·满思绪', [*repeated(1513,3),*repeated(1514,13)],1507013,
-                    seconds=3.6,offsets=list(range(3,34,2)),suppress=True,
+                    seconds=3.6,offsets=list(range(3,34,2)),battle_clock=False,suppress=True,
                     resource=(change(min=150), *(change(-10,tick=tick) for tick in range(3,32,2)),
                               *(change(1,'secondary',tick=tick) for tick in range(3,34,2))))
     b.action(15071001,'BasicAttack','冲刺攻击',[1546],1507010,input_key='Shift 后 LMB')

@@ -125,6 +125,24 @@ it('hands off Morgane’s thought channel and lets all hits finish off field', (
   expect(duplicate.events[1].damage).toBe(0)
 })
 
+it('keeps Morgane’s thought hits on the action clock through a teammate’s mask', () => {
+  const party = [createDefaultMemberBuild(0, '1507'), createDefaultMemberBuild(1, '1003')]
+  const opening = { ...config, initialRotationResources: { '1507': { primary: 150 } } }
+  const channel = { ...action('1507_15074001_SelfSkill', 0), timeBasis: 'display' } as const
+  const pause = { ...action('1003_10033001_Ultimate', 19, 1), timeBasis: 'display' } as const
+  const pain = '1507_15071071_pain_ChargeAttack'
+  const start = prepareInsertionTick([channel, pause], opening, 0, 28, pain, 0)
+  expect(start).toBe(33)
+
+  const burst = { ...action(pain, start), timeBasis: 'display' } as const
+  const result = simulateTimeline(party, [channel, pause, burst], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(result.timeStopIntervals).toEqual([{ stepId: pause.id, startTick: 19, endTick: 22 }])
+  const hits = result.events[0].directHits!
+  expect(hits.map(({ visualTick }) => visualTick)).toEqual(Array.from({ length: 16 }, (_, index) => 3 + 2 * index))
+  expect(hits.slice(8, 11).map(({ tick }) => tick)).toEqual([19, 19, 20])
+})
+
 it.each([
   ['1507_15071071_ChargeAttack', 0, 3],
   ['1507_15071071_pain_ChargeAttack', 10, 13],

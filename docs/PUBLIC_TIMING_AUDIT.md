@@ -563,7 +563,7 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 摩戈
 
-「触碰真实」各思绪档由同一技能处理。常规起手在第 14 帧转入带继续结算窗口的引导状态，站内按 0.1 秒步长向后对齐，再加 0.2 秒容错，因此 0.5 秒可切。普通蓄力和引爆苦痛共用 `State3`，释放后的普通切人窗口从第 0 帧到第 79 帧。站内沿用约 0.7 秒蓄力，计入 0.2 秒容错后，起手约 0.9 秒可切。切到后台后，攻击和苦痛引爆继续结算。 [触碰真实](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json) · [蓄力切人窗口](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json#L263-L274)
+「触碰真实」各思绪档由同一技能处理。常规起手在第 14 帧转入带继续结算窗口的引导状态，站内按 0.1 秒步长向后对齐，再加 0.2 秒容错，因此 0.5 秒可切。满思绪引导的动作条为 3.3 秒。队友 Q 的遮罩期间，逐段命中和思绪、苦痛变化都跟随动作时点，再折算到战斗计时。普通蓄力和引爆苦痛共用 `State3`，释放后的普通切人窗口从第 0 帧到第 79 帧。站内沿用约 0.7 秒蓄力，计入 0.2 秒容错后，起手约 0.9 秒可切。切到后台后，攻击和苦痛引爆继续结算。 [触碰真实](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json) · [蓄力切人窗口](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json#L263-L274)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
