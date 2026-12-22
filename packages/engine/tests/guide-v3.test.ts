@@ -25,7 +25,7 @@ it('reads public base break damage for all 21 characters without adding a flat 3
 it('uses the public boss rows and keeps the carriage center’s ice weakness', () => {
   for (const [id, resonanceThreshold] of [
     ['boss_rex_71001', 1000], ['boss_lord_soulless_76001', 2400],
-    ['boss_cinderella_9001', 2400], ['boss_clam_treasury_74001', 1000],
+    ['boss_cinderella_9001', 2400], ['boss_clam_treasury_74001', 2000],
   ] as const) {
     expect(ENEMY_MAP.get(id)).toMatchObject({ parryReactorGain: 10, unstunnedDamageReduction: 0,
       resonanceThreshold, stunDurationSec: 11, executionStunReductionSec: 12, executionKillReductionSec: 12 })

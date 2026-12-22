@@ -15,7 +15,7 @@ const steps = ['10042011_ChainSkill', '10044001_flash_SelfSkill', '10044001_Self
   .map((id, i) => ({ id: String(i), slot: 0, startTick: [0, 25, 35, 55][i], actionId: '1004_' + id }))
 
 it('counts each rounded hit twice, keeping per-enemy HP scaling and a shared kill clock', () => {
-  expect(pair).toMatchObject({ targetCount: 2, level: 100, envChainDamageBuff: { amount: 1, durationSec: 20 } })
+  expect(pair).toMatchObject({ targetCount: 2, level: 100, resonanceThreshold: 1000, envChainDamageBuff: { amount: 1, durationSec: 20 } })
   expect(getFiniteEnemyHp(pair)).toBe(pair.maxHp! * 2)
   expect(resolveHitSource('targetMaxHp', stats, pair)).toBe(pair.maxHp)
   const input = { pipeline: 'true_damage', attackerLevel: 60, element: '燃烧', sourceStat: 101,

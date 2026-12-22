@@ -193,7 +193,7 @@
     "maxStun": 8000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 1000,
+    "resonanceThreshold": 2000,
     "abnormalRes": 0.5,
     "critRes": 0.0,
     "resistances": {
@@ -211,7 +211,7 @@
     "unstunnedDamageReduction": 0.0,
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0,
-    "note": "限时假想实验「奇袭与暴击」第 7 层上半。开局绝技全满，释放奇袭技后自身伤害 +100%，持续 20 秒。生命和防御为导论参考值，破韧槽及未确认的抗性参数沿用模拟估值。"
+    "note": "限时假想实验「奇袭与暴击」第 7 层上半。开局绝技全满，释放奇袭技后自身伤害 +100%，持续 20 秒。根据法索的辐射积累录像估算，各系谐振统一按等效阈值 2000 模拟。生命和防御为导论参考值，破韧槽及未确认的抗性参数沿用模拟估值。"
   },
   {
     "id": "dummy_zero_def",

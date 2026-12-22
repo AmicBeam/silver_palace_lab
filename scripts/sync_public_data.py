@@ -18,6 +18,9 @@ PUBLIC_BOSSES = {
     'boss_cinderella_9001': (9001, 9003, 'BossAshley/CDA_ElementState_AshleyBoss.json'),
     'boss_clam_treasury_74001': (74001, None, 'ClamTreasury/CDA_ElementState_ClamTreasury.json'),
 }
+# In Brainstorm 7-1, Firtho’s level-one charged skill + ultimate fill ~34%
+# of the radiation gauge (673 buildup). The asset's level-five value is 1000.
+EFFECTIVE_RESONANCE_THRESHOLDS = {'boss_clam_treasury_74001': 2000}
 ELEMENT_FIELDS = dict(zip('燃烧 凝结 电激 重力 辐射 纯化 腐化'.split(),
                           'Fire Ice Thunder Gravity Radiation Silver BlackIron'.split()))
 
@@ -36,9 +39,10 @@ def sync_enemies(assets):
         resistances = armor[armor_override or monster['ArmorID']]
         element_path = assets / 'LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData' / element_state
         levels = read_json(element_path)[0]['Properties']['ElementStateConfigList']
+        threshold = next(level['SPES_RequirementStateValue'] for level in levels if level['SPES_StateLevel'] == 5)
         enemy.update(
             parryReactorGain=monster['ParrySuccessBleedValue'],
-            resonanceThreshold=next(level['SPES_RequirementStateValue'] for level in levels if level['SPES_StateLevel'] == 5),
+            resonanceThreshold=EFFECTIVE_RESONANCE_THRESHOLDS.get(enemy['id'], threshold),
             stunDurationSec=monster.get('StaticWeakenDuration', monster['StunTime']) / 1000,
             stunRecoverDelaySec=monster['StunRecoverTime'] / 1000,
             unstunnedDamageReduction=monster['DEF_UnStun_Dam_Sub_Rate'] / 10_000,
