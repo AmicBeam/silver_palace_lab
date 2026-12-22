@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { SKILL_COLORS } from './rotationPresentation'
 import type { CompactGroup, SquadCard } from './rotationPresentation'
 
 defineProps<{
@@ -152,7 +151,7 @@ defineProps<{
           <span class="rot-char-tag" :style="{ background: g.color }">{{ g.charShort }}</span>
           <span class="rot-act-seq">
             <template v-for="(a, ai) in g.actions" :key="ai">
-              <span :style="{ color: SKILL_COLORS[a.skillType] ?? 'inherit', fontWeight: 700 }">
+              <span :style="{ color: a.color ?? 'inherit', fontWeight: 700 }">
                 {{ a.short }}<template v-if="a.hasRes">⚡</template>
               </span>
               <span v-if="ai < g.actions.length - 1" class="muted">·</span>

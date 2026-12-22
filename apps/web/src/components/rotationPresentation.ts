@@ -3,7 +3,7 @@ import {
   ACTION_MAP, CATALYST_MAP, CHARACTER_MAP, GEAR_SLOTS, MOTIVE_MAP, REVELATION_MAP, REVELATION_RESEARCH_SLOTS, SUIT_MAP,
   getBaseSkillLevel, getCharacterBreakStage, getEquippedGear, getMotiveBreakStage, getMotiveRefinement,
   formatRevelationResearchRank, getRevelationDisplayName, getRevelationResearchEffects, getRevelationResearchSkillBonus,
-  getTalentNodes, normalizeRevelationResearch,
+  getTalentNodes, MORGANE_RETURN, normalizeRevelationResearch,
 } from '@sp-lab/engine'
 import type {
   ComputedMemberStats, ResonanceDamagePipeline, RotationStep, TeamMemberBuild, TimelineEventResult,
@@ -15,7 +15,7 @@ const SLOT_PALETTE = [
   { bg: '#9333ea', soft: 'rgba(147,51,234,0.14)' },
 ]
 
-export const SKILL_COLORS: Record<string, string> = {
+const SKILL_COLORS: Record<string, string> = {
   Ultimate: '#dc2626',
   Execution: '#b45309',
   ChainSkill: '#ea580c',
@@ -25,6 +25,10 @@ export const SKILL_COLORS: Record<string, string> = {
   AssistantAttack: '#64748b',
   Parry: '#64748b',
   Dodge: '#64748b',
+}
+
+export function actionColor(actionId: string, skillType: string): string | undefined {
+  return SKILL_COLORS[actionId === MORGANE_RETURN ? 'Ultimate' : skillType]
 }
 
 export const RESONANCE_DAMAGE_LABELS: Record<ResonanceDamagePipeline, string> = {
@@ -113,7 +117,7 @@ export interface CompactGroup {
   softBg: string
   actions: Array<{
     short: string
-    skillType: string
+    color?: string
     stunned: boolean
     hasRes: boolean
   }>
@@ -131,7 +135,7 @@ export function buildCompactRotationGroups(events: TimelineEventResult[], cards:
     const action = ACTION_MAP.get(actionId)
     const item = {
       short: event?.shortName ?? action?.shortName ?? '未知解包动作',
-      skillType: event?.skillType ?? action?.skillType ?? '',
+      color: actionColor(event?.actionId ?? actionId, event?.skillType ?? action?.skillType ?? ''),
       stunned: event?.isStunnedHit ?? false,
       hasRes: Boolean(event?.triggeredResonance),
     }

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { computeTeamCatalystPower, computeTeamInvestmentCost } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationPresentation from './RotationPresentation.vue'
-import { buildCompactRotationGroups, buildSquadCards, SKILL_COLORS } from './rotationPresentation'
+import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
 import type { CompactGroup } from './rotationPresentation'
 
 defineProps<{
@@ -499,7 +499,7 @@ async function downloadPng() {
       ctx.font = `700 12.5px ${fontFamily}`
       item.group.actions.forEach((a, ai) => {
         const label = `${a.short}${a.hasRes ? '⚡' : ''}`
-        ctx.fillStyle = SKILL_COLORS[a.skillType] ?? textMain
+        ctx.fillStyle = a.color ?? textMain
         ctx.fillText(label, ax, gy + 18)
         ax += ctx.measureText(label).width
         if (ai < item.group.actions.length - 1) {

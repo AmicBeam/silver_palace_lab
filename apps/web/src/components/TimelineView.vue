@@ -32,7 +32,7 @@ import RotationSkillDialog from './RotationSkillDialog.vue'
 import WorkspacePlanBar from './WorkspacePlanBar.vue'
 import ResonanceInspector from './ResonanceInspector.vue'
 import { actionPanelRows, actionTime } from './actionPanel'
-import { RESONANCE_DAMAGE_LABELS, SKILL_COLORS } from './rotationPresentation'
+import { actionColor, RESONANCE_DAMAGE_LABELS } from './rotationPresentation'
 
 const RotationStatisticsDialog = defineAsyncComponent(() => import('./RotationStatisticsDialog.vue'))
 const ActionCalculationDialog = defineAsyncComponent(() => import('./ActionCalculationDialog.vue'))
@@ -1569,7 +1569,7 @@ function exportCsv() {
                   :style="{
                     left: `${getBarStartTick(ev.stepId, ev.visualStartTick ?? ev.startTick) * pxPerTick}px`,
                     width: `${barWidth(ev)}px`,
-                    backgroundColor: ev.warnings.length ? '#64748b' : SKILL_COLORS[ev.skillType],
+                    backgroundColor: ev.warnings.length ? '#64748b' : actionColor(ev.actionId, ev.skillType),
                   }"
                   :aria-label="ev.actionName"
                   :aria-pressed="(marquee?.rect ? marquee.ids : selectedIds).includes(ev.stepId)"
