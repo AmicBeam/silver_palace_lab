@@ -37,6 +37,7 @@ import {
   type WeaponResourceTrack,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
+import catalystAcquisition from '../data/release-catalyst-sources.json'
 import motiveAcquisition from '../data/release-motive-sources.json'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
 import CatalogCharacterProfile from './CatalogCharacterProfile.vue'
@@ -166,7 +167,15 @@ async function focusCatalogRow(rowId: string) {
 const catalystElement = ref('')
 const catalystOptions = [{ id: '', name: '全部属性' }, ...[...new Set(CATALYSTS.map(({ element }) => element))]
   .map((name) => ({ id: name, name }))]
-const filteredCatalysts = computed(() => CATALYSTS.filter(({ element }) => !catalystElement.value || element === catalystElement.value))
+const catalystSource = ref('')
+const catalystSources = new Map(Object.entries(catalystAcquisition.sources))
+const catalystSourceOptions = [{ id: '', name: '全部途径' },
+  ...[...new Set([...catalystSources.values()].map(({ category }) => category))].map((name) => ({ id: name, name }))]
+const catalystRows = CATALYSTS.map((catalyst) => ({ catalyst, source: catalystSources.get(catalyst.id) }))
+const filteredCatalysts = computed(() => catalystRows.filter(({ catalyst, source }) =>
+  (!catalystElement.value || catalyst.element === catalystElement.value) &&
+  (!catalystSource.value || source?.category === catalystSource.value),
+))
 
 const catalogFormula = createDefaultFormulaConfig()
 const catalogEnemy = { ...ENEMY_MAP.get('dummy_zero_def')!, maxStun: 1_000_000, resonanceThreshold: 1_000_000 }
@@ -482,7 +491,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
       :simulation="selectedComboChar" :guide-stats="selectedProfileStats" @open-motive="openMotive" @open-action="openAction" />
 
     <div v-else-if="tab === 'motives'" class="catalog-table-scroll">
-      <div class="motive-filters">
+      <div class="catalog-filters">
         <CatalogFilterStrip v-model="motiveProfession" label="动机身份" :options="motiveOptions" />
         <CatalogFilterStrip v-model="motiveSource" label="获取途径" :options="motiveSourceOptions" show-label />
       </div>
@@ -561,23 +570,58 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
     </div>
 
     <div v-else-if="tab === 'catalysts'">
-      <CatalogFilterStrip v-model="catalystElement" label="催化剂属性" :options="catalystOptions" />
-      <div class="catalyst-catalog">
-        <article v-for="catalyst in filteredCatalysts" :key="catalyst.id" class="catalyst-card">
-          <div class="catalog-item">
-            <img v-if="catalyst.iconUrl" :src="catalyst.iconUrl" class="item-ic" alt="" loading="lazy" />
-            <div>
-              <h3>{{ catalyst.name }}</h3>
-              <span class="pill" :class="`elem-${catalyst.element}`">{{ catalyst.element }}</span>
-            </div>
-          </div>
-          <p>{{ catalyst.desc }}</p>
-          <small v-if="CATALYST_PREREQUISITES[catalyst.id]" class="muted">
-            装配前置 {{ CATALYST_MAP.get(CATALYST_PREREQUISITES[catalyst.id])?.name }}
-          </small>
-          <small v-if="catalyst.simulationNote" class="muted">{{ catalyst.simulationNote }}</small>
-        </article>
+      <div class="catalog-filters">
+        <CatalogFilterStrip v-model="catalystElement" label="元素属性" :options="catalystOptions" show-label />
+        <CatalogFilterStrip v-model="catalystSource" label="获取途径" :options="catalystSourceOptions" show-label />
       </div>
+      <table class="data-table catalyst-table" aria-label="催化剂图鉴">
+        <thead>
+          <tr>
+            <th scope="col">催化剂</th>
+            <th scope="col" :title="`公测 ${catalystAcquisition.version} 配置`">获取途径</th>
+            <th scope="col" class="catalyst-effect">效果与装配说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="{ catalyst, source } in filteredCatalysts" :key="catalyst.id">
+            <td>
+              <div class="catalog-item">
+                <img v-if="catalyst.iconUrl" :src="catalyst.iconUrl" class="item-ic" alt="" loading="lazy" />
+                <div>
+                  <strong>{{ catalyst.name }}</strong>
+                  <span class="pill" :class="`elem-${catalyst.element}`">{{ catalyst.element }}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span v-if="!source" class="muted">{{ unconfirmedSource }}</span>
+              <template v-else-if="'enemy' in source">
+                <strong>{{ source.category }}</strong>
+                <div>{{ source.location }}</div>
+                <span class="muted">Lv.{{ source.level }} {{ source.enemy }}</span>
+              </template>
+              <template v-else-if="'reputation' in source">
+                <strong>{{ source.quest }}</strong>
+                <div class="muted">声望 {{ source.reputation }} 级</div>
+              </template>
+              <template v-else>
+                <strong>{{ source.category }}</strong>
+                <div>{{ source.chapter }}「{{ source.quest }}」</div>
+              </template>
+            </td>
+            <td class="catalyst-effect">
+              <div>{{ catalyst.desc }}</div>
+              <small v-if="CATALYST_PREREQUISITES[catalyst.id]" class="muted">
+                装配前置 {{ CATALYST_MAP.get(CATALYST_PREREQUISITES[catalyst.id])?.name }}
+              </small>
+              <small v-if="catalyst.simulationNote" class="muted">{{ catalyst.simulationNote }}</small>
+            </td>
+          </tr>
+          <tr v-if="!filteredCatalysts.length">
+            <td colspan="3" class="muted">没有符合筛选条件的催化剂</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <div v-else style="overflow-x: auto">
@@ -624,8 +668,8 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
 .catalog-table-scroll { overflow-x: auto; }
 .catalog-motive-focused td, .catalog-action-row:focus td { background: var(--accent-soft); }
-.motive-filters { display: grid; gap: 6px; margin-bottom: 12px; }
-.motive-filters :deep(.catalog-filter) { margin: 0; }
+.catalog-filters { display: grid; gap: 6px; margin-bottom: 12px; }
+.catalog-filters :deep(.catalog-filter) { margin: 0; }
 .motive-source-cell { min-width: 10rem; }
 .motive-source-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .motive-refinement-value {
@@ -636,11 +680,23 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 .action-multiplier { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .combo-char-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .combo-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
-.combo-panel, .catalyst-card { min-width: 0; padding: 12px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
-.catalyst-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px; }
-.catalyst-card h3 { margin: 0 0 5px; font-size: 14px; }
-.catalyst-card p { margin: 10px 0 0; line-height: 1.6; white-space: pre-line; }
-.catalyst-card small { display: block; margin-top: 4px; }
+.combo-panel { min-width: 0; padding: 12px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
+.catalyst-table { line-height: 1.6; }
+.catalyst-table th:first-child { width: 8rem; }
+.catalyst-table th:nth-child(2) { width: 13rem; }
+.catalyst-table .catalog-item { white-space: nowrap; vertical-align: middle; }
+.catalyst-table .catalog-item strong { display: block; margin-bottom: 3px; }
+.catalyst-effect div { white-space: pre-line; }
+.catalyst-effect small { display: block; margin-top: 4px; }
+@media (max-width: 720px) {
+  .catalyst-table, .catalyst-table thead, .catalyst-table tbody { display: block; }
+  .catalyst-table tr { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; }
+  .catalyst-table th:first-child, .catalyst-table th:nth-child(2) { width: auto; }
+  .catalyst-table th.catalyst-effect { display: none; }
+  .catalyst-table td:not(.catalyst-effect, [colspan]) { border-bottom: none; }
+  .catalyst-table td.catalyst-effect, .catalyst-table td[colspan] { grid-column: 1 / -1; }
+  .catalyst-table td.catalyst-effect { padding-top: 0; padding-bottom: 12px; }
+}
 @media (max-width: 840px) { .combo-detail-grid { grid-template-columns: 1fr; } }
 .combo-list {
   display: flex;

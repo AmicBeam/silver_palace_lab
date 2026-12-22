@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0.36",
+  "sources": {
+    "21501018": {"category": "对决强敌", "location": "莫戈街 · 临河区", "enemy": "管家·无编号", "level": 80},
+    "21501019": {"category": "对决强敌", "location": "莫戈街 · 福荣区", "enemy": "街头健将", "level": 100},
+    "21501020": {"category": "对决强敌", "location": "莫戈街 · 丰草区", "enemy": "安保部队长", "level": 80},
+    "21501021": {"category": "对决强敌", "location": "莫戈街 · 桥前区", "enemy": "暴力讨债者", "level": 80},
+    "21501022": {"category": "对决强敌", "location": "四冠街 · 布客区", "enemy": "狼人", "level": 80},
+    "21501023": {"category": "对决强敌", "location": "四冠街 · 哨区", "enemy": "驻扎骑士·女", "level": 120},
+    "21501024": {"category": "对决强敌", "location": "四冠街 · 金融区", "enemy": "工厂惩戒者“甲颚”", "level": 120},
+    "21501025": {"category": "对决强敌", "location": "四冠街 · 首冠区", "enemy": "兵刃专家", "level": 120},
+    "21501026": {"category": "对决强敌", "location": "四冠街 · 公司分部", "enemy": "勋章骑士", "level": 120},
+    "21501027": {"category": "对决强敌", "location": "四冠街 · 中心环塔", "enemy": "货品守护者“蚌型”", "level": 100},
+    "21501028": {"category": "对决强敌", "location": "白日大道 · 教堂北区", "enemy": "安保部精锐“蝎尾”", "level": 120},
+    "21501029": {"category": "心境突破", "quest": "心境突破·五", "reputation": 60},
+    "21501030": {"category": "心境突破", "quest": "心境突破·五", "reputation": 60},
+    "21501031": {"category": "对决强敌", "location": "白日大道 · 教堂南区", "enemy": "鹰身女妖", "level": 100},
+    "21501032": {"category": "心境突破", "quest": "心境突破·六", "reputation": 70},
+    "21501033": {"category": "心境突破", "quest": "心境突破·六", "reputation": 70},
+    "21501034": {"category": "心境突破", "quest": "心境突破·二", "reputation": 30},
+    "21501035": {"category": "心境突破", "quest": "心境突破·三", "reputation": 40},
+    "21501036": {"category": "心境突破", "quest": "心境突破·四", "reputation": 50},
+    "21501037": {"category": "主线任务", "quest": "验真", "chapter": "第二幕·第三节"},
+    "21501038": {"category": "心境突破", "quest": "心境突破·一", "reputation": 20}
+  }
+}
