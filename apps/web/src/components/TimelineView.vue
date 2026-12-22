@@ -111,8 +111,8 @@ function weaponGauges(charId: string, slot: number) {
   const gauges = [
     { name: resource.name, value: resource.mode === 'ammo' ? Math.floor(hud.slotResource[slot] + 1e-8) : hud.slotResource[slot], max: hud.slotResourceMax[slot] },
     { name: resource.secondaryName, value: hud.slotSecondaryResource[slot], max: hud.slotSecondaryResourceMax[slot] },
-    { name: resource.auxiliaryName, value: hud.slotAuxiliaryResource[slot], max: hud.slotAuxiliaryResourceMax[slot] },
     ...(charId === '1509' ? [] : [
+      { name: resource.auxiliaryName, value: hud.slotAuxiliaryResource[slot], max: hud.slotAuxiliaryResourceMax[slot] },
       { name: resource.reserveName, value: hud.slotReserveResource[slot], max: hud.slotReserveResourceMax[slot] },
     ]),
   ]
@@ -290,6 +290,19 @@ const dragCardLayout = computed(() => {
     return event && span ? [{ ...event, actionId: step.actionId, visualStartTick: step.startTick, visualEndTick: span.endTick }] : []
   })
   return buildTimelineCardLayout(events, config, intervals)
+})
+
+const continuationBands = computed(() => {
+  const layout = dragCardLayout.value ?? cardLayout.value
+  const events = new Map(store.timelineResult.value.events.map((event) => [event.stepId, event]))
+  const scale = pxPerTick.value
+  return layout.continuationWaits.map((wait) => {
+    const previous = events.get(wait.stepId)!
+    const card = layout.cards.get(wait.stepId)!
+    const left = card.start * scale + barWidth(previous)
+    const right = (wait.start + wait.width) * scale
+    return { ...wait, left, width: Math.max(0, right - left) }
+  })
 })
 
 
@@ -1549,11 +1562,11 @@ function exportCsv() {
                   :style="{ left: `${(cardLayout.cards.get(interval.stepId)?.start ?? cardLayout.toCanvas(interval.startTick)) * pxPerTick}px`, width: `${(interval.endTick - interval.startTick) * pxPerTick}px` }"
                 />
                 <div
-                  v-for="wait in cardLayout.continuationWaits.filter((item) => item.slot === m.slot)"
+                  v-for="wait in continuationBands.filter((item) => item.slot === m.slot)"
                   :key="wait.nextStepId"
                   v-show="!isDraggingStep(wait.stepId) && !isDraggingStep(wait.nextStepId)"
                   class="action-continuation-wait"
-                  :style="{ left: `${wait.start * pxPerTick}px`, width: `${wait.width * pxPerTick}px` }"
+                  :style="{ left: `${wait.left}px`, width: `${wait.width}px` }"
                   :title="`等待后续动作解锁 ${(wait.ticks / 10).toFixed(1)} 秒`"
                 />
                 <!-- NTE-style Single Merged Horizontal Buff Line -->
