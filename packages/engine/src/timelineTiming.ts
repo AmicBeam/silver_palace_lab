@@ -1,6 +1,6 @@
 import { ACTION_MAP, CHARGE_SEGMENT_MAP, OLD_ASHLEY_PURSUIT_STEP, getExplicitReleaseActionId, getInputReleaseActionId } from './catalog'
 import { isCynthiaAirborneLeap } from './cynthiaLeaps'
-import { ALF_SLIDE, ALF_SLIDE_SWITCH, isAlfSlideSwitchWindow } from './alfActions'
+import { ALF_MORGANE_ENTRY, ALF_SLIDE, ALF_SLIDE_SWITCH, isAlfSlideSwitchWindow } from './alfActions'
 import { createDefaultFormulaConfig } from './equipmentCatalog'
 import { getContinuationReadyTicks, getProfileDurationTicks } from './actionTimingProfiles'
 import type { ActionDef, FormulaConfig, RotationStep, TimelineEventResult, TimeStopInterval } from './types'
@@ -126,9 +126,10 @@ export function getForegroundReleaseMarkTicks(action: ActionDef, duration: numbe
   return release > COAXIAL_WINDOW_BUFFER_TICKS && release < duration ? release : undefined
 }
 
-export function nextSwitchReadyTick(readyTick: number, tick: number, switched: boolean, action?: Pick<ActionDef, 'skillType'>) {
+export function nextSwitchReadyTick(readyTick: number, tick: number, switched: boolean,
+  action?: Pick<ActionDef, 'skillType'> & Partial<Pick<ActionDef, 'id'>>) {
   // Layout callers walk completed spans. Live replay schedules the reset at the end instead.
-  if (action?.skillType === 'Ultimate') return 0
+  if (action?.skillType === 'Ultimate' || action?.id === ALF_MORGANE_ENTRY) return 0
   return switched ? tick + FOREGROUND_SWITCH_COOLDOWN_TICKS : readyTick
 }
 
@@ -449,10 +450,8 @@ export function getEarliestVisualStart(layout: VisualTimeline, slot: number, req
   for (const span of layout.spans.values()) {
     const priorAction = ACTION_MAP.get(span.step.actionId)
     const fromSlot = previous?.step.slot ?? layout.initialSlot
-    if (priorAction?.skillType === 'Ultimate') switchReadyTick = 0
-    else if (fromSlot !== undefined && fromSlot !== span.step.slot) {
-      switchReadyTick = calculationTickFromVisual(span.step.startTick, layout.intervals) + FOREGROUND_SWITCH_COOLDOWN_TICKS
-    }
+    switchReadyTick = nextSwitchReadyTick(switchReadyTick, calculationTickFromVisual(span.step.startTick, layout.intervals),
+      fromSlot !== undefined && fromSlot !== span.step.slot, priorAction)
     if (span.step.slot === slot) personal = span
     const boundary = span.step.slot === slot ? span.cardEndTick
       : !useCoaxialWindows && priorAction?.coaxialWindows ? span.endTick : span.releaseTick

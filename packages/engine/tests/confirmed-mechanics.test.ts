@@ -197,6 +197,33 @@ it('switches away after Morgane’s ultimate and detonates on the first return',
   expect(result.buffSpans.find(({ name }) => name === '直面真实')).toMatchObject({ startTick: 60, endTick: 560 })
 })
 
+it('replays Alf’s automatic entry and Morgane’s return without extra casts or switch cooldown', () => {
+  const party = ['1507', '1004', '1011'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const opening = { ...config, captureActionDetails: true, initialRotationResources: {
+    '1507': { reactor: 100 }, '1004': { primary: 0 },
+  } }
+  const q = { ...action('1507_15073001_Ultimate', 0), timeBasis: 'display' as const }
+  const entry = { ...q, id: 'automatic-entry', slot: 1, actionId: '1004_10042011_morgane_ChainSkill' }
+  const cordelia = { ...q, id: 'cordelia-e', startTick: 2, slot: 2, actionId: '1011_10114001_SelfSkill' }
+  const returnAction = { ...q, id: 'return', actionId: '1507_15073001_return_AssistantAttack', startTick: 7 }
+  expect(getAllowedForegroundActionsAtTick(party, [q], enemy, opening, 1, 0)
+    .find(({ action }) => action.id === entry.actionId)?.allowed).toBe(true)
+  expect(getAllowedForegroundActionsAtTick(party, [q, entry, cordelia], enemy, opening, 0, 7)
+    .find(({ action }) => action.id === returnAction.actionId)?.allowed).toBe(true)
+  expect(alignCoaxialSwitches([q, entry, cordelia, returnAction], opening, 0).delay).toBe(0)
+  const result = simulateTimeline(party, [q, entry, cordelia, returnAction], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(result.events[1]).toMatchObject({ startTick: 0, reactorPayment: { slot: 0, before: 100, after: 0 } })
+  expect(getHudStateAtTick(result, 0, 0)?.switchReadyTick).toBe(0)
+  expect(result.events[2].startTick).toBe(2)
+  expect(getHudStateAtTick(result, 8)?.slotResource[1]).toBe(6)
+  expect(result.events[3]).toMatchObject({ durationTicks: 21, damage: 0 })
+  expect(result.events[0].directHits?.filter(({ backgroundEffect }) => backgroundEffect === '巨花引爆'))
+    .toEqual([expect.objectContaining({ tick: 7 })])
+  expect(simulateTimeline(party, [entry], enemy, opening).warnings[0]?.message).toContain('摩戈绝技结束')
+  expect(simulateTimeline(party, [returnAction], enemy, opening).warnings[0]?.message).toContain('巨花存在')
+})
+
 it('grants Morgane’s talent and first-constellation stats after a successful Pain detonation', () => {
   const member = { ...createDefaultMemberBuild(0, '1507'), level: 60, constellation: 1, enableTalents: true }
   const team = [member, createDefaultMemberBuild(1, '1001')]

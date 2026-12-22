@@ -7,6 +7,7 @@ const dodgeId = ref('10046002_Dodge')
 export const ALF_SLIDE = ref('10044001_SelfSkill')
 export const ALF_SLIDE_DODGE = ref('10044001_flash_SelfSkill')
 export const ALF_SLIDE_SWITCH = ref('10044001_switch_SelfSkill')
+export const ALF_MORGANE_ENTRY = ref('10042011_morgane_ChainSkill')
 const SLIDE_CONTACT_TICK = 3
 const SLIDE_FIRST_SHOT_TICK = 5
 export const ALF_CONTINUOUS_SHOT = ref('10042001_SelfSkill')
@@ -145,6 +146,20 @@ export function addAlfSlideVariants(actions: ActionDef[]): ActionDef[] {
     weaponResources: [outsideShotgun, { track: 'primary', min: 1 }],
     coaxialWindows: undefined, foregroundReleaseTicks: undefined, locksForeground: true,
   }] : [action])
+}
+
+export function addAlfMorganeEntry(action: ActionDef): ActionDef[] {
+  if (action.id !== ref('10042011_ChainSkill')) return [action]
+  return [action, {
+    ...action,
+    id: ALF_MORGANE_ENTRY,
+    name: '防尘机匣 · 摩戈自动切入',
+    shortName: '自动奇袭',
+    inputKey: '摩戈 Q 自动切入',
+    inputBranchReason: '摩戈 Q 结束自动切入阿芙时消耗摩戈的反应釜，0.2 秒可脱手',
+    foregroundReleaseTicks: 2,
+    switchTimingEstimated: false,
+  }]
 }
 
 export function alfSlideSwitchWarning(offset: number, staying: boolean): string | undefined {

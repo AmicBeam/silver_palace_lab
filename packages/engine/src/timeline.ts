@@ -1,5 +1,6 @@
 import { cancelActionTail } from './actionHitSelection'
 import { FIRTHO_SHORT_CHARGE, FIRTHO_SHORT_RELEASE_TICKS, isFirthoHeldSkill } from './firthoActions'
+import { MORGANE_RETURN, MORGANE_ULTIMATE } from './morganeActions'
 import {
   CYNTHIA_GROUND_ENHANCED, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, isCynthiaAirborneLeap, isCynthiaContinuation, isCynthiaLeap,
 } from './cynthiaLeaps'
@@ -30,7 +31,7 @@ import {
 import { calculateHitDamage, calculateResonanceHit, getResonanceResistanceMultiplier, getRollProbability } from './damage'
 import type { HitDamageInput } from './damage'
 import { resolveHitFlat, resolveHitSource } from './executionDamage'
-import { ALF_SLIDE, ALF_SLIDE_SWITCH, alfSlideSwitchWarning, canStartAlfSlideSwitch } from './alfActions'
+import { ALF_MORGANE_ENTRY, ALF_SLIDE, ALF_SLIDE_SWITCH, alfSlideSwitchWarning, canStartAlfSlideSwitch } from './alfActions'
 import { getRevelationResearchSkillBonus } from './revelationResearch'
 import { consumeResonanceSnapshot, type ResonanceContribution } from './resonanceSnapshot'
 import { RATE_BASE, clamp, trunc4 } from './fixed'
@@ -86,6 +87,15 @@ const SAME_SLOT_OVERLAP = '同一角色的前一动作尚未结束'
 const DETACH_FOLLOW_UP = '须在脱手点接同一角色的处决、绝技或闪避'
 export const EXECUTION_OVERLAP = '处决须等前台动作收招'
 export const SWITCH_REQUIRES_CHAIN = '前台角色反应釜已满，切人时须先发动奇袭技'
+const MORGANE_ENTRY_REQUIRED = '须在摩戈绝技结束时由自动切人带入阿芙'
+const MORGANE_RETURN_REQUIRED = '须在巨花存在时从后台切回摩戈'
+
+function morganeEntryPayer(previous: TimelineEventResult | undefined, slot: number, activeSlot: number | undefined,
+  inputTick: number, visual: boolean) {
+  if (!previous || previous.actionId !== MORGANE_ULTIMATE || previous.warnings.length || activeSlot !== slot) return
+  const end = visual ? previous.visualEndTick ?? previous.endTick : previous.endTick
+  if (inputTick === end) return previous.slot
+}
 
 function overlapsForeground(
   previous: TimelineEventResult | undefined, slot: number, tick: number, displayTick?: number,
@@ -1367,7 +1377,11 @@ function simulateTimelinePass(
     const detachPosition = detach !== undefined ? { detachDurationTicks: detach } : {}
 
     const reactorBefore = slotReactor[step.slot]
-    const reactorPayer = action.skillType === 'ChainSkill' ? activeSlot : step.slot
+    const autoEntry = action.id === ALF_MORGANE_ENTRY
+    const morganeReturn = action.id === MORGANE_RETURN
+    const autoEntryPayer = autoEntry ? morganeEntryPayer(lastForegroundEvent, step.slot, activeSlot,
+      visualSpan ? step.startTick : startTick, !!visualSpan) : undefined
+    const reactorPayer = autoEntryPayer ?? (action.skillType === 'ChainSkill' ? activeSlot : step.slot)
     const payerBefore = slotReactor[reactorPayer]
     const payerName = reactorPayer === step.slot ? undefined : memberBySlot.get(reactorPayer)?.characterId
     const reactorPayerName = (payerName && CHARACTER_MAP.get(payerName)?.name) || ch.name
@@ -1385,6 +1399,10 @@ function simulateTimelinePass(
       events.at(-1), step.slot, startTick, visualTimeline?.intervals,
     ) : undefined
     let blockedReason = chargeErrors.get(step.id) ?? action.combatUnavailableReason
+    if (!blockedReason && autoEntry && autoEntryPayer === undefined) blockedReason = MORGANE_ENTRY_REQUIRED
+    if (!blockedReason && morganeReturn && (activeSlot === step.slot || !morganeFlowerBursts.has(step.slot))) {
+      blockedReason = MORGANE_RETURN_REQUIRED
+    }
     if (!blockedReason && action.skillId === `${ch.id}_dodge`) {
       const previous = sortedSteps[index - 1]
       const release = previous && getDetachDurationTicks(ACTION_MAP.get(previous.actionId), formulaConfig, previous)
@@ -1446,7 +1464,7 @@ function simulateTimelinePass(
       if (!blockedReason && action.enforceCombo && !linked) blockedReason = '需在前置动作后衔接'
       if (linked && foreground?.slot !== step.slot) resumedComboFrom = previous?.stepId
     }
-    if (!blockedReason && action.skillType === 'ChainSkill' && !previewWeaponResources &&
+    if (!blockedReason && action.skillType === 'ChainSkill' && !autoEntry && !previewWeaponResources &&
       activeSlot === step.slot && memberBySlot.size > 1) {
       blockedReason = '该角色当前已在前台，需切人触发奇袭技'
     }
@@ -1508,7 +1526,7 @@ function simulateTimelinePass(
       rideStaminaTicks.clear()
       staminaResumeTick = startTick
     }
-    switchReadyTick = nextSwitchReadyTick(switchReadyTick, startTick, switchesIn)
+    switchReadyTick = nextSwitchReadyTick(switchReadyTick, startTick, switchesIn, autoEntry ? action : undefined)
     if (action.skillType === 'Ultimate') {
       queueActionEvent(endTick, visualSpan?.endTick ?? endTick, () => { switchReadyTick = 0 })
       pendingDirectHits.sort((a, b) => a.visualTick - b.visualTick)
@@ -1626,7 +1644,7 @@ function simulateTimelinePass(
       })
     } else if (action.staminaCost !== 0) applyStamina(startTick, dodging)
 
-    if (!stepWarnings.length && !action.gunaPractice) {
+    if (!stepWarnings.length && !action.gunaPractice && !morganeReturn) {
       if (!dodging) catalysts.onCast(step.slot, action, startTick, endTick)
       if (action.staminaCost > 0 && action.dodgeStaminaSpendTick === undefined) affixEffects.trigger(step.slot, startTick, 'stamina', action)
       if (successfulParry) {
@@ -1640,7 +1658,7 @@ function simulateTimelinePass(
 
     let consumedUltimateDmg = 0
     // Trigger action start buffs
-    if (!stepWarnings.length && !successfulParry && !dodging && !action.gunaPractice) {
+    if (!stepWarnings.length && !successfulParry && !dodging && !action.gunaPractice && !morganeReturn) {
       if (action.characterId === '1509' && action.ultCost > 0) {
         consumedUltimateDmg = affixEffects.consumeTinsleyUltimateBonus(step.slot, startTick, expireBuff)
       }
@@ -1917,7 +1935,7 @@ function simulateTimelinePass(
     if (directTimings) {
       const hitAction = action
       const hits: NonNullable<TimelineEventResult['directHits']> = []
-      const morganeUltimate = hitAction.id === '1507_15073001_Ultimate'
+      const morganeUltimate = hitAction.id === MORGANE_ULTIMATE
       let morganeDetonationPending = hitAction.id === '1507_15071071_pain_ChargeAttack'
       const roseFinisher = hitAction.id === '1504_15044002_SelfSkill'
       const isCordeliaBasic = /^(10111011|10111021|10111031|10111041)$/.test(hitAction.skillId)
@@ -2551,6 +2569,15 @@ export function getAllowedForegroundActionsFromTimeline(
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: SWITCH_REQUIRES_CHAIN }
     }
 
+    if (action.id === MORGANE_RETURN) {
+      const flower = sim.events.filter((event) => event.slot === slot && event.actionId === MORGANE_ULTIMATE &&
+        !event.warnings.length && (event.visualEndTick ?? event.endTick) <= inputTick).at(-1)
+      const ended = flower?.directHits?.some((hit) => hit.backgroundEffect === '巨花引爆' &&
+        (displayTick === undefined ? hit.tick : hit.visualTick ?? hit.tick) <= inputTick)
+      const ready = hud?.activeSlot !== slot && !!flower && !ended
+      return { action, durationTicks, allowed: ready, isComboFollowUp, ...(ready ? {} : { reason: MORGANE_RETURN_REQUIRED }) }
+    }
+
     if (action.gunaPractice) {
       const window = gunaPracticeWindow(lastEvent, slot, cursorTick, sim.timeStopIntervals)
       const ready = Boolean(window && hud?.activeSlot === slot && (hud.slotAuxiliaryResource[slot] > 0 || window.enthusiasm))
@@ -2587,8 +2614,13 @@ export function getAllowedForegroundActionsFromTimeline(
     }
     // 2. Resource / Cooldown / State gating
     if (allowed && action.skillType === 'ChainSkill') {
-      const reactor = hud?.slotReactor[hud.activeSlot] ?? 0
-      if (validTeamCount > 1 && hud?.activeSlot === slot) {
+      const autoEntry = action.id === ALF_MORGANE_ENTRY
+      const payer = autoEntry ? morganeEntryPayer(lastEvent, slot, hud?.activeSlot, inputTick, displayTick !== undefined) : hud?.activeSlot
+      const reactor = payer === undefined ? 0 : hud?.slotReactor[payer] ?? 0
+      if (autoEntry && payer === undefined) {
+        allowed = false
+        reason = MORGANE_ENTRY_REQUIRED
+      } else if (!autoEntry && validTeamCount > 1 && hud?.activeSlot === slot) {
         allowed = false
         reason = '该角色当前已在前台，需切人触发奇袭技'
       } else if (reactor < action.reactorCost) {
