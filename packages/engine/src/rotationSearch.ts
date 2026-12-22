@@ -25,6 +25,7 @@ import type { InsertableActionItem } from './timeline'
 import { alignCoaxialSwitches, appendVisualStep, buildVisualTimeline, calculationTickFromVisual, FOREGROUND_SWITCH_COOLDOWN_TICKS,
   getComboActionDurationTicks, getEarliestVisualStart, getForegroundReleaseTicks, moveSelectedStepEarlier,
   switchInputReadyTick, toVisualRotationSteps, visualEndTickForBattleDuration, visualTickFromCalculation } from './timelineTiming'
+import { getContinuationOffsets, getContinuationReadyTicks } from './actionTimingProfiles'
 import type { ActionDef, CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationSearchDuration, RotationSearchMode, RotationSearchPolicy, RotationStep, StrategySimulationResult, TeamMemberBuild, TeamStrategy, TimelineBuffSpan, TimelineResult } from './types'
 
 export const STUN_CYCLE_LIMIT_SEC = 180
@@ -1472,6 +1473,16 @@ export function searchTeamRotations(
             }
           }
         }
+        const continuationStarts = new Set<number>()
+        if (comboLead && !comboLead.warnings.length) {
+          const pending = ACTION_MAP.get(comboLead.actionId)
+          for (const offset of getContinuationOffsets(pending, ACTIONS_BY_CHAR.get(member.characterId!) ?? [], planningConfig)) {
+            const start = comboLead.startTick + offset
+            if (start <= earliest || starts.has(start) || (switchReady !== undefined && start < switchReady)) continue
+            continuationStarts.add(start)
+            starts.add(start)
+          }
+        }
         const front = earliestHud.activeSlot
         const chargedDuringRelease = last && switches && earliest < last.endTick && earliestHud.slotReactor[front] < REACTOR_PIP_COST
           ? timeline.snapshots.find((state) => state.tick > earliest && state.tick <= last.endTick &&
@@ -1511,6 +1522,8 @@ export function searchTeamRotations(
             if (start === rideResumeTick && !resumesRide) continue
             if (linkedStarts.has(start) && start !== earliest && start !== switchReady &&
                 (!comboLead || !action.followUpWindows?.[comboLead.actionId])) continue
+            if (continuationStarts.has(start) && comboLead && start !== comboLead.startTick +
+                getContinuationReadyTicks(ACTION_MAP.get(comboLead.actionId), action, planningConfig)) continue
             const mayFinishWindowCast = holdForWindow && action.ultCost > 0 && Boolean(recoveryEnd) && hud.enemyStunned && start < horizon
             const actionHorizon = mayFinishWindowCast
               ? Math.min(limit, horizon + item.durationTicks) : horizon

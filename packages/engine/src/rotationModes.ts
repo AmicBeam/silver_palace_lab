@@ -194,8 +194,21 @@ export function getRotationInsertableActions(
   team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef, config: FormulaConfig,
   endTick: number, settings: RotationSettings, slot: number, cursor: number,
 ) {
-  if (settings.mode !== 'cycle') return getAllowedForegroundActionsAtTick(team, steps, enemy, config, slot, cursor)
-  const prefix = replayRotation(team, steps, enemy, config, endTick, settings, cursor)
-  return getAllowedForegroundActionsFromTimeline(team, prefix, enemy, configForRotation(config, settings), slot,
-    calculationTickFromVisual(cursor, prefix.timeStopIntervals), cursor)
+  const evaluate = (at: number, from: RotationStep[]) => {
+    if (settings.mode !== 'cycle') return getAllowedForegroundActionsAtTick(team, from, enemy, config, slot, at)
+    const prefix = replayRotation(team, from, enemy, config, endTick, settings, cursor)
+    return getAllowedForegroundActionsFromTimeline(team, prefix, enemy, configForRotation(config, settings), slot,
+      calculationTickFromVisual(at, prefix.timeStopIntervals), at)
+  }
+  const atCursor = evaluate(cursor, steps)
+  if (!atCursor.some((item) => item.continuationReadyTick !== undefined)) return atCursor
+  const prefix = steps.filter((step) => step.startTick <= cursor)
+  const delayed = new Map<number, ReturnType<typeof evaluate>>()
+  return atCursor.map((item) => {
+    const ready = item.continuationReadyTick
+    if (ready === undefined) return item
+    if (!delayed.has(ready)) delayed.set(ready, evaluate(ready, prefix))
+    const option = delayed.get(ready)?.find(({ action }) => action.id === item.action.id)
+    return option?.allowed ? { ...option, continuationReadyTick: ready } : item
+  })
 }

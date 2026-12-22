@@ -1523,6 +1523,14 @@ function exportCsv() {
                   :data-mask-ticks="interval.endTick - interval.startTick"
                   :style="{ left: `${(cardLayout.cards.get(interval.stepId)?.start ?? cardLayout.toCanvas(interval.startTick)) * pxPerTick}px`, width: `${(interval.endTick - interval.startTick) * pxPerTick}px` }"
                 />
+                <div
+                  v-for="wait in cardLayout.continuationWaits.filter((item) => item.slot === m.slot)"
+                  :key="wait.nextStepId"
+                  v-show="!isDraggingStep(wait.stepId) && !isDraggingStep(wait.nextStepId)"
+                  class="action-continuation-wait"
+                  :style="{ left: `${wait.start * pxPerTick}px`, width: `${wait.width * pxPerTick}px` }"
+                  :title="`等待后续动作解锁 ${(wait.ticks / 10).toFixed(1)} 秒`"
+                />
                 <!-- NTE-style Single Merged Horizontal Buff Line -->
                 <div
                   v-for="(seg, sIdx) in buffSegmentsBySlot.get(m.slot)"
@@ -1802,6 +1810,9 @@ function exportCsv() {
                 <strong>{{ item.action.name }}</strong>
                 <div style="display: flex; gap: 4px; align-items: center">
                   <span v-if="item.isComboFollowUp" class="pill pill-gold">连段可接</span>
+                  <span v-if="item.allowed && item.continuationReadyTick !== undefined" class="pill">
+                    等待 {{ ((item.continuationReadyTick - insertMenu.tick) / 10).toFixed(1) }}s
+                  </span>
                   <span class="keycap">{{ item.action.inputKey }}</span>
                   <span class="pill">{{ (item.durationTicks / 10).toFixed(1) }}s</span>
                 </div>
@@ -2528,6 +2539,15 @@ function exportCsv() {
 .narrow-action .bar-skill-icon {
   display: none;
 }
+.action-continuation-wait {
+  position: absolute;
+  top: calc(var(--action-bar-top) + (var(--action-bar-height) - 20px) / 2);
+  height: 20px;
+  box-sizing: border-box;
+  border-block: 1px dashed #64748b;
+  background: repeating-linear-gradient(135deg, transparent 0 4px, #64748b40 4px 6px);
+}
+
 .time-stop-band {
   position: absolute;
   inset-block: 0;

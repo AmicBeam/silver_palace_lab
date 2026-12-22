@@ -2,6 +2,7 @@ import { ACTION_MAP, CHARGE_SEGMENT_MAP, OLD_ASHLEY_PURSUIT_STEP, getExplicitRel
 import { isCynthiaAirborneLeap } from './cynthiaLeaps'
 import { ALF_SLIDE, ALF_SLIDE_SWITCH, isAlfSlideSwitchWindow } from './alfActions'
 import { createDefaultFormulaConfig } from './equipmentCatalog'
+import { getContinuationReadyTicks, getProfileDurationTicks } from './actionTimingProfiles'
 import type { ActionDef, FormulaConfig, RotationStep, TimelineEventResult, TimeStopInterval } from './types'
 
 export const MIN_FOREGROUND_SWITCH_GAP_TICKS = 2
@@ -23,6 +24,8 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
   if (action.skillType === 'Ultimate' && action.timeStopMaskTicks && action.durationTicks === 0) return 0
   const minimum = (action.chargeTicks ?? 0) + 1
   if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.max(minimum, Math.round(stepOverride))
+  const profiled = getProfileDurationTicks(action, config)
+  if (profiled !== undefined) return profiled
   if (action.durationSource === 'measured' || action.durationSource === 'unpacked_clock') return action.durationTicks
   const hitstopTicks = config.includeHitstopInDuration ? Math.round(action.hitstopSec * 10) : 0
   return Math.max(2, action.durationTicks + hitstopTicks)
@@ -53,7 +56,17 @@ export function isActionDurationEstimated(action: ActionDef): boolean {
 }
 
 export function getComboActionDurationTicks(action: ActionDef, config: FormulaConfig, nextAction?: ActionDef): number {
-  return nextAction?.followUpWindows?.[action.id]?.preferred ?? getEffectiveDurationTicks(action, config)
+  return nextAction?.followUpWindows?.[action.id]?.preferred ??
+    Math.max(getEffectiveDurationTicks(action, config), getContinuationReadyTicks(action, nextAction, config))
+}
+
+export function getContinuationReadyAt(
+  previous: Pick<RotationStep, 'actionId' | 'startTick'> | undefined, next: ActionDef | undefined,
+  config: Pick<FormulaConfig, 'includeHitstopInDuration'>,
+) {
+  if (!previous) return 0
+  const offset = getContinuationReadyTicks(ACTION_MAP.get(previous.actionId), next, config)
+  return offset ? previous.startTick + offset : 0
 }
 
 export function getActionFollowUpOffset(
@@ -129,6 +142,7 @@ interface VisualSpan {
   releaseTick: number
   duration: number
   cardEndTick: number
+  includeHitstopInDuration: boolean
 }
 
 export interface VisualTimeline {
@@ -183,6 +197,7 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
     releaseTick: start + mask + getForegroundReleaseTicks(action, duration),
     cardEndTick: executionPause ? start + mask : start + mask + Math.max(duration, getActionCardTicks(action, config, step)),
     duration,
+    includeHitstopInDuration: config.includeHitstopInDuration,
   }
   layout.spans.set(step.id, span)
   return span
@@ -241,12 +256,14 @@ export function alignCoaxialSwitches(steps: RotationStep[], config: FormulaConfi
   let delay = 0
   let switchReadyTick = 0
   const slotEnds = new Map<number, number>()
+  const lastBySlot = new Map<number, RotationStep>()
   let previous: RotationStep | undefined
   const aligned = ordered.map((step) => {
     const action = ACTION_MAP.get(step.actionId)
     const from = previous?.slot ?? initialSlot
     const switched = from !== undefined && from !== step.slot
-    delay = Math.max(delay, (slotEnds.get(step.slot) ?? 0) - step.startTick)
+    delay = Math.max(delay, (slotEnds.get(step.slot) ?? 0) - step.startTick,
+      getContinuationReadyAt(lastBySlot.get(step.slot), action, config) - step.startTick)
     if (previous && switched) {
       const priorAction = ACTION_MAP.get(previous.actionId)
       if (switchReadyTick > 0) {
@@ -267,6 +284,7 @@ export function alignCoaxialSwitches(steps: RotationStep[], config: FormulaConfi
     const end = span ? span.cardEndTick : moved.startTick +
       (moved.timeBasis === 'battle' && action?.skillType === 'Execution' ? 0 : Math.max(duration, getActionCardTicks(action, config, moved)))
     slotEnds.set(step.slot, end)
+    lastBySlot.set(step.slot, moved)
     previous = moved
     return moved
   })
@@ -346,6 +364,7 @@ export function buildTimelineCardLayout(
       : duration + (mask ? mask.endTick - mask.startTick : 0) }
   })
   const handoffs = new Map<string, { tick: number; nextStepId: string }>()
+  const continuationWaits: Array<{ slot: number; stepId: string; nextStepId: string; start: number; width: number; ticks: number }> = []
   let next: TimelineEventResult | undefined
   for (let order = events.length - 1; order >= 0; order--) {
     const event = events[order]
@@ -404,12 +423,28 @@ export function buildTimelineCardLayout(
     const endTick = Math.min(mask.endTick, coveredUntil)
     if (endTick > mask.startTick) maskBands.push({ ...mask, endTick })
   })
-  return { cards, handoffs, maskBands, toCanvas, fromCanvas, canvasEnd }
+  const previousBySlot = new Map<number, TimelineEventResult>()
+  for (const event of events) {
+    if (event.warnings.length) continue
+    const previous = previousBySlot.get(event.slot)
+    previousBySlot.set(event.slot, event)
+    if (!previous) continue
+    const offset = getContinuationReadyTicks(ACTION_MAP.get(previous.actionId), ACTION_MAP.get(event.actionId), config)
+    const end = (previous.visualStartTick ?? previous.startTick) + offset
+    const start = previous.visualEndTick ?? previous.endTick
+    if (offset && end > start && (event.visualStartTick ?? event.startTick) >= end) {
+      const left = toCanvas(start)
+      continuationWaits.push({ slot: event.slot, stepId: previous.stepId, nextStepId: event.stepId,
+        start: left, width: toCanvas(end) - left, ticks: end - start })
+    }
+  }
+  return { cards, handoffs, maskBands, continuationWaits, toCanvas, fromCanvas, canvasEnd }
 }
 
 export function getEarliestVisualStart(layout: VisualTimeline, slot: number, requested = 0, useCoaxialWindows = true, nextAction?: ActionDef): number {
   let earliest = requested
   let previous: VisualSpan | undefined
+  let personal: VisualSpan | undefined
   let switchReadyTick = 0
   for (const span of layout.spans.values()) {
     const priorAction = ACTION_MAP.get(span.step.actionId)
@@ -418,11 +453,13 @@ export function getEarliestVisualStart(layout: VisualTimeline, slot: number, req
     else if (fromSlot !== undefined && fromSlot !== span.step.slot) {
       switchReadyTick = calculationTickFromVisual(span.step.startTick, layout.intervals) + FOREGROUND_SWITCH_COOLDOWN_TICKS
     }
+    if (span.step.slot === slot) personal = span
     const boundary = span.step.slot === slot ? span.cardEndTick
       : !useCoaxialWindows && priorAction?.coaxialWindows ? span.endTick : span.releaseTick
     earliest = Math.max(earliest, boundary)
     previous = span
   }
+  if (personal) earliest = Math.max(earliest, getContinuationReadyAt(personal.step, nextAction, personal))
   if ((previous?.step.slot ?? layout.initialSlot) !== slot && switchReadyTick > 0) {
     earliest = Math.max(earliest, visualTickFromCalculation(switchInputReadyTick(switchReadyTick, nextAction), layout.intervals))
   }

@@ -47,9 +47,10 @@ import {
 import { getFiniteEnemyHp } from './enemyKill'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
 import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming, isCynthiaRoll } from './variableActionHits'
+import { getContinuationReadyTicks } from './actionTimingProfiles'
 import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
-  alignCoaxialSwitches, getActionCardTicks, getActionFollowUpOffset, getEstimatedDirectHitTimings,
+  alignCoaxialSwitches, getActionCardTicks, getActionFollowUpOffset, getContinuationReadyAt, getEstimatedDirectHitTimings,
   getEarliestVisualStart, getForegroundReleaseTicks, isPersistentChannel, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
   getDetachDurationTicks, getStepDurationTicks, isDetachFollowUp, resolveActionTiming, switchInputReadyTick,
   usesVisualTimeline, visualTickFromCalculation,
@@ -832,6 +833,7 @@ function simulateTimelinePass(
   const events: TimelineEventResult[] = []
   const latestChannelBySlot = new Map<number, TimelineEventResult>()
   const slotCardEnds = new Map<number, number>()
+  const lastCastBySlot = new Map<number, TimelineEventResult>()
   let lastForegroundEvent: TimelineEventResult | undefined
   const warnings: Array<{ tick: number; stepId?: string; message: string }> = []
   const slotDamage: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0 }
@@ -1400,11 +1402,14 @@ function simulateTimelinePass(
     const displayTick = visualSpan && step.startTick
     if (!blockedReason && !previewWeaponResources) {
       const previousCast = isPersistentChannel(action) ? latestChannelBySlot.get(step.slot) : lastForegroundEvent
+      const personal = lastCastBySlot.get(step.slot)
       if (overlapsSameSkill(previousCast, action, step.slot, startTick, displayTick)) {
         blockedReason = REPEATED_ACTION_OVERLAP
       } else if ((displayTick ?? startTick) < (slotCardEnds.get(step.slot) ?? 0)) {
         blockedReason = followUpInputWarning(action, lastForegroundEvent,
-          lastValidActionForSlot(events, step.slot, startTick, step.startTick), step.slot, step.startTick) ?? SAME_SLOT_OVERLAP
+          personal, step.slot, step.startTick) ?? SAME_SLOT_OVERLAP
+      } else if (personal && (displayTick ?? startTick) < startOfContinuation(personal, action, formulaConfig)) {
+        blockedReason = '前一动作的续招输入尚未解锁'
       } else if (overlapsForeground(lastForegroundEvent, step.slot, startTick, displayTick)) {
         blockedReason = action.skillType === 'Execution' ? EXECUTION_OVERLAP : FOREGROUND_OVERLAP
       }
@@ -1870,6 +1875,7 @@ function simulateTimelinePass(
       if (isPersistentChannel(action)) latestChannelBySlot.set(step.slot, event)
       slotCardEnds.set(step.slot, visualSpan?.cardEndTick ??
         (executionPaused ? endTick : Math.max(endTick, startTick + cardDuration)))
+      lastCastBySlot.set(step.slot, event)
       lastForegroundEvent = event
     }
     if (!stepWarnings.length && action.skillType === 'ChainSkill') triggerGrimmWarmup(event)
@@ -2369,7 +2375,12 @@ export interface InsertableActionItem {
   isComboFollowUp: boolean
   comboPredecessorId?: string
   resumesCombo?: boolean
+  continuationReadyTick?: number
   reason?: string
+}
+
+function startOfContinuation(event: TimelineEventResult, next: ActionDef, config: FormulaConfig) {
+  return (event.visualStartTick ?? event.startTick) + getContinuationReadyTicks(ACTION_MAP.get(event.actionId), next, config)
 }
 
 function isUltimateStartingAt(step: RotationStep, tick: number) {
@@ -2516,6 +2527,10 @@ export function getAllowedForegroundActionsFromTimeline(
     if (!releasesPrior && personal && (displayTick ?? cursorTick) < personalCardEnd) {
       return { action, durationTicks, allowed: false, isComboFollowUp,
         reason: followUpInputWarning(action, lastEvent, personal, slot, inputTick, allowComboResumes) ?? SAME_SLOT_OVERLAP }
+    }
+    const continuationReadyTick = personal ? startOfContinuation(personal, action, formulaConfig) : 0
+    if ((displayTick ?? cursorTick) < continuationReadyTick) {
+      return { action, durationTicks, allowed: false, isComboFollowUp, continuationReadyTick, reason: '前一动作的续招输入尚未解锁' }
     }
     if (!releasesPrior && overlapsForeground(lastEvent, slot, cursorTick, displayTick)) {
       return { action, durationTicks, allowed: false, isComboFollowUp,
@@ -2737,17 +2752,24 @@ export function prepareInsertionTick(
   for (let pass = 0; pass < sorted.length + 1; pass++) {
     let pushed = false
     let previous: RotationStep | undefined
+    let personal: RotationStep | undefined
     for (const s of sorted) {
       const act = ACTION_MAP.get(s.actionId)
       const dur = act ? getStepDurationTicks(act, formulaConfig, s) : 10
       const start = Math.max(0, Math.round(s.startTick))
       if (start < tick) previous = s
+      if (s.slot === slot && (start < tick || existingActionAtTick(s))) personal = s
       const end = start + (s.slot === slot && dur > 0 ? Math.max(dur, getActionCardTicks(act, formulaConfig, s))
         : getForegroundLockTicks(act, dur))
       if ((start < tick || existingActionAtTick(s)) && tick < end) {
         tick = end
         pushed = true
       }
+    }
+    const ready = getContinuationReadyAt(personal, nextAction, formulaConfig)
+    if (ready > tick) {
+      tick = ready
+      pushed = true
     }
     const action = previous && ACTION_MAP.get(previous.actionId)
     if (previous && previous.slot !== slot) {
@@ -2806,6 +2828,7 @@ export function normalizeRotationSteps(
       return
     }
     const slotBlockingEnd = new Map<number, number>()
+    const lastBySlot = new Map<number, RotationStep>()
     const foregroundLocks: number[] = []
     let previous: RotationStep | undefined
     let prevDuration = 0
@@ -2816,7 +2839,8 @@ export function normalizeRotationSteps(
       const dur = act ? getStepDurationTicks(act, formulaConfig, step) : 10
       let start = Math.max(0, step.startTick)
 
-      start = Math.max(start, slotBlockingEnd.get(step.slot) ?? 0)
+      start = Math.max(start, slotBlockingEnd.get(step.slot) ?? 0,
+        getContinuationReadyAt(lastBySlot.get(step.slot), act, formulaConfig))
 
       // 2. Atomic Ultimate / Execution foreground lock push-out
       let lockPush = Math.max(0, ...foregroundLocks.filter((endT) => start < endT))
@@ -2838,6 +2862,7 @@ export function normalizeRotationSteps(
       step.startTick = start
       switchReady = nextSwitchReadyTick(switchReady, start, switched, act)
       slotBlockingEnd.set(step.slot, start + Math.max(dur, getActionCardTicks(act, formulaConfig, step)))
+      lastBySlot.set(step.slot, step)
       previous = step
       prevDuration = dur
       const lockTicks = getForegroundLockTicks(act, dur)
