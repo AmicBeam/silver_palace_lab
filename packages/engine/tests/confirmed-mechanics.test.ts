@@ -138,6 +138,12 @@ it('keeps Morgane’s thought hits on the action clock through a teammate’s ma
   const result = simulateTimeline(party, [channel, pause, burst], enemy, opening)
   expect(result.warnings).toEqual([])
   expect(result.timeStopIntervals).toEqual([{ stepId: pause.id, startTick: 19, endTick: 22 }])
+  const layout = buildTimelineCardLayout(result.events, opening, result.timeStopIntervals)
+  expect(layout.cards.get(pause.id)).toEqual({ start: 19, width: 5 })
+  expect(layout.cards.get(channel.id)).toEqual({ start: 0, width: 35 })
+  expect(layout.cards.get(burst.id)?.start).toBe(35)
+  expect(layout.fromCanvas(35)).toBe(start)
+  expect(result.events[2].startTick).toBe(30)
   const hits = result.events[0].directHits!
   expect(hits.map(({ visualTick }) => visualTick)).toEqual(Array.from({ length: 16 }, (_, index) => 3 + 2 * index))
   expect(hits.slice(8, 11).map(({ tick }) => tick)).toEqual([19, 19, 20])

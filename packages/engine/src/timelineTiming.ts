@@ -413,11 +413,12 @@ export function buildTimelineCardLayout(
   const maskBands: TimeStopInterval[] = []
   let canvasEnd = 0
   events.forEach((event, order) => {
-    const { start: startTick, duration, minWidth } = bounds[order]
+    const { start: startTick, duration } = bounds[order]
     const start = toCanvas(startTick, order)
-    const width = Math.max(minWidth, duration)
-    canvasEnd = Math.max(canvasEnd, start + width)
-    cards.set(event.stepId, { start, width })
+    // Include padding crossed by this card and its own padding, but not a later card starting at its end.
+    const end = toCanvas(startTick + duration, order + 1)
+    canvasEnd = Math.max(canvasEnd, end)
+    cards.set(event.stepId, { start, width: end - start })
     const mask = masks.get(event.stepId)
     if (!mask) return
     if (!mask.execution) {
