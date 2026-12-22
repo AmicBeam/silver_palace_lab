@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ENEMY_MAP, RESONANCE_SPECS, calculateHitDamage, calculateResonanceBurst, calculateResonanceHit, computeTeamStats,
-  createDefaultFormulaConfig, createDefaultMemberBuild, getDamageAtVisualTick, getFiniteEnemyHp, replayRotation, simulateTimeline,
+  createDefaultFormulaConfig, createDefaultMemberBuild, getDamageAtVisualTick, getDefaultEnemy, getFiniteEnemyHp, replayRotation, simulateTimeline,
 } from '../src'
 import { resolveHitSource } from '../src/executionDamage'
 
@@ -13,6 +13,11 @@ const stats = computeTeamStats(team, single).members.get(0)!.stats
 const config = { ...createDefaultFormulaConfig(), captureActionDetails: true, initialReactorEnergy: 100 }
 const steps = ['10042011_ChainSkill', '10044001_flash_SelfSkill', '10044001_SelfSkill', '10044002_Ultimate']
   .map((id, i) => ({ id: String(i), slot: 0, startTick: [0, 25, 35, 55][i], actionId: '1004_' + id }))
+
+it('keeps the default full-floor threshold separate from the level 80 benchmark', () => {
+  expect(getDefaultEnemy()).toMatchObject({ id: 'thought_exp_max', resonanceThreshold: 2000 })
+  expect(ENEMY_MAP.get('standard_boss_80')!.resonanceThreshold).toBe(1500)
+})
 
 it('counts each rounded hit twice, keeping per-enemy HP scaling and a shared kill clock', () => {
   expect(pair).toMatchObject({ targetCount: 2, level: 100, resonanceThreshold: 1000, envChainDamageBuff: { amount: 1, durationSec: 20 } })

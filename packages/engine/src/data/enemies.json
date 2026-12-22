@@ -11,7 +11,7 @@
     "maxStun": 8000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 1500,
+    "resonanceThreshold": 2000,
     "abnormalRes": 0.5,
     "critRes": 0.0,
     "resistances": {
