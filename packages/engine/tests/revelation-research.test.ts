@@ -140,6 +140,32 @@ it('uses the combined skill-level notes in the hit calculation only with an equi
   expect(lookup({ ...member, revelationId: null, revelationResearch })).toBe(lookup({ ...member, revelationId: null }))
 })
 
+it('uses the effective basic attack level for every execution hit and its resonance buildup', () => {
+  const alf = createDefaultMemberBuild(0, '1004')
+  const execute = (basic: number, revelationResearch: RevelationResearch = [], revelationId: string | null = '72500018') => {
+    const build = { ...alf, skillLevels: { ...alf.skillLevels, basic }, revelationId, revelationResearch }
+    const step = { id: 'execute', slot: 0, actionId: '1004_10045001_Execution', startTick: 0 }
+    const result = simulateTimeline([build], [step], enemy, config, 0, false, { startInStun: true })
+    expect(result.warnings).toEqual([])
+    const event = result.events[0]
+    return {
+      damage: event.directHits!.map(hit => hit.nonCritDamage),
+      buildup: event.resonanceBuildup!.hits.map(hit => hit.gain),
+    }
+  }
+  const five = execute(5)
+  const eight = execute(8)
+  const all = [{ id: 'allSkillLevels', level: 3 }]
+  expect(eight.damage).toHaveLength(3)
+  expect(eight.damage[0]).toBeGreaterThan(five.damage[0])
+  expect(eight.buildup[0]).toBeGreaterThan(five.buildup[0])
+  expect(execute(5, all)).toEqual(eight)
+  expect(execute(5, [{ id: 'basicLevel', level: 3 }])).toEqual(eight)
+  expect(execute(5, [...all, { id: 'basicLevel', level: 2 }])).toEqual(execute(10))
+  expect(execute(5, [{ id: 'skillLevel', level: 3 }])).toEqual(five)
+  expect(execute(5, all, null)).toEqual(execute(5, [], null))
+})
+
 it('ranks the best available research even when a teammate wears that revelation', () => {
   const revelationId = '72500026'
   const occupied: OwnedRevelationItem = { uid: 'occupied', revelationId, studyLevels: [3, 0, 0],

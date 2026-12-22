@@ -337,7 +337,8 @@ function getActionSkillLevelIndex(action: ActionDef, build: TeamMemberBuild): nu
   if (action.skillType === 'SelfSkill') category = 'skill'
   else if (action.skillType === 'Ultimate') category = 'ultimate'
   else if (action.skillType === 'ChainSkill') category = 'chain'
-  const isSkill = ['BasicAttack', 'ChargeAttack', 'SelfSkill', 'Ultimate', 'ChainSkill'].includes(action.skillType)
+  // The release skill growth table groups execution hits with basic attacks.
+  const isSkill = ['BasicAttack', 'ChargeAttack', 'Execution', 'SelfSkill', 'Ultimate', 'ChainSkill'].includes(action.skillType)
   const bonus = isSkill && build.revelationId && REVELATION_MAP.has(build.revelationId) && build.revelationResearch
     ? getRevelationResearchSkillBonus(build.revelationResearch, category) : 0
   const lv = getBaseSkillLevel(build, category) + bonus
