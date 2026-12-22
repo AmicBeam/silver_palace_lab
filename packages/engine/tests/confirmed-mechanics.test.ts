@@ -563,6 +563,31 @@ it('uses Lisa A4 active frames and a separate wait for the ordinary attack group
   expect(prepareInsertionTick([a4], config, 1, 1, '1001_10011011_BasicAttack', 0)).toBe(2)
 })
 
+it('uses Ashley A5 recovery for a shot and evaluates ammunition separately', () => {
+  const team = [createDefaultMemberBuild(0, '1501'), createDefaultMemberBuild(1, '1001')]
+  const normals = ['15011011', '15011021', '15011031', '15011041', '15011051']
+    .map((id, index) => ({ ...action(`1501_${id}_BasicAttack`, index * 20), timeBasis: 'display' as const }))
+  const a5 = normals[normals.length - 1]
+  const start = a5.startTick + 11
+  const shotId = '1501_15014001_SelfSkill'
+  const shot = { ...action(shotId, start), timeBasis: 'display' as const }
+  const opening = { ...config, initialRotationResources: { '1501': { auxiliary: 25 } } }
+  expect(prepareInsertionTick(normals, opening, 0, start, shotId, 0)).toBe(start)
+  expect(prepareInsertionTick([a5], config, 0, start, normals[0].actionId, 0)).toBe(a5.startTick + 14)
+  expect(prepareInsertionTick([a5], config, 1, a5.startTick + 1, '1001_10011011_BasicAttack', 0)).toBe(a5.startTick + 2)
+
+  const steps = [...normals, shot]
+  const result = simulateTimeline(team, steps, enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(buildTimelineCardLayout(result.events, opening, result.timeStopIntervals).continuationWaits).toEqual([])
+
+  const lowAmmo = { ...config, initialRotationResources: { '1501': { auxiliary: 0 } } }
+  const fullSweep = { ...shot, actionId: '1501_15014002_SelfSkill' }
+  const blocked = simulateTimeline(team, [...normals, fullSweep], enemy, lowAmmo)
+  expect(blocked.events.at(-1)?.weaponResourceBlocked).toBe(true)
+  expect(buildTimelineCardLayout(blocked.events, lowAmmo, blocked.timeStopIntervals).continuationWaits).toEqual([])
+})
+
 it.each([
   ['1509', '1509_15094001_heavy_SelfSkill', { primary: 0, reserve: 1 }, '1509_15094001_SelfSkill', 1],
 ] as const)('fully settles the automatic shot for %s after an early switch',
