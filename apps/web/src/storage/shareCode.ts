@@ -1,4 +1,4 @@
-import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, alignCoaxialSwitches, computeTeamInvestmentCost, replayRotation, visualEndTickForBattleDuration } from '@sp-lab/engine'
+import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, alignCoaxialSwitches, computeTeamInvestmentCost, replayRotation } from '@sp-lab/engine'
 import type { FormulaConfig } from '@sp-lab/engine'
 import type { PlazaRotationItem } from './plazaAdapter'
 import { shareKeyFromLocation, shortSharesEnabled, structuredToySharing, toyShareLink, toyShortSharesEnabled } from './shareLocation'
@@ -171,13 +171,11 @@ export async function decodeRotationShare(input: string, config: FormulaConfig):
 
 export function replaySnapshot(snapshot: Snapshot, config: FormulaConfig): PlazaRotationItem {
   validate(snapshot)
-  const { title, description, authorName, enemyId, team, rotationSettings, totalSeconds } = snapshot
+  const { title, description, authorName, enemyId, team, rotationSettings } = snapshot
   const enemy = ENEMY_MAP.get(enemyId)
   if (!enemy) throw new Error('当前版本没有该敌对目标。')
-  const { steps, delay } = alignCoaxialSwitches(snapshot.steps, config, team.find(({ characterId }) => characterId)?.slot)
-  const endTick = visualEndTickForBattleDuration(steps, config, Math.round(totalSeconds * 10),
-    rotationSettings?.executionClock === true) + delay
-  const sim = replayRotation(team, steps, enemy, config, endTick, rotationSettings)
+  const { steps } = alignCoaxialSwitches(snapshot.steps, config, team.find(({ characterId }) => characterId)?.slot)
+  const sim = replayRotation(team, steps, enemy, config, 0, rotationSettings)
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(team)
   return {
     id: 'share_preview', title, description, authorName, enemyId, enemyName: enemy.name, team, steps,

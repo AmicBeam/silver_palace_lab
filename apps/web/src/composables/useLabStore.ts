@@ -27,7 +27,6 @@ import {
   summarizeRotation,
   mergeChargeSteps,
   toVisualRotationSteps,
-  visualEndTickForBattleDuration,
 } from '@sp-lab/engine'
 import type {
   CatalystOptimizationRequest,
@@ -128,7 +127,6 @@ watch(
 const enemyId = ref<string>('thought_exp_max')
 
 const steps = ref<RotationStep[]>([])
-const rotationEndTick = ref(0)
 const rotationSettings = ref<RotationSettings>(rotationSettingsForObjective('repeatable'))
 const canKillEnemy = computed(() => getFiniteEnemyHp(ENEMY_MAP.get(enemyId.value) ?? getDefaultEnemy()) !== undefined)
 function setRotationObjective(objective: RotationObjective) {
@@ -143,7 +141,6 @@ watch(canKillEnemy, (canKill) => {
 })
 interface RotationUndoSnapshot {
   steps: RotationStep[]
-  endTick: number
   settings: RotationSettings
   team?: TeamMemberBuild[]
 }
@@ -169,7 +166,7 @@ function persistWorkspace() {
   try {
     localStorage.setItem(workspaceStorageKey, JSON.stringify({
       planId: activePlanId.value, title: planTitle.value, note: planNote.value, enemyId: enemyId.value,
-      team: team.value, steps: steps.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value, cursor: cursorTick.value, selected: selectedStepId.value,
+      team: team.value, steps: steps.value, rotationSettings: rotationSettings.value, cursor: cursorTick.value, selected: selectedStepId.value,
       previewNames: team.value.flatMap(({ characterId }) => {
         const character = CHARACTER_MAP.get(characterId ?? '')
         return character ? [character.name] : []
@@ -180,7 +177,7 @@ function persistWorkspace() {
     // The workspace remains available for the current session.
   }
 }
-watch([activePlanId, planTitle, planNote, enemyId, team, steps, rotationEndTick, rotationSettings, cursorTick, selectedStepId],
+watch([activePlanId, planTitle, planNote, enemyId, team, steps, rotationSettings, cursorTick, selectedStepId],
   persistWorkspace, { deep: true, flush: 'post' })
 
 function restoreWorkspace() {
@@ -199,8 +196,7 @@ function restoreWorkspace() {
     lastCommittedTeamJson = JSON.stringify(team.value)
     const aligned = prepareLoadedSteps(saved.steps)
     steps.value = aligned.steps
-    setRotationObjective(saved.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
-    rotationEndTick.value = Number.isFinite(saved.endTick) && saved.endTick > 0 ? saved.endTick + aligned.delay : 0
+    rotationSettings.value = { mode: 'repeatable', ...saved.rotationSettings }
     selectedStepId.value = steps.value.find(({ id }) => id === saved.selected)?.id ?? steps.value[0]?.id ?? null
     const cursorWasAtSelection = saved.steps.find((step: RotationStep) => step.id === saved.selected)?.startTick === saved.cursor
     cursorTick.value = cursorWasAtSelection ? steps.value.find(({ id }) => id === saved.selected)?.startTick ?? 0
@@ -231,7 +227,7 @@ const ignoreStunWindowForEfficiency = ref(true)
 const strategyResults = ref<ReturnType<typeof import('../../../../packages/engine/src/optimizer').optimizeTimeline> | null>(null)
 const strategyRunning = ref<boolean>(false)
 let strategyVersion = 0
-watch([team, steps, rotationEndTick, formulaConfig, enemyId, rotationObjective], () => {
+watch([team, steps, formulaConfig, enemyId, rotationObjective], () => {
   strategyResults.value = null
   strategyVersion += 1
 }, { deep: true, flush: 'sync' })
@@ -260,12 +256,12 @@ export function useLabStore() {
   const timelineResult = computed<TimelineResult>(() =>
     replayRotation(team.value, steps.value, enemy.value,
       activePage.value === 'timeline' ? { ...formulaConfig.value, captureActionDetails: true } : formulaConfig.value,
-      rotationEndTick.value, rotationSettings.value),
+      0, rotationSettings.value),
   )
   const rotationStatistics = computed(() => {
     const timeline = timelineResult.value
     const efficiencies = analyzeRotationUltimateEfficiency(team.value, steps.value, enemy.value,
-      formulaConfig.value, rotationEndTick.value, rotationSettings.value, timeline)
+      formulaConfig.value, 0, rotationSettings.value, timeline)
     return summarizeRotation(team.value, timeline, efficiencies)
   })
 
@@ -342,7 +338,6 @@ export function useLabStore() {
   function snapshotRotation(includeTeam = false): RotationUndoSnapshot {
     return {
       steps: JSON.parse(JSON.stringify(steps.value)) as RotationStep[],
-      endTick: rotationEndTick.value,
       settings: JSON.parse(JSON.stringify(rotationSettings.value)) as RotationSettings,
       ...(includeTeam && { team: JSON.parse(JSON.stringify(team.value)) as TeamMemberBuild[] }),
     }
@@ -360,7 +355,6 @@ export function useLabStore() {
     redoStack.value.push(snapshotRotation(Boolean(prev.team)))
     if (prev.team) team.value = prev.team
     steps.value = prev.steps
-    rotationEndTick.value = prev.endTick
     rotationSettings.value = prev.settings
   }
 
@@ -370,7 +364,6 @@ export function useLabStore() {
     undoStack.value.push(snapshotRotation(Boolean(next.team)))
     if (next.team) team.value = next.team
     steps.value = next.steps
-    rotationEndTick.value = next.endTick
     rotationSettings.value = next.settings
   }
 
@@ -498,39 +491,23 @@ export function useLabStore() {
     }
   }
 
-  function applyEditedSteps(nextSteps: RotationStep[], endShift = 0) {
-    if (rotationEndTick.value > 0) {
-      const visualEnd = (rows: RotationStep[]) => {
-        const { spans } = buildVisualTimeline(rows, formulaConfig.value, initialForegroundSlot.value)
-        let end = 0
-        for (const span of spans.values()) end = Math.max(end, span.endTick)
-        return end
-      }
-      // A shorter action tail invalidates the previous search or import's replay boundary.
-      // The simulator will still include any necessary recovery for the edited rotation.
-      rotationEndTick.value = !nextSteps.length || visualEnd(nextSteps) < visualEnd(steps.value)
-        ? 0 : rotationEndTick.value + endShift
-    }
-    steps.value = nextSteps
-  }
-
   function deleteSteps(stepIds: readonly string[]) {
     if (!stepIds.length) return
     const removed = new Set(stepIds)
     pushUndo()
     const aligned = alignCoaxialSwitches(steps.value.filter((s) => !removed.has(s.id)), formulaConfig.value, initialForegroundSlot.value)
-    applyEditedSteps(aligned.steps, aligned.delay)
+    steps.value = aligned.steps
     if (selectedStepId.value !== null && removed.has(selectedStepId.value)) selectedStepId.value = steps.value[0]?.id ?? null
   }
 
   function updateStep(stepId: string, patch: Partial<RotationStep>) {
     pushUndo()
-    applyEditedSteps(normalizeRotationSteps(
+    steps.value = normalizeRotationSteps(
       steps.value.map((s) => (s.id === stepId ? { ...s, ...patch } : s)),
       formulaConfig.value,
       [stepId],
       initialForegroundSlot.value,
-    ))
+    )
   }
 
   function previewStepMove(stepIds: readonly string[], delta: number): RotationStep[] | undefined {
@@ -548,7 +525,7 @@ export function useLabStore() {
     if (!moved) return false
     if (moved === steps.value) return true
     pushUndo()
-    applyEditedSteps(moved)
+    steps.value = moved
     cursorTick.value = moved.find(({ id }) => id === anchorId)?.startTick ?? cursorTick.value
     return true
   }
@@ -593,7 +570,7 @@ export function useLabStore() {
       team: team.value,
       slot,
       steps: steps.value,
-      endTick: rotationEndTick.value,
+      endTick: 0,
       rotationSettings: rotationSettings.value,
       formulaConfig: formulaConfig.value,
       ownedMotives: motives,
@@ -623,14 +600,13 @@ export function useLabStore() {
     }
     team.value = importedTeam.map(clearUnsupportedRevelation)
     pushUndo()
-    setRotationObjective(item.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
+    rotationSettings.value = { mode: 'repeatable', ...item.rotationSettings }
     const importedSteps: RotationStep[] = JSON.parse(JSON.stringify(item.steps))
     const aligned = prepareLoadedSteps(importedSteps.map((s) => ({
       ...s,
       actionId: remapDetectiveActionId(s.actionId, otherDet, wantDet),
     })))
     steps.value = aligned.steps
-    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, Math.round(item.totalSeconds * 10)) + aligned.delay
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -640,8 +616,7 @@ export function useLabStore() {
     const result = moveSelectedStepEarlier(steps.value, formulaConfig.value, selectedStepId.value, initialForegroundSlot.value)
     if (!result) return false
     pushUndo()
-    const selected = steps.value.find((step) => step.id === selectedStepId.value)!
-    applyEditedSteps(result.steps, rotationEndTick.value >= selected.startTick ? result.endShift : 0)
+    steps.value = result.steps
     cursorTick.value = result.startTick
     return true
   }
@@ -649,7 +624,6 @@ export function useLabStore() {
   function clearSteps() {
     pushUndo()
     steps.value = []
-    rotationEndTick.value = 0
     cursorTick.value = 0
     selectedStepId.value = null
   }
@@ -657,7 +631,7 @@ export function useLabStore() {
   async function runCatalystOptimizer(): Promise<CatalystRecommendation | null> {
     const request: CatalystOptimizationRequest = JSON.parse(JSON.stringify({
       team: team.value, steps: steps.value, enemy: enemy.value,
-      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value,
+      formulaConfig: formulaConfig.value, endTick: 0, rotationSettings: rotationSettings.value,
     }))
     const version = workspaceVersion
     const result = await callWorker<CatalystRecommendation>('optimize_catalysts', request, async () => {
@@ -666,7 +640,7 @@ export function useLabStore() {
     })
     if (workspaceVersion !== version || JSON.stringify(request) !== JSON.stringify({
       team: team.value, steps: steps.value, enemy: enemy.value,
-      formulaConfig: formulaConfig.value, endTick: rotationEndTick.value, rotationSettings: rotationSettings.value,
+      formulaConfig: formulaConfig.value, endTick: 0, rotationSettings: rotationSettings.value,
     })) return null
     team.value = team.value.map((member, index) => ({ ...member, catalystIds: result.idsByMember[index] }))
     return result
@@ -687,7 +661,7 @@ export function useLabStore() {
     const version = strategyVersion
     const request: TimelineOptimizationRequest = {
       team: team.value, enemy: enemy.value, formulaConfig: formulaConfig.value,
-      objective: rotationObjective.value, steps: steps.value, endTick: rotationEndTick.value,
+      objective: rotationObjective.value, steps: steps.value, endTick: 0,
       preferredPolicy, holdResourcesForStun, allowComboResumes, searchMode,
       loadoutInventory: {
         box: activeBox.value,
@@ -720,7 +694,6 @@ export function useLabStore() {
     const aligned = prepareLoadedSteps(sim.steps)
     steps.value = aligned.steps
     setRotationObjective(sim.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
-    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value, sim.timeline.totalTicks) + aligned.delay
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     strategyModalOpen.value = false
@@ -794,8 +767,6 @@ export function useLabStore() {
     const aligned = prepareLoadedSteps(replacement?.steps ?? cand.steps)
     steps.value = aligned.steps
     setRotationObjective(cand.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
-    rotationEndTick.value = visualEndTickForBattleDuration(steps.value, formulaConfig.value,
-      replacement?.totalTicks ?? cand.timeline.totalTicks) + aligned.delay
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -813,7 +784,6 @@ export function useLabStore() {
       enemyId: enemyId.value,
       team: JSON.parse(JSON.stringify(team.value)),
       steps: JSON.parse(JSON.stringify(steps.value)),
-      endTick: rotationEndTick.value,
       dps: timelineResult.value.dps,
       totalDamage: timelineResult.value.totalDamage,
       rotationSettings: JSON.parse(JSON.stringify(rotationSettings.value)),
@@ -855,12 +825,9 @@ export function useLabStore() {
     enemyId.value = plan.enemyId
     team.value = JSON.parse(JSON.stringify(plan.team.map(clearUnsupportedRevelation)))
     pushUndo()
-    setRotationObjective(plan.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
+    rotationSettings.value = { mode: 'repeatable', ...plan.rotationSettings }
     const aligned = prepareLoadedSteps(plan.steps)
     steps.value = aligned.steps
-    const visualSteps = availableSteps(plan.steps).filter((step) => step.timeBasis)
-    const battleEnd = calculationTickFromVisual(plan.endTick ?? 0, buildVisualTimeline(visualSteps, formulaConfig.value).intervals)
-    rotationEndTick.value = battleEnd > 0 ? visualEndTickForBattleDuration(steps.value, formulaConfig.value, battleEnd) + aligned.delay : 0
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = destination
@@ -934,7 +901,6 @@ export function useLabStore() {
     rotationSettings,
     rotationObjective,
     canKillEnemy,
-    rotationEndTick,
     cursorHud,
     baselineSnapshot,
     rotationStatistics,

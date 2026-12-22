@@ -396,7 +396,7 @@ export function compareUltimateInsertions(
   const teamStats = computeTeamStats(team, enemy)
   const isEnergyWarning = (message: string) => message.includes('绝技能量不足')
   const replay = (trial: RotationStep[], allowEarlyStop = true) => replayRotation(team, trial, enemy, config,
-    visualEndTickForBattleDuration(trial, config, end), settings, undefined, {
+    0, settings, undefined, {
       teamStats, stopOnOpeningWarning: allowEarlyStop ? (message) => !isEnergyWarning(message) : undefined,
     })
 
@@ -462,8 +462,8 @@ export function compareCatalogInsertions(
   const support = team.flatMap(({ slot, characterId }) => getCharacterComboGuides(characterId ?? '')
     .filter(({ buffs }) => buffs?.length).map((guide) => ({ slot, guide })))
   const settings = rotation.rotationSettings
-  const simulate = (steps: RotationStep[], end?: number) =>
-    simulateTimeline(team, steps, enemy, config, end, false, { teamStats: stats })
+  const simulate = (steps: RotationStep[]) =>
+    simulateTimeline(team, steps, enemy, config, 0, false, { teamStats: stats })
   let best = rotation
   for (let pass = 0; pass < passes; pass++) {
     const baseline = best
@@ -539,16 +539,15 @@ export function compareCatalogInsertions(
     const buffs = trials.filter((trial) => trial.support).sort((a, b) => b.score - a.score).slice(0, 12)
     const maxHp = settings?.stopAtKill ? getFiniteEnemyHp(enemy) : undefined
     const shortlist = [...buffs, ...normal].flatMap((trial) => {
-      const endTick = visualEndTickForBattleDuration(trial.steps, config, end)
-      let sample = simulate(trial.steps, endTick)
+      let sample = simulate(trial.steps)
       if (maxHp !== undefined) sample = clipTimelineToEnemyKill(sample, maxHp)
-      return sample.warnings.length ? [] : [{ ...trial, endTick, sample }]
+      return sample.warnings.length ? [] : [{ ...trial, sample }]
     }).sort((a, b) => compareRotationResults({ timeline: a.sample }, { timeline: b.sample }))
     const strongestBuff = shortlist.find((entry) => entry.support)
     const finalists = new Set(shortlist.slice(0, 6))
     if (strongestBuff) finalists.add(strongestBuff)
     for (const trial of finalists) {
-      const timeline = settings ? replayRotation(team, trial.steps, enemy, config, trial.endTick, settings) : trial.sample
+      const timeline = settings ? replayRotation(team, trial.steps, enemy, config, 0, settings) : trial.sample
       if (timeline.warnings.length || !preservesComboResumes(timeline, rotation) ||
           (baseline.stunCycleCompleted && timeline.stunCount > baseline.timeline.stunCount)) continue
       const recovery = baseline.stunCycleCompleted === undefined ? 0 : getFirstStunEndTick(timeline.snapshots)
@@ -2020,8 +2019,7 @@ export function searchTeamRotations(
         if (ultimates === (ultimateSlots?.size ?? members.length) && overlaps > 0) {
           nextCycleCheck = timeline.totalTicks + 10
           const projected = alignCoaxialSwitches(toVisualRotationSteps(steps, config), config, timing?.openingSlot).steps
-          const end = visualEndTickForBattleDuration(projected, config, timeline.totalTicks)
-          const checked = replayRotation(team, projected, enemy, config, end, { mode: 'repeatable' }, undefined, { teamStats })
+          const checked = replayRotation(team, projected, enemy, config, 0, { mode: 'repeatable' }, undefined, { teamStats })
           if (checked.rotationBalance?.sustainable && (withoutStunWindow || (checked.stunCount >= 1 && checked.stunCount <= maxStunCount))) break
         }
       }
@@ -2068,7 +2066,7 @@ export function searchTeamRotations(
     if (killHp !== undefined) {
       const included = new Set(projected.events.filter((event) => event.startTick <= limit).map(({ stepId }) => stepId))
       steps = steps.filter(({ id }) => included.has(id))
-      const uncut = simulate(steps, visualEndTickForBattleDuration(steps, config, limit))
+      const uncut = simulate(steps)
       const timeline = clipTimelineToEnemyKill(uncut, killHp)
       const participants = new Set(timeline.events.map(({ stepId }) => stepId))
       return { ...result, timeline, steps: steps.filter(({ id }) => participants.has(id)),
@@ -2082,20 +2080,17 @@ export function searchTeamRotations(
       : burstEnd || (resourceRound ? projected.totalTicks : limit), limit)
     const included = new Set(projected.events.filter((event) => event.endTick <= end).map(({ stepId }) => stepId))
     steps = steps.filter(({ id }) => included.has(id))
-    const endTick = visualEndTickForBattleDuration(steps, config, end)
     if (repeatable) {
       const rotationSettings = rotationSettingsForObjective('repeatable')
-      let timeline = replayRotation(team, steps, enemy, config, endTick, rotationSettings, undefined, { teamStats })
+      let timeline = replayRotation(team, steps, enemy, config, 0, rotationSettings, undefined, { teamStats })
       const nextRoundWarning = timeline.rotationBalance?.repeatability?.warnings[0]
       const closing = timeline.snapshots.at(-1)
       if (standard && !timeline.warnings.length && closing && nextRoundWarning && nextRoundWarning.tick < FOREGROUND_SWITCH_COOLDOWN_TICKS &&
           nextRoundWarning.message.includes('切人冷却中')) {
         // The next round keeps the active character and any unfinished switch cooldown.
         const aligned = alignCoaxialSwitches(steps, config, closing.activeSlot)
-        const delay = Math.max(aligned.delay, (closing.switchReadyTick ?? 0) - timeline.totalTicks)
-        if (delay > 0 && timeline.totalTicks + delay <= limit) {
-          const alignedEnd = visualEndTickForBattleDuration(aligned.steps, config, timeline.totalTicks + delay)
-          const checked = replayRotation(team, aligned.steps, enemy, config, alignedEnd, rotationSettings, undefined, { teamStats })
+        if (aligned.delay > 0) {
+          const checked = replayRotation(team, aligned.steps, enemy, config, 0, rotationSettings, undefined, { teamStats })
           if (!checked.warnings.length && checked.totalTicks <= limit && checked.rotationBalance?.sustainable) {
             steps = aligned.steps
             timeline = checked
@@ -2107,7 +2102,7 @@ export function searchTeamRotations(
         strategy: { ...result.strategy, targetDurationSec: timeline.totalSeconds },
         stunCycleCompleted: untilRecovery ? recovery > 0 && recovery <= timeline.totalTicks : undefined }
     }
-    const timeline = simulate(steps, endTick)
+    const timeline = simulate(steps, visualEndTickForBattleDuration(steps, config, end))
     return {
       ...result, steps, timeline, strategy: { ...result.strategy, targetDurationSec: end / 10 },
       stunCycleCompleted: untilRecovery ? recoveryEnd > 0 && recoveryEnd <= limit : undefined,

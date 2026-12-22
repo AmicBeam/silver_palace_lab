@@ -28,6 +28,15 @@ test('round trips the build and actions without sharing local identifiers or tru
   expect(item.dps).toBeGreaterThanOrEqual(0)
 })
 
+test('derives the end and DPS from the actions in old share codes', async () => {
+  const shortened = await decodeShareCode(await encodeShareCode({ ...plan, totalSeconds: 0 }, ''), config)
+  const old = await decodeShareCode(await encodeShareCode({ ...plan, totalSeconds: 300 }, ''), config)
+  expect(old.totalSeconds).toBeLessThan(10)
+  expect(old).toMatchObject({
+    totalSeconds: shortened.totalSeconds, totalDamage: shortened.totalDamage, dps: shortened.dps,
+  })
+})
+
 test('opens a self-contained share code from a link without reading a remote host', async () => {
   const code = await encodeShareCode(plan, '匿名侦探')
   const link = shareLink(code, 'https://example.com/site/?private=value#previous')

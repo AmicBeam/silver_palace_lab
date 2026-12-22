@@ -7,7 +7,6 @@ export interface SavedRotationPlan {
   enemyId: string
   team: TeamMemberBuild[]
   steps: RotationStep[]
-  endTick?: number
   rotationSettings?: RotationSettings
   dps: number
   totalDamage: number

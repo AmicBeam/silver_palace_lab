@@ -368,7 +368,7 @@ const menuInsertableItems = computed(() =>
           : store.steps.value,
         store.enemy.value,
         store.formulaConfig.value,
-        store.rotationEndTick.value,
+        0,
         store.rotationSettings.value,
         insertMenu.value.slot,
         insertMenu.value.tick,

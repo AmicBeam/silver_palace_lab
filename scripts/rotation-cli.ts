@@ -3,7 +3,7 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import {
   ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, OLD_ASHLEY_PURSUIT_STEP, alignCoaxialSwitches, buildVisualTimeline,
   createDefaultFormulaConfig, getCharacterCatalogComboGuides, getEffectiveDurationTicks,
-  getForegroundReleaseTicks, replayRotation, searchRotationCandidates, toVisualRotationSteps, visualEndTickForBattleDuration,
+  getForegroundReleaseTicks, replayRotation, searchRotationCandidates, toVisualRotationSteps,
 } from '../packages/engine/src'
 import { appendVisualStep, getEarliestVisualStart } from '../packages/engine/src/timelineTiming'
 import type {
@@ -105,10 +105,8 @@ function layout(snapshot: Snapshot, config: FormulaConfig) {
 }
 
 function replay(snapshot: Snapshot, config: FormulaConfig, carryStamina = false) {
-  const { steps, delay } = layout(snapshot, config)
-  const end = visualEndTickForBattleDuration(steps, config, Math.round(snapshot.totalSeconds * 10),
-    snapshot.rotationSettings.executionClock === true) + delay
-  return replayRotation(snapshot.team, steps, ENEMY_MAP.get(snapshot.enemyId)!, config, end,
+  const { steps } = layout(snapshot, config)
+  return replayRotation(snapshot.team, steps, ENEMY_MAP.get(snapshot.enemyId)!, config, 0,
     snapshot.rotationSettings, undefined, { carryStamina })
 }
 

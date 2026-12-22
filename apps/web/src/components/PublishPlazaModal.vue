@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { CHARACTER_MAP, ENEMY_MAP, computeTeamInvestmentCost, getDefaultEnemy, replayRotation } from '@sp-lab/engine'
+import { CHARACTER_MAP, ENEMY_MAP, alignCoaxialSwitches, computeTeamInvestmentCost, getDefaultEnemy, replayRotation } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import {
   linkedPublication, publications, publishDialog, publicationError, recordPublication, refreshPublications,
@@ -17,8 +17,13 @@ const target = publishDialog.value!
 const plan = target.mode === 'publish' ? target.plan : undefined
 const published = computed(() => linkedPublication(plan?.id ?? null))
 const enemy = computed(() => ENEMY_MAP.get(plan?.enemyId ?? '') ?? getDefaultEnemy())
-const preview = computed(() => plan && replayRotation(plan.team, plan.steps, enemy.value,
-  store.formulaConfig.value, plan.endTick, plan.rotationSettings))
+const preview = computed(() => {
+  if (!plan) return
+  const config = store.formulaConfig.value
+  const initialSlot = plan.team.find(({ characterId }) => characterId)?.slot
+  const { steps } = alignCoaxialSwitches(plan.steps, config, initialSlot)
+  return replayRotation(plan.team, steps, enemy.value, config, 0, plan.rotationSettings)
+})
 const invCost = computed(() => computeTeamInvestmentCost(plan?.team ?? []))
 const title = ref(plan?.title ?? '')
 const description = ref(plan?.note ?? '')

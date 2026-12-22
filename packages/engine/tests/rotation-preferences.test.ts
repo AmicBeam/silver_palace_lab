@@ -33,6 +33,14 @@ function closedCandidate(withMainUltimate: boolean, withSupportUltimate: boolean
 }
 
 describe('repeatable plans without a stun-window preference', () => {
+  it('ends the replay at the last action even if stun recovery is pending', () => {
+    const steps: RotationStep[] = [{ id: 'opening', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }]
+    const timeline = replayRotation(team, steps, { ...enemy, maxStun: 1 }, config, 0, rotationSettings)
+    expect(timeline.stunCount).toBe(1)
+    expect(timeline.snapshots.at(-1)!.enemyStunEndTick).toBeGreaterThan(timeline.totalTicks)
+    expect(timeline.totalTicks).toBe(timeline.events.at(-1)!.endTick)
+  })
+
   it('prefers a main damage dealer Q in a closed route', () => {
     const withQ = closedCandidate(true, false, 5000)
     const noQ = closedCandidate(false, true, 5500)

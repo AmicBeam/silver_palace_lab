@@ -1,10 +1,9 @@
 import { CHARACTER_MAP, isBreakRole } from './catalog'
 import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
-import { getFirstStunEndTick } from './stun'
 import { computeTeamStats } from './stats'
 import { getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, simulateTimeline } from './timeline'
 import type { TimelineCarryover } from './timeline'
-import { calculationTickFromVisual, visualEndTickForBattleDuration } from './timelineTiming'
+import { calculationTickFromVisual } from './timelineTiming'
 import type {
   EnemyDef, FormulaConfig, RotationObjective, RotationResource, RotationResourceBalance, RotationResourceState,
   RotationSettings, RotationStep, TeamMemberBuild, TimelineResult,
@@ -74,16 +73,10 @@ function replayRepeatableRound(
       switchReadyTick: Math.max(0, (finalState?.switchReadyTick ?? 0) - timeline.totalTicks) }
   }
 
-  let first = simulate(endTick)
+  const first = simulate(endTick)
   if (stopOnOpeningWarning && first.timeline.warnings.some(({ message }) => stopOnOpeningWarning(message))) {
     return first.timeline
   }
-  const recovery = teamUsesStunWindow(team) ? getFirstStunEndTick(first.timeline.snapshots) : 0
-  if (recovery > first.timeline.totalTicks) {
-    endTick = visualEndTickForBattleDuration(steps, config, recovery)
-    first = simulate(endTick)
-  }
-  endTick = visualEndTickForBattleDuration(steps, config, first.timeline.totalTicks)
 
   let rounds = 1
   let warnings = first.timeline.warnings

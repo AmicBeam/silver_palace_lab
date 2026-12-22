@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   CHARACTER_MAP, ELEMENTS, ELEMENT_ICON_MAP, ENEMIES, ENEMY_MAP, MOTIVE_MAP, REACTOR_MAX, SUIT_MAP,
-  alignCoaxialSwitches, computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation, visualEndTickForBattleDuration,
+  alignCoaxialSwitches, computeTeamInvestmentCost, computeTeamStats, getDefaultEnemy, replayRotation,
 } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import { plazaStartupQuery, takePlazaStartupSelection } from '../composables/workspaceNavigation'
@@ -102,9 +102,8 @@ const localPlans = computed(() => store.savedPlans.value.map((plan) => {
   const enemy = ENEMY_MAP.get(plan.enemyId) ?? getDefaultEnemy()
   const config = store.formulaConfig.value
   const initialSlot = plan.team.find(({ characterId }) => characterId)?.slot
-  const { steps, delay } = alignCoaxialSwitches(plan.steps, config, initialSlot)
-  const endTick = plan.endTick ?? 0
-  const sim = replayRotation(plan.team, steps, enemy, config, endTick > 0 ? endTick + delay : 0, plan.rotationSettings)
+  const { steps } = alignCoaxialSwitches(plan.steps, config, initialSlot)
+  const sim = replayRotation(plan.team, steps, enemy, config, 0, plan.rotationSettings)
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(plan.team)
   return toCard({
     id: plan.id, title: plan.title, description: plan.note, authorName: '我的排轴', tags: [],
@@ -180,8 +179,7 @@ const detailPresentation = computed(() => {
   if (!item) return null
   const enemy = ENEMY_MAP.get(item.enemyId) ?? getDefaultEnemy()
   const config = store.formulaConfig.value
-  const endTick = visualEndTickForBattleDuration(item.steps, config, Math.round(item.totalSeconds * 10))
-  const sim = replayRotation(item.team, item.steps, enemy, config, endTick, item.rotationSettings)
+  const sim = replayRotation(item.team, item.steps, enemy, config, 0, item.rotationSettings)
   const cards = buildSquadCards(item.team, computeTeamStats(item.team, enemy).members, item.slotShare, resolveDisplayChar)
   const firstStun = sim.snapshots.find((state) => state.enemyStunStartTick >= 0)
   const firstStunEnd = firstStun && sim.snapshots.reduce((end, state) =>
