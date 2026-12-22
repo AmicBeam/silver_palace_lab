@@ -157,9 +157,11 @@ export function createCharacterTalentEffects(
       `全队燃烧伤害+${amount * count}% · ${count}层`, { target: 'team', stackCount: count })
   }
 
-  function extraSkillDamage(slot: number, action: ActionDef, tick: number): number {
+  function extraSkillDamage(slot: number, action: ActionDef, tick: number, damageId?: number): number {
     const passive = members.get(slot)?.talentPassive
-    if (!passive || !alfBonusSkills.has(action.skillId) || !current('talent_alf_shotgun', slot, tick)) return 0
+    // Sliding E combines slide contact (4814) and the automatic 10042001 volley.
+    const autoShot = action.skillId === '10044001' && (damageId === 4785 || damageId === 4786)
+    if (!passive || !(autoShot || alfBonusSkills.has(action.skillId)) || !current('talent_alf_shotgun', slot, tick)) return 0
     return Number(passive.params[1]) / 100
   }
 

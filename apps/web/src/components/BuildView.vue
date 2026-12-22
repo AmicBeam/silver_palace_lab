@@ -682,8 +682,8 @@ function clearAllTeamCatalysts() {
             <strong>Lv.{{ store.enemy.value.level }} / {{ store.enemy.value.def }}</strong>
           </div>
           <div class="stat-tile">
-            <span>敌人生命值</span>
-            <strong>{{ store.enemy.value.maxHp ? store.enemy.value.maxHp.toLocaleString() : '无限血（木桩）' }}</strong>
+            <span>{{ store.enemy.value.targetCount === 2 ? '单体生命值 × 目标数' : '敌人生命值' }}</span>
+            <strong>{{ store.enemy.value.maxHp ? store.enemy.value.maxHp.toLocaleString() : '无限血（木桩）' }}{{ store.enemy.value.targetCount === 2 ? ' × 2' : '' }}</strong>
           </div>
           <div class="stat-tile">
             <span>晕眩上限 / 时长</span>
@@ -1235,7 +1235,7 @@ function clearAllTeamCatalysts() {
         </div>
         <div class="stat-grid">
           <div class="stat-tile">
-            <span>期望 DPS</span>
+            <span>{{ store.enemy.value.targetCount === 2 ? '双目标合计 DPS' : '期望 DPS' }}</span>
             <strong style="color: var(--accent)"><ComparisonValue :value="store.timelineResult.value.dps" :baseline="comparisonBaseline?.dps" /></strong>
           </div>
           <div class="stat-tile">

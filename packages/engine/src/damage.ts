@@ -95,6 +95,19 @@ export function getAmplitudeOutcomes(rate: number, multiplier: number): Array<[s
  * Seven damage pipelines, using the v3.0 order of operations.
  */
 export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
+  const result = calculateSingleTargetHit(input)
+  // Round each target separately. Only damage is duplicated, never resources or gauges.
+  if (input.enemy.targetCount === 2) {
+    result.targetCount = 2
+    result.expectedDamage *= 2
+    result.critDamage *= 2
+    result.nonCritDamage *= 2
+    if (result.nonBreakDamage !== undefined) result.nonBreakDamage *= 2
+  }
+  return result
+}
+
+function calculateSingleTargetHit(input: HitDamageInput): DamageBreakdown {
   const {
     pipeline,
     attackerLevel,
@@ -275,6 +288,18 @@ export function calculateHitDamage(input: HitDamageInput): DamageBreakdown {
   }
 }
 
+// Guide v3.1 §3.4. Both targets fill together. A field consumes the other gauge
+// and hits both enemies once. Fire instead produces two reciprocal splashes.
+export function absorbedResonancePoints(element: ElementType, enemy: EnemyDef) {
+  return enemy.targetCount === 2 && (element === '重力' || element === '辐射' || element === '纯化')
+    ? enemy.resonanceThreshold : 0
+}
+
+export function resonanceHits(element: ElementType, enemy: EnemyDef): readonly (readonly [number, number])[] {
+  const hits = RESONANCE_SPECS[element].hits
+  return element === '燃烧' && enemy.targetCount === 2 ? [...hits, [0, 0.9753]] : hits
+}
+
 type ResonanceDamageInput = {
   element: ElementType
   pipeline?: ResonanceDamagePipeline
@@ -290,7 +315,7 @@ export function calculateResonanceHit(params: ResonanceDamageInput, scale: numbe
     pipeline: params.pipeline ?? 'element_abnormal',
     attackerLevel: params.triggerLevel,
     sourceStat: params.triggerStats.atk,
-    baseScale: scale,
+    baseScale: scale + absorbedResonancePoints(params.element, params.enemy) / 20_000,
     element: params.element,
     skillType: 'AbnAttack',
     stats: params.triggerStats,
@@ -307,7 +332,7 @@ export function calculateResonanceBurst(params: ResonanceDamageInput & { zeroDeg
   const spec = RESONANCE_SPECS[params.element]
   const scales = params.element === '凝结' && params.zeroDegreeHitCount !== undefined
     ? Array.from({ length: params.zeroDegreeHitCount }, () => ZERO_DEGREE_HIT_SCALE)
-    : spec.hits.map(([, scale]) => scale)
+    : resonanceHits(params.element, params.enemy).map(([, scale]) => scale)
   const breakdown = calculateResonanceHit(params, scales[0] ?? 0)
   for (const scale of scales.slice(1)) {
     const hit = calculateResonanceHit(params, scale)

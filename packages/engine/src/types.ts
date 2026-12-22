@@ -377,6 +377,8 @@ export interface CatalystDef {
 }
 
 export interface EnemyDef {
+  /** Synchronized targets. HP, stun and resonance thresholds below are per enemy. */
+  targetCount?: 1 | 2
   id: string
   name: string
   category: string
@@ -507,6 +509,7 @@ export interface RotationStep {
 }
 
 export interface DamageBreakdown {
+  targetCount?: 2
   pipeline: DamagePipeline
   sourceStat: number
   defenseRatio: number
@@ -635,6 +638,8 @@ export interface TimelineResonanceHit {
 }
 
 export interface TimelineResonanceEvent {
+  targetCount?: 2
+  absorbedPoints?: number
   id: string
   stepId: string
   slot: number

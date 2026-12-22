@@ -29,7 +29,10 @@ import {
   requiresChainSkillOnSwitch,
   getInputReleaseActionId,
 } from './catalog'
-import { calculateHitDamage, calculateResonanceHit, getResonanceResistanceMultiplier, getRollProbability } from './damage'
+import {
+  absorbedResonancePoints, calculateHitDamage, calculateResonanceHit, getResonanceResistanceMultiplier,
+  getRollProbability, resonanceHits,
+} from './damage'
 import type { HitDamageInput } from './damage'
 import { resolveHitFlat, resolveHitSource } from './executionDamage'
 import { ALF_MORGANE_ENTRY, ALF_SLIDE, ALF_SLIDE_SWITCH, alfSlideSwitchWarning, canStartAlfSlideSwitch } from './alfActions'
@@ -1065,10 +1068,11 @@ function simulateTimelinePass(
       const spec = RESONANCE_SPECS[element]
       const hits = element === '凝结' && event.characterId === '1008' && members.get(slot)?.talentPassive
         ? [...spec.hits, [20, ZERO_DEGREE_HIT_SCALE] as const, [23, ZERO_DEGREE_HIT_SCALE] as const]
-        : spec.hits
+        : resonanceHits(element, enemy)
       const firstScale = hits[0]?.[1] ?? 0
       const firstHit = calculateResonanceHit(burstInput, firstScale)
       const resonance: TimelineResonanceEvent = {
+        ...(enemy.targetCount === 2 && { targetCount: 2, absorbedPoints: absorbedResonancePoints(element, enemy) }),
         id: `${event.stepId}:${resonanceCount}`, stepId: event.stepId, slot, triggerTick, visualTick,
         element, effectName: spec.name, pipeline: burstInput.pipeline, damage: 0, hits: [],
         panel: {
@@ -1794,7 +1798,7 @@ function simulateTimelinePass(
       enemyPursuit = actionPursuit
     }
 
-    const equipmentHitModifiers = (hitTick: number, stats: StatMap, hitAction = action) => {
+    const equipmentHitModifiers = (hitTick: number, stats: StatMap, hitAction = action, damageId?: number) => {
       const modifiers = releaseEquipment.hitModifiers(
         build, hitAction, hitTick, stats, catalysts.getHealthRatio(step.slot, hitTick), members,
         (slot) => {
@@ -1803,7 +1807,7 @@ function simulateTimelinePass(
         },
       )
       return { ...modifiers, extraGeneralDmgPct: modifiers.extraGeneralDmgPct +
-        talentEffects.extraSkillDamage(step.slot, hitAction, hitTick) }
+        talentEffects.extraSkillDamage(step.slot, hitAction, hitTick, damageId) }
     }
     // Calculate Direct Action Damage
     const motiveHitStats = motiveBuffs.hitStats(step.slot, startTick, liveStats, activeSlot,
@@ -2026,7 +2030,7 @@ function simulateTimelinePass(
           const hitStats = trackedBasic ? { ...affixStats, basicDmg: affixStats.basicDmg + 0.5 } : affixStats
           const morganePainBonus = build.constellation >= 3 && hitAction.id === '1507_15071071_pain_ChargeAttack' &&
             timing.damageId === 1508 ? 0.42 : 0
-          const directHitInput = { ...hitInput, ...equipmentHitModifiers(tick, hitStats, effectAction),
+          const directHitInput = { ...hitInput, ...equipmentHitModifiers(tick, hitStats, effectAction, timing.damageId),
             enemy: enemyWithResistanceDebuffs(effectAction.element, tick),
             stats: morganePainBonus ? { ...hitStats, finalDmgPct: (hitStats.finalDmgPct ?? 0) + morganePainBonus } : hitStats,
             skillType: effectAction.skillType, isAssistantAttack: effectAction.isAssistantAttack,

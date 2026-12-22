@@ -61,6 +61,7 @@ const settlements = computed(() => {
 function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, breakdown, stats }: ActionDamageCalculation) {
   return [
     { label: '伤害类型', value: pipelineLabels[breakdown.pipeline] },
+    ...(breakdown.targetCount === 2 ? [{ label: '命中目标', value: '2 个，伤害合计' }] : []),
     { label: '伤害来源数值', value: actionNumber.format(breakdown.sourceStat) },
     { label: '防御承伤比', value: actionPercent(breakdown.defenseRatio) },
     { label: '防御后基数', value: actionNumber.format(breakdown.postDefBase) },

@@ -26,6 +26,9 @@ const stats = computed(() => {
     { label: '触发时元素净抗 × 谐振净抗', value: `${multiplier(panel.resNetMult)} · ${multiplier(panel.abnormalResMult)}` },
     { label: '终伤乘数', value: multiplier(panel.finalDmgMult) },
   ]
+  if (props.resonance.absorbedPoints) entries.push({
+    label: '吞噬另一目标的槽值', value: numberFormat.format(props.resonance.absorbedPoints) + ' 点',
+  })
   if (panel.finalDmgFlat) entries.push({ label: '固定终伤', value: numberFormat.format(panel.finalDmgFlat) })
   if (panel.targetDamageTakenPct) entries.push({ label: '目标受到伤害加成', value: percent(panel.targetDamageTakenPct) })
   if (appliesTargetState && hits.some(({ isStunned }) => isStunned)) {
@@ -81,7 +84,8 @@ function chooseResonance(event: Event) {
       </div>
     </dl>
     <section v-if="resonance.hits.length" class="resonance-section">
-      <h3>结算明细</h3>
+      <h3>结算明细{{ resonance.targetCount === 2 ? '（单体倍率，双目标合计伤害）' : '' }}</h3>
+      <p v-if="resonance.targetCount === 2 && resonance.element === '燃烧'" class="muted">首行为两次主爆，次行为两次互相溅射。</p>
       <table>
         <thead><tr><th>时刻</th><th>结算倍率</th><th>伤害</th></tr></thead>
         <tbody>

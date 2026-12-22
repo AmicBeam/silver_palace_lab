@@ -1228,7 +1228,7 @@ function exportCsv() {
           <div class="hud-quick-stats">
             <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
             <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
-            <span>DPS <strong class="hud-dps">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
+            <span>{{ store.enemy.value.targetCount === 2 ? '双目标合计 DPS' : 'DPS' }} <strong class="hud-dps">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
           </div>
           <div class="rotation-mode-bar">
             <RotationObjectiveSelect v-model="store.rotationObjective.value" :can-kill="store.canKillEnemy.value" />

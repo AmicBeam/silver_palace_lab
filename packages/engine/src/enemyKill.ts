@@ -1,9 +1,9 @@
 import type { EnemyDef, TimelineDirectHit, TimelineEventResult, TimelineResonanceEvent, TimelineResonanceHit, TimelineResult } from './types'
 import { getHudStateAtTick } from './timeline'
 
-export function getFiniteEnemyHp(enemy: Pick<EnemyDef, 'maxHp'>): number | undefined {
+export function getFiniteEnemyHp(enemy: Pick<EnemyDef, 'maxHp' | 'targetCount'>): number | undefined {
   const { maxHp } = enemy
-  return maxHp !== undefined && Number.isFinite(maxHp) && maxHp > 0 ? maxHp : undefined
+  return maxHp !== undefined && Number.isFinite(maxHp) && maxHp > 0 ? maxHp * (enemy.targetCount ?? 1) : undefined
 }
 
 interface DamagePacket {
