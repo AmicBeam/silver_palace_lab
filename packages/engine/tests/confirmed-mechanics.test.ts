@@ -394,6 +394,24 @@ it.each([
     expect(switched.snapshots.at(-1)?.slotAuxiliaryResource[0]).toBe(0)
   })
 
+it.each([
+  ['1013_10132101_ChainSkill', [6, 10, 14, 18], '1013_10131011_BasicAttack', 24],
+  ['1509_15097001_ChainSkill', [5, 21], '1509_15091031_ChargeAttack', 27],
+] as const)('settles every hit of the 2.4-second tactical %s after switching away', (id, hitOffsets, followUp, ready) => {
+  const definition = ACTION_MAP.get(id)!
+  const party = ['1001', definition.characterId, '1011'].map((character, slot) => createDefaultMemberBuild(slot, character))
+  const setup = { ...config, initialReactorEnergy: 100 }
+  const chain = { ...action(id, 0, 1), timeBasis: 'display' } as const
+  const ally = { ...action('1011_10111011_BasicAttack', 5, 2), timeBasis: 'display' } as const
+  expect(getEffectiveDurationTicks(definition, config)).toBe(24)
+  expect(getForegroundReleaseTicks(definition, 24)).toBe(2)
+  const result = simulateTimeline(party, [chain, ally], enemy, setup)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0]).toMatchObject({ durationTicks: 24 })
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual(hitOffsets)
+  expect(prepareInsertionTick([chain], setup, 1, 23, followUp, 0)).toBe(ready)
+})
+
 it('uses the reviewed release windows for held and automatic actions', () => {
   const starts = [
     ['1004_10041041_SelfSkill', 2],

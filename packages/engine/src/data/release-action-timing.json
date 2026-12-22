@@ -204,7 +204,7 @@
     "1509_15094021_SelfSkill": {"runtime":"SPSkill/Tinsley/Skill/Tinsley_Eskill_Attack02_Runtime.json","state":"State1","lockFrames":{"A":104,"A5":104,"C":104,"B2":104,"B":45},"hitstop":[[15,0.2,"1509401102"]],"stateBasis":"matchedCommandState"},
     "1509_15094031_SelfSkill": {"runtime":"SPSkill/Tinsley/Skill/Tinsley_Eskill_Attack03_Runtime.json","state":"State1","lockFrames":{"A":106,"A5":106,"C":106,"B2":106,"B":55},"hitstop":[[24,0.2,"1509401103"]],"stateBasis":"matchedCommandState"},
     "1509_15096301_BasicAttack": {"runtime":"SPSkill/Tinsley/Attack/Tinsley_PerfectDodgeAttack_Runtime.json","state":"State1","lockFrames":{"A5":100,"A":62,"C":62,"L":62,"B":62,"B2":62},"hitstop":[[51,0.35,"1509630101"]]},
-    "1509_15097001_ChainSkill": {"runtime":"SPSkill/Tinsley/Chain/Tinsley_ChainSkill_Runtime.json","state":"State1","lockFrames":{"A":150,"B":150,"C":150,"A5":150,"E":130,"L":130},"hitstop":[[28,0.15,"1509700101"]]}
+    "1509_15097001_ChainSkill": {"runtime":"SPSkill/Tinsley/Chain/Tinsley_ChainSkill_Runtime.json","state":"State1","lockFrames":{"A":150,"B":150,"C":150,"A5":150,"E":130,"L":130},"hitstop":[[28,0.15,"1509700101"]],"hitFrames":[28,124]}
   },
   "skillGroups": {
     "10011001": "A",
