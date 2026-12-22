@@ -1547,7 +1547,7 @@ function simulateTimelinePass(
       additionalResources.push({ track: 'primary', delta: 60 })
       slotCooldowns[step.slot].rexRageRefund = startTick + 100
     }
-    const timeAdjustsResources = visualSpan && !action.timeStopMaskTicks && resourceChanges.length && !hasVariableResourceTiming(action)
+    const timeAdjustsResources = visualSpan && action.timeStopMaskTicks === undefined && resourceChanges.length && !hasVariableResourceTiming(action)
     const doublesPetals = build.constellation >= 4 && action.characterId === '1504' && action.skillType === 'BasicAttack'
     const durationAdjusted = rollsForSugar || timeAdjustsResources || doublesPetals || additionalResources.length
       ? { ...action, weaponResources: [
@@ -1704,7 +1704,7 @@ function simulateTimelinePass(
     const estimatedTimings = getEstimatedDirectHitTimings(action, originalDuration ??
       (estimatesUseVisualClock ? visualDuration : durationTicks))
     const executionPaused = action.skillType === 'Execution' && (visualSpan?.duration === 0 || step.timeBasis === 'battle')
-    const cinematicUltimateHits = action.skillType === 'Ultimate' && action.timeStopMaskTicks &&
+    const cinematicUltimateHits = action.skillType === 'Ultimate' && action.timeStopMaskTicks !== undefined &&
       durationTicks === 0 && !action.hitsContinueAfterAction
     const rawTimings = action.directHitTimings ?? estimatedTimings
     // The previous execution offsets were measured in battle ticks. Settle them in order at the end of the pause.

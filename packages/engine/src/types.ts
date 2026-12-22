@@ -339,6 +339,7 @@ export interface ActionDef {
   suppressRegenTrack?: WeaponResourceTrack
   chargeTicks?: number
   cinematicPauseSec?: number
+  /** Maximum number of ticks a teammate's ongoing action can advance during this pause. */
   timeStopMaskTicks?: number
   foregroundReleaseTicks?: number
   /** Confirmed initial switch lock for an ordinary action, in action ticks. */

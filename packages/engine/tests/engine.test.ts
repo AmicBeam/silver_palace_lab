@@ -638,21 +638,21 @@ describe('visual timeline timing', () => {
     expect(standalone.intervals).toEqual([])
     expect(standalone.spans.get('q')?.endTick).toBe(20)
     const covered = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20)], config)
-    expect(covered.intervals[0].endTick).toBe(50)
-    expect(calculationTickFromVisual(72, covered.intervals)).toBe(42)
+    expect(covered.intervals[0].endTick).toBe(30)
+    expect(calculationTickFromVisual(72, covered.intervals)).toBe(62)
     expect(visualTickFromCalculation(20, covered.intervals, 'before')).toBe(20)
-    expect(visualTickFromCalculation(20, covered.intervals)).toBe(50)
-    const following = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20), alf('next', 33, 5)], config)
-    expect(following.intervals[0].endTick).toBe(33)
+    expect(visualTickFromCalculation(20, covered.intervals)).toBe(30)
+    const following = buildVisualTimeline([alf('charge', 0, 72), rosyQ(20), alf('next', 27, 5)], config)
+    expect(following.intervals[0].endTick).toBe(27)
   })
 
   it('uses the public Alf mask cap only when a teammate action is covered', () => {
     const q: RotationStep = { id: 'alf-q', slot: 2, actionId: '1004_10044002_Ultimate', startTick: 10, timeBasis: 'display' }
     const pending: RotationStep = { id: 'pending', slot: 3, actionId: '1504_15044002_SelfSkill',
       startTick: 0, durationTicksOverride: 80, timeBasis: 'display' }
-    expect(ACTION_MAP.get(q.actionId)).toMatchObject({ cinematicPauseSec: 5.15, timeStopMaskTicks: 51 })
+    expect(ACTION_MAP.get(q.actionId)).toMatchObject({ cinematicPauseSec: 5.15, timeStopMaskTicks: 31 })
     expect(buildVisualTimeline([q], config).intervals).toEqual([])
-    expect(buildVisualTimeline([pending, q], config).intervals).toEqual([{ stepId: q.id, startTick: 10, endTick: 61 }])
+    expect(buildVisualTimeline([pending, q], config).intervals).toEqual([{ stepId: q.id, startTick: 10, endTick: 41 }])
   })
 
   it('widens the masked Q card without widening the other card it covers', () => {
@@ -665,22 +665,35 @@ describe('visual timeline timing', () => {
     expect(shared.warnings).toEqual([])
     const singleLayout = buildTimelineCardLayout(single.events, config, single.timeStopIntervals)
     const sharedLayout = buildTimelineCardLayout(shared.events, config, shared.timeStopIntervals)
-    expect(shared.timeStopIntervals).toEqual([{ stepId: 'q', startTick: 10, endTick: 30 }])
+    expect(shared.timeStopIntervals).toEqual([{ stepId: 'q', startTick: 10, endTick: 20 }])
     expect(singleLayout.maskBands).toEqual([])
     expect(sharedLayout.maskBands).toEqual(shared.timeStopIntervals)
     expect(singleLayout.cards.get('q')?.width).toBe(5)
-    expect(sharedLayout.cards.get('q')?.width).toBe(20)
+    expect(sharedLayout.cards.get('q')?.width).toBe(10)
     expect(sharedLayout.cards.get('sweep')?.width).toBe(singleLayout.cards.get('sweep')?.width)
   })
 
-  it('keeps both detectives’ confirmed full-stop casts off the battle clock even with hitstop enabled', () => {
+  it('keeps every public Q off the battle clock even with hitstop enabled', () => {
+    const ultimates = [...ACTION_MAP.values()].filter(({ skillType }) => skillType === 'Ultimate')
+    const withHitstop = { ...config, includeHitstopInDuration: true }
+    expect(ultimates.length).toBeGreaterThan(0)
+    for (const action of ultimates) {
+      expect(action.timeStopMaskTicks, action.id).toBeGreaterThanOrEqual(0)
+      expect(getEffectiveDurationTicks(action, withHitstop, 10), action.id).toBe(0)
+    }
     const male = ACTION_MAP.get('1002_10023001_Ultimate')!
     const female = ACTION_MAP.get('1001_10013001_Ultimate')!
-    const withHitstop = { ...config, includeHitstopInDuration: true }
-    expect(getEffectiveDurationTicks(female, withHitstop)).toBe(0)
-    expect(getEffectiveDurationTicks(male, withHitstop)).toBe(0)
-    expect(female.timeStopMaskTicks).toBe(43)
-    expect(male.timeStopMaskTicks).toBe(38)
+    expect(female.timeStopMaskTicks).toBe(3)
+    expect(male.timeStopMaskTicks).toBe(8)
+  })
+
+  it('advances Cordelia A4 by nine ticks inside Morgane Q and keeps its seven remaining ticks', () => {
+    const attack: RotationStep = { id: 'a4', slot: 0, actionId: '1011_10111041_BasicAttack', startTick: 147, timeBasis: 'display' }
+    const q: RotationStep = { id: 'q', slot: 1, actionId: '1507_15073001_Ultimate', startTick: 149, timeBasis: 'display' }
+    const layout = buildVisualTimeline([attack, q], config)
+    expect(layout.intervals).toEqual([{ stepId: 'q', startTick: 149, endTick: 158 }])
+    expect(layout.spans.get('a4')).toMatchObject({ releaseTick: 149, endTick: 165 })
+    expect(calculationTickFromVisual(165, layout.intervals) - calculationTickFromVisual(158, layout.intervals)).toBe(7)
   })
 
   it('moves the selection to a legal overlap and shifts the suffix once', () => {
@@ -688,7 +701,7 @@ describe('visual timeline timing', () => {
     const selected = alf('selected', 42, 23)
     const steps = [prefix, selected, rosyQ(80), alf('last', 100, 23)]
     const moved = moveSelectedStepEarlier(steps, config, selected.id)!
-    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 24, 62, 82])
+    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 2, 40, 60])
     expect(moveSelectedStepEarlier(moved.steps, config, selected.id)).toBeNull()
     expect(moveSelectedStepEarlier(steps, config, null)).toBeNull()
   })
@@ -698,8 +711,8 @@ describe('visual timeline timing', () => {
     expect(buildVisualTimeline(steps, config).intervals).toEqual([])
     const moved = moveSelectedStepEarlier(steps, config, 'q')!
     const [mask] = buildVisualTimeline(moved.steps, config).intervals
-    expect(mask.endTick).toBe(25)
-    expect(moved.steps[2].startTick).toBe(26)
+    expect(mask).toEqual({ stepId: 'q', startTick: 2, endTick: 12 })
+    expect(moved.steps[2].startTick).toBe(25)
     expect(moved.steps[3].startTick - moved.steps[2].startTick).toBe(34)
   })
 
@@ -712,8 +725,8 @@ describe('visual timeline timing', () => {
     ]
     const moved = moveSelectedStepEarlier(steps, config, 'assist')!
     const timeline = buildVisualTimeline(moved.steps, config)
-    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 7, 24, 39])
-    expect(moved.endShift).toBe(-9)
+    expect(moved.steps.map(({ startTick }) => startTick)).toEqual([0, 3, 24, 40])
+    expect(moved.endShift).toBe(-8)
     expect(timeline.spans.get('assist')!.step.startTick).toBeLessThan(timeline.spans.get('charge')!.endTick)
     expect(timeline.spans.get('q')!.step.startTick).toBe(timeline.spans.get('charge')!.endTick)
     expect(timeline.intervals).toEqual([])

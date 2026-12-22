@@ -21,7 +21,7 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
     return Math.max(1, end - segment.offset)
   }
   if (isCynthiaAirborneLeap(action.id) || action.dodgeStaminaSpendTick !== undefined) return action.durationTicks
-  if (action.skillType === 'Ultimate' && action.timeStopMaskTicks && action.durationTicks === 0) return 0
+  if (action.skillType === 'Ultimate' && action.timeStopMaskTicks !== undefined && action.durationTicks === 0) return 0
   const minimum = (action.chargeTicks ?? 0) + 1
   if (stepOverride !== undefined && Number.isFinite(stepOverride) && stepOverride > 0) return Math.max(minimum, Math.round(stepOverride))
   const profiled = getProfileDurationTicks(action, config)
@@ -163,7 +163,7 @@ export function usesVisualTimeline(steps: readonly RotationStep[]): boolean {
 
 function canBeCoveredByTimeStop(actionId: string, legacy = false): boolean {
   const action = ACTION_MAP.get(actionId)
-  const hasOwnMask = legacy ? legacyMaskLimits.has(actionId) : action?.timeStopMaskTicks
+  const hasOwnMask = legacy ? legacyMaskLimits.has(actionId) : action?.timeStopMaskTicks !== undefined
   return !hasOwnMask && !action?.locksForeground && action?.skillType !== 'Execution'
 }
 

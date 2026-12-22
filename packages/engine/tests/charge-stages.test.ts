@@ -45,7 +45,7 @@ it('keeps a masked charge as one full action with its release point and hit even
   const source = simulateTimeline(team, merged, enemy, config)
   const restored = simulateTimeline(team, old, enemy, config)
   expect(restored).toEqual(source)
-  expect(restored.timeStopIntervals).toEqual([{ stepId: 'mask', startTick: 17, endTick: 32 }])
+  expect(restored.timeStopIntervals).toEqual([{ stepId: 'mask', startTick: 17, endTick: 27 }])
   expect(restored.warnings).toEqual([])
   expect(restored.events.map(({ stepId }) => stepId)).toEqual([charge.id, mask.id])
 })

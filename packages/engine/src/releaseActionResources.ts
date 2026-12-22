@@ -10,7 +10,7 @@ const { actions: windowProfiles } = publicCoaxialWindows as {
   actions: Record<string, { windows?: number[][]; lockTicks?: number }>
 }
 const { profiles: ultimatePauseProfiles } = publicUltimatePauses as {
-  profiles: Partial<Record<string, { frames: number[] }>>
+  profiles: Partial<Record<string, { frames: number[]; overlapFrames: number[] }>>
 }
 const profiles = raw as unknown as Record<string, {
   hits: HitResources[]
@@ -62,15 +62,14 @@ export function annotateActionTiming(action: ActionDef): ActionDef {
   // Public runtime frame mappings carry an explicit window array, which can be empty.
   const hasPublicFrames = profile?.coaxialWindows !== undefined
   const ultimatePause = action.skillType === 'Ultimate' ? ultimatePauseProfiles[action.skillId] : undefined
-  const pausedFrames = ultimatePause ? ultimatePause.frames[1] - ultimatePause.frames[0] : undefined
   return {
     ...action,
-    ...(pausedFrames !== undefined && {
+    ...(ultimatePause && {
       durationTicks: 0,
       durationSource: 'unpacked_clock',
       durationTimingEstimated: false,
-      cinematicPauseSec: pausedFrames / 60,
-      timeStopMaskTicks: Math.floor(pausedFrames / 6),
+      cinematicPauseSec: (ultimatePause.frames[1] - ultimatePause.frames[0]) / 60,
+      timeStopMaskTicks: Math.floor((ultimatePause.overlapFrames[1] - ultimatePause.overlapFrames[0]) / 6),
     }),
     ...(windows && { coaxialWindows: windows, foregroundReleaseTicks: undefined }),
     ...(timing?.lockTicks && { foregroundSwitchLockTicks: timing.lockTicks }),
