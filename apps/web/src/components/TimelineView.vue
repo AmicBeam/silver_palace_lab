@@ -538,6 +538,7 @@ const switchLockWidths = computed(() => {
   if (!showReleaseMarkers.value) return widths
   for (const event of store.timelineResult.value.events) {
     if (event.warnings.length) continue
+    if (event.durationTicks === 0 && (event.skillType === 'Ultimate' || event.skillType === 'Execution')) continue
     const lock = switchLock(event)
     if (lock) widths.set(event.stepId, lock === 'full' ? '100%' : `${lock * pxPerTick.value}px`)
   }
