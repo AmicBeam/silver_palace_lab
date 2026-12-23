@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useLabStore } from '../composables/useLabStore'
 import { canPublish, linkedPublication, publishDialog } from '../composables/plazaPublishing'
 import { structuredToySharing } from '../storage/shareLocation'
@@ -9,6 +9,7 @@ defineProps<{ compact?: boolean }>()
 const store = useLabStore()
 const saving = ref(false)
 const status = ref('')
+const published = computed(() => linkedPublication(store.activePlanId.value))
 let dismissTimer: ReturnType<typeof setTimeout> | undefined
 
 onUnmounted(() => clearTimeout(dismissTimer))
@@ -40,8 +41,10 @@ async function savePlan() {
       <button type="button" class="btn btn-sm btn-primary" :disabled="saving" @click="savePlan()">保存到本地</button>
       <button v-if="canPublish" type="button" class="btn btn-sm" :disabled="saving || !store.steps.value.length"
         @click="publishDialog = { mode: 'publish', workspace: true, plan: store.snapshotWorkspace(store.planTitle.value, store.planNote.value) }">
-        {{ linkedPublication(store.activePlanId.value) ? '更新到广场' : '上传到广场' }}
+        {{ published ? '更新到广场' : '上传到广场' }}
       </button>
+      <button v-if="canPublish && published" type="button" class="btn btn-sm btn-danger" :disabled="saving"
+        @click="publishDialog = { mode: 'withdraw', item: published }">下架</button>
     </div>
     <span class="save-status" :class="{ visible: status }" role="status">{{ status }}</span>
   </section>

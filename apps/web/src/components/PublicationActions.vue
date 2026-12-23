@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { linkedPublication, publications, publishDialog } from '../composables/plazaPublishing'
+import { linkedPublication, ownedPublication, publishDialog } from '../composables/plazaPublishing'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 
 const props = defineProps<{
@@ -9,7 +9,7 @@ const props = defineProps<{
 }>()
 const owned = computed(() => props.item.source === 'local'
   ? linkedPublication(props.item.id)
-  : publications.value.find(entry => entry.id === props.item.id))
+  : ownedPublication(props.item.id))
 </script>
 
 <template>

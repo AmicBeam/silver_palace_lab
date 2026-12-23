@@ -17,6 +17,10 @@ export function linkedPublication(id: string | null) {
   return id ? publications.value.find(item => item.sourcePlanId === id) : undefined
 }
 
+export function ownedPublication(id: string) {
+  return publications.value.find(item => item.id === id)
+}
+
 let version = 0
 export async function refreshPublications() {
   if (!canPublish) return

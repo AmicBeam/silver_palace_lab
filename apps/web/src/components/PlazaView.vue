@@ -18,7 +18,7 @@ import { curatedRotations } from '../storage/plazaPreview'
 import CopyShareCode from './CopyShareCode.vue'
 import { decodeRotationShare } from '../storage/shareCode'
 import { clearShareKey, shareKeyFromLocation, shortSharesEnabled } from '../storage/shareLocation'
-import { canPublish, linkedPublication, publicationChange, publishDialog, refreshPublications } from '../composables/plazaPublishing'
+import { canPublish, linkedPublication, ownedPublication, publicationChange, publishDialog, refreshPublications } from '../composables/plazaPublishing'
 import PublicationActions from './PublicationActions.vue'
 
 const onlinePlazaMode = import.meta.env.VITE_ONLINE_PLAZA
@@ -265,7 +265,10 @@ function closeDetails() {
 function loadRotation(item: RotationCard, destination: RotationDestination) {
   detailDialog.value?.close()
   if (item.plan) store.loadSavedPlan(item.plan, destination)
-  else store.importPlazaRotation(item, destination)
+  else {
+    const sourcePlanId = item.source === 'plaza' ? ownedPublication(item.id)?.sourcePlanId : undefined
+    store.importPlazaRotation(item, destination, sourcePlanId)
+  }
 }
 
 async function removeLocalAxis(item: RotationCard) {

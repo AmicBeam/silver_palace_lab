@@ -614,12 +614,12 @@ export function useLabStore() {
     )
   }
 
-  function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline') {
+  function importPlazaRotation(item: PlazaRotationItem, goTo: NavPage = 'timeline', sourcePlanId?: string) {
     const wantDet = activeDetectiveId.value
     const otherDet = hiddenDetectiveId.value
     workspaceVersion += 1
     workspaceRankingInventory = undefined
-    activePlanId.value = null
+    activePlanId.value = savedPlans.value.find(({ id }) => id === sourcePlanId)?.id ?? null
     planTitle.value = item.title
     planNote.value = item.description
     enemyId.value = item.enemyId
