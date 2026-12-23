@@ -11,6 +11,7 @@ const prompt = [
   '请使用白银之城精排技能帮我精排这支队伍。',
   '先读取 http://43.156.233.10/skills/silver-palace-rotation/SKILL.md 并按其中流程使用本地 CLI。',
   '用我提供的排轴链接、分享码或 JSON 作基准。保留现有配装和敌人，回放原轴和候选，最后提供 DPS、循环时长和可导入的分享码。',
+  '录像从启动轴开始录入。只用网站能配置的动作和设置，轴长由实际动作推导。',
 ].join('\n')
 
 function open() {
@@ -31,7 +32,7 @@ async function copyPrompt() {
 </script>
 
 <template>
-  <button type="button" class="btn btn-sm" @click="open">精排 Skill</button>
+  <button type="button" class="btn btn-sm" aria-haspopup="dialog" @click="open">Skill 安装</button>
   <dialog ref="dialog" class="card rotation-skill-dialog" aria-labelledby="rotation-skill-title">
     <div class="card-title">
       <strong id="rotation-skill-title">本地精排 Skill</strong>

@@ -29,7 +29,6 @@ import { toyRotationTitle } from '../storage/shareCode'
 import StrategyModal from './StrategyModal.vue'
 import BuildExportModal from './BuildExportModal.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
-import RotationSkillDialog from './RotationSkillDialog.vue'
 import WorkspacePlanBar from './WorkspacePlanBar.vue'
 import ResonanceInspector from './ResonanceInspector.vue'
 import { actionPanelRows, actionTime } from './actionPanel'
@@ -1340,7 +1339,6 @@ function exportCsv() {
           </label>
           <WorkspacePlanBar compact />
           <div class="boss-hud-actions">
-            <RotationSkillDialog />
             <button type="button" class="btn btn-sm" @click="statisticsOpen = true">排轴统计</button>
             <button type="button" class="btn btn-sm btn-primary" @click="store.openStrategySettings">
               ⚡ 智能排轴

@@ -110,6 +110,20 @@ function replay(snapshot: Snapshot, config: FormulaConfig, carryStamina = false)
     snapshot.rotationSettings, undefined, { carryStamina })
 }
 
+function hasOpeningResources(config: FormulaConfig) {
+  return config.initialRotationResources !== undefined || (config.initialReactorEnergy ?? 0) !== 0
+}
+
+function assertEditableRotation(snapshot: Snapshot, config: FormulaConfig) {
+  if (snapshot.rotationSettings.mode !== 'repeatable' || snapshot.rotationSettings.startResources !== undefined ||
+      hasOpeningResources(config)) {
+    throw new Error('新轴只支持页面的「可循环单轮」或「击杀」目标，并从默认开局资源起步。请先录入启动动作。')
+  }
+  if (snapshot.steps.some(({ durationTicksOverride }) => durationTicksOverride !== undefined)) {
+    throw new Error('新轴只能使用页面可选的动作分支和脱手设置，不能覆盖动作时长。')
+  }
+}
+
 function pack(snapshot: Snapshot, config: FormulaConfig): Snapshot {
   const ordered = toVisualRotationSteps(snapshot.steps, config)
   const firstSlot = snapshot.team.find(({ characterId }) => characterId)?.slot
@@ -162,10 +176,18 @@ async function main() {
   const output = (value: unknown) => process.stdout.write(JSON.stringify(value, null, 2) + '\n')
   switch (command) {
     case 'decode': output(snapshot); break
-    case 'pack': output(pack(snapshot, config)); break
+    case 'pack':
+      assertEditableRotation(snapshot, config)
+      output(pack(snapshot, config))
+      break
     case 'replay': output(report(replay(snapshot, config, args.includes('--carry-stamina')))); break
     case 'encode': {
-      const payload = Buffer.from(JSON.stringify(snapshot))
+      assertEditableRotation(snapshot, config)
+      const result = replay(snapshot, config)
+      const payload = Buffer.from(JSON.stringify({
+        ...snapshot,
+        totalSeconds: result.totalSeconds,
+      }))
       if (!snapshot.steps.length || payload.length > limit) throw new Error('分享需要至少一个动作，并且大小不得超过 256 KiB。')
       process.stdout.write('SP1-' + gzipSync(payload).toString('base64url') + '\n')
       break
@@ -188,6 +210,9 @@ async function main() {
       }]
     })); break
     case 'search': {
+      if (hasOpeningResources(config)) {
+        throw new Error('搜索使用页面默认的开局资源。')
+      }
       const mode = args[0]?.startsWith('--') || !args[0] ? 'deep' : args[0]
       if (mode !== 'quick' && mode !== 'deep') throw new Error('搜索方式只能是 quick 或 deep。')
       const kill = snapshot.rotationSettings.stopAtKill === true

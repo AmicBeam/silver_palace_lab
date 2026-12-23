@@ -4,6 +4,7 @@ import meta from '../../../packages/engine/src/data/meta.json'
 import { createPagePrefetcher } from './composables/pagePrefetch'
 import { activePage, openSharedPage, pageLoadingProgress, setTheme, settingsOpen, theme, type NavPage } from './composables/workspaceNavigation'
 import PageLoadStatus from './components/PageLoadStatus.vue'
+import RotationSkillDialog from './components/RotationSkillDialog.vue'
 import { loadWithProgress, shellProgress } from './loadingProgress'
 import { canPublish, publishDialog, refreshPublications } from './composables/plazaPublishing'
 
@@ -143,6 +144,10 @@ onUnmounted(() => {
       <component :is="currentPage" />
     </main>
 
+    <div class="corner-actions">
+      <RotationSkillDialog />
+    </div>
+
     <SettingsModal v-if="settingsOpen" />
     <PublishPlazaModal v-if="PublishPlazaModal && publishDialog" />
     <MechanicsNotesDialog v-if="notesOpen" @close="notesOpen = false" />
@@ -150,6 +155,17 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.main-container { padding-bottom: 60px; }
+.corner-actions {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 960px) {
   .topbar {
     display: grid;
