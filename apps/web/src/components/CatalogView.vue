@@ -41,6 +41,7 @@ import catalystAcquisition from '../data/release-catalyst-sources.json'
 import motiveAcquisition from '../data/release-motive-sources.json'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
 import CatalogCharacterProfile from './CatalogCharacterProfile.vue'
+import CatalogSkillLevelSelect from './CatalogSkillLevelSelect.vue'
 
 const catalogTabs = [
   { id: 'characters', label: '角色信息和天赋' },
@@ -179,7 +180,7 @@ const filteredCatalysts = computed(() => catalystRows.filter(({ catalyst, source
 
 const catalogFormula = createDefaultFormulaConfig()
 const catalogEnemy = { ...ENEMY_MAP.get('dummy_zero_def')!, maxStun: 1_000_000, resonanceThreshold: 1_000_000 }
-const maxSkillLevel = getSkillLevelCap({ level: 80 })
+const skillLevel = ref(getSkillLevelCap({ level: 80 }))
 const multiplierFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 watch(
@@ -203,14 +204,13 @@ const comboBuild = computed(() => {
   if (!id) return
   return {
     ...createDefaultMemberBuild(0, id),
-    skillLevels: { basic: maxSkillLevel, skill: maxSkillLevel, ultimate: maxSkillLevel, chain: maxSkillLevel },
     motiveId: null, suitId: null, suitPieceCount: 0, revelationId: null, enableTalents: false,
   }
 })
 const comboPreview = computed(() => {
   const guide = [...selectedCharCombos.value, ...selectedSingleActions.value].find(({ id }) => id === expandedCombo.value)
   return guide && comboBuild.value
-    ? previewCharacterCombo(guide, comboBuild.value, catalogEnemy, catalogFormula)
+    ? previewCharacterCombo(guide, comboBuild.value, catalogEnemy, catalogFormula, { effectiveSkillLevel: skillLevel.value })
     : undefined
 })
 const comboNumberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
@@ -223,7 +223,9 @@ const comboSummaries = computed(() => {
   const build = comboBuild.value
   if (!build || tab.value !== 'combos') return new Map<string, ComboPrefix>()
   return new Map(comboGroups.value.flatMap(({ guides }) => guides.map((guide) => [
-    guide.id, previewCharacterCombo(guide, build, catalogEnemy, catalogFormula, { fullOnly: true }).prefixes[0],
+    guide.id, previewCharacterCombo(guide, build, catalogEnemy, catalogFormula, {
+      fullOnly: true, effectiveSkillLevel: skillLevel.value,
+    }).prefixes[0],
   ] as const)))
 })
 const comboMetrics = [
@@ -278,7 +280,7 @@ const selectedCharActions = computed(() => [...(ACTIONS_BY_CHAR.get(selectedChar
   .map((action) => {
     const duration = getEffectiveDurationTicks(action, catalogFormula)
     const release = getForegroundReleaseTicks(action, duration)
-    const levelIndex = maxSkillLevel - 1
+    const levelIndex = skillLevel.value - 1
     const scale = action.scalesLv1To20[levelIndex] ?? action.scalesLv1To20.at(-1) ?? 0
     const resonance = action.resonanceByHitLevel?.reduce((sum, curve) => sum + (curve[levelIndex] ?? curve[0] ?? 0), 0)
       ?? action.resonanceGain
@@ -357,7 +359,7 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
         <span class="pill" :class="`elem-${selectedComboChar.element}`">{{ selectedComboChar.element }}</span>
         <span class="pill">{{ selectedComboChar.profession }}</span>
         <span v-if="selectedComboChar.roleTag" class="pill pill-accent">{{ selectedComboChar.roleTag }}</span>
-        <span class="muted">基础技能 Lv.{{ maxSkillLevel }}</span>
+        <CatalogSkillLevelSelect v-model="skillLevel" />
       </div>
     </template>
 

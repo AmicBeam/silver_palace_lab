@@ -180,6 +180,7 @@ export interface TimelineCarryover {
 
 interface TimelineReplayOptions {
   teamStats?: ReturnType<typeof computeTeamStats>
+  effectiveSkillLevel?: number
   cyclic?: boolean
   startInStun?: boolean
   carryover?: TimelineCarryover
@@ -332,7 +333,7 @@ function matchesComboPredecessor(action: ActionDef, previous: ActionDef) {
   return action.requiredPrevSkillIds.includes(previous.skillId) || action.requiredPrevActionIds?.includes(previous.id)
 }
 
-function getActionSkillLevelIndex(action: ActionDef, build: TeamMemberBuild): number {
+function getActionSkillLevelIndex(action: ActionDef, build: TeamMemberBuild, effectiveSkillLevel?: number): number {
   let category: keyof TeamMemberBuild['skillLevels'] = 'basic'
   if (action.skillType === 'SelfSkill') category = 'skill'
   else if (action.skillType === 'Ultimate') category = 'ultimate'
@@ -341,7 +342,7 @@ function getActionSkillLevelIndex(action: ActionDef, build: TeamMemberBuild): nu
   const isSkill = ['BasicAttack', 'ChargeAttack', 'Execution', 'SelfSkill', 'Ultimate', 'ChainSkill'].includes(action.skillType)
   const bonus = isSkill && build.revelationId && REVELATION_MAP.has(build.revelationId) && build.revelationResearch
     ? getRevelationResearchSkillBonus(build.revelationResearch, category) : 0
-  const lv = getBaseSkillLevel(build, category) + bonus
+  const lv = effectiveSkillLevel ?? getBaseSkillLevel(build, category) + bonus
   return Math.max(0, Math.min(action.scalesLv1To20.length - 1, lv - 1))
 }
 
@@ -731,7 +732,7 @@ function simulateTimelinePass(
       const { name, durationTicks } = action.teamShield
       let { summary } = action.teamShield
       if (action.characterId === '1502') {
-        const level = getActionSkillLevelIndex(action, build)
+        const level = getActionSkillLevelIndex(action, build, replay?.effectiveSkillLevel)
         const { scale, flat } = gratiaShields[Number(build.constellation >= 1)]
         const stats = buildRuntimeStats(computed.stats, buffs, build.slot, tick).stats
         const amount = stats.hp * scale[level] / 100 + flat[level]
@@ -1170,7 +1171,7 @@ function simulateTimelinePass(
     const visualTick = visualTickFromCalculation(tick, visualTimeline?.intervals, 'before')
     queueActionEvent(tick, visualTick, () => {
       const [, , , , resonanceLevels, scales] = grimmWarmupHit
-      const level = getActionSkillLevelIndex(action, member)
+      const level = getActionSkillLevelIndex(action, member, replay?.effectiveSkillLevel)
       const current = buildRuntimeStats(grimm.stats, buffs, grimmSlot, tick, '电激')
       const stunned = tick >= enemyStunStartTick && tick < enemyStunEndTick
       const input: HitDamageInput = { stats: current.stats, enemy: enemyWithResistanceDebuffs('电激', tick),
@@ -1740,7 +1741,7 @@ function simulateTimelinePass(
         }
       }
     }
-    const skillLevelIndex = getActionSkillLevelIndex(action, build)
+    const skillLevelIndex = getActionSkillLevelIndex(action, build, replay?.effectiveSkillLevel)
     const baseScale = action.scalesLv1To20[skillLevelIndex] ?? action.scalesLv1To20[0] ?? 1
     const visualStart = visualPosition.visualStartTick ?? startTick
     const visualDuration = (visualSpan?.endTick ?? endTick) - visualStart
@@ -2149,7 +2150,7 @@ function simulateTimelinePass(
         const [damageId, reactorGain, ultGain, stunGain, resonanceByLevel, scales, pursuit] = packet
         const timing = { damageId, reactorGain, ultGain, stunGain, scales, tick: 0 }
         const effectAction = { ...hitAction, skillType: kind, directHitTimings: [timing], sourceIds: [String(damageId)] }
-        const level = getActionSkillLevelIndex(effectAction, build)
+        const level = getActionSkillLevelIndex(effectAction, build, replay?.effectiveSkillLevel)
         const hit = { scale: scales[level] ?? scales[0], pursuit, timing, resonance: resonanceByLevel[level] ?? resonanceByLevel[0] }
         return { hit, effectAction }
       }

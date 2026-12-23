@@ -66,7 +66,7 @@ const skillCategories = ['普攻', '技能', '绝技', '奇袭技']
           <summary><span class="pill">{{ skillCategories[skill.nodeId - 1] }}</span> {{ skill.name }}</summary>
           <p>{{ skill.description }}</p>
           <CatalogActionTables v-if="simulation && actionSkillNodes.has(skill.nodeId)" :character="simulation"
-            :skill-node-id="skill.nodeId" :max-skill-level="maxSkillLevel" @open-action="emit('openAction', $event)" />
+            :skill-node-id="skill.nodeId" @open-action="emit('openAction', $event)" />
           <div v-else class="wiki-table">
             <table class="data-table">
               <thead><tr><th>目标等级</th><th>角色突破</th><th>盎司</th></tr></thead>

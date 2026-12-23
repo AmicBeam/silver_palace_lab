@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { ActionHitTiming, CharacterDef } from '@sp-lab/engine'
+import { getSkillLevelCap, type ActionHitTiming, type CharacterDef } from '@sp-lab/engine'
 import CatalogFilterStrip from './CatalogFilterStrip.vue'
+import CatalogSkillLevelSelect from './CatalogSkillLevelSelect.vue'
 import { catalogSkillActions, catalogActionSubgroups } from './catalogSkillGroups'
 
-const props = defineProps<{ character: CharacterDef; skillNodeId: number; maxSkillLevel: number }>()
+const props = defineProps<{ character: CharacterDef; skillNodeId: number }>()
 const emit = defineEmits<{ openAction: [id: string] }>()
 const comboNumberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 const multiplierFormat = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const actions = catalogSkillActions(props.character.id).get(props.skillNodeId) ?? []
 const groups = catalogActionSubgroups(props.skillNodeId, actions)
 const groupId = ref(groups[0]?.id ?? '')
-const skillLevel = ref(props.maxSkillLevel)
+const skillLevel = ref(getSkillLevelCap({ level: 80 }))
 const selectedGroup = computed(() => groups.find(({ id }) => id === groupId.value))
 
 const cooldownsByDuration = new Map<number, string[]>()
@@ -65,12 +66,7 @@ function resourceValue(gain: number, cost = 0) {
   <div v-if="selectedGroup">
     <div class="skill-group-heading">
       <CatalogFilterStrip v-if="groups.length > 1" v-model="groupId" label="技能组" :options="groups" />
-      <label class="skill-level">
-        技能等级
-        <select v-model.number="skillLevel" class="field-select">
-          <option v-for="level in maxSkillLevel" :key="level" :value="level">Lv.{{ level }}</option>
-        </select>
-      </label>
+      <CatalogSkillLevelSelect v-model="skillLevel" />
     </div>
     <div class="skill-cooldown">
       <strong>冷却限制</strong>
@@ -118,7 +114,6 @@ function resourceValue(gain: number, cost = 0) {
 <style scoped>
 .skill-group-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .skill-group-heading :deep(.catalog-filter) { margin: 0; }
-.skill-level { display: flex; align-items: center; gap: 6px; }
 .skill-cooldown {
   display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
   margin: 8px 0; padding: 7px 10px; border-radius: 6px; background: var(--bg-subtle);

@@ -10,7 +10,7 @@ import type { CursorHudState, EnemyDef, FormulaConfig, RotationResourceState, Ro
 
 export function previewCharacterCombo(
   guide: CharacterComboGuide, member: TeamMemberBuild, enemy: EnemyDef, formula: FormulaConfig,
-  options?: { fullOnly?: boolean },
+  options?: { fullOnly?: boolean; effectiveSkillLevel?: number },
 ) {
   const character = CHARACTER_MAP.get(member.characterId!)!
   const first = guide.actions[0]
@@ -33,11 +33,12 @@ export function previewCharacterCombo(
     const action = ACTION_MAP.get(ASHLEY_QUENCH_ACTION_ID)!
     simulateTimeline(team, [{ id: 'quench', slot: 0, actionId: action.id, startTick: 0 }], enemy, config,
       getEffectiveDurationTicks(action, config) + 1, false, {
+        effectiveSkillLevel: options?.effectiveSkillLevel,
         captureCarryover: (state) => { carryover = state },
         captureResources: (_, end) => { initialResources = end },
       })
   }
-  const replay = { startInStun: execution, carryover, initialResources }
+  const replay = { startInStun: execution, carryover, initialResources, effectiveSkillLevel: options?.effectiveSkillLevel }
   const opening = simulateTimeline(team, [], enemy, config, 0, false, replay)
   const read = (hud: CursorHudState) => [
     { name: '绝技能量', value: hud.slotUlt[0] },
