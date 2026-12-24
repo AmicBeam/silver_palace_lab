@@ -20,6 +20,7 @@ import {
   MOTIVE_MAP,
   PROFESSION_ICON_MAP,
   REVELATIONS,
+  REVELATION_ENCHANTMENT_PROTECTION,
   SUITS,
   createDefaultFormulaConfig,
   createDefaultMemberBuild,
@@ -30,6 +31,7 @@ import {
   getForegroundReleaseTicks,
   isActionDurationEstimated,
   getRevelationDisplayName,
+  getRevelationProtectionTerms,
   getSkillLevelCap,
   getStandardSuitGear,
   previewCharacterCombo,
@@ -83,6 +85,10 @@ const catalogSuits = computed(() => SUITS.map((suit) => {
       return [{ slot, main: main.map(formatGearAttribute), sub: sub.map(formatGearAttribute) }]
     }),
   }
+}))
+const catalogRevelations = REVELATIONS.map((revelation) => ({
+  revelation,
+  protectionTerms: getRevelationProtectionTerms(revelation.enchantmentPools),
 }))
 watch(tab, (entry) => {
   try {
@@ -667,33 +673,43 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
       </table>
     </div>
 
-    <div v-else style="overflow-x: auto">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>启示（5 号位）</th>
-            <th>主属性</th>
-            <th>副属性（精炼 Lv.0 → Lv.5）</th>
-            <th>专属描述</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in REVELATIONS" :key="r.id">
-            <td style="display: flex; align-items: center; gap: 8px">
-              <img :src="r.iconUrl" class="item-ic" alt="" loading="lazy" />
-              <strong>{{ getRevelationDisplayName(r) }}</strong>
-            </td>
-            <td>{{ r.mainStat.label }} {{ formatGearAttribute(r.mainStat).valueText }}</td>
-            <td class="muted">
-              <div v-for="sub in r.substats" :key="sub.label">
-                {{ sub.label }} {{ formatGearAttribute({ key: sub.key, value: sub.levels[0] }).valueText }}
-                → {{ formatGearAttribute({ key: sub.key, value: sub.levels.at(-1) ?? 0 }).valueText }}
-              </div>
-            </td>
-            <td class="muted">{{ r.passiveText }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else>
+      <p class="muted revelation-protection-help">附记连续 {{ REVELATION_ENCHANTMENT_PROTECTION }} 次抽到非有效词条后，下次从对应保底列表抽取。</p>
+      <div class="catalog-table-scroll">
+        <table class="data-table" aria-label="启示图鉴">
+          <thead>
+            <tr>
+              <th>启示（5 号位）</th>
+              <th>主属性</th>
+              <th>副属性（精炼 Lv.0 → Lv.5）</th>
+              <th>专属描述</th>
+              <th>保底词条</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="{ revelation: r, protectionTerms } in catalogRevelations" :key="r.id">
+              <td style="display: flex; align-items: center; gap: 8px">
+                <img :src="r.iconUrl" class="item-ic" alt="" loading="lazy" />
+                <strong>{{ getRevelationDisplayName(r) }}</strong>
+              </td>
+              <td>{{ r.mainStat.label }} {{ formatGearAttribute(r.mainStat).valueText }}</td>
+              <td class="muted">
+                <div v-for="sub in r.substats" :key="sub.label">
+                  {{ sub.label }} {{ formatGearAttribute({ key: sub.key, value: sub.levels[0] }).valueText }}
+                  → {{ formatGearAttribute({ key: sub.key, value: sub.levels.at(-1) ?? 0 }).valueText }}
+                </div>
+              </td>
+              <td class="muted">{{ r.passiveText }}</td>
+              <td>
+                <ul v-if="protectionTerms.length" class="revelation-protection-list">
+                  <li v-for="term in protectionTerms" :key="term.id" class="pill">{{ term.name }}</li>
+                </ul>
+                <span v-else class="muted">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </template>
@@ -710,6 +726,16 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 }
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
 .catalog-table-scroll { overflow-x: auto; }
+.revelation-protection-help { margin: 0 0 8px; font-size: 12px; }
+.revelation-protection-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 12rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .suit-catalog-toolbar, .suit-catalog-select { display: flex; align-items: center; gap: 8px; }
 .suit-catalog-toolbar { margin-bottom: 12px; }
 .suit-catalog-select select { width: auto; }

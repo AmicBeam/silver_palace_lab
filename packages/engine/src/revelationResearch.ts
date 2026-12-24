@@ -54,6 +54,12 @@ export const REVELATION_RESEARCH_MAP = new Map(REVELATION_RESEARCH_TERMS.map((te
 const choicesById = new Map(REVELATION_RESEARCH_TERMS.map((term) => [term.id,
   term.skills ? term.values : term.values.map((_, index) => index)]))
 
+export function getRevelationProtectionTerms(pools: readonly number[] = []) {
+  const eligible = new Set(pools.flatMap((id) => (REVELATION_ENCHANTMENT_POOLS[id] ?? [])
+    .filter(([, weight, effective]) => effective && weight > 0).map(([term]) => term)))
+  return REVELATION_RESEARCH_TERMS.filter(({ id }) => eligible.has(id))
+}
+
 export function getRevelationResearchLevels(id: string): readonly number[] {
   return choicesById.get(id) ?? []
 }

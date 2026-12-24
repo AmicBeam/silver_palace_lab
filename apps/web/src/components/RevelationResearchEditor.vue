@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
-  REVELATION_ENCHANTMENT_POOLS, REVELATION_ENCHANTMENT_PROTECTION, REVELATION_RESEARCH_SLOTS, REVELATION_RESEARCH_TERMS,
-  formatRevelationResearchRank, getRevelationResearchEffects, getRevelationResearchLevels, normalizeRevelationResearch,
+  REVELATION_ENCHANTMENT_PROTECTION, REVELATION_RESEARCH_SLOTS, REVELATION_RESEARCH_TERMS,
+  formatRevelationResearchRank, getRevelationProtectionTerms, getRevelationResearchEffects, getRevelationResearchLevels,
+  normalizeRevelationResearch,
 } from '@sp-lab/engine'
 import type { RevelationResearch, RevelationResearchEntry } from '@sp-lab/engine'
 
@@ -12,15 +13,15 @@ const entries = computed(() => {
   const research = normalizeRevelationResearch(props.modelValue)
   return Array.from({ length: REVELATION_RESEARCH_SLOTS }, (_, index) => research[index] ?? null)
 })
-const preferredTerms = computed(() => new Set((props.pools ?? []).flatMap((id) =>
-  (REVELATION_ENCHANTMENT_POOLS[id] ?? []).filter(([, weight, effective]) => effective && weight > 0)
-    .map(([term]) => term),
-)))
+const preferredTerms = computed(() => getRevelationProtectionTerms(props.pools))
 const effects = computed(() => new Map(getRevelationResearchEffects(entries.value).map((effect) => [effect.id, effect])))
-const termGroups = computed(() => [
-  { name: '适配池', terms: REVELATION_RESEARCH_TERMS.filter(({ id }) => preferredTerms.value.has(id)) },
-  { name: '其余通用词条', terms: REVELATION_RESEARCH_TERMS.filter(({ id }) => !preferredTerms.value.has(id)) },
-].filter(({ terms }) => terms.length))
+const termGroups = computed(() => {
+  const preferredIds = new Set(preferredTerms.value.map(({ id }) => id))
+  return [
+    { name: '适配池', terms: preferredTerms.value },
+    { name: '其余通用词条', terms: REVELATION_RESEARCH_TERMS.filter(({ id }) => !preferredIds.has(id)) },
+  ].filter(({ terms }) => terms.length)
+})
 
 function update(index: number, entry: RevelationResearchEntry | null) {
   const next = [...entries.value]
@@ -38,7 +39,7 @@ function choose(index: number, id: string) {
 <template>
   <div class="research-editor">
     <span class="field-label">附记</span>
-    <p v-if="preferredTerms.size" class="muted pool-help">连续 {{ REVELATION_ENCHANTMENT_PROTECTION }} 次抽到非有效词条后，下次使用适配池。</p>
+    <p v-if="preferredTerms.length" class="muted pool-help">连续 {{ REVELATION_ENCHANTMENT_PROTECTION }} 次抽到非有效词条后，下次使用适配池。</p>
     <div class="research-grid">
       <div v-for="(entry, index) in entries" :key="index" class="research-slot">
         <div class="research-row">
