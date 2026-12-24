@@ -16,6 +16,7 @@ import {
   getEffectiveDurationTicks,
   getHudStateAtTick,
   getPendingAshleyFinisherTick,
+  isComboInputInTime,
   EXECUTION_OVERLAP, FOREGROUND_OVERLAP, REPEATED_ACTION_OVERLAP, SWITCH_REQUIRES_CHAIN,
   normalizeRotationSteps,
   prepareInsertionTick,
@@ -489,13 +490,16 @@ export function compareCatalogInsertions(
         const tick = calculationTickFromVisual(startTick, intervals)
         if (tick >= end) continue
         const last = previous && baseline.timeline.events.find(({ stepId }) => stepId === previous.id)
-        const previousId = last?.slot === slot && tick - last.endTick <= 15 ? last.actionId : undefined
         const insertionState = tick === calculationTickFromVisual(next.startTick, intervals)
           ? beforeBoundary ??= simulate(steps.slice(0, index)) : baseline.timeline
         const available = getAllowedForegroundActionsFromTimeline(team, insertionState, enemy, config, slot, tick,
-          undefined, rotation.allowComboResumes ?? false)
-          .filter((item) => item.allowed && (rotation.allowComboResumes || !item.resumesCombo) &&
-            canStartCatalogAction(item.action, item.comboPredecessorId ?? previousId))
+          startTick, rotation.allowComboResumes ?? false)
+          .filter((item) => {
+            const previousId = last?.slot === slot && isComboInputInTime(item.action, last, tick, startTick, config)
+              ? last.actionId : undefined
+            return item.allowed && (rotation.allowComboResumes || !item.resumesCombo) &&
+              canStartCatalogAction(item.action, item.comboPredecessorId ?? previousId)
+          })
         const supportRoutes = support.filter((entry) => entry.slot === slot && (allowSupportDelay || startTick < beforeNext))
           .map(({ guide }) => guide.actions)
         const paths = available.filter(({ action }) => action.ultCost === 0 && action.skillType !== 'Execution' && action.id !== ALF_SLIDE)
@@ -589,12 +593,14 @@ function compareCycleEndings(
     const timeline = replayRotation(team, trial, enemy, config, 0, rotation.rotationSettings, undefined, { teamStats })
     if (!preservesComboResumes(timeline, rotation)) return
     // The editor permits some manually selected attack stages. A generated route still needs the catalog chain.
-    if (timeline.events.some(({ actionId, slot, startTick, resumedComboFrom }, index, events) => {
+    if (timeline.events.some(({ actionId, slot, startTick, visualStartTick, resumedComboFrom }, index, events) => {
       const action = ACTION_MAP.get(actionId)
+      if (!action) return true
       const previous = resumedComboFrom ? events.find(({ stepId }) => stepId === resumedComboFrom) : events[index - 1]
-      const previousId = previous?.slot === slot && (resumedComboFrom || startTick - previous.endTick <= 15)
+      const previousId = previous?.slot === slot &&
+        (resumedComboFrom || isComboInputInTime(action, previous, startTick, visualStartTick ?? startTick, config))
         ? previous.actionId : undefined
-      return !action || !canStartCatalogAction(action, previousId)
+      return !canStartCatalogAction(action, previousId)
     })) return
     const end = getFirstStunEndTick(timeline.snapshots)
     const candidate = {
@@ -680,6 +686,7 @@ function compareCycleEndings(
     const ordered = toVisualRotationSteps(ending.steps, config)
     const layout = buildVisualTimeline(ordered, config)
     const previous = ordered.at(-1)!
+    const prevEvent = ending.timeline.events.find(({ stepId }) => stepId === previous.id)
     const endTick = visualEndTickForBattleDuration(ordered, config, ending.timeline.totalTicks)
     let id = 'compact_tail'
     while (ordered.some((step) => step.id === id)) id += '_'
@@ -690,11 +697,13 @@ function compareCycleEndings(
       if (startTick >= endTick) continue
       const tick = calculationTickFromVisual(startTick, layout.intervals)
       const actions = getAllowedForegroundActionsFromTimeline(team, ending.timeline, enemy, config, slot, tick,
-        undefined, rotation.allowComboResumes ?? false)
+        startTick, rotation.allowComboResumes ?? false)
       for (const { action, allowed, durationTicks, comboPredecessorId, resumesCombo } of actions) {
+        const previousId = prevEvent?.slot === slot && isComboInputInTime(action, prevEvent, tick, startTick, config)
+          ? prevEvent.actionId : undefined
         if (!allowed || action.id === ALF_SLIDE || !canScheduleCatalogAction(action) || startTick + durationTicks > endTick ||
             (resumesCombo && !rotation.allowComboResumes) ||
-            !canStartCatalogAction(action, comboPredecessorId ?? (previous.slot === slot ? previous.actionId : undefined))) continue
+            !canStartCatalogAction(action, comboPredecessorId ?? previousId)) continue
         consider([...ordered, { id, slot, actionId: action.id, startTick, timeBasis: 'display' }])
       }
     }
@@ -1526,7 +1535,8 @@ export function searchTeamRotations(
             const mayFinishWindowCast = holdForWindow && action.ultCost > 0 && Boolean(recoveryEnd) && hud.enemyStunned && start < horizon
             const actionHorizon = mayFinishWindowCast
               ? Math.min(limit, horizon + item.durationTicks) : horizon
-            const previousId = last?.slot === member.slot && start - last.endTick <= 15 ? last.actionId : undefined
+            const previousId = last?.slot === member.slot && isComboInputInTime(action, last, start,
+              visualTickFromCalculation(start, timeline.timeStopIntervals), planningConfig) ? last.actionId : undefined
             if (!item.allowed || !canStartCatalogAction(action, item.comboPredecessorId ?? previousId) || start + item.durationTicks > actionHorizon) continue
             const delayedEntry = resumesRide || start === switchReady || (start === entryStart && action.skillType === 'ChainSkill') ||
               (start === ultimateEntry && action.skillType === 'Ultimate')

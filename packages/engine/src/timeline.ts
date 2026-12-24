@@ -279,13 +279,23 @@ function comboPredecessor(foreground: TimelineEventResult | undefined, personal:
       canResumeComboFrom(personal.actionId)) return personal
 }
 
-function continuesCombo(action: ActionDef, previous: TimelineEventResult | undefined, tick: number, inputTick: number) {
+export function isComboInputInTime(action: ActionDef, previous: TimelineEventResult, tick: number, inputTick: number,
+  config: FormulaConfig) {
+  if (action.followUpWindows) {
+    return inputTick <= (previous.visualEndTick ?? previous.endTick) && getActionFollowUpOffset(action,
+      { ...previous, startTick: previous.visualStartTick ?? previous.startTick }, previous.slot, inputTick) !== undefined
+  }
+  return tick <= previous.endTick || inputTick === startOfContinuation(previous, action, config)
+}
+
+function continuesCombo(action: ActionDef, previous: TimelineEventResult | undefined, tick: number, inputTick: number,
+  config: FormulaConfig) {
   if (!previous || previous.warnings.length) return false
   if (previous.actionId === CORDELIA_RIDE && tick < previous.endTick) return false
-  if (action.followUpWindows) return getActionFollowUpOffset(action,
-    { ...previous, startTick: previous.visualStartTick ?? previous.startTick }, previous.slot, inputTick) !== undefined
+  if (!isComboInputInTime(action, previous, tick, inputTick, config)) return false
+  if (action.followUpWindows) return true
   const prior = ACTION_MAP.get(previous.actionId)
-  return Boolean((action.enforceCombo || !action.isComboStarter) && prior && tick - previous.endTick <= 15 &&
+  return Boolean((action.enforceCombo || !action.isComboStarter) && prior &&
     matchesComboPredecessor(action, prior))
 }
 
@@ -1491,7 +1501,7 @@ function simulateTimelinePass(
         auxiliary: weapon.values.auxiliary[step.slot], reserve: weapon.values.reserve[step.slot],
       })
       const previous = comboPredecessor(foreground, priorBasic)
-      const linked = continuesCombo(action, previous, startTick, step.startTick)
+      const linked = continuesCombo(action, previous, startTick, step.startTick, formulaConfig)
       if (!blockedReason && action.enforceCombo && !linked) blockedReason = '需在前置动作后衔接'
       if (linked && (foreground?.slot !== step.slot || foreground.actionId === SWITCH_CHARACTER_ACTION_ID)) resumedComboFrom = previous?.stepId
     }
@@ -2618,7 +2628,7 @@ export function getAllowedForegroundActionsFromTimeline(
     }
 
     const previous = action.skillType === 'BasicAttack' ? precedingBasic : precedingInput
-    isComboFollowUp = allowed && continuesCombo(action, previous, cursorTick, inputTick)
+    isComboFollowUp = allowed && continuesCombo(action, previous, cursorTick, inputTick, formulaConfig)
     if (allowed && !isComboFollowUp && !action.isComboStarter &&
         (action.requiredPrevSkillIds.length || action.requiredPrevActionIds?.length)) {
       allowed = false

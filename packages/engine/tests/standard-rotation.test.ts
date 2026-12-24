@@ -36,9 +36,23 @@ it('resumes a detached basic attack combo after a legal switch back inside its i
   const solo = simulateTimeline(party, [first], enemy, config)
   expect(replay.events[0].directHits).toEqual(solo.events[0].directHits)
   const tooSoon = simulateTimeline(party, [first, handoff, { ...next, startTick: 6 }], enemy, config)
-  expect(tooSoon.warnings[0]?.message).toContain('切人冷却')
+  expect(tooSoon.warnings[0]?.message).toContain('同一角色的前一动作尚未结束')
   const tooLate = simulateTimeline(party, [first, handoff, { ...next, startTick: 21 }], enemy, config)
   expect(tooLate.warnings[0]?.message).toContain('需在前置动作后衔接')
+})
+
+it.each([false, true])('breaks Firtho’s basic string with a one-tick gap (team handoff: %s)', (handoff) => {
+  const party = ['1003', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const first = action('firtho-a1', 0, '1003_10031011_BasicAttack', 0)
+  const ally = action('ashley-a1', 1, '1501_15011011_BasicAttack', 2)
+  const prefix = handoff ? [first, ally] : [first]
+  const end = simulateTimeline(party, prefix, enemy, config).events[0].endTick
+  const next = action('firtho-a2', 0, '1003_10031021_BasicAttack', end + 1)
+  const choices = getAllowedForegroundActionsAtTick(party, prefix, enemy, config, 0, next.startTick)
+  expect(choices.find((item) => item.action.id === next.actionId)).toMatchObject({ allowed: false, isComboFollowUp: false })
+  expect(choices.find((item) => item.action.id === first.actionId)).toMatchObject({ allowed: true, isComboFollowUp: false })
+  const replay = simulateTimeline(party, [...prefix, next], enemy, config)
+  expect(replay.events.at(-1)).toMatchObject({ damage: 0, warnings: ['需在前置动作后衔接'] })
 })
 
 it('only searches for switch-back combo links when the option is enabled', () => {
@@ -83,11 +97,12 @@ it('can resume Cordelia’s heavy after finishing Q and A4 and switching out', (
   const party = ['1011', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
   const target = { ...enemy, initialFullUlt: true }
   const q = action('cordelia-q', 0, '1011_10113001_Ultimate', 0)
-  const a4 = action('cordelia-a4', 0, '1011_10111041_BasicAttack', 20)
-  const ally = action('ashley-a1', 1, '1501_15011011_BasicAttack', 30)
-  const heavy = action('cordelia-heavy', 0, '1011_10112011_ChargeAttack', 35)
+  const qEnd = simulateTimeline(party, [q], target, config).events[0].visualEndTick!
+  const a4 = action('cordelia-a4', 0, '1011_10111041_BasicAttack', qEnd)
+  const ally = action('ashley-a1', 1, '1501_15011011_BasicAttack', qEnd + 10)
   const prefix = simulateTimeline(party, [q, a4, ally], target, config)
   expect(prefix.warnings).toEqual([])
+  const heavy = action('cordelia-heavy', 0, '1011_10112011_ChargeAttack', prefix.events[1].visualEndTick!)
   const select = (allow: boolean) => getAllowedForegroundActionsFromTimeline(party, prefix, target, config, 0,
     heavy.startTick, heavy.startTick, allow).find(({ action: def }) => def.id === heavy.actionId)
   expect(select(true)).toMatchObject({ allowed: true, resumesCombo: true })
