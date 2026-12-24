@@ -48,31 +48,26 @@ it('uses actual recovery for the healer set and applies offered-heal revelation 
   expect(result.buffSpans.find(({ id }) => id === 'elegy_1')).toMatchObject({ startTick: firstHeal, targetSlot: 1 })
 })
 
-it('credits Firtho for the allies overlapping his held skill and enables the next tactical entry', () => {
+it('settles the same Second Heart reactor gain with zero, one, or two overlapping allies', () => {
   const team = [member(0, '1507'), member(1, '1011'), member(2, '1003'), member(3, '1004')]
-  const config = { ...formula, initialRotationResources: { '1003': { ultimate: 100 } } }
   const morgane = { ...held, id: 'morgane-e', actionId: '1507_15074001_SelfSkill' }
   const cordelia = { ...held, id: 'cordelia-e', slot: 1, startTick: 5, actionId: '1011_10114001_SelfSkill' }
-  const firtho = { ...held, slot: 2, startTick: 10, detachAtRelease: true }
-  const ultimate = { ...held, id: 'firtho-q', slot: 2, startTick: 32, actionId: '1003_10033001_Ultimate' }
-  const tactical = { ...held, id: 'alf-tactical', slot: 3, startTick: 36, actionId: '1004_10042011_ChainSkill' }
-
-  const result = simulateTimeline(team, [morgane, cordelia, firtho, ultimate, tactical], enemy, config)
-  expect(result.warnings).toEqual([])
-  const charged = result.events[2]
-  expect(charged.reactorAfter).toBe(80.2)
-  expect(charged.directHits).toHaveLength(1)
-  expect(getHudStateAtTick(result, 27)?.slotReactor[2]).toBe(0)
-  expect(getHudStateAtTick(result, 28)?.slotReactor[2]).toBeCloseTo(80.2, 8)
-  expect(result.events[4].reactorPayment).toMatchObject({ slot: 2, before: 100, after: 0 })
-
-  const singleOverlap = simulateTimeline(team, [morgane, { ...firtho, detachAtRelease: false }], enemy, config)
-  expect(singleOverlap.events[1].reactorAfter).toBe(60.2)
-  const expired = simulateTimeline(team, [morgane, { ...firtho, startTick: 60, detachAtRelease: false }], enemy, config)
-  expect(expired.events[1].reactorAfter).toBe(40.1)
+  for (const [prefix, startTick] of [[[morgane, cordelia], 10], [[morgane], 10], [[morgane], 60]] as const) {
+    const firtho = { ...held, slot: 2, startTick }
+    const result = simulateTimeline(team, [...prefix, firtho], enemy, formula)
+    expect(result.warnings).toEqual([])
+    const charged = result.events.at(-1)!
+    expect(charged.reactorAfter).toBe(40.1)
+    expect(charged.directHits).toHaveLength(1)
+    expect(getHudStateAtTick(result, startTick - 1)?.slotReactor[2]).toBe(0)
+    expect(getHudStateAtTick(result, startTick)?.slotReactor[2]).toBeCloseTo(20.05, 8)
+    const hitTick = charged.directHits![0].tick
+    expect(getHudStateAtTick(result, hitTick - 1)?.slotReactor[2]).toBeCloseTo(20.05, 8)
+    expect(getHudStateAtTick(result, hitTick)?.slotReactor[2]).toBeCloseTo(40.1, 8)
+  }
 })
 
-it('settles short Second Heart before the 0.9s Q cancel and keeps its recovery and ally coverage', () => {
+it('settles short Second Heart before the 0.9s Q cancel and keeps its recovery without priming the next tactical entry', () => {
   const team = [member(0, '1507'), member(1, '1011'), member(2, '1003'), member(3, '1004')]
   const config = { ...formula, initialRotationResources: { '1003': { ultimate: 100 } } }
   const short = { ...held, actionId: '1003_10032011_short_SelfSkill', slot: 2, startTick: 10, detachAtRelease: true }
@@ -86,14 +81,16 @@ it('settles short Second Heart before the 0.9s Q cancel and keeps its recovery a
   expect(getDetachPointTicks(ACTION_MAP.get(short.actionId), config, short)).toBe(9)
   expect(steps.map(({ startTick }) => startTick)).toEqual([0, 5, 10, 19, 23])
   const result = simulateTimeline(team, steps, enemy, config)
-  expect(result.warnings).toEqual([])
   const [, , cast, q, entry] = result.events
-  expect(cast).toMatchObject({ durationTicks: 9, detachDurationTicks: 9, reactorAfter: 80.2 })
+  expect(result.warnings).toHaveLength(1)
+  expect(entry.warnings[0]).toContain('反应釜未满')
+  expect(cast).toMatchObject({ durationTicks: 9, detachDurationTicks: 9, reactorAfter: 40.1 })
+  expect(getHudStateAtTick(result, 10)?.slotReactor[2]).toBeCloseTo(20.05, 8)
   expect(cast.directHits?.map(({ tick }) => tick)).toEqual([17])
   expect(cast.healthChanges?.filter(({ kind }) => kind === 'cost').map(({ tick }) => tick)).toEqual([12, 14])
   expect(cast.healthChanges?.find(({ kind }) => kind === 'heal')?.tick).toBe(19)
   expect(q.activeBuffs.find(({ id }) => id === 'firtho_needle_team_atk')?.summary).toContain('攻击力+3%')
-  expect(entry.reactorPayment).toMatchObject({ slot: 2, before: 100, after: 0 })
+  expect(entry.reactorPayment).toBeUndefined()
 
   const uncut = simulateTimeline([team[2]], [{ ...short, slot: 2, startTick: 0, detachAtRelease: false }], enemy, config)
   expect(uncut.warnings).toEqual([])

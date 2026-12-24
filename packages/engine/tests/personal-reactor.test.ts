@@ -213,18 +213,27 @@ it('adds Alf’s absolute refund to the existing skill recovery and caps the poo
   expect(getHudStateAtTick(capped, 0)?.slotReactor[0]).toBe(100)
 })
 
-it('adds Firtho’s skill hit affix only when the skill lands', () => {
+it('credits Firtho’s Second Heart at cast and adds its liquid on hit', () => {
   const members = [createDefaultMemberBuild(0, '1003')]
   const e = step('e', 0, '1003_10032011_SelfSkill', 0)
   const result = simulateTimeline(members, [e], enemy, config)
   expect(result.warnings).toEqual([])
   const hit = result.events[0].directHits![0]
-  expect(getHudStateAtTick(result, hit.tick - 1)?.slotReactor[0]).toBe(0)
+  expect(getHudStateAtTick(result, 0)?.slotReactor[0]).toBeCloseTo(20.05, 4)
+  expect(getHudStateAtTick(result, hit.tick - 1)?.slotReactor[0]).toBeCloseTo(20.05, 4)
   expect(getHudStateAtTick(result, hit.tick)?.slotReactor[0]).toBeCloseTo(40.1, 4)
   const blocked = simulateTimeline(members, [e], enemy,
     { ...config, initialRotationResources: { '1003': { primary: 0 } } })
   expect(blocked.warnings).toHaveLength(1)
   expect(blocked.snapshots.at(-1)?.slotReactor[0]).toBe(0)
+})
+
+it('keeps Firtho’s tap skill reactor gain on hit without the Second Heart cast affix', () => {
+  const members = [createDefaultMemberBuild(0, '1003')]
+  const result = simulateTimeline(members, [step('tap-e', 0, '1003_10032010_SelfSkill', 0)], enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(getHudStateAtTick(result, 0)?.slotReactor[0]).toBe(0)
+  expect(result.events[0].reactorAfter).toBeCloseTo(13.5)
 })
 
 it('credits Faessy when her pressure depot reaches full, once per fill', () => {
