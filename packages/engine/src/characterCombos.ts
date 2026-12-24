@@ -173,6 +173,12 @@ const routes: Record<string, CharacterComboGuide[]> = {
   '1503': [
     route('1503', '双棍接长棍', '15034011_SelfSkill 15034021_SelfSkill',
       { condition: '每段消耗 60 怒意，回 1 格电能' }),
+    route('1503', '双棍接两段飞旋，再接 A3',
+      '15034011_SelfSkill 15034012_BasicAttack 15034013_BasicAttack 15031031_BasicAttack'),
+    route('1503', '双棍接飞旋，再接长棍',
+      '15034011_SelfSkill 15034012_BasicAttack 15034021_SelfSkill'),
+    route('1503', '双棍接疾冲重劈，再接 A3',
+      '15034011_SelfSkill 15032002_ChargeAttack 15031031_BasicAttack'),
     route('1503', '双棍、长棍接双截棍', '15034011_SelfSkill 15034021_SelfSkill 15034031_SelfSkill', { opening: { secondary: 20 } }),
     route('1503', '满电双截棍', '15034031_SelfSkill', { opening: { secondary: 60 } }),
     route('1503', '普攻四连', '15031011_BasicAttack 15031021_BasicAttack 15031031_BasicAttack 15031041_BasicAttack'),

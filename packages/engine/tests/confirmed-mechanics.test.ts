@@ -353,6 +353,37 @@ it('replays Cordelia’s fast ride finish, A3 deflect, and A4 with the recorded 
   expect(result.events[2].damage).toBeGreaterThan(0)
 })
 
+it('offers Rex’s double-baton follow-ups and settles their hits and rage', () => {
+  const team = [createDefaultMemberBuild(0, '1503')]
+  const twin = '1503_15034011_SelfSkill'
+  const firstSpin = '1503_15034012_BasicAttack'
+  const secondSpin = '1503_15034013_BasicAttack'
+  const heavy = '1503_15032002_ChargeAttack'
+  const staff = '1503_15034021_SelfSkill'
+  const a3 = '1503_15031031_BasicAttack'
+  const after = (steps: ReturnType<typeof action>[], tick: number) =>
+    getAllowedForegroundActionsAtTick(team, steps, enemy, config, 0, tick)
+      .filter(({ allowed, isComboFollowUp }) => allowed && isComboFollowUp)
+      .map(({ action }) => action.id)
+  const fromTwin = [action(twin, 0)]
+  const fromSpin1 = [...fromTwin, action(firstSpin, 12)]
+  const fromSpin2 = [...fromSpin1, action(secondSpin, 23)]
+  const fromHeavy = [...fromSpin2, action(heavy, 35)]
+
+  expect(after(fromTwin, 11)).not.toContain(firstSpin)
+  expect(after(fromTwin, 12)).toEqual(expect.arrayContaining([firstSpin, heavy, staff]))
+  expect(after(fromTwin, 12)).not.toContain(secondSpin)
+  expect(after(fromSpin1, 23)).toEqual(expect.arrayContaining([secondSpin, heavy, staff]))
+  expect(after(fromSpin2, 35)).toEqual(expect.arrayContaining([heavy, staff, a3]))
+  expect(after(fromHeavy, 57)).toContain(a3)
+
+  const result = simulateTimeline(team, fromHeavy, enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(result.events.slice(1).map(({ directHits }) => directHits?.length)).toEqual([3, 1, 4])
+  expect(result.snapshots.at(-1)?.slotResource[0]).toBeCloseTo(100 + result.totalSeconds)
+  expect(result.snapshots.at(-1)?.slotSecondaryResource[0]).toBe(20)
+})
+
 it.each([[0, 1.6], [1, 120]])('credits Rex’s Chain to electric energy at constellation %i', (constellation, rage) => {
   const team = [createDefaultMemberBuild(0, '1001'), { ...createDefaultMemberBuild(1, '1503'), constellation }]
   const opening = { ...config, initialRotationResources: { '1001': { reactor: 100 }, '1503': { primary: 0, secondary: 0 } } }

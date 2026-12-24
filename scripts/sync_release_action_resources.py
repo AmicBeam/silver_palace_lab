@@ -14,7 +14,14 @@ from action_timing import (REVIEWED_ACTION_STATES, REVIEWED_HIT_STATES, apply_ul
                            runtime_frame, runtime_state_records)
 
 
+REX_BRANCH_STATES = {
+    '1503_15034012_BasicAttack': ('Rex/Attack/Rex_StickAttack1', 'State1'),
+    '1503_15034013_BasicAttack': ('Rex/Attack/Rex_StickAttack2', 'State1'),
+    '1503_15032002_ChargeAttack': ('Rex/Focus/Rex_FocusSkill2', 'State4'),
+}
+
 PUBLIC_RUNTIME_STATES = {
+    **REX_BRANCH_STATES,
     '1001_10011091_BasicAttack': ('Munin/Attack/Munin_PerfectDodgeAttack', 'State2'),
     '1001_10011003_BasicAttack': ('Munin/Step/Munin_StepCounterAttack', 'State1'),
     '1001_10017001_ChainSkill': ('Munin/Chain/Munin_ChainSkill', 'State1'),
@@ -367,7 +374,8 @@ def build_profiles(assets, actions, executions):
             hits[0][1] += fixed
             fixed = 0
         profiles[action_id] = {'hits': hits, **timing, **({'castReactor': fixed} if fixed else {})}
-    for action_id in ('1001_10011003_BasicAttack', '1002_10021003_BasicAttack', '1002_10021091_BasicAttack'):
+    for action_id in ('1001_10011003_BasicAttack', '1002_10021003_BasicAttack', '1002_10021091_BasicAttack',
+                      *REX_BRANCH_STATES):
         rows, timing = public_timing(assets, damage, PUBLIC_RUNTIME_STATES[action_id])
         profiles[action_id] = {'hits': packets(rows), **timing}
     for action_id, code in (('1001_10013001_Ultimate', 'Munin'), ('1002_10023001_Ultimate', 'Hugin')):

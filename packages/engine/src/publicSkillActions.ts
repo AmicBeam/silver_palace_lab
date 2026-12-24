@@ -268,6 +268,18 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   })
   change('1502_15023001_Ultimate', { hitTimingClock: 'battle', hitsContinueAfterAction: true })
   change('1503_15032101_ChainSkill', { weaponResources: [gain(20, 16, 'secondary')] })
+  add('1503_15034012_BasicAttack', '1503_15031011_BasicAttack', {
+    skillId: '15034012', name: '飞旋一击 · 1段', shortName: '飞旋1', inputKey: 'LMB',
+    ...follow('15034011'), weaponResources: [gain(12, 6)],
+  })
+  add('1503_15034013_BasicAttack', '1503_15031011_BasicAttack', {
+    skillId: '15034013', name: '飞旋一击 · 2段', shortName: '飞旋2', inputKey: 'LMB',
+    ...follow('15034012'), weaponResources: [gain(12, 6)],
+  })
+  add('1503_15032002_ChargeAttack', '1503_15031011_BasicAttack', {
+    skillId: '15032002', skillType: 'ChargeAttack', name: '疾冲重劈', shortName: '疾冲重劈', inputKey: '长按 LMB',
+    ...follow('15034011', '15034012', '15034013'), weaponResources: [gain(16, 12)],
+  })
 
   change('1504_15041005_Ultimate', { skillId: '15043001' })
   for (const [skillId, amount, tick] of [['15041011', 1, 2], ['15041031', 2, 4], ['15041051', 3, 6]] as const) {
@@ -374,6 +386,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     ['1009_10091021_BasicAttack', '10092004'],
     ['1501_15011031_BasicAttack', '15016021'],
     ['1503_15031021_BasicAttack', '15031001'],
+    ['1503_15031031_BasicAttack', '15034013', '15032002'],
     ['1503_15031041_BasicAttack', '15034021'],
   ]) {
     change(actionId, { requiredPrevSkillIds: [...new Set([...byId.get(actionId)!.requiredPrevSkillIds, ...extras])] })
