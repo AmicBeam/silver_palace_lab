@@ -30,6 +30,7 @@ import {
   getSkillLevelCap,
   getTalentNodes,
   refineGear,
+  SUIT_MAP,
   SUITS,
   computeMemberCatalystPower,
   computeTeamCatalystPower,
@@ -393,41 +394,75 @@ const currentSuitTotals = computed(() => {
 const showIndividualGear = computed(() =>
   !currentSuitId.value && (currentMember.value?.gearIds !== undefined || currentGear.value.length > 0),
 )
-function sharedGearValue(key: 'level' | 'rarity', fallback: number): number {
-  const [first, ...rest] = currentGear.value
-  return first ? rest.every((piece) => piece[key] === first[key]) ? first[key] : 0 : fallback
-}
-const currentGearLevel = computed(() => sharedGearValue('level', GEAR_LEVELS[0]))
-const currentGearRarity = computed(() => sharedGearValue('rarity', 5))
-const gearOptions = computed(() => new Map(GEAR_SLOTS.map((slot) => [slot, [
-  { value: null, label: '未装备' },
-  ...GEAR_PIECES.filter((item) => item.slot === slot)
-    .sort((a, b) => b.level - a.level || b.rarity - a.rarity)
-    .map((item) => ({
-      value: item.id,
-      label: item.name,
-      sublabel: `Lv.${item.level} · ${item.rarity}★`,
-      meta: [...item.main, ...item.sub].map((attribute) => formatGearAttribute(attribute).label).join(' / '),
-    })),
-]])))
+type GearTier = { level: number; rarity: number }
+const defaultGearTier = { level: GEAR_LEVELS[0], rarity: GEAR_RARITIES[0] }
+const emptyGearTiers = ref<Record<string, GearTier>>({})
+const emptyGearTier = computed(() => emptyGearTiers.value[currentMember.value?.characterId ?? ''] ?? defaultGearTier)
 
-function applyGearSuit(id: string | null, level = currentGearLevel.value || GEAR_LEVELS[0], rarity = currentGearRarity.value || 5) {
+function sharedGearValue(key: keyof GearTier): number {
+  const [first, ...rest] = currentGear.value
+  if (!first) return emptyGearTier.value[key]
+  return rest.every((piece) => piece[key] === first[key]) ? first[key] : 0
+}
+const currentGearLevel = computed(() => sharedGearValue('level'))
+const currentGearRarity = computed(() => sharedGearValue('rarity'))
+const gearOptions = computed(() => new Map(GEAR_SLOTS.map((slot) => {
+  const equipped = currentGear.value.find((item) => item.slot === slot)
+  const level = currentGearLevel.value || equipped?.level || emptyGearTier.value.level
+  const rarity = currentGearRarity.value || equipped?.rarity || emptyGearTier.value.rarity
+  const options: AssetPickerOption[] = [{ value: null, label: '未装备' }]
+  for (const item of GEAR_PIECES) {
+    if (item.slot !== slot || item.level !== level || item.rarity !== rarity) continue
+    const suit = SUIT_MAP.get(item.suitId)
+    options.push({
+      value: item.id,
+      label: suit ? `${item.name}（${suit.name}）` : item.name,
+      selectedLabel: item.name,
+      meta: [...item.main, ...item.sub].map((attribute) => formatGearAttribute(attribute).label).join(' / '),
+    })
+  }
+  return [slot, options] as const
+})))
+
+function applyGearSuit(id: string | null) {
   const member = currentMember.value
   if (!member) return
+  const level = currentGearLevel.value || emptyGearTier.value.level
+  const rarity = currentGearRarity.value || emptyGearTier.value.rarity
   if (!id && !currentSuitId.value) {
     if (!member.gearIds) equipGear(member, currentGear.value)
     return
   }
+  if (!id && member.characterId) emptyGearTiers.value[member.characterId] = { level, rarity }
   equipGear(member, getStandardSuitGear(id, 4, rarity, level).map((piece) =>
     refineGear(piece, currentGear.value.find(({ id }) => id === piece.id)?.refinement),
   ))
 }
 
+function changeGearTier(key: keyof GearTier, value: number) {
+  const member = currentMember.value
+  if (!member?.characterId) return
+  const level = currentGearLevel.value || emptyGearTier.value.level
+  const rarity = currentGearRarity.value || emptyGearTier.value.rarity
+  emptyGearTiers.value[member.characterId] = { level, rarity, [key]: value }
+  if (!currentGear.value.length) return
+  equipGear(member, currentGear.value.map((piece) => {
+    const tier = { level: piece.level, rarity: piece.rarity, [key]: value }
+    const variant = getStandardSuitGear(piece.suitId, 4, tier.rarity, tier.level).find(({ slot }) => slot === piece.slot)
+    return variant ? refineGear(variant, piece.refinement) : piece
+  }))
+}
+
 function selectGearPiece(slot: GearSlot, id: string | null) {
-  if (!currentMember.value) return
+  const member = currentMember.value
+  if (!member) return
   const preserved = currentGear.value.filter((item) => item.slot !== slot)
   const piece = id ? GEAR_MAP.get(id) : undefined
-  equipGear(currentMember.value, piece?.slot === slot ? [...preserved, piece] : preserved)
+  if (!piece && !preserved.length && currentGear.value[0] && member.characterId) {
+    const { level, rarity } = currentGear.value[0]
+    emptyGearTiers.value[member.characterId] = { level, rarity }
+  }
+  equipGear(member, piece?.slot === slot ? [...preserved, piece] : preserved)
 }
 
 function setGearRefinement(slot: GearSlot, level: number) {
@@ -1024,7 +1059,7 @@ function clearAllTeamCatalysts() {
           </div>
 
           <div class="revelation-box">
-            <div class="gear-set-row" :class="{ 'gear-set-row--suit': currentSuitId }">
+            <div class="gear-set-row" :class="{ 'gear-set-row--with-tier': currentSuitId || showIndividualGear }">
               <div>
                 <span class="field-label">行装四件套</span>
                 <AssetPicker
@@ -1036,18 +1071,18 @@ function clearAllTeamCatalysts() {
                   @update:model-value="applyGearSuit"
                 />
               </div>
-              <label v-if="currentSuitId">
-                <span class="field-label">整套装等</span>
+              <label v-if="currentSuitId || showIndividualGear">
+                <span class="field-label">{{ currentSuitId ? '整套装等' : '行装装等' }}</span>
                 <select class="field-select" :value="currentGearLevel"
-                  @change="applyGearSuit(currentSuitId, Number(($event.target as HTMLSelectElement).value))">
+                  @change="changeGearTier('level', Number(($event.target as HTMLSelectElement).value))">
                   <option v-if="!currentGearLevel" :value="0" disabled>混搭</option>
                   <option v-for="level in GEAR_LEVELS" :key="level" :value="level">Lv.{{ level }}</option>
                 </select>
               </label>
-              <label v-if="currentSuitId">
-                <span class="field-label">整套品质</span>
+              <label v-if="currentSuitId || showIndividualGear">
+                <span class="field-label">{{ currentSuitId ? '整套品质' : '行装品质' }}</span>
                 <select class="field-select" :value="currentGearRarity"
-                  @change="applyGearSuit(currentSuitId, currentGearLevel || GEAR_LEVELS[0], Number(($event.target as HTMLSelectElement).value))">
+                  @change="changeGearTier('rarity', Number(($event.target as HTMLSelectElement).value))">
                   <option v-if="!currentGearRarity" :value="0" disabled>混搭</option>
                   <option v-for="rarity in GEAR_RARITIES" :key="rarity" :value="rarity">{{ rarity }} 星</option>
                 </select>
@@ -1085,6 +1120,7 @@ function clearAllTeamCatalysts() {
                   :model-value="currentGear.find((item) => item.slot === slot)?.id ?? null"
                   :options="gearOptions.get(slot) ?? []"
                   placeholder="选择具体行装"
+                  hide-empty-icon
                   @update:model-value="selectGearPiece(slot, $event)"
                 />
                 <div v-for="item in currentGear.filter((piece) => piece.slot === slot)" :key="item.id" class="gear-attributes">
@@ -1811,7 +1847,7 @@ function clearAllTeamCatalysts() {
   gap: 8px;
   align-items: end;
 }
-.gear-set-row--suit {
+.gear-set-row--with-tier {
   grid-template-columns: minmax(140px, 1fr) repeat(2, minmax(78px, auto));
 }
 .gear-set-totals {

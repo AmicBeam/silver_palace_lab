@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 export interface AssetPickerOption {
   value: string | null
   label: string
+  selectedLabel?: string
   sublabel?: string
   iconUrl?: string
   badgeIcons?: string[]
@@ -22,6 +23,7 @@ const props = withDefaults(
     columns?: 1 | 2
     multilineSublabel?: boolean
     hideSelectedSublabel?: boolean
+    hideEmptyIcon?: boolean
   }>(),
   {
     placeholder: '请选择',
@@ -105,13 +107,13 @@ onBeforeUnmount(() => {
       :class="[selectedOption?.rarity ? `ap-r${selectedOption.rarity}` : '', { open }]"
       @click="toggle"
     >
-      <div class="ap-thumb-wrap">
+      <div v-if="selectedOption?.iconUrl || !hideEmptyIcon" class="ap-thumb-wrap">
         <img v-if="selectedOption?.iconUrl" :src="selectedOption.iconUrl" class="ap-thumb" alt="" />
         <span v-else class="ap-thumb-empty">—</span>
       </div>
       <div class="ap-trigger-text">
         <div class="ap-trigger-main">
-          <strong>{{ selectedOption?.label || placeholder }}</strong>
+          <strong>{{ selectedOption?.selectedLabel || selectedOption?.label || placeholder }}</strong>
           <span v-if="selectedOption?.rarity" class="ap-stars">{{ '★'.repeat(selectedOption.rarity) }}</span>
         </div>
         <div v-if="selectedSublabel || selectedOption?.tag" class="ap-trigger-sub">
@@ -158,7 +160,7 @@ onBeforeUnmount(() => {
           ]"
           @click="select(opt)"
         >
-          <div class="ap-thumb-wrap ap-thumb-md">
+          <div v-if="opt.iconUrl || !hideEmptyIcon" class="ap-thumb-wrap ap-thumb-md">
             <img v-if="opt.iconUrl" :src="opt.iconUrl" class="ap-thumb" alt="" loading="lazy" />
             <span v-else class="ap-thumb-empty">无</span>
           </div>
