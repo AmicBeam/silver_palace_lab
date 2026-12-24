@@ -353,6 +353,16 @@ it('replays Cordelia’s fast ride finish, A3 deflect, and A4 with the recorded 
   expect(result.events[2].damage).toBeGreaterThan(0)
 })
 
+it.each([[0, 1.6], [1, 120]])('credits Rex’s Chain to electric energy at constellation %i', (constellation, rage) => {
+  const team = [createDefaultMemberBuild(0, '1001'), { ...createDefaultMemberBuild(1, '1503'), constellation }]
+  const opening = { ...config, initialRotationResources: { '1001': { reactor: 100 }, '1503': { primary: 0, secondary: 0 } } }
+  const result = simulateTimeline(team, [action('1503_15032101_ChainSkill', 0, 1)], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(getHudStateAtTick(result, 15)?.slotSecondaryResource[1]).toBe(0)
+  expect(getHudStateAtTick(result, 16)?.slotSecondaryResource[1]).toBe(20)
+  expect(getHudStateAtTick(result, 16)?.slotResource[1]).toBeCloseTo(rage)
+})
+
 it('credits Grimm’s automatic camera hit to him when another teammate enters with Chain', () => {
   const team = [createDefaultMemberBuild(0, '1001'), { ...createDefaultMemberBuild(1, '1005'), constellation: 2 },
     createDefaultMemberBuild(2, '1006')]

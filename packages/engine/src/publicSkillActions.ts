@@ -267,7 +267,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     inputBranchReason: '在普攻 A5 起手后 0.50–1.05 秒短按 E，需要满 100 肌肉记忆',
   })
   change('1502_15023001_Ultimate', { hitTimingClock: 'battle', hitsContinueAfterAction: true })
-  change('1503_15032101_ChainSkill', { weaponResources: [gain(20, 16)] })
+  change('1503_15032101_ChainSkill', { weaponResources: [gain(20, 16, 'secondary')] })
 
   change('1504_15041005_Ultimate', { skillId: '15043001' })
   for (const [skillId, amount, tick] of [['15041011', 1, 2], ['15041031', 2, 4], ['15041051', 3, 6]] as const) {
