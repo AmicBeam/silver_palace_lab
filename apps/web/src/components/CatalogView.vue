@@ -11,6 +11,9 @@ import {
   COMBAT_ROLE_TAGS,
   DATA_META,
   ELEMENTS,
+  GEAR_LEVELS,
+  GEAR_REFINEMENT_LEVELS,
+  GEAR_SLOTS,
   GUIDE_ROSTER,
   ENEMY_MAP,
   MOTIVES,
@@ -28,8 +31,10 @@ import {
   isActionDurationEstimated,
   getRevelationDisplayName,
   getSkillLevelCap,
+  getStandardSuitGear,
   previewCharacterCombo,
   formatGearAttribute,
+  refineGear,
   isBreakRole,
   type ActionDef,
   type CharacterComboGuide,
@@ -66,6 +71,19 @@ function loadCatalogTab(): CatalogTab {
 
 const store = useLabStore()
 const tab = ref(loadCatalogTab())
+const suitRefinement = ref<number>(5)
+const catalogSuits = computed(() => SUITS.map((suit) => {
+  const pieces = getStandardSuitGear(suit.id)
+  return {
+    ...suit,
+    pieces: GEAR_SLOTS.flatMap((slot) => {
+      const piece = pieces.find((candidate) => candidate.slot === slot)
+      if (!piece) return []
+      const { main, sub } = refineGear(piece, suitRefinement.value)
+      return [{ slot, main: main.map(formatGearAttribute), sub: sub.map(formatGearAttribute) }]
+    }),
+  }
+}))
 watch(tab, (entry) => {
   try {
     localStorage.setItem(catalogTabKey, entry)
@@ -546,29 +564,52 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
       </table>
     </div>
 
-    <div v-else-if="tab === 'suits'" style="overflow-x: auto">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>行装套装</th>
-            <th>阈值门槛</th>
-            <th>2 / 4 件套效果</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="s in SUITS" :key="s.id">
-            <td style="display: flex; align-items: center; gap: 8px">
-              <img v-if="s.iconUrl" :src="s.iconUrl" class="item-ic" alt="" loading="lazy" />
-              <strong>{{ s.name }}</strong>
-            </td>
-            <td>
-              <span v-if="s.threshold" class="pill pill-gold">{{ s.threshold.desc }}</span>
-              <span v-else class="muted">无阈值限制</span>
-            </td>
-            <td class="muted">{{ s.effectText }}</td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else-if="tab === 'suits'">
+      <div class="suit-catalog-toolbar">
+        <label class="suit-catalog-select">
+          <span>精炼等级</span>
+          <select v-model.number="suitRefinement" class="field-select">
+            <option v-for="level in GEAR_REFINEMENT_LEVELS" :key="level" :value="level">Lv.{{ level }}</option>
+          </select>
+        </label>
+        <small class="muted">5★ · Lv.{{ GEAR_LEVELS[0] }}</small>
+      </div>
+      <div class="catalog-table-scroll">
+        <table class="data-table" aria-label="行装套装图鉴">
+          <thead>
+            <tr>
+              <th>行装套装</th>
+              <th>部位加成</th>
+              <th>阈值门槛</th>
+              <th>2 / 4 件套效果</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in catalogSuits" :key="s.id">
+              <td>
+                <div class="catalog-item">
+                  <img v-if="s.iconUrl" :src="s.iconUrl" class="item-ic" alt="" loading="lazy" />
+                  <strong>{{ s.name }}</strong>
+                </div>
+              </td>
+              <td>
+                <dl class="suit-catalog-pieces">
+                  <div v-for="piece in s.pieces" :key="piece.slot">
+                    <dt>{{ piece.slot }}</dt>
+                    <dd v-for="stat in piece.main" :key="stat.label">{{ stat.label }} {{ stat.valueText }}</dd>
+                    <dd v-for="stat in piece.sub" :key="stat.label" class="muted">{{ stat.label }} {{ stat.valueText }}</dd>
+                  </div>
+                </dl>
+              </td>
+              <td>
+                <span v-if="s.threshold" class="pill pill-gold">{{ s.threshold.desc }}</span>
+                <span v-else class="muted">无阈值限制</span>
+              </td>
+              <td class="muted">{{ s.effectText }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div v-else-if="tab === 'catalysts'">
@@ -669,6 +710,12 @@ function switchTimingDescription(action: ActionDef, duration: number, release: n
 }
 .catalog-item { display: inline-flex; align-items: center; gap: 7px; }
 .catalog-table-scroll { overflow-x: auto; }
+.suit-catalog-toolbar, .suit-catalog-select { display: flex; align-items: center; gap: 8px; }
+.suit-catalog-toolbar { margin-bottom: 12px; }
+.suit-catalog-select select { width: auto; }
+.suit-catalog-pieces { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 16px; margin: 0; }
+.suit-catalog-pieces dt { font-weight: 600; }
+.suit-catalog-pieces dd { margin: 0; }
 .catalog-motive-focused td, .catalog-action-row:focus td { background: var(--accent-soft); }
 .catalog-filters { display: grid; gap: 6px; margin-bottom: 12px; }
 .catalog-filters :deep(.catalog-filter) { margin: 0; }
