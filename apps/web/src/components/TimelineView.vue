@@ -1268,6 +1268,10 @@ function exportCsv() {
           </div>
           <div class="rotation-mode-bar">
             <RotationObjectiveSelect v-model="store.rotationObjective.value" :can-kill="store.canKillEnemy.value" />
+            <button v-if="store.rotationSettings.value.offensiveAssist" type="button" class="btn btn-sm"
+              title="关闭进攻辅助减伤，保留当前动作" @click="store.disableOffensiveAssist()">
+              进攻辅助 −4% ×
+            </button>
             <div v-if="selfCheckLabel" class="cycle-check" @mouseenter="selfCheckOpen = true" @mouseleave="selfCheckOpen = false">
               <button
                 type="button"

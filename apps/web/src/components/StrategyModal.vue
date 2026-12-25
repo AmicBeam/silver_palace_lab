@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { ROTATION_SEARCH_POLICIES, type RotationSearchMode, type RotationSearchPolicy } from '@sp-lab/engine'
+import { OFFENSIVE_ASSIST_POLICY, ROTATION_SEARCH_POLICIES, type RotationSearchMode, type RotationSearchPolicy } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
 import RotationLoadButtons from './RotationLoadButtons.vue'
 import RotationObjectiveSelect from './RotationObjectiveSelect.vue'
 import RotationSearchModeSelect from './RotationSearchModeSelect.vue'
 
 const store = useLabStore()
-const policy = ref<RotationSearchPolicy>('standard')
+const policy = ref<RotationSearchPolicy>(store.rotationSettings.value.offensiveAssist ? 'assist' : 'standard')
+const policies = [...ROTATION_SEARCH_POLICIES, OFFENSIVE_ASSIST_POLICY]
 const searchMode = ref<RotationSearchMode>('deep')
 const holdResourcesForStun = ref(false)
 const allowComboResumes = ref(false)
@@ -45,10 +46,10 @@ watch([policy, searchMode, holdResourcesForStun, allowComboResumes], () => { sto
 
       <div class="strategy-options">
         <RotationSearchModeSelect v-model="searchMode" :disabled="store.strategyRunning.value" />
-        <label class="strategy-option" title="以 50 秒为目标，最多 60 秒">
+        <label class="strategy-option" :title="policies.find(entry => entry.id === policy)?.description">
           <span>策略倾向</span>
           <select v-model="policy" class="field-select" :disabled="store.strategyRunning.value">
-            <option v-for="entry in ROTATION_SEARCH_POLICIES" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
+            <option v-for="entry in policies" :key="entry.id" :value="entry.id">{{ entry.name }}</option>
           </select>
         </label>
         <label class="strategy-option" title="开启时优先为晕眩期留资源。关闭时按整轮输出来比较打法。">
@@ -61,6 +62,9 @@ watch([policy, searchMode, holdResourcesForStun, allowComboResumes], () => { sto
         </label>
       </div>
 
+      <div v-if="policy === 'assist'" class="muted">
+        {{ OFFENSIVE_ASSIST_POLICY.description }} 仅使用当前配装。多条连招同时可用时，优先续段，再按预设顺序选择。
+      </div>
       <div v-if="store.strategyResults.value?.current" class="strat-meta">
         <strong>当前轴</strong>
         <span>{{ store.strategyResults.value.current.timeline.dps.toLocaleString() }} DPS</span>

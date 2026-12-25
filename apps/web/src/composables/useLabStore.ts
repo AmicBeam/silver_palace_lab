@@ -135,8 +135,9 @@ const enemyId = ref<string>('thought_exp_max')
 const steps = ref<RotationStep[]>([])
 const rotationSettings = ref<RotationSettings>(rotationSettingsForObjective('repeatable'))
 const canKillEnemy = computed(() => getFiniteEnemyHp(ENEMY_MAP.get(enemyId.value) ?? getDefaultEnemy()) !== undefined)
-function setRotationObjective(objective: RotationObjective) {
+function setRotationObjective(objective: RotationObjective, assist = rotationSettings.value.offensiveAssist) {
   rotationSettings.value = rotationSettingsForObjective(objective === 'kill' && canKillEnemy.value ? 'kill' : 'repeatable')
+  if (assist) rotationSettings.value.offensiveAssist = true
 }
 const rotationObjective = computed<RotationObjective>({
   get: () => canKillEnemy.value && rotationSettings.value.stopAtKill ? 'kill' : 'repeatable',
@@ -233,7 +234,7 @@ const ignoreStunWindowForEfficiency = ref(true)
 const strategyResults = ref<ReturnType<typeof import('../../../../packages/engine/src/optimizer').optimizeTimeline> | null>(null)
 const strategyRunning = ref<boolean>(false)
 let strategyVersion = 0
-watch([team, steps, formulaConfig, enemyId, rotationObjective], () => {
+watch([team, steps, formulaConfig, enemyId, rotationSettings], () => {
   strategyResults.value = null
   strategyVersion += 1
 }, { deep: true, flush: 'sync' })
@@ -670,9 +671,15 @@ export function useLabStore() {
     return true
   }
 
+  function disableOffensiveAssist() {
+    pushUndo()
+    setRotationObjective(rotationObjective.value, false)
+  }
+
   function clearSteps() {
     pushUndo()
     steps.value = []
+    if (rotationSettings.value.offensiveAssist) setRotationObjective(rotationObjective.value, false)
     cursorTick.value = 0
     selectedStepId.value = null
   }
@@ -712,6 +719,7 @@ export function useLabStore() {
       team: team.value, enemy: enemy.value, formulaConfig: formulaConfig.value,
       objective: rotationObjective.value, steps: steps.value, endTick: 0,
       preferredPolicy, holdResourcesForStun, allowComboResumes, searchMode,
+      currentOffensiveAssist: rotationSettings.value.offensiveAssist,
       loadoutInventory: {
         box: activeBox.value,
         enforceUniqueGear: false,
@@ -742,7 +750,7 @@ export function useLabStore() {
     }
     const aligned = prepareLoadedSteps(sim.steps)
     steps.value = aligned.steps
-    setRotationObjective(sim.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
+    setRotationObjective(sim.rotationSettings?.stopAtKill ? 'kill' : 'repeatable', Boolean(sim.rotationSettings?.offensiveAssist))
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     strategyModalOpen.value = false
@@ -815,7 +823,7 @@ export function useLabStore() {
     pushUndo()
     const aligned = prepareLoadedSteps(replacement?.steps ?? cand.steps)
     steps.value = aligned.steps
-    setRotationObjective(cand.rotationSettings?.stopAtKill ? 'kill' : 'repeatable')
+    setRotationObjective(cand.rotationSettings?.stopAtKill ? 'kill' : 'repeatable', Boolean(cand.rotationSettings?.offensiveAssist))
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -968,6 +976,7 @@ export function useLabStore() {
     pasteStepsAtCursor,
     compactSteps,
     clearSteps,
+    disableOffensiveAssist,
     runCatalystOptimizer,
     strategyResults,
     strategyRunning,

@@ -28,6 +28,15 @@ test('round trips the build and actions without sharing local identifiers or tru
   expect(item.dps).toBeGreaterThanOrEqual(0)
 })
 
+test('preserves the offensive assist multiplier when replaying a share', async () => {
+  const axis = { ...plan, steps: [{ ...plan.steps[0], actionId: '1001_10011011_BasicAttack' }] }
+  const ordinary = await decodeShareCode(await encodeShareCode(axis, ''), config)
+  const rotationSettings = { mode: 'single', offensiveAssist: true } as const
+  const assisted = await decodeShareCode(await encodeShareCode({ ...axis, rotationSettings }, ''), config)
+  expect(assisted.rotationSettings).toMatchObject(rotationSettings)
+  expect(Math.abs(assisted.totalDamage - ordinary.totalDamage * 0.96)).toBeLessThan(1)
+})
+
 test('derives the end and DPS from the actions in old share codes', async () => {
   const shortened = await decodeShareCode(await encodeShareCode({ ...plan, totalSeconds: 0 }, ''), config)
   const old = await decodeShareCode(await encodeShareCode({ ...plan, totalSeconds: 300 }, ''), config)

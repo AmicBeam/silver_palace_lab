@@ -461,6 +461,7 @@ export interface TeamMemberBuild {
 }
 
 export interface FormulaConfig {
+  offensiveAssist?: boolean
   offFieldUltShareRatio: number
   useEnhancedAmplitude: boolean
   includeHitstopInDuration: boolean
@@ -482,6 +483,7 @@ export type RotationStartResources = Record<string, Partial<Record<RotationResou
 export type RotationResourceState = Array<Record<RotationResource, number>>
 
 export interface RotationSettings {
+  offensiveAssist?: boolean
   mode: RotationMode
   startResources?: RotationStartResources
   stopAtKill?: boolean
@@ -919,7 +921,7 @@ export interface PlayerBoxSnapshot {
 
 export type RotationObjective = 'repeatable' | 'kill'
 export type RotationSearchDuration = RotationObjective | number | 'stun_cycle'
-export type RotationSearchPolicy = 'standard' | 'damage' | 'break' | 'swap'
+export type RotationSearchPolicy = 'assist' | 'standard' | 'damage' | 'break' | 'swap'
 export type RotationSearchMode = 'quick' | 'deep'
 
 export interface OptimizerRequest {

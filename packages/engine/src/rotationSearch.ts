@@ -1,3 +1,4 @@
+import { assistNextAction, isAssistControl } from './offensiveAssist'
 import { CORDELIA_RIDE } from './variableActionHits'
 import { isCynthiaContinuation } from './cynthiaLeaps'
 import { ALF_CONTINUOUS_SHOT, ALF_SLIDE, ALF_SLIDE_DODGE, ALF_SLIDE_SWITCH } from './alfActions'
@@ -42,12 +43,17 @@ export const ROTATION_SEARCH_POLICIES = [
   { id: 'standard', name: '50秒标准轴', description: '以 50 秒为目标，在 60 秒内比较增益、回能、合轴与整轮输出。', breakWeight: 3, reactorWeight: 0.22, switchWeight: 0 },
 ] as const
 
+export const OFFENSIVE_ASSIST_POLICY = {
+  id: 'assist', name: '进攻辅助', description: '按进攻辅助的预设连招出招，切人、Q 和处决由排轴决定。全队伤害降低 4%。',
+  breakWeight: 3, reactorWeight: 0.22, switchWeight: 0,
+} as const
+
 const legacyPolicies = [
   { id: 'damage', name: '综合输出轴', description: '比较连段、增益、切人和资源，优先提升整体输出。', breakWeight: 3, reactorWeight: 0.22, switchWeight: 0 },
   { id: 'break', name: '破韧爆发轴', description: '加快破韧，优先争取处决和晕眩期爆发。', breakWeight: 12, reactorWeight: 0.30, switchWeight: 0 },
   { id: 'swap', name: '奇袭速切轴', description: '在反应釜充足时比较奇袭、脱手动作和换人机会。', breakWeight: 5, reactorWeight: 0.44, switchWeight: 0.07 },
 ] as const
-type SearchPolicy = typeof ROTATION_SEARCH_POLICIES[number] | typeof legacyPolicies[number]
+type SearchPolicy = typeof OFFENSIVE_ASSIST_POLICY | typeof ROTATION_SEARCH_POLICIES[number] | typeof legacyPolicies[number]
 
 type BeamApproach = 'long' | 'window' | 'prepare'
 
@@ -248,7 +254,7 @@ export function canRecommendRotation(
   if (isCynthiaContinuation(timeline.events.at(-1)!.actionId)) return false
   if (!requireRepeatable) return true
   return timeline.rotationBalance?.sustainable === true && teamActionCoverage(timeline.events).overlaps > 0 &&
-    (result.holdResourcesForStun !== false || !team || satisfiesMainDamageDealerUltimate(timeline, team))
+    (result.rotationSettings?.offensiveAssist === true || result.holdResourcesForStun !== false || !team || satisfiesMainDamageDealerUltimate(timeline, team))
 }
 
 function withinSearchLimit(rotation: StrategySimulationResult) {
@@ -336,6 +342,7 @@ export function compareTeamPlans(a: StrategySimulationResult, b: StrategySimulat
 }
 
 export interface RotationImprovementRequest {
+  currentOffensiveAssist?: boolean
   team: TeamMemberBuild[]
   enemy: EnemyDef
   formulaConfig: FormulaConfig
@@ -719,6 +726,11 @@ export function searchRotationCandidates(
     holdResourcesForStun?: boolean; allowComboResumes?: boolean
   } = {},
 ): StrategySimulationResult[] {
+  if (preferredPolicy === 'assist') {
+    // The generic refinement passes can insert hand-played combos into a valid prefix.
+    return searchTeamRotations(team, enemy, formulaConfig, objective, searchMode === 'quick', preferredPolicy,
+      { holdResourcesForStun, allowComboResumes })
+  }
   if (searchMode === 'quick') {
     return searchTeamRotations(team, enemy, formulaConfig, objective, true, preferredPolicy ?? 'standard', {
       holdResourcesForStun, allowComboResumes, beamSearch: { prefixes: 0, replays: 0 },
@@ -930,7 +942,7 @@ export function retryRepeatableRotations(
 }
 
 export function findRotationImprovements({
-  team, enemy, formulaConfig, objective, steps, endTick, preferredPolicy, searchMode, holdResourcesForStun, allowComboResumes,
+  team, enemy, formulaConfig, objective, steps, endTick, preferredPolicy, searchMode, holdResourcesForStun, allowComboResumes, currentOffensiveAssist,
 }: RotationImprovementRequest, {
   adjustLoadout, prepareLoadout,
 }: {
@@ -941,14 +953,24 @@ export function findRotationImprovements({
   const requireRepeatable = duration === 'repeatable'
   const canSearch = !requireRepeatable || team.filter(({ characterId }) => characterId).length === 4
   const rotationSettings = rotationSettingsForObjective(duration)
-  const timeline = steps.length ? replayRotation(team, steps, enemy, formulaConfig, endTick, rotationSettings) : undefined
+  const timeline = steps.length ? replayRotation(team, steps, enemy, formulaConfig, endTick,
+    currentOffensiveAssist ? { ...rotationSettings, offensiveAssist: true } : rotationSettings) : undefined
   const recovery = timeline ? getFirstStunEndTick(timeline.snapshots) : 0
   const current = timeline ? {
     timeline,
     stunCycleCompleted: requireRepeatable && teamUsesStunWindow(team)
       ? recovery > 0 && recovery <= timeline.totalTicks : undefined,
   } satisfies ComparableRotation : null
-  const reference: StrategySimulationResult | undefined = current ? {
+  if (preferredPolicy === 'assist') {
+    if (!canSearch) return { current, candidates: [], message: '可循环单轮需要四人组队。' }
+    const candidates: RotationImprovementCandidate[] = searchRotationCandidates(team, enemy, formulaConfig, duration, preferredPolicy, {
+      searchMode, holdResourcesForStun, allowComboResumes,
+    })
+    return { current, candidates, message: candidates.length ? undefined :
+      '未找到满足当前目标的进攻辅助轴。可调整队伍或排轴目标后重试。' }
+  }
+  // Changing modes must never repair an assisted reference as an unrestricted rotation.
+  const reference: StrategySimulationResult | undefined = current && !currentOffensiveAssist ? {
     ...current, steps, rotationSettings, ruleHits: {}, holdResourcesForStun, allowComboResumes,
     ...(preferredPolicy === 'standard' && { searchLimitTicks: STANDARD_ROTATION_LIMIT_SEC * 10 }),
     strategy: {
@@ -1058,10 +1080,12 @@ export function searchTeamRotations(
   duration: RotationSearchDuration, compact = false, preferredPolicy?: RotationSearchPolicy,
   options?: { extraChainSlot?: number; conserveUltimate?: boolean; screenOnly?: boolean | 'warehouse'; retryResourceCycle?: true | { withoutStunWindow: true; openingHint?: CursorHudState }; fundedOpening?: boolean; holdResourcesForStun?: boolean; allowComboResumes?: boolean; beamSearch?: BeamSearchStats },
 ): StrategySimulationResult[] {
+  const assist = preferredPolicy === 'assist'
+  if (assist) config = { ...config, offensiveAssist: true }
   const extraChainSlot = options?.extraChainSlot
   const holdResourcesForStun = options?.holdResourcesForStun !== false
   const allowComboResumes = options?.allowComboResumes === true
-  const ordinary = allowComboResumes && !options?.beamSearch ? searchTeamRotations(team, enemy, config, duration, compact, preferredPolicy, {
+  const ordinary = !assist && allowComboResumes && !options?.beamSearch ? searchTeamRotations(team, enemy, config, duration, compact, preferredPolicy, {
     ...options, allowComboResumes: false,
   }) : []
   const members = team.filter((member) => member.characterId && ACTIONS_BY_CHAR.has(member.characterId))
@@ -1076,7 +1100,7 @@ export function searchTeamRotations(
   const resourceRound = repeatable && !usesStunWindow
   const untilRecovery = (repeatable && usesStunWindow) || duration === 'stun_cycle'
   if (options?.retryResourceCycle && !(repeatable && (untilRecovery || withoutStunWindow) && members.length === 4)) return []
-  const standard = preferredPolicy === 'standard'
+  const standard = assist || preferredPolicy === 'standard'
   const normalLimit = untilRecovery || withoutStunWindow || killHp !== undefined ? STUN_CYCLE_LIMIT_SEC
     : typeof duration === 'number' && Number.isFinite(duration) ? Math.max(5, Math.min(180, duration)) : RESOURCE_ROUND_LIMIT_SEC
   const seconds = standard ? Math.min(normalLimit, STANDARD_ROTATION_LIMIT_SEC) : normalLimit
@@ -1161,7 +1185,7 @@ export function searchTeamRotations(
     if (quickCharges.length) chargePaths.set(member.slot, quickCharges)
     const support: TeamBuffAction[] = []
     for (const action of actions) {
-      if (!canScheduleCatalogAction(action)) continue
+      if (!assist && !canScheduleCatalogAction(action)) continue
       const previewStep = { id: 'preview', slot: member.slot, actionId: action.id, startTick: 0 }
       const sample = action.skillType === 'Execution'
         ? simulateTimeline(team, [previewStep], enemy, config, 0, true, { teamStats, startInStun: true })
@@ -1520,9 +1544,12 @@ export function searchTeamRotations(
           const carriedActions = carriedPrefix && carriedConfig && new Set(getAllowedForegroundActionsFromTimeline(
             team, carriedPrefix, enemy, carriedConfig, member.slot, start, undefined, allowComboResumes,
           ).filter(({ allowed }) => allowed).map(({ action }) => action.id))
-          for (const available of getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig,
-            member.slot, start, undefined, allowComboResumes)) {
+          const choices = getAllowedForegroundActionsFromTimeline(team, timeline, enemy, planningConfig,
+            member.slot, start, undefined, allowComboResumes)
+          const nextAssist = assist && assistNextAction(member.characterId!, member.slot, timeline.events, hud, choices, allowComboResumes)
+          for (const available of choices) {
             const action = available.action
+            if (assist && !isAssistControl(action) && action.id !== nextAssist) continue
             const item = action.skillType === 'Execution' ? { ...available, durationTicks: 0 } : available
             if (carriedActions && !carriedActions.has(action.id)) continue
             if (item.resumesCombo && !allowComboResumes) continue
@@ -1537,7 +1564,7 @@ export function searchTeamRotations(
               ? Math.min(limit, horizon + item.durationTicks) : horizon
             const previousId = last?.slot === member.slot && isComboInputInTime(action, last, start,
               visualTickFromCalculation(start, timeline.timeStopIntervals), planningConfig) ? last.actionId : undefined
-            if (!item.allowed || !canStartCatalogAction(action, item.comboPredecessorId ?? previousId) || start + item.durationTicks > actionHorizon) continue
+            if (!item.allowed || (!assist && !canStartCatalogAction(action, item.comboPredecessorId ?? previousId)) || start + item.durationTicks > actionHorizon) continue
             const delayedEntry = resumesRide || start === switchReady || (start === entryStart && action.skillType === 'ChainSkill') ||
               (start === ultimateEntry && action.skillType === 'Ultimate')
             if (!wantsSetup && start !== earliest && action.skillType !== 'Execution' && !delayedEntry && !linkedStarts.has(start)) continue
@@ -1709,7 +1736,7 @@ export function searchTeamRotations(
       const slideToShoot = available.find(({ action }) => action.id === ALF_SLIDE)
       const ordered = available.filter(({ action }) => action.id !== ALF_SLIDE)
         .sort((a, b) => rank(b) - rank(a) || b.score - a.score)
-      const ranked = ordered.slice(0, beam ? 1 : compact ? 2 : 4)
+      const ranked = ordered.slice(0, assist || beam ? 1 : compact ? 2 : 4)
       const slideDodge = ordered.find(({ action }) => action.id === ALF_SLIDE_DODGE)
       if (slideDodge && !ranked.includes(slideDodge)) ranked.push(slideDodge)
       const slideSwitch = ordered.find(({ action }) => action.id === ALF_SLIDE_SWITCH)
@@ -1742,7 +1769,7 @@ export function searchTeamRotations(
           if (partners.has(handoff.slot)) continue
           partners.add(handoff.slot)
           if (!ranked.includes(handoff)) ranked.push(handoff)
-          if ((compact || beam) && partners.size >= (beam ? 1 : 2)) break
+          if (assist || ((compact || beam) && partners.size >= (beam ? 1 : 2))) break
         }
       }
       const windowUltimates = savesUltimate || !holdForWindow ? [] : ordered.filter((option) => option.action.ultCost > 0 &&
@@ -1820,7 +1847,7 @@ export function searchTeamRotations(
         const better = rush && goal === Number.MAX_SAFE_INTEGER ? rank(option) * typicalDps + score * 0.01 : score
         if (!isCynthiaContinuation(option.action.id)) best = compareMove({ step, result, score: better, goal, setup: option.beamSetup, deferBurst })
       }
-      if (usesCombos || slideToShoot) {
+      if (!assist && (usesCombos || slideToShoot)) {
         const paths = new Map<string, { opener: MoveOption; actions: ActionDef[]; score: number; quick: boolean }>()
         function addPath(opener: MoveOption, actions: ActionDef[], quick: boolean) {
           if ((savesUltimate || (ultimateSlots && !ultimateSlots.has(opener.slot)) || (alignsBurst && beforeBreak) ||
@@ -1953,7 +1980,7 @@ export function searchTeamRotations(
       const baseline = best.result
       const openedWindow = last && nextStep.startTick >= last.endTick
       const idleGap = nextStep.startTick - (last?.endTick ?? 0) >= 5
-      if (!beam && (openedWindow || idleGap)) {
+      if (!assist && !beam && (openedWindow || idleGap)) {
         const options = fieldOptions.flatMap((option) => {
           const { action, start, slot, durationTicks } = option
           if (slot === nextStep.slot || start >= nextStep.startTick || action.ultCost > 0 || action.skillType === 'Execution') return []
@@ -2086,7 +2113,7 @@ export function searchTeamRotations(
     const recoveryEnd = untilRecovery ? getFirstStunEndTick(projected.snapshots) : 0
     const burstEnd = recoveryEnd ? projected.events.reduce((end, event) => event.startTick < recoveryEnd &&
       event.isStunnedHit && (ACTION_MAP.get(event.actionId)?.ultCost ?? 0) > 0 ? Math.max(end, event.endTick) : end, recoveryEnd) : 0
-    const end = Math.min((burstEnd && repeatable) || options?.beamSearch ? Math.max(burstEnd, projected.totalTicks)
+    const end = Math.min(assist || (burstEnd && repeatable) || options?.beamSearch ? Math.max(burstEnd, projected.totalTicks)
       : burstEnd || (resourceRound ? projected.totalTicks : limit), limit)
     const included = new Set(projected.events.filter((event) => event.endTick <= end).map(({ stepId }) => stepId))
     steps = steps.filter(({ id }) => included.has(id))
@@ -2396,6 +2423,54 @@ export function searchTeamRotations(
   }
 
   const results: StrategySimulationResult[] = []
+  if (assist) {
+    const policy = OFFENSIVE_ASSIST_POLICY
+    const seen = new Set<string>()
+    let closing: CursorHudState | undefined
+    function considerAssist(plan: SearchPlan, timing?: Parameters<typeof simulatePolicy>[6]) {
+      const draft = simulatePolicy(policy, { steps: [], timeline: opening }, plan, undefined, 0, undefined, timing)
+      if (!draft) return
+      const replay = projectResult(draft)
+      const key = replay.steps.map(s => s.slot + ':' + s.actionId + ':' + s.startTick).join('|')
+      if (seen.has(key)) return
+      seen.add(key)
+      if (repeatable) {
+        const end = replay.timeline.snapshots.at(-1)!
+        const lower = (previous: number[] | undefined, next: number[]) =>
+          next.map((value, i) => Math.min(value, previous?.[i] ?? Infinity))
+        closing = { ...end, slotUlt: lower(closing?.slotUlt, end.slotUlt),
+          slotResource: lower(closing?.slotResource, end.slotResource),
+          slotSecondaryResource: lower(closing?.slotSecondaryResource, end.slotSecondaryResource),
+          slotAuxiliaryResource: lower(closing?.slotAuxiliaryResource, end.slotAuxiliaryResource),
+          slotReserveResource: lower(closing?.slotReserveResource, end.slotReserveResource) }
+      }
+      replay.rotationSettings = { mode: 'single', ...replay.rotationSettings, offensiveAssist: true }
+      if (!canRecommendRotation(replay, repeatable, team)) return
+      results.push({ ...replay,
+        strategy: { ...replay.strategy, id: 'assist_' + results.length, name: policy.name, description: policy.description } })
+    }
+    if (!repeatable || !compact) considerAssist('team_burst', { expandResourceCycle: true })
+    if (repeatable) {
+      // Keep the actual opening. A second simulation screens moves against the
+      // previous closing gauges, without substituting a different attack chain.
+      if (!compact) considerAssist('team_burst', { expandResourceCycle: true, carriedOpening: closing })
+      if (!compact && !results.length) considerAssist('team_burst', {
+        carriedOpening: closing, expandResourceCycle: true, ultimateSlots: new Set(burstSlots),
+      })
+      // Score a route that can pay for its opening even when no charge survives.
+      // Only the feasibility check sees empty gauges. Replay always uses the selected encounter.
+      const empty = openingHud.slotUlt.map(() => 0)
+      considerAssist('team_burst', {
+        expandResourceCycle: true, carriedOpening: { ...openingHud, slotResource: empty,
+          slotSecondaryResource: empty, slotAuxiliaryResource: empty, slotUlt: empty },
+      })
+      if (compact && !results.length) considerAssist('team_burst', { expandResourceCycle: true, carriedOpening: closing })
+    } else if (!compact) {
+      considerAssist('immediate')
+      considerAssist('align')
+    }
+    return results.sort((a, b) => compareTeamPlans(a, b, team)).slice(0, 3)
+  }
   const preferred = [...ROTATION_SEARCH_POLICIES, ...legacyPolicies].find(({ id }) => id === preferredPolicy)
   const policies = preferred ? [preferred] : compact ? legacyPolicies.slice(0, 1) : legacyPolicies
   for (const policy of policies) {

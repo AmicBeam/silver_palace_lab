@@ -624,6 +624,7 @@ function simulateTimelinePass(
   const slotUlt = [0, 0, 0, 0]
   const slotUltMax = [100, 100, 100, 100]
   const slotReactor = createOpeningReactorEnergy(team, formulaConfig, replay?.initialResources)
+  const modeMultiplier = formulaConfig.offensiveAssist ? 0.96 : 1
   const weapon = createWeaponResources(team, formulaConfig.initialRotationResources, replay?.initialResources,
     (slot, track, tick, before, after) => {
       if (track === 'primary' && after < before) talentEffects.onPressureSpent(slot, tick)
@@ -1079,6 +1080,7 @@ function simulateTimelinePass(
         grantReactorEnergy(slot, catalystMods.reactorGainOnResonance)
       }
       const burstInput = {
+        modeMultiplier,
         element,
         pipeline: 'element_abnormal' as const,
         triggerLevel: build.level,
@@ -1194,7 +1196,7 @@ function simulateTimelinePass(
       const level = getActionSkillLevelIndex(action, member, replay?.effectiveSkillLevel)
       const current = buildRuntimeStats(grimm.stats, buffs, grimmSlot, tick, '电激')
       const stunned = tick >= enemyStunStartTick && tick < enemyStunEndTick
-      const input: HitDamageInput = { stats: current.stats, enemy: enemyWithResistanceDebuffs('电激', tick),
+      const input: HitDamageInput = { modeMultiplier, stats: current.stats, enemy: enemyWithResistanceDebuffs('电激', tick),
         attackerLevel: member.level, baseScale: scales[level] ?? scales[0], element: '电激', pipeline: 'normal_direct',
         skillType: 'SelfSkill', sourceStat: current.stats.atk, isStunned: stunned, targetDefenseLoss: enemyPursuit,
         targetDamageTakenPct: current.targetDamageTakenPct, isCrit: 'expected' }
@@ -1855,6 +1857,7 @@ function simulateTimelinePass(
     const specialHitStats = constellationEffects.hitStats(step.slot, action, startTick, consumedUltimateDmg
       ? { ...motiveHitStats, ultDmg: motiveHitStats.ultDmg + consumedUltimateDmg } : motiveHitStats)
     const hitInput = {
+      modeMultiplier,
       pipeline: action.pipeline,
       attackerLevel: build.level,
       sourceStat: motiveHitStats.atk,

@@ -301,6 +301,7 @@ export function resonanceHits(element: ElementType, enemy: EnemyDef): readonly (
 }
 
 type ResonanceDamageInput = {
+  modeMultiplier?: number
   element: ElementType
   pipeline?: ResonanceDamagePipeline
   triggerLevel: number
@@ -312,6 +313,7 @@ type ResonanceDamageInput = {
 
 export function calculateResonanceHit(params: ResonanceDamageInput, scale: number): DamageBreakdown {
   return calculateHitDamage({
+    modeMultiplier: params.modeMultiplier,
     pipeline: params.pipeline ?? 'element_abnormal',
     attackerLevel: params.triggerLevel,
     sourceStat: params.triggerStats.atk,

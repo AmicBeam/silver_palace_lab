@@ -41,6 +41,7 @@ export function measureRotationResources(team: TeamMemberBuild[], result: Timeli
 }
 
 export function configForRotation(config: FormulaConfig, settings?: RotationSettings): FormulaConfig {
+  if (settings?.offensiveAssist === true) config = { ...config, offensiveAssist: true }
   if (settings?.mode !== 'cycle') return config
   const resources = settings.startResources
   const detective = resources?.['1001'] ?? resources?.['1002']
