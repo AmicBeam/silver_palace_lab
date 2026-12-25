@@ -328,6 +328,38 @@ it('switches back over a detached action at the marked tick without extending it
   expect(alreadyActive.events.at(-1)?.warnings[0]).toContain('已经在前台')
 })
 
+it.each(['display', 'battle'] as const)('switches back to a still-active teammate without a chain skill (%s)', (timeBasis) => {
+  const opening = { ...config, initialRotationResources: { '1501': { reactor: 100 } } }
+  const prefix = [lisaE, ashleyA1].map((step) => ({ ...step, timeBasis }))
+  const marker = { ...action('return', 0, SWITCH_CHARACTER_ACTION_ID, 7), timeBasis }
+  const chain = { ...action('chain', 0, '1009_10092011_ChainSkill', 7), timeBasis }
+  const before = simulateTimeline(team, prefix, enemy, opening)
+  const result = simulateTimeline(team, [...prefix, marker], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(result.events.at(-1)).toMatchObject({ startTick: 7, endTick: 7, damage: 0 })
+  expect(result.events[0].directHits).toEqual(before.events[0].directHits)
+  expect(result.totalTicks).toBe(before.totalTicks)
+  const returned = getHudStateAtTick(result, 7)!
+  expect(returned).toMatchObject({ activeSlot: 0, switchReadyTick: 12 })
+  expect(returned.slotReactor[1]).toBe(100)
+
+  const choices = getAllowedForegroundActionsAtTick(team, prefix, enemy, opening, 0, 7)
+  expect(choices.find(({ action }) => action.id === chain.actionId)).toMatchObject({
+    allowed: false, reason: expect.stringContaining('仍在场上施放动作'),
+  })
+  const early = simulateTimeline(team, [...prefix, { ...marker, startTick: 6 }], enemy, opening)
+  expect(early.events.at(-1)?.warnings[0]).toContain('切人冷却中')
+  const impossibleChain = simulateTimeline(team, [...prefix, chain], enemy, opening)
+  expect(impossibleChain.events.at(-1)?.warnings[0]).toContain('仍在场上施放动作')
+
+  const endTick = before.events[0].visualEndTick ?? before.events[0].endTick
+  const afterAnimation = simulateTimeline(team, [...prefix, { ...marker, startTick: endTick }], enemy, opening)
+  expect(afterAnimation.events.at(-1)?.warnings[0]).toContain('切人时须先发动奇袭技')
+  const normalEntry = simulateTimeline(team, [...prefix, { ...chain, startTick: endTick }], enemy, opening)
+  expect(normalEntry.warnings).toEqual([])
+  expect(normalEntry.events.at(-1)?.reactorPayment).toMatchObject({ slot: 1, before: 100, after: 0 })
+})
+
 it('marks the actual early handoff at the next action start, including any display padding', () => {
   const delayed = { ...ashleyA1, startTick: 7 }
   const withHandoff = simulateTimeline(team, [lisaE, delayed], enemy, config)

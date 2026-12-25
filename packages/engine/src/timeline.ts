@@ -91,6 +91,7 @@ const SAME_SLOT_OVERLAP = '同一角色的前一动作尚未结束'
 const DETACH_FOLLOW_UP = '须在脱手点接同一角色的处决、绝技或闪避'
 export const EXECUTION_OVERLAP = '处决须等前台动作收招'
 export const SWITCH_REQUIRES_CHAIN = '前台角色反应釜已满，切人时须先发动奇袭技'
+const SWITCH_TARGET_ALREADY_ACTING = '该角色仍在场上施放动作，切回时不会触发奇袭技'
 const MORGANE_ENTRY_REQUIRED = '须在摩戈绝技结束时由自动切人带入阿芙'
 const MORGANE_RETURN_REQUIRED = '须在巨花存在时从后台切回摩戈'
 const MORGANE_SWITCH_REQUIRES_RETURN = '巨花存在时切回摩戈，须先发动「切回引爆」'
@@ -115,6 +116,14 @@ function overlapsForeground(
   const offset = input - start
   const duration = end - start
   return getForegroundReleaseTicks(priorAction, duration, offset) > offset
+}
+
+function isActionStillRunning(event: TimelineEventResult | undefined, tick: number, displayTick?: number): boolean {
+  if (!event) return false
+  const start = displayTick === undefined ? event.startTick : event.visualStartTick ?? event.startTick
+  const end = displayTick === undefined ? event.endTick : event.visualEndTick ?? event.endTick
+  const input = displayTick ?? tick
+  return start <= input && input < end
 }
 
 const BUFF_LINE_COLORS = ['#2b6cb0', '#d97706', '#059669', '#9333ea', '#e11d48', '#0891b2']
@@ -1416,6 +1425,11 @@ function simulateTimelinePass(
     const morganeReturn = action.id === MORGANE_RETURN
     const mustReturnMorgane = activeSlot !== step.slot && morganeFlowerBursts.has(step.slot)
     const switchOnly = action.id === SWITCH_CHARACTER_ACTION_ID
+    const displayTick = visualSpan && step.startTick
+    const personal = lastCastBySlot.get(step.slot)
+    const returningToRunningAction = activeSlot !== step.slot && isActionStillRunning(personal, startTick, displayTick)
+    const foregroundCast = lastForegroundEvent?.actionId === SWITCH_CHARACTER_ACTION_ID
+      ? lastCastBySlot.get(activeSlot) : lastForegroundEvent
     const autoEntryPayer = autoEntry ? morganeEntryPayer(lastForegroundEvent, step.slot, activeSlot,
       visualSpan ? step.startTick : startTick, !!visualSpan) : undefined
     const reactorPayer = autoEntryPayer ?? (action.skillType === 'ChainSkill' ? activeSlot : step.slot)
@@ -1461,18 +1475,18 @@ function simulateTimelinePass(
     if (!blockedReason && !previewWeaponResources && startTick < lockedForegroundUntil) {
       blockedReason = '前一动作仍在持续蓄力或收招'
     }
-    const displayTick = visualSpan && step.startTick
     if (!blockedReason && !previewWeaponResources) {
-      const previousCast = isPersistentChannel(action) ? latestChannelBySlot.get(step.slot) : lastForegroundEvent
-      const personal = lastCastBySlot.get(step.slot)
-      if (overlapsSameSkill(previousCast, action, step.slot, startTick, displayTick)) {
+      const previousCast = isPersistentChannel(action) ? latestChannelBySlot.get(step.slot) : foregroundCast
+      if (returningToRunningAction && action.skillType === 'ChainSkill' && !autoEntry) {
+        blockedReason = SWITCH_TARGET_ALREADY_ACTING
+      } else if (overlapsSameSkill(previousCast, action, step.slot, startTick, displayTick)) {
         blockedReason = REPEATED_ACTION_OVERLAP
       } else if (!switchOnly && (displayTick ?? startTick) < (slotCardEnds.get(step.slot) ?? 0)) {
         blockedReason = followUpInputWarning(action, lastForegroundEvent,
           personal, step.slot, step.startTick) ?? SAME_SLOT_OVERLAP
       } else if (!switchOnly && personal && (displayTick ?? startTick) < startOfContinuation(personal, action, formulaConfig)) {
         blockedReason = '前一动作的续招输入尚未解锁'
-      } else if (overlapsForeground(lastForegroundEvent, step.slot, startTick, displayTick)) {
+      } else if (overlapsForeground(foregroundCast, step.slot, startTick, displayTick)) {
         blockedReason = action.skillType === 'Execution' ? EXECUTION_OVERLAP : FOREGROUND_OVERLAP
       }
     }
@@ -1485,6 +1499,7 @@ function simulateTimelinePass(
       blockedReason = '须在阿芙已在前台且能及时切人时使用'
     }
     if (!blockedReason && !previewWeaponResources && action.skillType !== 'ChainSkill' && !morganeReturn &&
+      !(switchOnly && returningToRunningAction) &&
       requiresChainSkillOnSwitch(activeSlot, step.slot, slotReactor[activeSlot])) {
       blockedReason = SWITCH_REQUIRES_CHAIN
     }
@@ -2519,6 +2534,9 @@ export function getAllowedForegroundActionsFromTimeline(
       : lastEvent.startTick + chargeLock
     : 0
   const displayTick = lastEvent?.visualStartTick === undefined ? undefined : inputTick
+  const returningToRunningAction = hud && hud.activeSlot !== slot && isActionStillRunning(personal, cursorTick, displayTick)
+  const foregroundCast = lastEvent?.actionId === SWITCH_CHARACTER_ACTION_ID
+    ? lastValidActionForSlot(sim.events, lastEvent.slot, cursorTick, inputTick) : lastEvent
   const mask = displayTick === undefined ? undefined : sim.timeStopIntervals?.find(({ stepId }) => stepId === personal?.stepId)
   const personalCardEnd = personal ? Math.max(
     displayTick === undefined ? personal.endTick : personal.visualEndTick ?? personal.endTick,
@@ -2574,7 +2592,10 @@ export function getAllowedForegroundActionsFromTimeline(
     if (cursorTick < chargeEnd) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: '前一动作仍在蓄力' }
     }
-    if (overlapsSameSkill(isPersistentChannel(action) ? latestChannel : lastEvent, action, slot, cursorTick, displayTick)) {
+    if (returningToRunningAction && action.skillType === 'ChainSkill' && action.id !== ALF_MORGANE_ENTRY) {
+      return { action, durationTicks, allowed: false, isComboFollowUp, reason: SWITCH_TARGET_ALREADY_ACTING }
+    }
+    if (overlapsSameSkill(isPersistentChannel(action) ? latestChannel : foregroundCast, action, slot, cursorTick, displayTick)) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: REPEATED_ACTION_OVERLAP }
     }
     const releasesPrior = lastEvent?.slot === slot && action.followUpWindows &&
@@ -2587,7 +2608,7 @@ export function getAllowedForegroundActionsFromTimeline(
     if ((displayTick ?? cursorTick) < continuationReadyTick) {
       return { action, durationTicks, allowed: false, isComboFollowUp, continuationReadyTick, reason: '前一动作的续招输入尚未解锁' }
     }
-    if (!releasesPrior && overlapsForeground(lastEvent, slot, cursorTick, displayTick)) {
+    if (!releasesPrior && overlapsForeground(foregroundCast, slot, cursorTick, displayTick)) {
       return { action, durationTicks, allowed: false, isComboFollowUp,
         reason: action.skillType === 'Execution' ? EXECUTION_OVERLAP : FOREGROUND_OVERLAP }
     }
