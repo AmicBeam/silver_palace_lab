@@ -63,7 +63,7 @@ watch([policy, searchMode, holdResourcesForStun, allowComboResumes], () => { sto
       </div>
 
       <div v-if="policy === 'assist'" class="muted">
-        {{ OFFENSIVE_ASSIST_POLICY.description }} 仅使用当前配装。多条连招同时可用时，优先续段，再按预设顺序选择。
+        {{ OFFENSIVE_ASSIST_POLICY.description }} 切人、Q 和处决照常寻优。多条连招同时可用时，优先续段，再按预设顺序选择。
       </div>
       <div v-if="store.strategyResults.value?.current" class="strat-meta">
         <strong>当前轴</strong>

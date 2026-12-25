@@ -824,10 +824,11 @@ function replayCatalystLoadout(
 }
 
 export function optimizeTimeline(request: TimelineOptimizationRequest) {
-  const { loadoutInventory, enemy, formulaConfig, objective, preferredPolicy, searchMode, holdResourcesForStun, allowComboResumes } = request
+  const { loadoutInventory, enemy, objective, preferredPolicy, searchMode, holdResourcesForStun, allowComboResumes } = request
+  const formulaConfig = preferredPolicy === 'assist' ? { ...request.formulaConfig, offensiveAssist: true } : request.formulaConfig
   const team = request.team.map(clearUnsupportedRevelation)
   request = { ...request, team }
-  if (!loadoutInventory || preferredPolicy === 'assist') return findRotationImprovements(request)
+  if (!loadoutInventory) return findRotationImprovements(request)
   const box = normalizeBoxRevelations(loadoutInventory.box)
   const { enforceUniqueGear, disallowDuplicateMotives } = loadoutInventory
   const duration = objective === 'kill' && getFiniteEnemyHp(enemy) === undefined ? 'repeatable' : objective

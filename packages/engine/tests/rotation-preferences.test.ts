@@ -46,6 +46,10 @@ describe('repeatable plans without a stun-window preference', () => {
     const noQ = closedCandidate(false, true, 5500)
     expect(canRecommendRotation(noQ, true, team)).toBe(false)
     expect(canRecommendRotation(withQ, true, team)).toBe(true)
+    for (const plan of [noQ, withQ]) {
+      const assisted = { ...plan, rotationSettings: { ...rotationSettings, offensiveAssist: true } }
+      expect(canRecommendRotation(assisted, true, team)).toBe(canRecommendRotation(plan, true, team))
+    }
     expect(compareTeamPlans(withQ, noQ, team)).toBeLessThan(0)
   })
 

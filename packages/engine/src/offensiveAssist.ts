@@ -1,4 +1,3 @@
-import { MORGANE_RETURN } from './morganeActions'
 import type { ActionDef, CursorHudState, TimelineEventResult } from './types'
 
 /**
@@ -73,7 +72,9 @@ function actionKey(actionId: string) {
 }
 
 export function isAssistControl(action: ActionDef) {
-  return action.id === MORGANE_RETURN || action.skillType === 'Ultimate' || action.skillType === 'Execution' || action.skillType === 'ChainSkill'
+  // Faessy's right-click and its release are classified as SelfSkill too.
+  return (action.skillType !== 'BasicAttack' && action.skillType !== 'ChargeAttack' && action.skillType !== 'SelfSkill') ||
+    action.inputKey === 'RMB' || action.id === '1014_1014400201_release_SelfSkill'
 }
 
 /** Keep a legal continuation ahead of a fresh opener. Table order breaks ties

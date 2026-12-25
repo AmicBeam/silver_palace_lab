@@ -4,6 +4,7 @@ import {
   getAllowedForegroundActionsFromTimeline, getDefaultEnemy, optimizeTimeline, replayRotation, simulateTimeline,
 } from '../src'
 import type { RotationStep } from '../src'
+import { createStarterPlayerBox } from '../src/playerBox'
 import { assistNextAction, isAssistControl } from '../src/offensiveAssist'
 
 const enemy = getDefaultEnemy()
@@ -27,6 +28,16 @@ function play(id: string, count: number, primary?: number) {
 
 it('has an assisted opener for every playable character', () => {
   for (const { id, name } of CHARACTERS) expect(play(id, 1), name).toHaveLength(1)
+})
+
+it('leaves non-A/E inputs available even when a right-click is classified as a skill', () => {
+  for (const id of ['1014_1014400201_SelfSkill', '1014_1014400201_release_SelfSkill',
+    '1004_10044002_Ultimate', '1004_10042011_ChainSkill', '1004_10045001_Execution']) {
+    expect(isAssistControl(ACTION_MAP.get(id)!)).toBe(true)
+  }
+  for (const id of ['1004_10041011_BasicAttack', '1004_10044001_SelfSkill', '1011_10111001_BasicAttack']) {
+    expect(isAssistControl(ACTION_MAP.get(id)!)).toBe(false)
+  }
 })
 
 it('uses the resource-gated chains rather than individual legal manual actions', () => {
@@ -69,12 +80,28 @@ it.each(['quick', 'deep'] as const)('does not reuse a manual axis in %s search',
   }
 }, 30000)
 
+it('uses the standard equipment pass without losing the assist modifier', () => {
+  const team = [{ ...createDefaultMemberBuild(0, '1001'), motiveId: null, revelationId: null,
+    suitId: null, suitPieceCount: 0, gearIds: [], catalystIds: [] }]
+  const target = { ...enemy, maxHp: 20_000, initialFullUlt: true }
+  const result = optimizeTimeline({ team, enemy: target, formulaConfig: config, steps: [], endTick: 0,
+    preferredPolicy: 'assist', searchMode: 'quick', objective: 'kill',
+    loadoutInventory: { box: createStarterPlayerBox(), enforceUniqueGear: false } })
+  const tuned = result.candidates.find(candidate => candidate.team)
+  expect(tuned?.rotationSettings).toMatchObject({ offensiveAssist: true, stopAtKill: true })
+  expect(tuned?.timeline.totalDamage).toBe(replayRotation(tuned!.team!, tuned!.steps, target, config, 0, tuned!.rotationSettings).totalDamage)
+}, 30000)
+
 it('finds a repeatable assisted plan with adjustable handoffs and ultimates on the default team', () => {
   const team = createDefaultTeam()
   const { candidates } = optimizeTimeline({ team, enemy, formulaConfig: config, steps: [], endTick: 0,
     preferredPolicy: 'assist', searchMode: 'quick', objective: 'repeatable', holdResourcesForStun: false })
   expect(candidates.length).toBeGreaterThan(0)
   const plan = candidates[0]
+  expect(plan.strategy.id).toContain('_beam_')
+  expect(plan.searchLimitTicks).toBe(600)
+  expect(plan.holdResourcesForStun).toBe(false)
+  expect(plan.timeline.totalSeconds).toBeLessThanOrEqual(60)
   expect(plan.rotationSettings).toEqual({ mode: 'repeatable', offensiveAssist: true })
   const replay = replayRotation(team, plan.steps, enemy, config, 0, plan.rotationSettings)
   expect(replay.rotationBalance?.sustainable).toBe(true)
