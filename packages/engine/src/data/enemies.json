@@ -4,10 +4,10 @@
     "parryReactorGain": 10,
     "name": "假想实验 · 满层标准目标（默认）",
     "category": "假想实验",
-    "level": 75,
-    "maxHp": 372402,
+    "level": 110,
+    "maxHp": 2929877,
     "baseDef": 200,
-    "def": 950,
+    "def": 1300,
     "maxStun": 8000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
@@ -25,7 +25,7 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "假想实验模拟预设。Lv.75、950 防御、常驻全队攻击力 +20%，开局全队绝技能量全满。"
+    "note": "假想实验模拟预设，基础面板采用小型金库。常驻全队攻击力 +20%，开局全队绝技能量全满。"
   },
   {
     "id": "brainstorm_6_upper",

@@ -14,8 +14,18 @@ const config = { ...createDefaultFormulaConfig(), captureActionDetails: true, in
 const steps = ['10042011_ChainSkill', '10044001_flash_SelfSkill', '10044001_SelfSkill', '10044002_Ultimate']
   .map((id, i) => ({ id: String(i), slot: 0, startTick: [0, 25, 35, 55][i], actionId: '1004_' + id }))
 
-it('keeps the default full-floor threshold separate from the level 80 benchmark', () => {
-  expect(getDefaultEnemy()).toMatchObject({ id: 'thought_exp_max', resonanceThreshold: 2000 })
+it('uses the treasury base stats for the default full-floor target with its own stage effects', () => {
+  const treasury = ENEMY_MAP.get('boss_clam_treasury_74001')!
+  const target = getDefaultEnemy()
+  expect(target).toMatchObject({
+    id: 'thought_exp_max', level: treasury.level, maxHp: treasury.maxHp, baseDef: treasury.baseDef, def: treasury.def,
+    maxStun: treasury.maxStun, stunDurationSec: treasury.stunDurationSec, resonanceThreshold: 2000,
+    resistances: treasury.resistances, abnormalRes: treasury.abnormalRes, critRes: treasury.critRes,
+    envTeamAtkPct: 0.2, initialFullUlt: true,
+  })
+  expect(target.envChainDamageBuff).toBeUndefined()
+  expect(target.executionStunReductionSec).toBeUndefined()
+  expect(target.executionKillReductionSec).toBeUndefined()
   expect(ENEMY_MAP.get('standard_boss_80')!.resonanceThreshold).toBe(1500)
 })
 
