@@ -376,15 +376,15 @@ function searchActions(...args: Parameters<typeof getAllowedForegroundActionsFro
 
 // A manual reference or a multi-step edit can bypass the individual move picker.
 // Re-evaluate changed A/E inputs against their actual prefix before accepting it.
-function followsAssistInputs(team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
+export function firstAssistInputIssue(team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
   steps: RotationStep[], allowResume = false, source?: StrategySimulationResult) {
-  if (!config.offensiveAssist && !source?.rotationSettings?.offensiveAssist) return true
   const rules = config.offensiveAssist ? config : { ...config, offensiveAssist: true }
   const previous = new Map(source?.steps.map((step, i) => [step.id, { step, prior: source.steps[i - 1] }]))
   let stats: ReturnType<typeof computeTeamStats> | undefined
   for (const [i, step] of steps.entries()) {
     const action = ACTION_MAP.get(step.actionId)
-    if (!action) return false
+    const issue = { stepId: step.id, slot: step.slot, startTick: step.startTick, actionId: step.actionId }
+    if (!action) return { ...issue, expectedActionId: undefined }
     if (isAssistControl(action)) continue
     const old = previous.get(step.id)
     const prior = steps[i - 1]
@@ -394,10 +394,16 @@ function followsAssistInputs(team: TeamMemberBuild[], enemy: EnemyDef, config: F
     const prefix = simulateTimeline(team, steps.slice(0, i), enemy, rules, 0, false, { teamStats: stats })
     const visual = step.timeBasis === 'display' ? step.startTick : undefined
     const tick = visual === undefined ? step.startTick : calculationTickFromVisual(visual, prefix.timeStopIntervals)
-    if (!searchActions(team, prefix, enemy, rules, step.slot, tick, visual, allowResume)
-      .some(item => item.allowed && item.action.id === step.actionId)) return false
+    const expected = searchActions(team, prefix, enemy, rules, step.slot, tick, visual, allowResume)
+      .find(item => item.allowed && !isAssistControl(item.action))
+    if (expected?.action.id !== step.actionId) return { ...issue, expectedActionId: expected?.action.id }
   }
-  return true
+}
+
+function followsAssistInputs(team: TeamMemberBuild[], enemy: EnemyDef, config: FormulaConfig,
+  steps: RotationStep[], allowResume = false, source?: StrategySimulationResult) {
+  return (!config.offensiveAssist && !source?.rotationSettings?.offensiveAssist) ||
+    !firstAssistInputIssue(team, enemy, config, steps, allowResume, source)
 }
 
 /** Local refinements may keep switch-back links already present in the edited rotation. */

@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import {
   ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, OLD_ASHLEY_PURSUIT_STEP, alignCoaxialSwitches, buildVisualTimeline,
-  createDefaultFormulaConfig, getCharacterCatalogComboGuides, getEffectiveDurationTicks,
+  canRecommendRotation, createDefaultFormulaConfig, firstAssistInputIssue, getCharacterCatalogComboGuides, getEffectiveDurationTicks,
   getForegroundReleaseTicks, replayRotation, searchRotationCandidates, toVisualRotationSteps,
 } from '../packages/engine/src'
+import { isAssistControl } from '../packages/engine/src/offensiveAssist'
 import { appendVisualStep, getEarliestVisualStart } from '../packages/engine/src/timelineTiming'
 import type {
   FormulaConfig, RotationSettings, RotationStep, TeamMemberBuild,
@@ -25,9 +26,11 @@ const help = `白银之城本地排轴 CLI（Node.js 20+）
   node rotation-cli.cjs decode <链接、分享码、JSON 文件或 ->
   node rotation-cli.cjs catalog <输入> [--formula 文件]
   node rotation-cli.cjs replay <输入> [--formula 文件] [--carry-stamina]
-  node rotation-cli.cjs search <输入> [quick|deep] [--formula 文件]
+  node rotation-cli.cjs search <输入> [quick|deep] [--policy assist|standard] [--formula 文件]
   node rotation-cli.cjs pack <输入> [--formula 文件]
   node rotation-cli.cjs encode <输入>
+默认沿用输入轴的进攻辅助设置。search、replay、pack、encode 可加 --policy assist 或 --policy standard。
+进攻辅助只限制 A、E，伤害按 96% 结算。replay 报告首个不符的动作，pack 和 encode 会阻止导出。
 输入为 - 时从标准输入读取。结果写入标准输出。
 `
 const limit = 256 * 1024
@@ -77,6 +80,9 @@ function snapshotFrom(input: unknown): Snapshot {
   if (!input || typeof input !== 'object') throw new Error('排轴 JSON 无效。')
   const parsed = input as Partial<Snapshot>
   const { team, steps, enemyId } = parsed
+  if (parsed.rotationSettings?.offensiveAssist !== undefined && typeof parsed.rotationSettings.offensiveAssist !== 'boolean') {
+    throw new Error('rotationSettings.offensiveAssist 只能为 true 或 false。')
+  }
   if (!enemyId || !ENEMY_MAP.has(enemyId) || !Array.isArray(team) || team.length !== 4 ||
       !team.some(({ characterId }) => characterId) ||
       team.some((member, slot) => member.slot !== slot ||
@@ -110,12 +116,35 @@ function replay(snapshot: Snapshot, config: FormulaConfig, carryStamina = false)
     snapshot.rotationSettings, undefined, { carryStamina })
 }
 
+function assistIssue(snapshot: Snapshot, config: FormulaConfig) {
+  if (!snapshot.rotationSettings.offensiveAssist) return
+  const enemy = ENEMY_MAP.get(snapshot.enemyId)!
+  const { steps } = layout(snapshot, config)
+  const issue = firstAssistInputIssue(snapshot.team, enemy, config, steps)
+  if (!issue) return
+  // A share stores the steps but not the search preference for switching back mid-combo.
+  // Accept such a route only if it also passes the engine's continuation windows.
+  if (steps.some((step, i) => i && step.slot !== steps[i - 1].slot) &&
+      !firstAssistInputIssue(snapshot.team, enemy, config, steps, true)) return
+  const name = CHARACTER_MAP.get(snapshot.team[issue.slot].characterId!)!.name
+  const action = ACTION_MAP.get(issue.actionId)!
+  const expected = issue.expectedActionId && ACTION_MAP.get(issue.expectedActionId)
+  const hint = expected ? `应使用${expected.shortName}（${expected.id}）` : '此时没有可用的辅助 A/E，请调整时机或切人'
+  return { ...issue, message: `进攻辅助第 ${issue.startTick} 格，${name}的${action.shortName}（${action.id}）不符合预设，${hint}。` }
+}
+
+function assertAssistInputs(snapshot: Snapshot, config: FormulaConfig) {
+  const issue = assistIssue(snapshot, config)
+  if (issue) throw new Error(issue.message)
+}
+
 function hasOpeningResources(config: FormulaConfig) {
   return config.initialRotationResources !== undefined || (config.initialReactorEnergy ?? 0) !== 0
 }
 
 function assertEditableRotation(snapshot: Snapshot, config: FormulaConfig) {
-  if (snapshot.rotationSettings.mode !== 'repeatable' || snapshot.rotationSettings.startResources !== undefined ||
+  const { mode, stopAtKill, startResources } = snapshot.rotationSettings
+  if ((mode !== 'repeatable' && !(mode === 'single' && stopAtKill)) || startResources !== undefined ||
       hasOpeningResources(config)) {
     throw new Error('新轴只支持页面的「可循环单轮」或「击杀」目标，并从默认开局资源起步。请先录入启动动作。')
   }
@@ -137,6 +166,7 @@ function pack(snapshot: Snapshot, config: FormulaConfig): Snapshot {
     previousStart = startTick
     return next
   })
+  assertAssistInputs({ ...snapshot, steps }, config)
   const result = replay({ ...snapshot, steps, totalSeconds: 0 }, config)
   return { ...snapshot, steps, totalSeconds: result.totalSeconds,
     rotationSettings: { ...snapshot.rotationSettings, executionClock: true } }
@@ -167,11 +197,22 @@ async function main() {
   if (!command || command === '--help' || command === '-h') { process.stdout.write(help); return }
   if (!input) throw new Error('缺少排轴输入。运行 --help 查看用法。')
   const snapshot = snapshotFrom(await readInput(input))
+  const policyIndex = args.indexOf('--policy')
+  if (policyIndex !== -1) {
+    const policy = args[policyIndex + 1]
+    if (!['search', 'replay', 'pack', 'encode'].includes(command) || (policy !== 'assist' && policy !== 'standard')) {
+      throw new Error('仅 search、replay、pack、encode 支持 --policy assist 或 --policy standard。')
+    }
+    snapshot.rotationSettings = { ...snapshot.rotationSettings, offensiveAssist: policy === 'assist' }
+    args.splice(policyIndex, 2)
+  }
+  const assist = snapshot.rotationSettings.offensiveAssist === true
   const formulaIndex = args.indexOf('--formula')
   if (formulaIndex !== -1 && !args[formulaIndex + 1]) throw new Error('缺少公式配置文件。')
   const config: FormulaConfig = {
     ...createDefaultFormulaConfig(),
     ...(formulaIndex === -1 ? {} : JSON.parse(await readFile(args[formulaIndex + 1], 'utf8'))),
+    offensiveAssist: assist,
   }
   const output = (value: unknown) => process.stdout.write(JSON.stringify(value, null, 2) + '\n')
   switch (command) {
@@ -180,9 +221,16 @@ async function main() {
       assertEditableRotation(snapshot, config)
       output(pack(snapshot, config))
       break
-    case 'replay': output(report(replay(snapshot, config, args.includes('--carry-stamina')))); break
+    case 'replay': {
+      const result = report(replay(snapshot, config, args.includes('--carry-stamina')))
+      const issue = assistIssue(snapshot, config)
+      output({ ...result, ...(assist && { offensiveAssist: true, assistIssue: issue ?? null }),
+        ...(issue && { warnings: [{ ...issue, tick: issue.startTick }, ...result.warnings], sustainable: false }) })
+      break
+    }
     case 'encode': {
       assertEditableRotation(snapshot, config)
+      assertAssistInputs(snapshot, config)
       const result = replay(snapshot, config)
       const payload = Buffer.from(JSON.stringify({
         ...snapshot,
@@ -200,6 +248,7 @@ async function main() {
           const durationTicks = getEffectiveDurationTicks(action, config)
           return {
             id: action.id, name: action.name, skillType: action.skillType, durationTicks,
+            assistControlled: !isAssistControl(action),
             releaseTicks: getForegroundReleaseTicks(action, durationTicks),
             predecessors: action.requiredPrevSkillIds, weaponResources: action.weaponResources,
             manual: Boolean(action.combatUnavailableReason || action.requiresEnemyAttack),
@@ -217,10 +266,11 @@ async function main() {
       if (mode !== 'quick' && mode !== 'deep') throw new Error('搜索方式只能是 quick 或 deep。')
       const kill = snapshot.rotationSettings.stopAtKill === true
       const plans = searchRotationCandidates(snapshot.team, ENEMY_MAP.get(snapshot.enemyId)!, config,
-        kill ? 'kill' : 'repeatable', 'standard', { searchMode: mode, holdResourcesForStun: false })
-      const best = plans.find(({ timeline }) => !timeline.warnings.length &&
-        (kill ? timeline.enemyKill?.tick != null : timeline.rotationBalance?.sustainable))
-      if (!best) throw new Error('未找到符合目标的候选轴。')
+        kill ? 'kill' : 'repeatable', assist ? 'assist' : 'standard', { searchMode: mode, holdResourcesForStun: false })
+      const best = plans.find(plan => canRecommendRotation(plan, !kill, snapshot.team) &&
+        (!kill || plan.timeline.enemyKill?.tick != null) &&
+        !assistIssue({ ...snapshot, steps: plan.steps }, config))
+      if (!best) throw new Error(assist ? '未找到符合目标的进攻辅助轴。' : '未找到符合目标的候选轴。')
       output({ ...snapshot, steps: best.steps, totalSeconds: best.timeline.totalSeconds,
         rotationSettings: { ...best.rotationSettings, executionClock: true } })
       break

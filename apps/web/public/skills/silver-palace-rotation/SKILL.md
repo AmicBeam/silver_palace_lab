@@ -1,6 +1,6 @@
 ---
 name: silver-palace-rotation
-description: 为白银之城排轴实验室精排或复核队伍循环。用于对比空轴生成、手动精调、上拐覆盖、主副 C 的动作顺序、能量闭环以及生成可导入网站的分享码。
+description: 为白银之城排轴实验室精排或复核队伍循环。支持标准轴和进攻辅助，用于对比空轴生成、手动精调、上拐覆盖、主副 C 的动作顺序、能量闭环以及生成可导入网站的分享码。
 ---
 
 # 白银之城本地精排
@@ -12,6 +12,13 @@ description: 为白银之城排轴实验室精排或复核队伍循环。用于�
 1. 用 `node rotation-cli.cjs decode "分享链接或 SP1 分享码" > base.json` 读取原轴。已有排轴 JSON 可直接用。需要从空轴生成时，保留队伍和敌人，清空 `steps`。
 2. 用 `node rotation-cli.cjs replay base.json` 记录同口径基准，用 `node rotation-cli.cjs catalog base.json` 查角色可用的动作 ID、前置、时长、脱手点和资源条件。保留玩家的配装、练度和敌人配置，除非玩家要求调整。若有自定义公式，回放和搜索都传同一份 `--formula 文件`。
 3. 用 `node rotation-cli.cjs search base.json quick > candidate.json` 取一个束搜索种子，需要完整探索时使用 `deep`。搜索只改动作；可用原轴和自动种子并行比较。
+
+## 进攻辅助
+
+- 先检查 `rotationSettings.offensiveAssist`。值为 `true` 时，快速和深度搜索都自动沿用进攻辅助。未指定时按标准轴排。用户要求从普通轴启用时，运行 `node rotation-cli.cjs search base.json quick --policy assist > candidate.json`。只有用户明确要求切回标准轴或做对照时才用 `--policy standard`。不要在搜索失败时自行切换策略。
+- 按标准轴规则比较时序、合轴和循环。进攻辅助仅限制 A、E，切人、Q、处决及其他独立按键照常精调。全队伤害由引擎逐段按 96% 结算，不要再手动扣减。CLI 搜索按原配装比较。
+- `catalog` 中的 `assistControlled` 表示该动作受辅助预设约束。每次手改后运行 `node rotation-cli.cjs replay candidate.json`，确认 `offensiveAssist` 为 `true` 且 `assistIssue` 为 `null`。若不符，先按 `stepId` 找到第一处错误，参考 `expectedActionId` 和提示修正再回放。此刻无可用辅助招式时调整等待或切人时机。即使有 DPS 数值也不要交付违规轴。
+- `pack` 和 `encode` 会拒绝不符合进攻辅助预设的 A、E。对照回放可用 `node rotation-cli.cjs replay candidate.json --policy standard`，原文件保持不变。使用新版本前运行 `--help` 确认支持 `--policy`，旧 CLI 需要重新下载。
 
 ## 精调和交付
 

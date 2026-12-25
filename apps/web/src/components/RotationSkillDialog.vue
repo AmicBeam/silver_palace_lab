@@ -11,6 +11,7 @@ const prompt = [
   '请使用白银之城精排技能帮我精排这支队伍。',
   '先读取 http://43.156.233.10/skills/silver-palace-rotation/SKILL.md 并按其中流程使用本地 CLI。',
   '用我提供的排轴链接、分享码或 JSON 作基准。保留现有配装和敌人，回放原轴和候选，最后提供 DPS、循环时长和可导入的分享码。',
+  '沿用原轴的进攻辅助设置。开启时仅按预设使用 A、E，切人、Q 和处决照常精排。回放确认辅助校验通过，伤害已按 96% 结算。',
   '录像从启动轴开始录入。只用网站能配置的动作和设置，轴长由实际动作推导。',
 ].join('\n')
 
@@ -38,7 +39,7 @@ async function copyPrompt() {
       <strong id="rotation-skill-title">本地精排 Skill</strong>
       <button type="button" class="btn btn-sm" @click="dialog?.close()">关闭</button>
     </div>
-    <p>把排轴分享链接和下面的指令交给本地 Agent。它会用同一套计算引擎回放，并生成新的分享码。</p>
+    <p>把排轴分享链接和下面的指令交给本地 Agent。精排会沿用进攻辅助设置，校验 A、E 并生成分享码。已安装旧版的用户请同时更新 Skill 和 CLI。</p>
     <textarea ref="promptBox" class="field-input" aria-label="精排指令" :value="prompt" readonly rows="5" />
     <div class="rotation-skill-actions">
       <button type="button" class="btn btn-sm btn-primary" @click="copyPrompt">复制精排指令</button>
