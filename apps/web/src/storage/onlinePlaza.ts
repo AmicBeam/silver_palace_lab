@@ -44,8 +44,8 @@ export function uploadData(item: Snapshot, title: string) {
   const { enemyId, team, steps, rotationSettings, totalSeconds } = item
   return {
     title: title.trim(), enemyId, team, rotationSettings, totalSeconds,
-    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease }) =>
-      ({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease })),
+    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease, interruptAtTicks }) =>
+      ({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease, interruptAtTicks })),
   }
 }
 

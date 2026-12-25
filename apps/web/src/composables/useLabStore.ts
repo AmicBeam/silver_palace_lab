@@ -15,6 +15,9 @@ import {
   computeTeamStats,
   createDefaultTeam,
   getDefaultEnemy,
+  getActionExitTicks,
+  getEffectiveDurationTicks,
+  isDetachFollowUp,
   getComboActionDurationTicks,
   getFiniteEnemyHp,
   getHudStateAtTick,
@@ -433,13 +436,15 @@ export function useLabStore() {
     return true
   }
 
-  function insertActionAtCursor(slot: number, actionId: string, afterUltimateId?: string) {
+  function insertActionAtCursor(slot: number, actionId: string, afterUltimateId?: string, interrupt?: { stepId: string; ticks: number }) {
     const act = ACTION_MAP.get(actionId)
     if (!act) return
     pushUndo()
     const id = `step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     const cursor = cursorTick.value
-    let existing = steps.value
+    let existing = interrupt ? steps.value.map((step) => step.id === interrupt.stepId
+      ? { ...step, detachAtRelease: undefined, interruptAtTicks: interrupt.ticks }
+      : step) : steps.value
     if (act.gunaPractice || act.id === '1505_15051051_BasicAttack') {
       const previous = [...existing].sort((a, b) => b.startTick - a.startTick).find((step) => step.startTick < cursor)
       const window = previous && ACTION_MAP.get(previous.actionId)?.gunaPracticeWindow
@@ -453,19 +458,20 @@ export function useLabStore() {
         }
       }
     }
-    const insertionPrefix = afterUltimateId
+    const insertBeforeTail = Boolean(afterUltimateId || interrupt)
+    const insertionPrefix = insertBeforeTail
       ? existing.filter((step) => step.id === afterUltimateId || step.startTick < cursor)
       : existing
     const startTick = prepareInsertionTick(insertionPrefix, formulaConfig.value, slot, cursor, actionId, initialForegroundSlot.value)
     const inserted = { id, slot, actionId, startTick, timeBasis: 'display' as const }
     const normalized = normalizeRotationSteps(
-      afterUltimateId
+      insertBeforeTail
         ? [...insertionPrefix, inserted, ...existing.filter((step) => !insertionPrefix.includes(step))]
         : [...existing, inserted],
       formulaConfig.value,
       [id],
       initialForegroundSlot.value,
-      Boolean(afterUltimateId),
+      insertBeforeTail,
     )
     steps.value = normalized
     selectedStepId.value = id
@@ -531,8 +537,22 @@ export function useLabStore() {
 
   function updateStep(stepId: string, patch: Partial<RotationStep>) {
     pushUndo()
+    const position = steps.value.findIndex((step) => step.id === stepId)
+    const step = steps.value[position]
+    const next = steps.value[position + 1]
+    const action = step && ACTION_MAP.get(step.actionId)
+    const priorEnd = action && step.startTick +
+      (getActionExitTicks(action, formulaConfig.value, step) ?? getEffectiveDurationTicks(action, formulaConfig.value, step.durationTicksOverride))
+    const followUpStart = step && next?.slot === step.slot && next.startTick === priorEnd &&
+      patch.interruptAtTicks !== undefined && isDetachFollowUp(ACTION_MAP.get(next.actionId))
+      ? step.startTick + patch.interruptAtTicks : undefined
     steps.value = normalizeRotationSteps(
-      steps.value.map((s) => (s.id === stepId ? { ...s, ...patch } : s)),
+      steps.value.map((s, index) => {
+        if (s.id === stepId) return { ...s, ...patch }
+        if (followUpStart !== undefined && (s.id === next.id ||
+            (index > position && s.startTick < followUpStart))) return { ...s, startTick: followUpStart }
+        return s
+      }),
       formulaConfig.value,
       [stepId],
       initialForegroundSlot.value,

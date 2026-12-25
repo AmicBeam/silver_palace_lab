@@ -713,3 +713,44 @@ it('requires an immediate same-character execution, ultimate or dodge after manu
       .toContain('须在脱手点接同一角色的处决、绝技或闪避')
   }
 })
+
+it('clips a level-two charge on dodge without settling the interrupted hits', () => {
+  const party = [createDefaultMemberBuild(0, '1001')]
+  const charge = { ...action('1001_10012102_ChargeAttack', 0), timeBasis: 'display' } as const
+  const dodge = { ...action('1001_dodge', 23), timeBasis: 'display' } as const
+  const early = { ...charge, interruptAtTicks: 23 }
+  const truncated = simulateTimeline(party, [early, dodge], enemy, config)
+  expect(truncated.warnings).toEqual([])
+  expect(truncated.events[0].directHits?.map(({ tick }) => tick)).toEqual([19, 22])
+  expect(buildTimelineCardLayout(truncated.events, config).cards.get(charge.id)?.width).toBe(23)
+  expect(truncated.snapshots.at(-1)?.teamStamina).toBe(80)
+  expect(getAllowedForegroundActionsAtTick(party, [early], enemy, config, 0, 23)
+    .find(({ action }) => action.id === dodge.actionId)?.allowed).toBe(true)
+
+  const afterLastHit = simulateTimeline(party, [{ ...charge, interruptAtTicks: 27 }, { ...dodge, startTick: 27 }], enemy, config)
+  expect(afterLastHit.warnings).toEqual([])
+  expect(afterLastHit.events[0].directHits?.map(({ tick }) => tick)).toEqual([19, 22, 27])
+  expect(simulateTimeline(party, [early, { ...dodge, startTick: 24 }], enemy, config).warnings[0]?.message)
+    .toContain('须在打断点接')
+})
+
+it('retains Susan’s already launched first projectile when cancelling Chain into Q', () => {
+  const party = [createDefaultMemberBuild(0, '1001'), createDefaultMemberBuild(1, '1013')]
+  const chain = { ...action('1013_10132101_ChainSkill', 0, 1), timeBasis: 'display' } as const
+  const ultimate = { ...action('1013_10134001_Ultimate', 3, 1), timeBasis: 'display' } as const
+  const fullReactor = { ...config, initialReactorEnergy: 100 }
+  const retained = simulateTimeline(party, [{ ...chain, interruptAtTicks: 3 }, ultimate], enemy, fullReactor, 24)
+  expect(retained.warnings).toEqual([])
+  expect(retained.events[0].directHits).toHaveLength(1)
+  expect(retained.events[0].directHits?.[0].tick).toBeGreaterThan(3)
+  const earlier = simulateTimeline(party, [{ ...chain, interruptAtTicks: 2 }, { ...ultimate, startTick: 2 }], enemy, fullReactor)
+  expect(earlier.warnings).toEqual([])
+  expect(earlier.events[0].damage).toBe(0)
+})
+
+it('uses the ordinary input unlock and point-blank hitstop for Munin’s held E', () => {
+  const heldE = ACTION_MAP.get('1001_10014001_SelfSkill')!
+  expect(getEffectiveDurationTicks(heldE, config)).toBe(20)
+  expect(getEffectiveDurationTicks(heldE, { ...config, includeHitstopInDuration: false })).toBe(16)
+  expect(getForegroundReleaseTicks(heldE, 20)).toBe(3)
+})

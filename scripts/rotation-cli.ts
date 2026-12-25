@@ -120,7 +120,7 @@ function assertEditableRotation(snapshot: Snapshot, config: FormulaConfig) {
     throw new Error('新轴只支持页面的「可循环单轮」或「击杀」目标，并从默认开局资源起步。请先录入启动动作。')
   }
   if (snapshot.steps.some(({ durationTicksOverride }) => durationTicksOverride !== undefined)) {
-    throw new Error('新轴只能使用页面可选的动作分支和脱手设置，不能覆盖动作时长。')
+    throw new Error('新轴只能使用页面可选的动作分支、脱手和打断设置，不能覆盖动作时长。')
   }
 }
 

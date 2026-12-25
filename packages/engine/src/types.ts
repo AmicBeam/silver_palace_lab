@@ -296,6 +296,8 @@ export interface ActionDef {
   /** Verified hit offsets, per-level scales and hit grants, ordered like sourceIds. */
   directHitTimings?: ActionHitTiming[]
   /** Known hit packets with unknown offsets, distributed over the action's battle duration. */
+  /** When already launched packets survive an interruption, these are their launch offsets. */
+  hitSpawnTicks?: number[]
   estimatedDirectHits?: Array<Omit<ActionHitTiming, 'tick'>>
   /** Cinematic hit offsets have already been converted to the battle clock. */
   hitTimingClock?: 'battle'
@@ -503,6 +505,7 @@ export interface RotationStep {
   timeBasis?: 'visual' | 'display' | 'battle'
   durationTicksOverride?: number
   detachAtRelease?: boolean
+  interruptAtTicks?: number
   matchedRuleId?: string
   matchedRuleLabel?: string
   comboId?: string
@@ -592,6 +595,7 @@ export interface TimelineEventResult {
   visualStartTick?: number
   visualEndTick?: number
   detachDurationTicks?: number
+  interruptDurationTicks?: number
   pendingDetachFollowUp?: boolean
   damage: number
   chargePreparation?: boolean

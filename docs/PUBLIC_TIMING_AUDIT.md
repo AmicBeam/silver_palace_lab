@@ -122,7 +122,7 @@
 | 蓄力攻击 · 1级 `1001_10012101_ChargeAttack` | 1.2 估 | 0.5 | 第 16 帧可松手，切人窗在出招状态首帧开放 | `Munin_Focus_FromReadyN` State2 → State6 |
 | 蓄力攻击 · 2级 `1001_10012102_ChargeAttack` | 3.2 估 | 1.2 | 取准备状态第 60 帧收束，切人窗在出招状态首帧开放 | `Munin_Focus_FromReadyN` State2 → State6 |
 | 绝技 Q `1001_10013001_Ultimate` | 0.3 估 | 收招 估 | 绝技能量 ≥ 120 | `Munin_Ultimate` |
-| 蓄力强化 E `1001_10014001_SelfSkill` | 2.4 估 | 0.3 | 重力势能满，长按 E 进入特殊射击，起手经过 2 帧过渡 | `Munin_ChargeShoot` State2 → State1（指令 `10014002`） |
+| 蓄力强化 E `1001_10014001_SelfSkill` | 2.0 | 0.3 | 起手过渡 2 帧，射击状态第 58 帧发射，普通续招锁第 90 帧结束。命中按 0.4 秒钝帧计，关闭钝帧时耗时 1.6 秒。 | [`Munin_ChargeShoot`](https://github.com/mc-ctrl/SilverPalaceAssets/blob/339edc51dde88aadc7e5eaa275e8ca14bd761184/SPSkill/Munin/Self/Munin_ChargeShoot_Runtime.json) State2 → State1 |
 | 处决技 `1001_10015001_Execution` | 2.5 估 | 收招 估 | 可处决 · 解包标签 `401` | `Munin_Execution1_Stand` |
 | 处决技2 `1001_10015101_Execution` | 2.2 估 | 收招 估 | 可处决 · 地面特殊处决，需要目标匹配专用处决规则 · 解包标签 `403` | `Munin_Execution2_Stand` |
 | 奇袭技 `1001_10017001_ChainSkill` | 1.9 估 | 收招 估 | 换人时前台反应釜满 | `Munin_ChainSkill_Rogue`等 3 项 |

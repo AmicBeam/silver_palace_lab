@@ -58,7 +58,7 @@ import {
   appendVisualStep, buildVisualTimeline, calculationTickFromVisual, getChargeDurationTicks, getEffectiveDurationTicks,
   alignCoaxialSwitches, getActionCardTicks, getActionFollowUpOffset, getContinuationReadyAt, getEstimatedDirectHitTimings,
   getEarliestVisualStart, getForegroundReleaseTicks, isPersistentChannel, MIN_FOREGROUND_SWITCH_GAP_TICKS, nextSwitchReadyTick,
-  getDetachDurationTicks, getStepDurationTicks, isDetachFollowUp, resolveActionTiming, switchInputReadyTick,
+  getActionExitTicks, getDetachDurationTicks, getInterruptDurationTicks, getStepDurationTicks, isDetachFollowUp, resolveActionTiming, switchInputReadyTick,
   usesVisualTimeline, visualTickFromCalculation,
 } from './timelineTiming'
 export { getChargeDurationTicks, getEffectiveDurationTicks } from './timelineTiming'
@@ -89,6 +89,7 @@ export const FOREGROUND_OVERLAP = '前一动作仍占用前台，尚未到合轴
 export const REPEATED_ACTION_OVERLAP = '该动作仍在结算'
 const SAME_SLOT_OVERLAP = '同一角色的前一动作尚未结束'
 const DETACH_FOLLOW_UP = '须在脱手点接同一角色的处决、绝技或闪避'
+const INTERRUPT_FOLLOW_UP = '须在打断点接同一角色的处决、绝技或闪避'
 export const EXECUTION_OVERLAP = '处决须等前台动作收招'
 export const SWITCH_REQUIRES_CHAIN = '前台角色反应釜已满，切人时须先发动奇袭技'
 const SWITCH_TARGET_ALREADY_ACTING = '该角色仍在场上施放动作，切回时不会触发奇袭技'
@@ -1370,7 +1371,7 @@ function simulateTimelinePass(
   }
 
   recordSnapshot(0)
-  const detachWarnings = new Map<string, string>()
+  const exitWarnings = new Map<string, string>()
 
   const switchForeground = (slot: number, tick: number, visualTick: number, action?: ActionDef) => {
     const switched = activeSlot !== slot
@@ -1402,23 +1403,34 @@ function simulateTimelinePass(
     const next = sortedSteps[index + 1]
     const nextInput = next && getActionFollowUpOffset(ACTION_MAP.get(next.actionId), step, next.slot, next.startTick)
     const detach = getDetachDurationTicks(catalogAction, formulaConfig, step)
+    const interrupt = getInterruptDurationTicks(catalogAction, formulaConfig, step)
     const cardDuration = getActionCardTicks(catalogAction, formulaConfig, step)
     const followUpOffset = nextInput !== undefined && nextInput >= cardDuration ? nextInput : undefined
     const durationTicks = visualSpan ? calculationTick(visualSpan.endTick) - startTick
       : Math.min(followUpOffset ?? Infinity, getStepDurationTicks(catalogAction, formulaConfig, step))
     const cast = actionForBattle(catalogAction, durationTicks, weapon.values.primary[step.slot], teamStamina, build.constellation)
-    const action = detach !== undefined || followUpOffset === undefined || isCynthiaContinuation(cast.id)
+    const action = interrupt !== undefined ? cancelActionTail(cast, interrupt, {
+      estimatedTimings: getEstimatedDirectHitTimings(cast, getEffectiveDurationTicks(catalogAction, formulaConfig, step.durationTicksOverride)),
+      battleDuration: durationTicks,
+    }) : detach !== undefined || followUpOffset === undefined || isCynthiaContinuation(cast.id)
       ? cast : cancelActionTail(cast, followUpOffset)
     const firthoHeldSkill = isFirthoHeldSkill(action)
     const visualPosition = visualSpan ? { visualStartTick: step.startTick, visualEndTick: visualSpan.endTick } : {}
     const endTick = startTick + durationTicks
     if (endTick > lastEndTick) lastEndTick = endTick
-    if (step.detachAtRelease) {
-      if (detach === undefined) detachWarnings.set(step.id, '该动作没有可用的脱手点')
+    if (step.interruptAtTicks !== undefined) {
+      if (interrupt === undefined) exitWarnings.set(step.id, '打断时间超出该动作可设置的范围')
+      else if (next?.slot !== step.slot || next.startTick !== step.startTick + interrupt ||
+        !isDetachFollowUp(ACTION_MAP.get(next.actionId))) exitWarnings.set(step.id, INTERRUPT_FOLLOW_UP)
+    } else if (step.detachAtRelease) {
+      if (detach === undefined) exitWarnings.set(step.id, '该动作没有可用的脱手点')
       else if (next?.slot !== step.slot || next.startTick !== step.startTick + detach ||
-        !isDetachFollowUp(ACTION_MAP.get(next.actionId))) detachWarnings.set(step.id, DETACH_FOLLOW_UP)
+        !isDetachFollowUp(ACTION_MAP.get(next.actionId))) exitWarnings.set(step.id, DETACH_FOLLOW_UP)
     }
-    const detachPosition = detach !== undefined ? { detachDurationTicks: detach } : {}
+    const detachPosition = {
+      ...(detach !== undefined && { detachDurationTicks: detach }),
+      ...(interrupt !== undefined && { interruptDurationTicks: interrupt }),
+    }
 
     const reactorBefore = slotReactor[step.slot]
     const autoEntry = action.id === ALF_MORGANE_ENTRY
@@ -1454,15 +1466,16 @@ function simulateTimelinePass(
     if (!blockedReason && autoEntry && autoEntryPayer === undefined) blockedReason = MORGANE_ENTRY_REQUIRED
     if (!blockedReason && morganeReturn && !mustReturnMorgane) blockedReason = MORGANE_RETURN_REQUIRED
     if (!blockedReason && !morganeReturn && mustReturnMorgane) blockedReason = MORGANE_SWITCH_REQUIRES_RETURN
-    if (!blockedReason && switchOnly && lastForegroundEvent?.detachDurationTicks !== undefined &&
+    if (!blockedReason && switchOnly && lastForegroundEvent &&
+        (lastForegroundEvent.interruptDurationTicks ?? lastForegroundEvent.detachDurationTicks) !== undefined &&
         (lastForegroundEvent.visualEndTick ?? lastForegroundEvent.endTick) === (visualSpan ? step.startTick : startTick)) {
-      blockedReason = DETACH_FOLLOW_UP
+      blockedReason = lastForegroundEvent.interruptDurationTicks === undefined ? DETACH_FOLLOW_UP : INTERRUPT_FOLLOW_UP
     }
     if (!blockedReason && action.skillId === `${ch.id}_dodge`) {
       const previous = sortedSteps[index - 1]
-      const release = previous && getDetachDurationTicks(ACTION_MAP.get(previous.actionId), formulaConfig, previous)
+      const release = previous && getActionExitTicks(ACTION_MAP.get(previous.actionId), formulaConfig, previous)
       if (release === undefined || previous.slot !== step.slot || previous.startTick + release !== step.startTick) {
-        blockedReason = '须在同一角色的脱手点使用闪避'
+        blockedReason = '须在同一角色的脱手点或打断点使用闪避'
       }
     }
     if (!blockedReason && !previewWeaponResources && (action.requiredConstellation ?? 0) > build.constellation) {
@@ -2252,11 +2265,11 @@ function simulateTimelinePass(
     recordSnapshot(startTick, visualPosition.visualStartTick)
     pendingCheckpoints.add(endTick)
   }
-  if (detachWarnings.size) {
+  if (exitWarnings.size) {
     for (const event of events) {
-      const message = detachWarnings.get(event.stepId)
+      const message = exitWarnings.get(event.stepId)
       if (!message) continue
-      event.pendingDetachFollowUp = message === DETACH_FOLLOW_UP && !event.warnings.length
+      event.pendingDetachFollowUp = (message === DETACH_FOLLOW_UP || message === INTERRUPT_FOLLOW_UP) && !event.warnings.length
       event.warnings.push(message)
       warnings.push({ tick: event.startTick, stepId: event.stepId, message: `${event.characterName} ${event.actionName}: ${message}` })
     }
@@ -2543,11 +2556,11 @@ export function getAllowedForegroundActionsFromTimeline(
     mask?.execution ? mask.endTick
       : personal.skillType === 'Execution' && personal.durationTicks === 0 ? personal.endTick
       : (personal.visualStartTick ?? personal.startTick) +
-        (personal.detachDurationTicks ?? getActionCardTicks(ACTION_MAP.get(personal.actionId), formulaConfig)) +
+        (personal.interruptDurationTicks ?? personal.detachDurationTicks ?? getActionCardTicks(ACTION_MAP.get(personal.actionId), formulaConfig)) +
         (mask ? mask.endTick - mask.startTick : 0),
   ) : 0
   const actions = ACTIONS_BY_CHAR.get(charId) ?? []
-  const atDetachPoint = lastEvent?.detachDurationTicks !== undefined &&
+  const atDetachPoint = (lastEvent?.interruptDurationTicks ?? lastEvent?.detachDurationTicks) !== undefined && lastEvent &&
     (lastEvent.visualEndTick ?? lastEvent.endTick) === inputTick
   const canFollowDetach = atDetachPoint && lastEvent?.slot === slot
   const candidates = canFollowDetach ? [...actions, ACTION_MAP.get(`${charId}_dodge`)!] : actions
@@ -2584,7 +2597,8 @@ export function getAllowedForegroundActionsFromTimeline(
     let reason: string | undefined
 
     if (atDetachPoint && (!canFollowDetach || !isDetachFollowUp(action))) {
-      return { action, durationTicks, allowed: false, isComboFollowUp, reason: DETACH_FOLLOW_UP }
+      return { action, durationTicks, allowed: false, isComboFollowUp,
+        reason: lastEvent?.interruptDurationTicks === undefined ? DETACH_FOLLOW_UP : INTERRUPT_FOLLOW_UP }
     }
     if ((action.requiredConstellation ?? 0) > member.constellation) {
       return { action, durationTicks, allowed: false, isComboFollowUp, reason: `需本性 ${action.requiredConstellation}` }

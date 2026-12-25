@@ -24,8 +24,8 @@ export function toyRotationTitle(team: Snapshot['team']): string {
 function rotationData({ enemyId, team, steps, rotationSettings, totalSeconds }: Snapshot): RotationData {
   return {
     enemyId, team, rotationSettings, totalSeconds,
-    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease }) =>
-      ({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease })),
+    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease, interruptAtTicks }) =>
+      ({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease, interruptAtTicks })),
   }
 }
 
@@ -34,8 +34,8 @@ function toySnapshot(data: RotationData): Snapshot {
   return {
     enemyId, team, rotationSettings, totalSeconds,
     title: toyRotationTitle(team), description: '', authorName: '匿名侦探',
-    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease }, index) =>
-      ({ id: `share_${index}`, slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease })),
+    steps: steps.map(({ slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease, interruptAtTicks }, index) =>
+      ({ id: `share_${index}`, slot, actionId, startTick, timeBasis, durationTicksOverride, detachAtRelease, interruptAtTicks })),
   }
 }
 
@@ -58,7 +58,8 @@ function validate(snapshot: Snapshot) {
       steps.some(s => !Number.isInteger(s.slot) || !team[s.slot]?.characterId || typeof s.id !== 'string' ||
         !ACTION_MAP.has(s.actionId) || !validTick(s.startTick) ||
         (s.durationTicksOverride != null && !validTick(s.durationTicksOverride)) ||
-        (s.detachAtRelease != null && typeof s.detachAtRelease !== 'boolean')) ||
+        (s.detachAtRelease != null && typeof s.detachAtRelease !== 'boolean') ||
+        (s.interruptAtTicks != null && (!validTick(s.interruptAtTicks) || s.interruptAtTicks === 0 || s.detachAtRelease))) ||
       (rotationSettings && !['cycle', 'single', 'repeatable'].includes(rotationSettings.mode))) {
     throw new Error('排轴数据无效或与当前版本不兼容。')
   }

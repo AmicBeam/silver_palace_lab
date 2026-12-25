@@ -9,6 +9,7 @@ interface ActionTimingProfile {
   chargeTicks?: number
   coaxialWindows?: [number, number][]
   hitFrames?: number[]
+  spawnFrames?: number[]
 }
 
 const profiles = raw as unknown as {
@@ -77,6 +78,7 @@ export function applyActionTimingPreset(action: ActionDef): ActionDef {
       switchTimingEstimated: false,
     }),
     ...(directHitTimings && { directHitTimings, estimatedDirectHits: undefined, hitTimingEstimated: false }),
+    ...(profile.spawnFrames && { hitSpawnTicks: profile.spawnFrames.map(toReadyTick) }),
   }
 }
 

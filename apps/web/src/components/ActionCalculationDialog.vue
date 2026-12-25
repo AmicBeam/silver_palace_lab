@@ -9,8 +9,26 @@ const props = defineProps<{
   resources: Array<{ label: string; value: string }>
   detachPoint?: number
   detached?: boolean
+  interruptRange?: { min: number; max: number }
+  interruptAt?: number
+  dodgePoint?: number
 }>()
-const emit = defineEmits<{ close: []; jump: [visualTick: number]; detach: [enabled: boolean] }>()
+const emit = defineEmits<{
+  close: []
+  jump: [visualTick: number]
+  detach: [enabled: boolean]
+  interrupt: [ticks?: number]
+  dodgeCancel: []
+}>()
+const interruptChoices = computed(() => {
+  const range = props.interruptRange
+  return range ? Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index) : []
+})
+
+function changeInterrupt(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  emit('interrupt', value ? Number(value) : undefined)
+}
 const dialog = ref<HTMLDialogElement | null>(null)
 let pressedBackdrop = false
 onMounted(() => dialog.value?.showModal())
@@ -111,7 +129,24 @@ function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, bre
           <input type="checkbox" :checked="detached" @change="emit('detach', ($event.target as HTMLInputElement).checked)" />
           脱手<span v-if="detachPoint !== undefined">（{{ actionTime(detachPoint) }}）</span>
         </label>
-        <p class="muted">在脱手点接同一角色的处决、Q 或闪避。</p>
+        <p class="muted">在脱手点接同一角色的处决、Q 或闪避，原动作可继续结算。</p>
+      </section>
+
+      <section v-if="interruptRange || interruptAt !== undefined">
+        <label>
+          打断
+          <select class="field-select" :value="interruptAt ?? ''" @change="changeInterrupt">
+            <option value="">完整动作</option>
+            <option v-if="interruptAt !== undefined && !interruptChoices.includes(interruptAt)" :value="interruptAt">
+              {{ actionTime(interruptAt) }}（超出范围）
+            </option>
+            <option v-for="tick in interruptChoices" :key="tick" :value="tick">{{ actionTime(tick) }}</option>
+          </select>
+        </label>
+        <p class="muted">从动作开始计时，在打断点接同一角色的处决、Q 或闪避。后续尚未发出的攻击会取消。</p>
+        <button v-if="dodgePoint !== undefined" type="button" class="btn btn-sm" @click="emit('dodgeCancel')">
+          接闪避取消后摇（{{ actionTime(dodgePoint) }}）
+        </button>
       </section>
 
       <section>

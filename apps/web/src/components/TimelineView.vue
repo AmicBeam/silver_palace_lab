@@ -14,6 +14,7 @@ import {
   getFiniteEnemyHp,
   getChargeDurationTicks,
   getDetachPointTicks,
+  getInterruptRangeTicks,
   getForegroundReleaseMarkTicks,
   getForegroundReleaseTicks,
   prepareInsertionTick,
@@ -63,7 +64,7 @@ function directDamage(event: TimelineEventResult) {
 
 function barWidth(event: TimelineEventResult): number {
   const width = (dragCardLayout.value ?? cardLayout.value).cards.get(event.stepId)!.width
-  return width * pxPerTick.value - (event.detachDurationTicks === undefined && width > 5 ? 2 : 0)
+  return width * pxPerTick.value - (event.detachDurationTicks === undefined && event.interruptDurationTicks === undefined && width > 5 ? 2 : 0)
 }
 
 function switchLock(event: TimelineEventResult): number | 'full' | undefined {
@@ -87,6 +88,7 @@ function actionBarTitle(event: TimelineEventResult): string {
     parts.push(release < charge ? `起手 ${(release / 10).toFixed(1)}s 后可切人` : `蓄力约 ${(charge / 10).toFixed(1)}s`)
   }
   if (event.detachDurationTicks !== undefined) parts.push('已在脱手点收招')
+  if (event.interruptDurationTicks !== undefined) parts.push(`在 ${actionTime(event.interruptDurationTicks)} 打断`)
   if (releaseMarks.value.has(event.stepId)) parts.push('虚线标记可切人起点')
   const handoff = cardLayout.value.handoffs.get(event.stepId)
   if (handoff) parts.push(`已于 ${(calculationTickFromVisual(handoff.tick, store.timelineResult.value.timeStopIntervals) / 10).toFixed(1)}s 切人`)
@@ -444,11 +446,46 @@ const actionCalculationDetachPoint = computed(() => {
 function toggleActionDetach(detached: boolean) {
   const step = actionCalculationStep.value
   if (!step) return
-  store.updateStep(step.id, { detachAtRelease: detached || undefined })
+  store.updateStep(step.id, { detachAtRelease: detached || undefined, ...(detached && { interruptAtTicks: undefined }) })
   if (detached && actionCalculationDetachPoint.value !== undefined) {
     store.cursorTick.value = step.startTick + actionCalculationDetachPoint.value
   }
 }
+const actionInterruptRange = computed(() => {
+  const step = actionCalculationStep.value
+  if (step) return getInterruptRangeTicks(ACTION_MAP.get(step.actionId), store.formulaConfig.value, step)
+})
+const detectiveDodgePoint = computed(() => {
+  const step = actionCalculationStep.value
+  if (step?.actionId !== '1001_10012102_ChargeAttack' && step?.actionId !== '1001_10012002_ChargeAttack') return
+  const lastHit = ACTION_MAP.get(step.actionId)?.directHitTimings?.at(-1)?.tick
+  const range = actionInterruptRange.value
+  if (lastHit !== undefined && range && lastHit >= range.min && lastHit <= range.max) return lastHit
+})
+
+function setActionInterrupt(ticks?: number) {
+  const step = actionCalculationStep.value
+  if (!step) return
+  store.updateStep(step.id, { interruptAtTicks: ticks, ...(ticks !== undefined && { detachAtRelease: undefined }) })
+  if (ticks !== undefined) store.cursorTick.value = step.startTick + ticks
+}
+
+function cancelDetectiveChargeWithDodge() {
+  const step = actionCalculationStep.value
+  const ticks = detectiveDodgePoint.value
+  if (!step || ticks === undefined) return
+  const dodgeId = '1001_dodge'
+  const next = store.steps.value[store.steps.value.findIndex(({ id }) => id === step.id) + 1]
+  if (next?.slot === step.slot && next.actionId === dodgeId && step.interruptAtTicks !== undefined &&
+      next.startTick === step.startTick + step.interruptAtTicks) {
+    setActionInterrupt(ticks)
+  } else {
+    store.cursorTick.value = step.startTick + ticks
+    store.insertActionAtCursor(step.slot, dodgeId, undefined, { stepId: step.id, ticks })
+  }
+  actionCalculationStepId.value = null
+}
+
 const selectedActionPanel = computed(() => {
   const event = selectedEvent.value
   if (!event) return undefined
@@ -1941,6 +1978,11 @@ function exportCsv() {
       :resources="selectedActionResources"
       :detach-point="actionCalculationDetachPoint"
       :detached="actionCalculationStep?.detachAtRelease"
+      :interrupt-range="actionInterruptRange"
+      :interrupt-at="actionCalculationStep?.interruptAtTicks"
+      :dodge-point="detectiveDodgePoint"
+      @interrupt="setActionInterrupt"
+      @dodge-cancel="cancelDetectiveChargeWithDodge"
       @detach="toggleActionDetach"
       @jump="store.cursorTick.value = $event"
       @close="actionCalculationStepId = null"

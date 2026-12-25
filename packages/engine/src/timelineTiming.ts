@@ -34,7 +34,7 @@ export function getEffectiveDurationTicks(action: ActionDef, config: FormulaConf
 
 export function getStepDurationTicks(action: ActionDef, config: FormulaConfig, step: RotationStep): number {
   if (step.timeBasis === 'battle' && action.skillType === 'Execution') return 0
-  return getDetachDurationTicks(action, config, step) ?? getEffectiveDurationTicks(action, config, step.durationTicksOverride)
+  return getActionExitTicks(action, config, step) ?? getEffectiveDurationTicks(action, config, step.durationTicksOverride)
 }
 
 export function getDetachPointTicks(action: ActionDef | undefined, config: FormulaConfig, step: RotationStep): number | undefined {
@@ -45,7 +45,28 @@ export function getDetachPointTicks(action: ActionDef | undefined, config: Formu
 }
 
 export function getDetachDurationTicks(action: ActionDef | undefined, config: FormulaConfig, step: RotationStep) {
-  return step.detachAtRelease ? getDetachPointTicks(action, config, step) : undefined
+  return step.detachAtRelease && step.interruptAtTicks === undefined ? getDetachPointTicks(action, config, step) : undefined
+}
+
+export function getInterruptRangeTicks(action: ActionDef | undefined, config: FormulaConfig, step: RotationStep) {
+  if (!action || CHARGE_SEGMENT_MAP.has(action.id) || isPersistentChannel(action) || action.locksForeground ||
+      (action.skillType !== 'BasicAttack' && action.skillType !== 'SelfSkill' &&
+        action.skillType !== 'ChargeAttack' && action.skillType !== 'ChainSkill') ||
+      (!action.directHitTimings?.length && !action.estimatedDirectHits?.length && action.hitCount > 0)) return
+  const min = (action.chargeTicks ?? 0) + 1
+  const max = getEffectiveDurationTicks(action, config, step.durationTicksOverride) - 1
+  if (min <= max) return { min, max }
+}
+
+export function getInterruptDurationTicks(action: ActionDef | undefined, config: FormulaConfig, step: RotationStep) {
+  const tick = step.interruptAtTicks
+  if (tick === undefined || !Number.isInteger(tick)) return
+  const range = getInterruptRangeTicks(action, config, step)
+  if (range && tick >= range.min && tick <= range.max) return tick
+}
+
+export function getActionExitTicks(action: ActionDef | undefined, config: FormulaConfig, step: RotationStep) {
+  return getInterruptDurationTicks(action, config, step) ?? getDetachDurationTicks(action, config, step)
 }
 
 export function isDetachFollowUp(action: ActionDef | undefined): boolean {
@@ -95,7 +116,7 @@ export function getEstimatedDirectHitTimings(action: ActionDef, durationTicks: n
   const activeDuration = Math.max(0, durationTicks - charge)
   return packets.map((packet, index) => {
     const fraction = packets.length === 1 ? 0.5 : 0.25 + 0.5 * index / (packets.length - 1)
-    return { ...packet, tick: charge + Math.round(fraction * activeDuration) }
+    return { ...packet, tick: Math.max(action.hitSpawnTicks?.[index] ?? 0, charge + Math.round(fraction * activeDuration)) }
   })
 }
 
@@ -172,8 +193,8 @@ function canBeCoveredByTimeStop(actionId: string, legacy = false): boolean {
 export function appendVisualStep(layout: VisualTimeline, step: RotationStep, config: FormulaConfig, nextStart = Infinity,
   executionStopsClock = true) {
   const action = ACTION_MAP.get(step.actionId)
-  const detach = getDetachDurationTicks(action, config, step)
-  const fullDuration = detach ?? (action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10)
+  const exit = getActionExitTicks(action, config, step)
+  const fullDuration = exit ?? (action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10)
   const start = step.startTick
   const legacy = step.timeBasis === 'visual'
   const executionPause = executionStopsClock && !legacy && action?.skillType === 'Execution'
@@ -221,7 +242,7 @@ export function resolveActionTiming(steps: RotationStep[]): RotationStep[] {
   }
   let resolved: RotationStep[] | undefined
   for (const [index, step] of steps.entries()) {
-    if (step.detachAtRelease) continue
+    if (step.detachAtRelease || step.interruptAtTicks !== undefined) continue
     const next = steps[index + 1]
     const explicitRelease = step.durationTicksOverride === undefined
       ? undefined : getExplicitReleaseActionId(step.actionId, step.durationTicksOverride)
@@ -356,8 +377,8 @@ export function visualEndTickForBattleDuration(steps: RotationStep[], config: Fo
 }
 
 export function getActionCardTicks(action: ActionDef | undefined, config: FormulaConfig, step?: RotationStep): number {
-  const detach = step && getDetachDurationTicks(action, config, step)
-  return detach ?? (action ? getEffectiveDurationTicks(action, config) : 10)
+  const exit = step && getActionExitTicks(action, config, step)
+  return exit ?? (action ? getEffectiveDurationTicks(action, config) : 10)
 }
 
 /** Lay out full action cards using their configured duration and their own time-stop mask. */
@@ -370,10 +391,10 @@ export function buildTimelineCardLayout(
   const bounds = events.map((event) => {
     const start = event.visualStartTick ?? event.startTick
     const action = ACTION_MAP.get(event.actionId)
-    const detach = event.detachDurationTicks
-    const duration = detach ?? (action ? getActionCardTicks(action, config) : event.durationTicks)
+    const exit = event.interruptDurationTicks ?? event.detachDurationTicks
+    const duration = exit ?? (action ? getActionCardTicks(action, config) : event.durationTicks)
     const mask = masks.get(event.stepId)
-    return { start, minWidth: detach === undefined && event.actionId !== SWITCH_CHARACTER_ACTION_ID ? MIN_ACTION_CARD_TICKS : 0, duration: mask?.execution ? mask.endTick - mask.startTick
+    return { start, minWidth: exit === undefined && event.actionId !== SWITCH_CHARACTER_ACTION_ID ? MIN_ACTION_CARD_TICKS : 0, duration: mask?.execution ? mask.endTick - mask.startTick
       : duration + (mask ? mask.endTick - mask.startTick : 0) }
   })
   const handoffs = new Map<string, { tick: number; nextStepId: string }>()
