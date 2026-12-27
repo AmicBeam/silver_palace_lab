@@ -123,6 +123,7 @@ REVIEWED_ACTION_STATES = {
     '1009_10091001_BasicAttack': ('Lisa/Attack/Lisa_RushAttack', 'State1', False),
     '1009_10091021_BasicAttack': ('Lisa/Attack/Lisa_Attack2', 'State1', False),
     '1009_10091031_BasicAttack': ('Lisa/Attack/Lisa_Attack3', 'State1', False),
+    '1009_10092005_BasicAttack': ('Lisa/Attack/Lisa_CounterAttack', 'State2', True),
     '1009_10091041_BasicAttack': ('Lisa/Attack/Lisa_Attack4', 'State1', False),
     '1009_10093011_SelfSkill': ('Lisa/SelfSkill/Lisa_SelfSkill_Press', 'State4', False),
     '1501_15011041_BasicAttack': ('Ashley/Attack/Ashley_Attack4', 'State1', False),

@@ -30,6 +30,7 @@ PUBLIC_RUNTIME_STATES = {
     '1002_10021091_BasicAttack': ('Hugin/Attack/Hugin_PerfectDodgeAttack', 'State1'),
     '1002_10021003_BasicAttack': ('Hugin/Step/Hugin_StepCounterAttack', 'State1'),
     '1002_10027001_ChainSkill': ('Hugin/Chain/Hugin_ChainSkill', 'State1'),
+    '1009_10092005_BasicAttack': ('Lisa/Attack/Lisa_CounterAttack', 'State2'),
 }
 
 
@@ -375,7 +376,7 @@ def build_profiles(assets, actions, executions):
             fixed = 0
         profiles[action_id] = {'hits': hits, **timing, **({'castReactor': fixed} if fixed else {})}
     for action_id in ('1001_10011003_BasicAttack', '1002_10021003_BasicAttack', '1002_10021091_BasicAttack',
-                      *REX_BRANCH_STATES):
+                      '1009_10092005_BasicAttack', *REX_BRANCH_STATES):
         rows, timing = public_timing(assets, damage, PUBLIC_RUNTIME_STATES[action_id])
         profiles[action_id] = {'hits': packets(rows), **timing}
     for action_id, code in (('1001_10013001_Ultimate', 'Munin'), ('1002_10023001_Ultimate', 'Hugin')):

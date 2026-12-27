@@ -245,7 +245,9 @@ def cordelia(b):
     b.action(10111042,'BasicAttack','极限闪反',[890,891,892],1011011,input_key='极限闪避后 LMB',manual=True,suppress=True)
     q = b.action(10113001,'Ultimate','Q',[909,*repeated(910,4)],1011018,name='恶作剧大作战',
                  resource=(change(80),),suppress=True)
-    b.action(10112001,'ChainSkill','奇袭',[882,882,883],1011017,suppress=True)
+    # Cordelia_ChainSkill restores 10 points at frames 55 and 78.
+    b.action(10112001,'ChainSkill','奇袭',[882,882,883],1011017,
+             resource=(change(10,tick=9),change(10,tick=13)),suppress=True)
     b.action(10115001,'Execution','处决',[885,886],1011013,name='处决技',suppress=True)
     b.route('普攻四连',a,condition='每段普攻获得 10 点链锯转速')
     b.route('冲刺攻击',[rush],usage='rotation')

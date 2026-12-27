@@ -85,20 +85,23 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
     tick = toTick
   }
 
+  function applyChange(slot: number, tick: number, { track, delta = 0, set }: WeaponResourceChange) {
+    const before = values[track][slot]
+    const after = clamp(set ?? before + delta, 0, maxima[track][slot])
+    values[track][slot] = after
+    if (slot === tinsleySlot && track === 'primary') {
+      if (before < 3 && after === 3) values.reserve[slot] = 1
+      if (after === 0 && values.reserve[slot] === 0) clearTrack(slot, 'auxiliary')
+    }
+    if (slot === alfSlot && track === 'primary' && after === 0) clearTrack(slot, 'auxiliary')
+    if (before !== after) onChange?.(slot, track, tick, before, after)
+  }
+
   function advanceThrough(toTick: number, snapshot?: (tick: number) => void) {
     while (pending.length && pending[0].tick <= toTick) {
       const next = pending.shift()!
       advance(next.tick)
-      const { track, delta = 0, set } = next.change
-      const before = values[track][next.slot]
-      const after = clamp(set ?? before + delta, 0, maxima[track][next.slot])
-      values[track][next.slot] = after
-      if (next.slot === tinsleySlot && track === 'primary') {
-        if (before < 3 && after === 3) values.reserve[next.slot] = 1
-        if (after === 0 && values.reserve[next.slot] === 0) clearTrack(next.slot, 'auxiliary')
-      }
-      if (next.slot === alfSlot && track === 'primary' && after === 0) clearTrack(next.slot, 'auxiliary')
-      if (before !== after) onChange?.(next.slot, track, next.tick, before, after)
+      applyChange(next.slot, next.tick, next.change)
       snapshot?.(next.tick)
     }
     advance(toTick)
@@ -172,7 +175,7 @@ export function createWeaponResources(team: TeamMemberBuild[], initial?: Rotatio
   }
 
   setActiveSlot(team.find((member) => member.characterId)?.slot ?? 0)
-  return { values, maxima, rates, apply, advanceThrough, setActiveSlot, valueAt, ratesAt, clearTrack, expireTrack }
+  return { values, maxima, rates, apply, applyChange, advanceThrough, setActiveSlot, valueAt, ratesAt, clearTrack, expireTrack }
 }
 
 export function advanceWeaponResource(values: number[], rates: number[], maxima: number[], elapsed: number): number[] {

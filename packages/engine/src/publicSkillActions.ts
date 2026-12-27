@@ -144,10 +144,10 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   change('1006_10069011_ChainSkill', { weaponResources: [full(60, 0, 'secondary')] })
   change('1006_perfect_dodge', { skillId: '10062003', requiresEnemyAttack: true, weaponResources: [gain(10, 5, 'secondary')] })
   add('1006_10061001_BasicAttack', '1006_10061011_BasicAttack', {
-    ...dashAttack, skillId: '10061001', durationTicks: 9, durationSource: 'placeholder', weaponResources: [],
+    ...dashAttack, skillId: '10061001', durationTicks: 9, durationSource: 'placeholder', weaponResources: [gain(5, 3, 'secondary')],
   })
   add('1006_10061003_BasicAttack', '1006_10061011_BasicAttack', {
-    ...parryCounter, skillId: '10061003', durationTicks: 9, durationSource: 'placeholder', weaponResources: [],
+    ...parryCounter, skillId: '10061003', durationTicks: 9, durationSource: 'placeholder', weaponResources: [gain(5, 3, 'secondary')],
   })
 
   const drunk = (active: boolean) => ({ id: 'argos_drunk', name: '醉意', active })
@@ -185,6 +185,10 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     weaponResources: [gain(15, 0)], enforceCombo: index > 0,
   }))
   change('1009_10091001_BasicAttack', { weaponResources: [gain(15, 0)] })
+  change('1009_perfect_dodge', { weaponResources: [gain(15, 0)] })
+  add('1009_10092005_BasicAttack', '1009_10091031_BasicAttack', {
+    ...parryCounter, skillId: '10092005', durationTicks: 11, weaponResources: [gain(15, 0)],
+  })
   change('1009_10093011_SelfSkill', {
     weaponResources: [{ track: 'secondary', min: 60, set: 0 }, gain(60, 19)],
   })
@@ -193,7 +197,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   change('1009_10092002_level1_ChargeAttack', { weaponResources: [] })
   change('1009_10092002_level2_ChargeAttack', { weaponResources: [dose(30, 11)] })
   const lizQuickCharge = '1009_10092003_level2_ChargeAttack'
-  change(lizQuickCharge, { ...follow(...byId.get(lizQuickCharge)!.requiredPrevSkillIds, byId.get('1009_10093011_SelfSkill')!.skillId) })
+  change(lizQuickCharge, { ...follow(...byId.get(lizQuickCharge)!.requiredPrevSkillIds, byId.get('1009_10093011_SelfSkill')!.skillId, '10092005') })
   change('1009_10092002_level3_ChargeAttack', {
     weaponResources: [{ track: 'primary', min: 90 }, gain(-30, 11), gain(-60, 27)],
   })
@@ -217,6 +221,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   change('1016_10162102_ChargeAttack', {
     gunaPracticeWindow: { ...byId.get('1016_10162102_ChargeAttack')!.gunaPracticeWindow!, enthusiasm: undefined },
   })
+  change('1016_perfect_dodge', { gunaPracticeWindow: { startTick: 10, endTick: 32 } })
   change('1016_10164101_SelfSkill', { weaponResources: [{ track: 'primary', min: 300, set: 0, tick: 10 }] })
 
   for (const [index, skillId] of ['15011111', '15011121', '15011131', '15011141'].entries()) {

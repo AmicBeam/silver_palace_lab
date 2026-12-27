@@ -52,6 +52,7 @@ import {
 } from './stun'
 import { getFiniteEnemyHp } from './enemyKill'
 import { advanceWeaponResource, createWeaponResources, weaponResourceWarning } from './weaponResources'
+import { isChampagneCounter, personalResourceGains } from './personalResourceGains'
 import { actionForBattle, CORDELIA_RIDE, CORDELIA_STAMINA_PER_TICK, hasVariableResourceTiming, isCynthiaRoll } from './variableActionHits'
 import { getContinuationReadyTicks } from './actionTimingProfiles'
 import {
@@ -148,6 +149,7 @@ export interface RuntimeBuff {
   hidden?: boolean
   nextPulseTick?: number
   periodicHeal?: { amount: number; stepId?: string }
+  periodicWeaponResource?: { interval: number; gain: WeaponResourceChange }
   stackSources?: readonly string[]
   stackOwnerSlots?: readonly number[]
   effects: {
@@ -733,6 +735,11 @@ function simulateTimelinePass(
     if (buff.periodicHeal && buff.nextPulseTick !== undefined) {
       planHealingPulses(buff.nextPulseTick, buff.endTick)
     }
+    if (buff.periodicWeaponResource && buff.nextPulseTick !== undefined) {
+      for (let pulse = buff.nextPulseTick; pulse <= buff.endTick; pulse += buff.periodicWeaponResource.interval) {
+        pendingCheckpoints.add(pulse)
+      }
+    }
     if (buff.effects.stunDmgBonus || buff.effects.statBonuses?.stunDmgBonus) pendingCheckpoints.add(buff.endTick)
   }
   const talentEffects = createCharacterTalentEffects(members, buffs, registerBuff)
@@ -809,8 +816,8 @@ function simulateTimelinePass(
         startTick: tick, endTick: tick + 400, effects: { targetDamageTakenPct: percent / 100 },
         summary: `敌人受到伤害+${percent}% · 40秒` }, tick)
     }
-    const fullChampagne = action.id === '1007_10074003_SelfSkill'
-    const weakened = fullChampagne || action.id === '1007_10074001_SelfSkill'
+    const fullChampagne = action.characterId === '1007' && action.skillId === '10074003'
+    const weakened = fullChampagne || (action.characterId === '1007' && action.skillId === '10074001')
     const grimmTracking = action.id === '1005_10053003_SelfSkill'
     const gunaFlies = action.id === '1016_10164101_SelfSkill'
     if (weakened || grimmTracking || gunaFlies) {
@@ -1319,7 +1326,13 @@ function simulateTimelinePass(
       settleDirectHitsThrough(checkpoint, limit)
       resolveRoseBlooms(checkpoint)
       for (const buff of buffs) {
-        if (!buff.periodicHeal || buff.nextPulseTick !== checkpoint || checkpoint > buff.endTick) continue
+        if (buff.nextPulseTick !== checkpoint || checkpoint > buff.endTick) continue
+        if (buff.periodicWeaponResource) {
+          const { interval, gain } = buff.periodicWeaponResource
+          weapon.applyChange(buff.sourceSlot, checkpoint, gain)
+          buff.nextPulseTick = checkpoint + interval <= buff.endTick ? checkpoint + interval : undefined
+        }
+        if (!buff.periodicHeal) continue
         const { amount, stepId } = buff.periodicHeal
         buff.nextPulseTick = checkpoint + 10 <= buff.endTick ? checkpoint + 10 : undefined
         const event = formulaConfig.captureActionDetails && stepId ? events.find((entry) => entry.stepId === stepId) : undefined
@@ -1714,6 +1727,14 @@ function simulateTimelinePass(
 
     if (!stepWarnings.length && !action.gunaPractice && !morganeReturn) {
       if (!dodging) catalysts.onCast(step.slot, action, startTick, endTick)
+      if (action.id === '1006_10068011_Ultimate' && build.constellation >= 6) {
+        // Public atoms 51006602/3 activate buff 100610 for 5 seconds and return 15 every 250 ms.
+        registerBuff({ id: 'lorin_street_experience', name: '街头经验回复', sourceSlot: step.slot, sourceName: ch.name,
+          targetSlot: step.slot, startTick, endTick: startTick + 50, nextPulseTick: startTick + 2.5, hidden: true,
+          periodicWeaponResource: { interval: 2.5, gain: { track: 'secondary', delta: 15 } }, effects: {},
+          summary: '每 0.25 秒回复 15 点街头经验 · 5 秒' }, startTick)
+      }
+      if (action.id === '1507_15075001_Execution') weapon.applyChange(step.slot, startTick, { track: 'primary', delta: 30 })
       if (action.staminaCost > 0 && action.dodgeStaminaSpendTick === undefined) affixEffects.trigger(step.slot, startTick, 'stamina', action)
       if (successfulParry) {
         affixEffects.trigger(step.slot, startTick, 'parry', action)
@@ -2125,6 +2146,20 @@ function simulateTimelinePass(
               getHitResonanceGain(resonance, efficiency, targetRate), tick, visualTick, stunned)
           }
           if (damage.expectedDamage > 0) {
+            if (!attachedHit) {
+              for (const gain of personalResourceGains(hitAction.id, timing.damageId, hitIndex)) {
+                weapon.applyChange(step.slot, tick, gain)
+              }
+              if (isChampagneCounter(hitAction) && hitIndex === 0) {
+                weapon.applyChange(step.slot, tick, { track: 'primary', delta: 6 })
+              }
+              if (build.constellation >= 6 && hitAction.id === '1014_1014200201_BasicAttack' &&
+                  (timing.damageId === 1050 || timing.damageId === 1052) &&
+                  (slotCooldowns[step.slot].faessyCounterRecovery ?? 0) <= tick) {
+                weapon.applyChange(step.slot, tick, { track: 'primary', delta: 60 })
+                slotCooldowns[step.slot].faessyCounterRecovery = tick + 8
+              }
+            }
             if (build.constellation >= 6 && hitAction.characterId === '1009' && timing.damageId === 1389) {
               weapon.apply({ ...hitAction, weaponResources: [{ track: 'primary', delta: 30 }] }, step.slot, tick, 0)
             }

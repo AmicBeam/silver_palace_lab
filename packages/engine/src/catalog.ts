@@ -17,6 +17,7 @@ import {
 } from './cynthiaLeaps'
 import { cancelActionTail } from './actionHitSelection'
 import { applyPublicSkillActions } from './publicSkillActions'
+import { addChampagneCounters, usesHitResourceGains } from './personalResourceGains'
 import { applyActionTimingPreset } from './actionTimingProfiles'
 import { getCharacterGrowth, getReleaseTalentAttributes, NORMAL_HIT_BASE_REACTOR } from './talents'
 import type {
@@ -188,6 +189,7 @@ const parryActions = CHARACTERS.map((character): ActionDef => ({
   isComboStarter: true,
   requiredPrevSkillIds: [],
   ...(['1001', '1002'].includes(character.id) && { weaponResources: [{ track: 'primary', delta: 5 }] }),
+  ...(character.id === '1004' && { weaponResources: [{ track: 'primary', delta: 2 }] }),
   inputKey: 'RMB',
   comboSource: 'heuristic',
   iconUrl: '',
@@ -230,6 +232,10 @@ export const ACTIONS = [...addAlfSlideVariants(addAshleySweepVariants(applyPubli
   ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions, ...detachDodges]
   .map(annotateActionTiming).map(applyActionTimingPreset).flatMap(addCynthiaLeapContinuations)
   .flatMap(addFirthoShortCharge).flatMap(addAlfMorganeEntry).flatMap(addMorganeReturn)
+  .map((action) => usesHitResourceGains(action.id) && action.weaponResources
+    ? { ...action, weaponResources: action.weaponResources.filter(({ delta }) => !(delta && delta > 0)) }
+    : action)
+  .flatMap(addChampagneCounters)
 
 export function isPerfectDodgeAction(action: ActionDef): boolean {
   return action.inputKey.startsWith('极限闪避后') || action.id.endsWith('_perfect_dodge')
