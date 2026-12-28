@@ -714,21 +714,21 @@ it('requires an immediate same-character execution, ultimate or dodge after manu
   }
 })
 
-it('allows Gratia to cancel E with her own Q across a teammate mask and use the buffered heavy', () => {
+it.each([16, 20])('uses a %i-tick E interrupt across a teammate mask before Gratia’s Q and buffered heavy', (interruptAtTicks) => {
   const party = [createDefaultMemberBuild(0, '1502'), createDefaultMemberBuild(1, '1016')]
   const display = (id: string, start: number, slot = 0) =>
     ({ ...action(id, start, slot), timeBasis: 'display' } as const)
-  const e = { ...display('1502_15022011_SelfSkill', 0), interruptAtTicks: 16 }
+  const e = { ...display('1502_15022011_SelfSkill', 0), interruptAtTicks }
   const teammateQ = display('1016_10163001_Ultimate', 6, 1)
-  const q = display('1502_15023001_Ultimate', 16)
-  const heavy = display('1502_15022002_after_q_ChargeAttack', 16)
+  const q = display('1502_15023001_Ultimate', interruptAtTicks)
+  const heavy = display('1502_15022002_after_q_ChargeAttack', interruptAtTicks)
   const result = simulateTimeline(party, [e, teammateQ, q, heavy], enemy, config)
   expect(result.warnings).toEqual([])
-  expect(result.events[0].interruptDurationTicks).toBe(16)
+  expect(result.events[0].interruptDurationTicks).toBe(interruptAtTicks)
   expect(result.events[0].directHits).toHaveLength(1)
   expect(result.events.at(-1)?.directHits).toHaveLength(2)
   expect(getForegroundReleaseMarkTicks(ACTION_MAP.get(heavy.actionId)!, result.events.at(-1)!.durationTicks)).toBe(2)
-  expect(simulateTimeline(party, [e, teammateQ, { ...q, startTick: 17 }], enemy, config)
+  expect(simulateTimeline(party, [e, teammateQ, { ...q, startTick: interruptAtTicks + 1 }], enemy, config)
     .warnings.find(({ stepId }) => stepId === e.id)?.message).toContain('须在打断点接')
   expect(simulateTimeline(party, [heavy], enemy, config).events[0].warnings).toContain('需在前置动作后衔接')
 })
