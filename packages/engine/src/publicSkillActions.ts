@@ -4,6 +4,20 @@ import {
 import { cynthiaRollSugarChanges } from './releaseActionResources'
 import type { ActionDef, WeaponResourceChange } from './types'
 
+const gratiaLevelTwo = '1502_15022002_ChargeAttack'
+const gratiaUltimate = '1502_15023001_Ultimate'
+const gratiaQuickCharge = '1502_15022002_after_q_ChargeAttack'
+
+export function addGratiaUltimateCharge(action: ActionDef): ActionDef[] {
+  if (action.id !== gratiaLevelTwo) return [action]
+  return [action, {
+    ...action, id: gratiaQuickCharge, name: '绝技后重击', shortName: 'Q后重击', inputKey: 'Q 后长按 LMB',
+    chargeTicks: 0, chargeStages: undefined, coaxialWindows: undefined, foregroundReleaseTicks: 2,
+    isComboStarter: false, enforceCombo: true, requiredPrevSkillIds: [], requiredPrevActionIds: [gratiaUltimate],
+    inputBranchReason: '绝技结束时预输入普攻，直接释放二级重击',
+  }]
+}
+
 const dose = (min: number, tick = 0): WeaponResourceChange => ({ track: 'primary', min, delta: -min, tick })
 const gain = (delta: number, tick: number, track: WeaponResourceChange['track'] = 'primary'): WeaponResourceChange =>
   ({ track, delta, tick })
@@ -254,7 +268,8 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     requiredPrevSkillIds: ['15021001', '15021011'], requiredPrevActionIds: ['1502_15022001_ChargeAttack'],
   })
   change('1502_15021041_BasicAttack', {
-    ...follow('15021031', '15021032'), requiredPrevActionIds: ['1502_15022002_ChargeAttack'],
+    ...follow('15021031', '15021032'), requiredPrevActionIds: [gratiaLevelTwo, gratiaQuickCharge],
+    comboResumeTicks: { [gratiaLevelTwo]: 45, [gratiaQuickCharge]: 30 },
   })
   change('1502_15021051_BasicAttack', { requiredPrevSkillIds: ['15021041', '15021042'] })
   change('1502_15022011_SelfSkill', {

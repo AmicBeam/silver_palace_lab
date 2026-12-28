@@ -156,11 +156,11 @@ it.each([
   const party = [createDefaultMemberBuild(0, '1507'), createDefaultMemberBuild(1, '1501')]
   const opening = { ...config, initialRotationResources: { '1507': { secondary: pain } } }
   const charge = { ...action(id, 0), timeBasis: 'display' } as const
-  const ally = { ...action('1501_15011011_BasicAttack', 9, 1), timeBasis: 'display' } as const
+  const ally = { ...action('1501_15011011_BasicAttack', 2, 1), timeBasis: 'display' } as const
   const alone = simulateTimeline(party, [charge], enemy, opening)
-  expect(getForegroundReleaseMarkTicks(ACTION_MAP.get(id)!, alone.events[0].durationTicks)).toBe(9)
-  expect(prepareInsertionTick([charge], opening, 1, 8, ally.actionId, 0)).toBe(9)
-  const early = simulateTimeline(party, [charge, { ...ally, startTick: 8 }], enemy, opening)
+  expect(getForegroundReleaseMarkTicks(ACTION_MAP.get(id)!, alone.events[0].durationTicks)).toBe(2)
+  expect(prepareInsertionTick([charge], opening, 1, 1, ally.actionId, 0)).toBe(2)
+  const early = simulateTimeline(party, [charge, { ...ally, startTick: 1 }], enemy, opening)
   expect(early.events[1].warnings.join(' ')).toContain('合轴窗口')
   const overlapped = simulateTimeline(party, [charge, ally], enemy, opening)
   expect(overlapped.warnings).toEqual([])
@@ -712,6 +712,25 @@ it('requires an immediate same-character execution, ultimate or dodge after manu
     expect(simulateTimeline(party, steps, enemy, manual).warnings.find(({ stepId }) => stepId === dash.id)?.message)
       .toContain('须在脱手点接同一角色的处决、绝技或闪避')
   }
+})
+
+it('allows Gratia to cancel E with her own Q across a teammate mask and use the buffered heavy', () => {
+  const party = [createDefaultMemberBuild(0, '1502'), createDefaultMemberBuild(1, '1016')]
+  const display = (id: string, start: number, slot = 0) =>
+    ({ ...action(id, start, slot), timeBasis: 'display' } as const)
+  const e = { ...display('1502_15022011_SelfSkill', 0), interruptAtTicks: 16 }
+  const teammateQ = display('1016_10163001_Ultimate', 6, 1)
+  const q = display('1502_15023001_Ultimate', 16)
+  const heavy = display('1502_15022002_after_q_ChargeAttack', 16)
+  const result = simulateTimeline(party, [e, teammateQ, q, heavy], enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].interruptDurationTicks).toBe(16)
+  expect(result.events[0].directHits).toHaveLength(1)
+  expect(result.events.at(-1)?.directHits).toHaveLength(2)
+  expect(getForegroundReleaseMarkTicks(ACTION_MAP.get(heavy.actionId)!, result.events.at(-1)!.durationTicks)).toBe(2)
+  expect(simulateTimeline(party, [e, teammateQ, { ...q, startTick: 17 }], enemy, config)
+    .warnings.find(({ stepId }) => stepId === e.id)?.message).toContain('须在打断点接')
+  expect(simulateTimeline(party, [heavy], enemy, config).events[0].warnings).toContain('需在前置动作后衔接')
 })
 
 it('clips a level-two charge on dodge without settling the interrupted hits', () => {

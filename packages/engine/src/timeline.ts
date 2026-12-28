@@ -297,6 +297,8 @@ export function isComboInputInTime(action: ActionDef, previous: TimelineEventRes
     return inputTick <= (previous.visualEndTick ?? previous.endTick) && getActionFollowUpOffset(action,
       { ...previous, startTick: previous.visualStartTick ?? previous.startTick }, previous.slot, inputTick) !== undefined
   }
+  const resumeTicks = action.comboResumeTicks?.[previous.actionId]
+  if (resumeTicks !== undefined) return inputTick <= (previous.visualStartTick ?? previous.startTick) + resumeTicks
   return tick <= previous.endTick || inputTick === startOfContinuation(previous, action, config)
 }
 
@@ -1403,7 +1405,10 @@ function simulateTimelinePass(
     morganeFlowerBursts.get(slot)?.(tick, visualTick)
   }
 
+  const previousStepBySlot = new Map<number, RotationStep>()
   for (const [index, step] of sortedSteps.entries()) {
+    const previousStep = previousStepBySlot.get(step.slot)
+    previousStepBySlot.set(step.slot, step)
     const build = team.find((m) => m.slot === step.slot)
     const computed = members.get(step.slot)
     const ch = build?.characterId ? CHARACTER_MAP.get(build.characterId) : null
@@ -1433,14 +1438,15 @@ function simulateTimelinePass(
     const visualPosition = visualSpan ? { visualStartTick: step.startTick, visualEndTick: visualSpan.endTick } : {}
     const endTick = startTick + durationTicks
     if (endTick > lastEndTick) lastEndTick = endTick
-    if (step.interruptAtTicks !== undefined) {
-      if (interrupt === undefined) exitWarnings.set(step.id, '打断时间超出该动作可设置的范围')
-      else if (next?.slot !== step.slot || next.startTick !== step.startTick + interrupt ||
-        !isDetachFollowUp(ACTION_MAP.get(next.actionId))) exitWarnings.set(step.id, INTERRUPT_FOLLOW_UP)
-    } else if (step.detachAtRelease) {
-      if (detach === undefined) exitWarnings.set(step.id, '该动作没有可用的脱手点')
-      else if (next?.slot !== step.slot || next.startTick !== step.startTick + detach ||
-        !isDetachFollowUp(ACTION_MAP.get(next.actionId))) exitWarnings.set(step.id, DETACH_FOLLOW_UP)
+    if (step.interruptAtTicks !== undefined || step.detachAtRelease) {
+      const manual = step.interruptAtTicks !== undefined
+      const exit = interrupt ?? detach
+      const followUp = sortedSteps.slice(index + 1).find(({ slot }) => slot === step.slot)
+      if (exit === undefined) {
+        exitWarnings.set(step.id, manual ? '打断时间超出该动作可设置的范围' : '该动作没有可用的脱手点')
+      } else if (followUp?.startTick !== step.startTick + exit || !isDetachFollowUp(ACTION_MAP.get(followUp.actionId))) {
+        exitWarnings.set(step.id, manual ? INTERRUPT_FOLLOW_UP : DETACH_FOLLOW_UP)
+      }
     }
     const detachPosition = {
       ...(detach !== undefined && { detachDurationTicks: detach }),
@@ -1487,9 +1493,8 @@ function simulateTimelinePass(
       blockedReason = lastForegroundEvent.interruptDurationTicks === undefined ? DETACH_FOLLOW_UP : INTERRUPT_FOLLOW_UP
     }
     if (!blockedReason && action.skillId === `${ch.id}_dodge`) {
-      const previous = sortedSteps[index - 1]
-      const release = previous && getActionExitTicks(ACTION_MAP.get(previous.actionId), formulaConfig, previous)
-      if (release === undefined || previous.slot !== step.slot || previous.startTick + release !== step.startTick) {
+      const release = previousStep && getActionExitTicks(ACTION_MAP.get(previousStep.actionId), formulaConfig, previousStep)
+      if (!previousStep || release === undefined || previousStep.startTick + release !== step.startTick) {
         blockedReason = '须在同一角色的脱手点或打断点使用闪避'
       }
     }

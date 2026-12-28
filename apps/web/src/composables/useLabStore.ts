@@ -540,7 +540,8 @@ export function useLabStore() {
     pushUndo()
     const position = steps.value.findIndex((step) => step.id === stepId)
     const step = steps.value[position]
-    const next = steps.value[position + 1]
+    const followUpIndex = steps.value.findIndex(({ slot }, index) => index > position && slot === step?.slot)
+    const next = steps.value[followUpIndex]
     const action = step && ACTION_MAP.get(step.actionId)
     const priorEnd = action && step.startTick +
       (getActionExitTicks(action, formulaConfig.value, step) ?? getEffectiveDurationTicks(action, formulaConfig.value, step.durationTicksOverride))
@@ -550,8 +551,8 @@ export function useLabStore() {
     steps.value = normalizeRotationSteps(
       steps.value.map((s, index) => {
         if (s.id === stepId) return { ...s, ...patch }
-        if (followUpStart !== undefined && (s.id === next.id ||
-            (index > position && s.startTick < followUpStart))) return { ...s, startTick: followUpStart }
+        if (followUpStart !== undefined && (s.id === next?.id ||
+            (index > followUpIndex && s.startTick < followUpStart))) return { ...s, startTick: followUpStart }
         return s
       }),
       formulaConfig.value,

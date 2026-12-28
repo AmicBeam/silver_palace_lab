@@ -380,11 +380,12 @@
 | 普攻 A1 `1502_15021011_BasicAttack` | 0.8 估 | 收招 估 | 按键见图鉴 | `Gratia_Attack1` |
 | 普攻 A2 `1502_15021021_BasicAttack` | 1.5 估 | 收招 估 | 前置 `15021001`/`15021011`/`1502_15022001_ChargeAttack` | `Gratia_Attack2` |
 | 普攻 A3 `1502_15021031_BasicAttack` | 0.9 估 | 收招 估 | 前置 `15021021`/`1502_dodge` | `Gratia_Attack3` |
-| 普攻 A4 `1502_15021041_BasicAttack` | 1.0 估 | 收招 估 | 前置 `15021031`/`15021032`/`1502_15022002_ChargeAttack` · 解包标签 `15022001` | `Gratia_Attack4` |
+| 普攻 A4 `1502_15021041_BasicAttack` | 1.0 估 | 收招 估 | 前置普攻 A3、二级蓄力或绝技后重击。二级出招后保留 3.0 秒 A4 指令标签 | `Gratia_Attack4` |
 | 普攻 A5 `1502_15021051_BasicAttack` | 1.9 估 | 收招 估 | 前置 `15021041`/`15021042` | `Gratia_Attack5` |
 | 蓄力攻击 · 1级 `1502_15022001_ChargeAttack` | 1.8 估 | 0.5 | 起手缓存松手，第 16 帧起可进释放状态 | `Gratia_FocusSkill` State1 → State3 |
 | 蓄力攻击 · 2级 `1502_15022002_ChargeAttack` | 3.6 估 | 1.9 估 | 蓄力 1.5 秒 | `Gratia_FocusSkill` |
-| 技能 E `1502_15022011_SelfSkill` | 2.6 | 收招 估 | `primary` ≥ 100 | `Gratia_SelfSkill` |
+| 绝技后重击 `1502_15022002_after_q_ChargeAttack` | 2.3 | 0.2 | Q 结束时预输入，直接从二级出招起算。保留两段命中 | `Gratia_FocusSkill` State4，A/L 解锁第 119 帧、命中第 29/100 帧 |
+| 技能 E `1502_15022011_SelfSkill` | 2.6 | 0.2 | `primary` ≥ 100。合轴时可在第 1.6 秒用自身 Q 打断，先行结算前段 | `Gratia_SelfSkill` |
 | 奇袭技 `1502_15022021_ChainSkill` | 2.2 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Gratia_ChainSkill` |
 | 绝技 Q `1502_15023001_Ultimate` | 0.0 | 收招 估 | 绝技能量 ≥ 100 | `Gratia_Ultimate` |
 | 处决技 `1502_15025001_Execution` | 2.0 估 | 收招 估 | 可处决 · 解包标签 `401` | `Gratia_Execution1_Stand` |
@@ -564,7 +565,7 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 
 ## 摩戈
 
-「触碰真实」各思绪档由同一技能处理。常规起手在第 14 帧转入带继续结算窗口的引导状态，站内按 0.1 秒步长向后对齐，再加 0.2 秒容错，因此 0.5 秒可切。满思绪引导的动作条为 3.3 秒。队友 Q 的遮罩期间，逐段命中和思绪、苦痛变化都跟随动作时点，再折算到战斗计时。普通蓄力和引爆苦痛共用 `State3`，释放后的普通切人窗口从第 0 帧到第 79 帧。站内沿用约 0.7 秒蓄力，计入 0.2 秒容错后，起手约 0.9 秒可切。切到后台后，攻击和苦痛引爆继续结算。 [触碰真实](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json) · [蓄力切人窗口](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json#L263-L274)
+「触碰真实」各思绪档由同一技能处理。常规起手在第 14 帧转入带继续结算窗口的引导状态，站内按 0.1 秒步长向后对齐，再加 0.2 秒容错，因此 0.5 秒可切。满思绪引导的动作条为 3.3 秒。队友 Q 的遮罩期间，逐段命中和思绪、苦痛变化都跟随动作时点，再折算到战斗计时。普通蓄力和引爆苦痛共用 `State3`，释放后的普通切人窗口从第 0 帧到第 79 帧。站内从重击释放计算动作时长，释放后 0.2 秒可切。切到后台后，攻击和苦痛引爆继续结算。 [触碰真实](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Skill/Morgane_Skill_Runtime.json) · [蓄力切人窗口](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Morgane/Attack/Morgane_HeavyAttack1_Runtime.json#L263-L274)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -573,8 +574,8 @@ E 骑乘起手配置了可继续结算的合轴窗口。站内沿用 0.2 秒切�
 | 普攻 A3 `1507_15071031_BasicAttack` | 1.0 估 | 收招 估 | 前置 `15071021` | `Morgane_NormalAttack3` |
 | 普攻 A4 `1507_15071041_BasicAttack` | 1.9 | 收招 估 | 前置 `15071031`/`15071072`/`15071081` | `Morgane_NormalAttack4` State2 |
 | 普攻 A5 `1507_15071051_BasicAttack` | 1.1 估 | 收招 估 | 前置 `15071041`/`15071073` | `Morgane_NormalAttack5` |
-| 蓄力攻击 `1507_15071071_ChargeAttack` | 1.5 估 | 0.9 估 | 蓄力 0.7 秒 · `secondary` ＜ 10 | `Morgane_HeavyAttack1` |
-| 蓄力引爆苦痛 `1507_15071071_pain_ChargeAttack` | 1.8 估 | 0.9 估 | 蓄力 0.7 秒 · `secondary` ≥ 10 | `Morgane_HeavyAttack1` |
+| 蓄力攻击 `1507_15071071_ChargeAttack` | 1.4 | 0.2 | 从重击释放起算，`secondary` ＜ 10 | `Morgane_HeavyAttack1` State3 |
+| 蓄力引爆苦痛 `1507_15071071_pain_ChargeAttack` | 1.4 | 0.2 | 从重击释放起算，`secondary` ≥ 10 | `Morgane_HeavyAttack1` State3 |
 | 触碰真实·50思绪 `1507_15074001_short_SelfSkill` | 1.3 估 | 0.5 | `primary` ≥ 50 · `primary` ＜ 60 · 解包标签 `502` | `Morgane_Skill` |
 | 触碰真实·60思绪 `1507_15074001_thought60_SelfSkill` | 1.5 估 | 0.5 | `primary` ≥ 60 · `primary` ＜ 70 · 解包标签 `502` | `Morgane_Skill` |
 | 触碰真实·70思绪 `1507_15074001_thought70_SelfSkill` | 1.7 估 | 0.5 | `primary` ≥ 70 · `primary` ＜ 80 · 解包标签 `502` | `Morgane_Skill` |

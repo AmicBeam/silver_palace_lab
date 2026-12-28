@@ -145,7 +145,9 @@ export function getForegroundReleaseTicks(action: ActionDef | undefined, duratio
 
 export function getForegroundReleaseMarkTicks(action: ActionDef, duration: number): number | undefined {
   const release = getForegroundReleaseTicks(action, duration)
-  return release > COAXIAL_WINDOW_BUFFER_TICKS && release < duration ? release : undefined
+  const releasedCharge = action.skillType === 'ChargeAttack' && action.chargeTicks === 0 &&
+    (action.foregroundReleaseTicks === release || action.coaxialWindows?.[0]?.[0] === 0)
+  return release < duration && (release > COAXIAL_WINDOW_BUFFER_TICKS || releasedCharge) ? release : undefined
 }
 
 export function nextSwitchReadyTick(readyTick: number, tick: number, switched: boolean,
