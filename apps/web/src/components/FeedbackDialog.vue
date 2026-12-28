@@ -8,7 +8,7 @@ const sending = ref(false)
 const error = ref('')
 const reference = ref('')
 const canSubmit = computed(() => message.value.trim().length > 0 && !sending.value)
-const qqGroup = import.meta.env.VITE_FEEDBACK_QQ_GROUP?.trim() || ''
+const qqGroup = import.meta.env.VITE_FEEDBACK_QQ_GROUP?.trim() || '1139139831'
 let draft: { requestId: string; message: string } | undefined
 
 onMounted(() => dialog.value?.showModal())
@@ -63,7 +63,7 @@ async function send() {
     </header>
     <div class="feedback-channels">
       <a class="btn btn-sm" href="https://github.com/AmicBeam/silver_palace_lab/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
-      <span v-if="qqGroup" class="feedback-group">QQ 群 <strong>{{ qqGroup }}</strong></span>
+      <span class="feedback-group">QQ 群 <strong>{{ qqGroup }}</strong></span>
     </div>
     <form class="feedback-form" @submit.prevent="send">
       <label for="feedback-message">反馈内容</label>

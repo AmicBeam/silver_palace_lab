@@ -42,7 +42,7 @@ VITE_ONLINE_PLAZA=read-only VITE_ONLINE_PLAZA_FEED=/silver-palace/plaza.json npm
 
 ## 反馈收件箱
 
-独立站右上角 「反馈」 提供 GitHub Issues 和站内提交入口。公开 QQ 群号可通过构建变量 `VITE_FEEDBACK_QQ_GROUP` 配置。站内反馈只提交填写的正文，收件箱记录编号和接收时间。公开入口为同源 `POST /api/feedback`，由短链接服务接收，与短链接一同持久化在 `SHARE_DB_PATH` 指定的 SQLite 文件中。
+独立站右上角「反馈」提供 GitHub Issues、QQ群 1139139831 和站内提交入口。自建站可通过构建变量 `VITE_FEEDBACK_QQ_GROUP` 配置群号。站内反馈只提交填写的正文，收件箱记录编号和接收时间。公开入口为同源 `POST /api/feedback`，由短链接服务接收，与短链接一同持久化在 `SHARE_DB_PATH` 指定的 SQLite 文件中。
 
 维护者在站点服务器读取最近 20 条，或指定反馈编号查询。部署时将 `/api/feedback` 的 POST 请求转发至短链接服务。
 
