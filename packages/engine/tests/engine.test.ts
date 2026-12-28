@@ -1320,7 +1320,7 @@ describe('Damage calculations from 《白银之城数据机制导论》 v3.0', (
       expect(burst.effectiveScale).toBeCloseTo(RESONANCE_SPECS[element].hits
         .reduce((total, [, scale]) => total + trunc4(scale), 0), 9)
     }
-    expect(getResonanceResistanceMultiplier(enemy.abnormalRes)).toBe(0.75)
+    expect(getResonanceResistanceMultiplier(enemy.abnormalRes)).toBe(0.50)
   })
 })
 

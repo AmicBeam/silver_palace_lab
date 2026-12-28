@@ -3,6 +3,7 @@ import {
   ENEMY_MAP, RESONANCE_SPECS, calculateHitDamage, calculateResonanceBurst, calculateResonanceHit, computeTeamStats,
   createDefaultFormulaConfig, createDefaultMemberBuild, getDamageAtVisualTick, getDefaultEnemy, getFiniteEnemyHp, replayRotation, simulateTimeline,
 } from '../src'
+import { getResonanceResistanceMultiplier } from '../src/damage'
 import { resolveHitSource } from '../src/executionDamage'
 
 const pair = ENEMY_MAP.get('brainstorm_6_upper')!
@@ -27,6 +28,16 @@ it('uses the treasury base stats for the default full-floor target with its own 
   expect(target.executionStunReductionSec).toBeUndefined()
   expect(target.executionKillReductionSec).toBeUndefined()
   expect(ENEMY_MAP.get('standard_boss_80')!.resonanceThreshold).toBe(1500)
+})
+
+it.each([
+  'thought_exp_max', 'brainstorm_6_upper', 'boss_clam_treasury_74001',
+  'boss_rex_71001', 'boss_lord_soulless_76001', 'boss_cinderella_9001',
+])('loads the released resonance resistance for %s', (id) => {
+  const enemy = ENEMY_MAP.get(id)!
+  expect(enemy.abnormalRes).toBe(1)
+  expect(getResonanceResistanceMultiplier(enemy.abnormalRes)).toBe(0.5)
+  expect(getResonanceResistanceMultiplier(enemy.abnormalRes, 0.08)).toBe(0.54)
 })
 
 it('counts each rounded hit twice, keeping per-enemy HP scaling and a shared kill clock', () => {
