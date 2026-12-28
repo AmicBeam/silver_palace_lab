@@ -40,6 +40,17 @@ VITE_ONLINE_PLAZA=read-only VITE_ONLINE_PLAZA_FEED=/silver-palace/plaza.json npm
 
 更新 B 站作品时使用 [Bilibili Toy 部署 skill](.agents/skills/bilibili-toy-deploy/SKILL.md)。原权限申请描述为匿名投稿、人工审核后展示。发布联网版 Toy 前需核对实际授权是否覆盖立即公开、署名和简介。
 
+## 反馈收件箱
+
+独立站右上角 「反馈」 提供 GitHub Issues 和站内提交入口。公开 QQ 群号可通过构建变量 `VITE_FEEDBACK_QQ_GROUP` 配置。站内反馈只提交填写的正文，收件箱记录编号和接收时间。公开入口为同源 `POST /api/feedback`，由短链接服务接收，与短链接一同持久化在 `SHARE_DB_PATH` 指定的 SQLite 文件中。
+
+维护者在站点服务器读取最近 20 条，或指定反馈编号查询。部署时将 `/api/feedback` 的 POST 请求转发至短链接服务。
+
+```bash
+node apps/server/feedback.mjs /var/lib/silver-palace-lab/rotation-shares.db 20
+node apps/server/feedback.mjs /var/lib/silver-palace-lab/rotation-shares.db FB-1
+```
+
 ## 本地开发与验证
 
 ```bash

@@ -7,10 +7,13 @@ import PageLoadStatus from './components/PageLoadStatus.vue'
 import RotationSkillDialog from './components/RotationSkillDialog.vue'
 import { loadWithProgress, shellProgress } from './loadingProgress'
 import { canPublish, publishDialog, refreshPublications } from './composables/plazaPublishing'
+import { shortSharesEnabled } from './storage/shareLocation'
 
 const loadWorkspace = () => import('./composables/useLabStore')
 const updateDate = __SITE_BUILD_DATE__
 const notesOpen = ref(false)
+const feedbackOpen = ref(false)
+const feedbackAvailable = shortSharesEnabled || import.meta.env.DEV
 type PageModule = { default: Component }
 
 const pageLoaders = {
@@ -87,6 +90,7 @@ const PublishPlazaModal = canPublish
 onMounted(() => { void refreshPublications() })
 const SettingsModal = defineAsyncComponent(() => import('./components/SettingsModal.vue'))
 const MechanicsNotesDialog = defineAsyncComponent(() => import('./components/MechanicsNotesDialog.vue'))
+const FeedbackDialog = defineAsyncComponent(() => import('./components/FeedbackDialog.vue'))
 
 const navItems: Array<{ id: NavPage; label: string }> = [
   { id: 'plaza', label: '轴广场' },
@@ -105,7 +109,7 @@ onUnmounted(() => {
 
 <template>
   <div class="app-shell">
-    <header class="topbar">
+    <header class="topbar" :class="{ 'topbar-with-feedback': feedbackAvailable }">
       <div class="brand">
         <span>白银之城排轴实验室</span>
         <span class="brand-badge">
@@ -137,6 +141,7 @@ onUnmounted(() => {
         </button>
         <button type="button" class="btn btn-sm" @click="settingsOpen = true">设置</button>
         <button type="button" class="btn btn-sm btn-danger" aria-haspopup="dialog" @click="notesOpen = true">待确认机制</button>
+        <button v-if="feedbackAvailable" type="button" class="btn btn-sm" aria-haspopup="dialog" @click="feedbackOpen = true">反馈</button>
       </div>
     </header>
 
@@ -151,6 +156,7 @@ onUnmounted(() => {
     <SettingsModal v-if="settingsOpen" />
     <PublishPlazaModal v-if="PublishPlazaModal && publishDialog" />
     <MechanicsNotesDialog v-if="notesOpen" @close="notesOpen = false" />
+    <FeedbackDialog v-if="feedbackOpen" @close="feedbackOpen = false" />
   </div>
 </template>
 
@@ -178,6 +184,12 @@ onUnmounted(() => {
   .topbar-actions { grid-row: 1; grid-column: 2; justify-content: flex-end; }
   .topbar-actions .btn { white-space: nowrap; }
   .nav-tabs { grid-row: 2; grid-column: 1 / -1; min-width: 0; }
+}
+
+@media (max-width: 420px) {
+  .topbar-with-feedback { grid-template-columns: minmax(0, 1fr); }
+  .topbar-with-feedback .topbar-actions { grid-row: 2; grid-column: 1; justify-content: flex-start; }
+  .topbar-with-feedback .nav-tabs { grid-row: 3; }
 }
 
 @media (max-width: 540px) {
