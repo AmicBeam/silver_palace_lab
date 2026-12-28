@@ -6,17 +6,19 @@ import type { ActionDef, WeaponResourceChange } from './types'
 
 const gratiaLevelTwo = '1502_15022002_ChargeAttack'
 const gratiaUltimate = '1502_15023001_Ultimate'
+const gratiaFifthAttack = '1502_15021051_BasicAttack'
+// Keep the original action ID so existing snapshots still refer to the same move.
 const gratiaQuickCharge = '1502_15022002_after_q_ChargeAttack'
-
 const gratiaShortCharge = '1502_15022002_short_ChargeAttack'
 
 export function addGratiaChargeVariants(action: ActionDef): ActionDef[] {
   if (action.id !== gratiaLevelTwo) return [action]
   return [action, {
-    ...action, id: gratiaQuickCharge, name: '绝技后重击', shortName: 'Q后重击', inputKey: 'Q 后长按 LMB',
+    ...action, id: gratiaQuickCharge, name: '衔接重击', shortName: '衔接重击', inputKey: 'Q 或 A5 后预输入长按 LMB',
     chargeTicks: 0, chargeStages: undefined, coaxialWindows: undefined, foregroundReleaseTicks: 2,
-    isComboStarter: false, enforceCombo: true, requiredPrevSkillIds: [], requiredPrevActionIds: [gratiaUltimate],
-    inputBranchReason: '绝技结束时预输入普攻，直接释放二级重击',
+    isComboStarter: false, enforceCombo: true, requiredPrevSkillIds: [],
+    requiredPrevActionIds: [gratiaUltimate, gratiaFifthAttack],
+    inputBranchReason: '在绝技或 A5 收招时预输入长按普攻，直接进入重击出招',
   }, {
     ...action, id: gratiaShortCharge, name: '蓄力攻击 · 2级短蓄', shortName: '2级短蓄',
     chargeTicks: 8, chargeStages: undefined, coaxialWindows: undefined,

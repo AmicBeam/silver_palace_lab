@@ -776,6 +776,32 @@ it('requires Gratia to continue with A4 as soon as the buffered heavy recovers',
   expect(delayed.events.at(-1)?.warnings).toContain('需在前置动作后衔接')
 })
 
+it('reuses Gratia’s buffered heavy after A5 with a teammate acting during the recovery', () => {
+  const party = [createDefaultMemberBuild(0, '1502'), createDefaultMemberBuild(1, '1016')]
+  const heavyId = '1502_15022002_after_q_ChargeAttack'
+  const display = (id: string, start: number, slot = 0) =>
+    ({ ...action(id, start, slot), timeBasis: 'display' } as const)
+  const heavyDuration = getEffectiveDurationTicks(ACTION_MAP.get(heavyId)!, config)
+  const a4 = display('1502_15021041_BasicAttack', heavyDuration)
+  const a5 = display('1502_15021051_BasicAttack',
+    a4.startTick + getEffectiveDurationTicks(ACTION_MAP.get(a4.actionId)!, config))
+  const ready = a5.startTick + getEffectiveDurationTicks(ACTION_MAP.get(a5.actionId)!, config)
+  const teammate = display('1016_10161011_BasicAttack', a5.startTick + 5, 1)
+  const prefix = [display('1502_15023001_Ultimate', 0), display(heavyId, 0), a4, a5, teammate]
+  const follow = display(heavyId, ready)
+  expect(getAllowedForegroundActionsAtTick(party, prefix, enemy, config, 0, ready)
+    .find(({ action }) => action.id === heavyId)).toMatchObject({ allowed: true, isComboFollowUp: true })
+  const result = simulateTimeline(party, [...prefix, follow], enemy, config)
+  expect(result.warnings).toEqual([])
+  const qHeavy = result.events[1]
+  const a5Heavy = result.events.at(-1)!
+  expect(a5Heavy.durationTicks).toBe(qHeavy.durationTicks)
+  expect(a5Heavy.directHits?.map(({ tick }) => tick - a5Heavy.startTick))
+    .toEqual(qHeavy.directHits?.map(({ tick }) => tick - qHeavy.startTick))
+  expect(simulateTimeline(party, [...prefix, { ...follow, startTick: ready + 1 }], enemy, config)
+    .events.at(-1)?.warnings).toContain('需在前置动作后衔接')
+})
+
 it('uses a fixed, shorter hold for Gratia’s second-level short charge', () => {
   const party = [createDefaultMemberBuild(0, '1502')]
   const heavy = action('1502_15022002_short_ChargeAttack', 0)
