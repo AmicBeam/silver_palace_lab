@@ -381,11 +381,11 @@
 | 普攻 A1 `1502_15021011_BasicAttack` | 0.8 估 | 收招 估 | 按键见图鉴 | `Gratia_Attack1` |
 | 普攻 A2 `1502_15021021_BasicAttack` | 1.5 估 | 收招 估 | 前置 `15021001`/`15021011`/`1502_15022001_ChargeAttack` | `Gratia_Attack2` |
 | 普攻 A3 `1502_15021031_BasicAttack` | 0.9 估 | 收招 估 | 前置 `15021021`/`1502_dodge` | `Gratia_Attack3` |
-| 普攻 A4 `1502_15021041_BasicAttack` | 1.0 估 | 收招 估 | 前置普攻 A3、二级蓄力或绝技后重击。二级出招后保留 3.0 秒 A4 指令标签 | `Gratia_Attack4` |
+| 普攻 A4 `1502_15021041_BasicAttack` | 1.0 估 | 收招 估 | 前置普攻 A3、二级蓄力或绝技后重击，按通用续招校验 | `Gratia_Attack4` |
 | 普攻 A5 `1502_15021051_BasicAttack` | 1.9 估 | 收招 估 | 前置 `15021041`/`15021042` | `Gratia_Attack5` |
 | 蓄力攻击 · 1级 `1502_15022001_ChargeAttack` | 1.8 估 | 0.5 | 起手缓存松手，第 16 帧起可进释放状态 | `Gratia_FocusSkill` State1 → State3 |
 | 蓄力攻击 · 2级 `1502_15022002_ChargeAttack` | 3.6 估 | 1.9 估 | 蓄力 1.5 秒 | `Gratia_FocusSkill` |
-| 绝技后重击 `1502_15022002_after_q_ChargeAttack` | 2.3 | 0.2 | Q 结束时预输入，直接从二级出招起算。保留两段命中 | `Gratia_FocusSkill` State4，A/L 解锁第 119 帧、命中第 29/100 帧 |
+| 绝技后重击 `1502_15022002_after_q_ChargeAttack` | 2.2 | 0.2 | Q 结束时预输入，直接从二级出招起算。保留两段命中 | `Gratia_FocusSkill` State4，A/L 解锁第 119 帧、命中第 29/100 帧 |
 | 技能 E `1502_15022011_SelfSkill` | 2.6 | 0.2 | `primary` ≥ 100 | `Gratia_SelfSkill` |
 | 奇袭技 `1502_15022021_ChainSkill` | 2.2 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Gratia_ChainSkill` |
 | 绝技 Q `1502_15023001_Ultimate` | 0.0 | 收招 估 | 绝技能量 ≥ 100 | `Gratia_Ultimate` |

@@ -733,6 +733,18 @@ it.each([16, 20])('uses a %i-tick E interrupt across a teammate mask before Grat
   expect(simulateTimeline(party, [heavy], enemy, config).events[0].warnings).toContain('需在前置动作后衔接')
 })
 
+it('requires Gratia to continue with A4 as soon as the buffered heavy recovers', () => {
+  const party = [createDefaultMemberBuild(0, '1502')]
+  const q = { ...action('1502_15023001_Ultimate', 0), timeBasis: 'display' } as const
+  const heavy = { ...action('1502_15022002_after_q_ChargeAttack', 0), timeBasis: 'display' } as const
+  const duration = getEffectiveDurationTicks(ACTION_MAP.get(heavy.actionId)!, config)
+  expect(duration).toBe(22)
+  const a4 = { ...action('1502_15021041_BasicAttack', duration), timeBasis: 'display' } as const
+  expect(simulateTimeline(party, [q, heavy, a4], enemy, config).warnings).toEqual([])
+  const delayed = simulateTimeline(party, [q, heavy, { ...a4, startTick: duration + 1 }], enemy, config)
+  expect(delayed.events.at(-1)?.warnings).toContain('需在前置动作后衔接')
+})
+
 it('clips a level-two charge on dodge without settling the interrupted hits', () => {
   const party = [createDefaultMemberBuild(0, '1001')]
   const charge = { ...action('1001_10012102_ChargeAttack', 0), timeBasis: 'display' } as const

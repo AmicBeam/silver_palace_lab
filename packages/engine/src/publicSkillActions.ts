@@ -269,7 +269,6 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
   })
   change('1502_15021041_BasicAttack', {
     ...follow('15021031', '15021032'), requiredPrevActionIds: [gratiaLevelTwo, gratiaQuickCharge],
-    comboResumeTicks: { [gratiaLevelTwo]: 45, [gratiaQuickCharge]: 30 },
   })
   change('1502_15021051_BasicAttack', { requiredPrevSkillIds: ['15021041', '15021042'] })
   change('1502_15022011_SelfSkill', {

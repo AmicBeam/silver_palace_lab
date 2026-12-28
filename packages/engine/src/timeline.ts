@@ -297,8 +297,6 @@ export function isComboInputInTime(action: ActionDef, previous: TimelineEventRes
     return inputTick <= (previous.visualEndTick ?? previous.endTick) && getActionFollowUpOffset(action,
       { ...previous, startTick: previous.visualStartTick ?? previous.startTick }, previous.slot, inputTick) !== undefined
   }
-  const resumeTicks = action.comboResumeTicks?.[previous.actionId]
-  if (resumeTicks !== undefined) return inputTick <= (previous.visualStartTick ?? previous.startTick) + resumeTicks
   return tick <= previous.endTick || inputTick === startOfContinuation(previous, action, config)
 }
 

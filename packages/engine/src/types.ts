@@ -326,8 +326,6 @@ export interface ActionDef {
   enforceCombo?: boolean
   /** Follow-up input window relative to the previous action's start, in timeline ticks. */
   followUpWindows?: Record<string, { start: number; end: number; preferred: number }>
-  /** Input tags that remain active after a predecessor's action ends, measured from its start. */
-  comboResumeTicks?: Record<string, number>
   combatUnavailableReason?: string
   stateGate?: { id: string; name: string; active: boolean }
   inputKey: string
