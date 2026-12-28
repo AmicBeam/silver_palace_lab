@@ -1690,6 +1690,7 @@ function exportCsv() {
                     v-if="!CHARGE_SEGMENT_MAP.has(ev.actionId) && ACTION_MAP.get(ev.actionId)?.iconUrl"
                     :src="ACTION_MAP.get(ev.actionId)!.iconUrl"
                     class="bar-skill-icon"
+                    draggable="false"
                     alt=""
                   />
                   <div class="bar-text-col">
