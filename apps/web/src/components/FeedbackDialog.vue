@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+defineProps<{ showSubmission: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const message = ref('')
@@ -62,10 +63,10 @@ async function send() {
       <form method="dialog"><button type="submit" class="btn btn-sm" :disabled="sending">关闭</button></form>
     </header>
     <div class="feedback-channels">
-      <a class="btn btn-sm" href="https://github.com/AmicBeam/silver_palace_lab/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
+      <a v-if="showSubmission" class="btn btn-sm" href="https://github.com/AmicBeam/silver_palace_lab/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
       <span class="feedback-group">QQ 群 <strong>{{ qqGroup }}</strong></span>
     </div>
-    <form class="feedback-form" @submit.prevent="send">
+    <form v-if="showSubmission" class="feedback-form" @submit.prevent="send">
       <label for="feedback-message">反馈内容</label>
       <textarea
         id="feedback-message" v-model="message" class="field-input" rows="5" maxlength="2000"

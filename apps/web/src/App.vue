@@ -7,13 +7,13 @@ import PageLoadStatus from './components/PageLoadStatus.vue'
 import RotationSkillDialog from './components/RotationSkillDialog.vue'
 import { loadWithProgress, shellProgress } from './loadingProgress'
 import { canPublish, publishDialog, refreshPublications } from './composables/plazaPublishing'
-import { shortSharesEnabled } from './storage/shareLocation'
+import { shortSharesEnabled, structuredToySharing } from './storage/shareLocation'
 
 const loadWorkspace = () => import('./composables/useLabStore')
 const updateDate = __SITE_BUILD_DATE__
 const notesOpen = ref(false)
 const feedbackOpen = ref(false)
-const feedbackAvailable = shortSharesEnabled || import.meta.env.DEV
+const feedbackAvailable = shortSharesEnabled || structuredToySharing || import.meta.env.DEV
 type PageModule = { default: Component }
 
 const pageLoaders = {
@@ -156,7 +156,7 @@ onUnmounted(() => {
     <SettingsModal v-if="settingsOpen" />
     <PublishPlazaModal v-if="PublishPlazaModal && publishDialog" />
     <MechanicsNotesDialog v-if="notesOpen" @close="notesOpen = false" />
-    <FeedbackDialog v-if="feedbackOpen" @close="feedbackOpen = false" />
+    <FeedbackDialog v-if="feedbackOpen" :show-submission="!structuredToySharing" @close="feedbackOpen = false" />
   </div>
 </template>
 
