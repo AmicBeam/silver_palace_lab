@@ -527,5 +527,5 @@ export function createDefaultTeam(): TeamMemberBuild[] {
 }
 
 export function getDefaultEnemy(): EnemyDef {
-  return ENEMY_MAP.get('thought_exp_max') ?? ENEMIES[0]
+  return ENEMY_MAP.get('thought_exp_max_neutral') ?? ENEMIES[0]
 }

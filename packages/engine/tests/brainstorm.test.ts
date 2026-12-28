@@ -15,23 +15,24 @@ const config = { ...createDefaultFormulaConfig(), captureActionDetails: true, in
 const steps = ['10042011_ChainSkill', '10044001_flash_SelfSkill', '10044001_SelfSkill', '10044002_Ultimate']
   .map((id, i) => ({ id: String(i), slot: 0, startTick: [0, 25, 35, 55][i], actionId: '1004_' + id }))
 
-it('uses the treasury base stats for the default full-floor target with its own stage effects', () => {
+it('uses the treasury base stats for the default full-floor target without stage effects', () => {
   const treasury = ENEMY_MAP.get('boss_clam_treasury_74001')!
   const target = getDefaultEnemy()
   expect(target).toMatchObject({
-    id: 'thought_exp_max', level: treasury.level, maxHp: treasury.maxHp, baseDef: treasury.baseDef, def: treasury.def,
+    id: 'thought_exp_max_neutral', level: treasury.level, maxHp: treasury.maxHp, baseDef: treasury.baseDef, def: treasury.def,
     maxStun: treasury.maxStun, stunDurationSec: treasury.stunDurationSec, resonanceThreshold: 2000,
     resistances: treasury.resistances, abnormalRes: treasury.abnormalRes, critRes: treasury.critRes,
-    envTeamAtkPct: 0.2, initialFullUlt: true,
+    envTeamAtkPct: 0, initialFullUlt: false,
   })
   expect(target.envChainDamageBuff).toBeUndefined()
   expect(target.executionStunReductionSec).toBeUndefined()
   expect(target.executionKillReductionSec).toBeUndefined()
+  expect(ENEMY_MAP.get('thought_exp_max')).toMatchObject({ envTeamAtkPct: 0.2, initialFullUlt: true })
   expect(ENEMY_MAP.get('standard_boss_80')!.resonanceThreshold).toBe(1500)
 })
 
 it.each([
-  'thought_exp_max', 'brainstorm_6_upper', 'boss_clam_treasury_74001',
+  'thought_exp_max_neutral', 'thought_exp_max', 'brainstorm_6_upper', 'boss_clam_treasury_74001',
   'boss_rex_71001', 'boss_lord_soulless_76001', 'boss_cinderella_9001',
 ])('loads the released resonance resistance for %s', (id) => {
   const enemy = ENEMY_MAP.get(id)!

@@ -1,8 +1,36 @@
 [
   {
-    "id": "thought_exp_max",
+    "id": "thought_exp_max_neutral",
     "parryReactorGain": 10,
     "name": "假想实验 · 满层标准目标（默认）",
+    "category": "假想实验",
+    "level": 110,
+    "maxHp": 2929877,
+    "baseDef": 200,
+    "def": 1300,
+    "maxStun": 8000,
+    "stunDurationSec": 11.0,
+    "stunRecoverDelaySec": 20.0,
+    "resonanceThreshold": 2000,
+    "abnormalRes": 1,
+    "critRes": 0.0,
+    "resistances": {
+      "燃烧": 0.1,
+      "凝结": 0.1,
+      "电激": 0.1,
+      "重力": 0.1,
+      "辐射": 0.1,
+      "纯化": 0.1,
+      "腐化": 0.1
+    },
+    "envTeamAtkPct": 0,
+    "initialFullUlt": false,
+    "note": "基础面板采用小型金库，无关卡增益，按常规资源开局。"
+  },
+  {
+    "id": "thought_exp_max",
+    "parryReactorGain": 10,
+    "name": "假想实验 · 满层标准目标（关卡增益）",
     "category": "假想实验",
     "level": 110,
     "maxHp": 2929877,

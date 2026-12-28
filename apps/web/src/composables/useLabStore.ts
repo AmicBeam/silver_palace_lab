@@ -130,7 +130,7 @@ watch(
   { deep: true },
 )
 
-const enemyId = ref<string>('thought_exp_max')
+const enemyId = ref(getDefaultEnemy().id)
 
 const steps = ref<RotationStep[]>([])
 const rotationSettings = ref<RotationSettings>(rotationSettingsForObjective('repeatable'))

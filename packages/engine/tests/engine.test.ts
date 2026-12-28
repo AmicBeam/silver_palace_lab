@@ -72,7 +72,7 @@ it('keeps five display ticks for a short Q without overlapping the next skill or
   const config = createDefaultFormulaConfig()
   const q = { id: 'q', slot: 0, actionId: '1007_10073001_Ultimate', startTick: 0, timeBasis: 'display' } as const
   const skill = { id: 'e', slot: 0, actionId: '1007_10074001_SelfSkill', startTick: 0, timeBasis: 'display' } as const
-  const rotation = simulateTimeline(team, [q, skill], getDefaultEnemy(), config)
+  const rotation = simulateTimeline(team, [q, skill], { ...getDefaultEnemy(), initialFullUlt: true }, config)
   const layout = buildTimelineCardLayout(rotation.events)
   expect(rotation.timeStopIntervals).toEqual([])
   expect(rotation.events[0].durationTicks).toBe(0)
@@ -280,7 +280,7 @@ it('reports a weapon resource deficit within the requested repeatable round', ()
 
 it('accepts a late ultimate when the next round can fund it before casting', () => {
   const team = [createDefaultMemberBuild(0, '1001')]
-  const enemy = { ...getDefaultEnemy(), maxStun: 100_000 }
+  const enemy = { ...getDefaultEnemy(), initialFullUlt: true, maxStun: 100_000 }
   const config = createDefaultFormulaConfig()
   const charge = Array.from({ length: 55 }, (_, i) => ({
     id: `charge_${i}`, slot: 0, actionId: '1001_10011091_BasicAttack', startTick: 20 * i,
@@ -937,7 +937,7 @@ describe('verified skill hits and state', () => {
     const threshold = baseline.events[0].resonanceBuildup!.hits[0].gain + 1
     const masked = simulateTimeline([lisa, rosy], [pump, {
       id: 'mask', slot: 1, actionId: '1504_15041005_Ultimate', startTick: 14, timeBasis: 'display',
-    }], { ...enemy, resonanceThreshold: threshold }, config)
+    }], { ...enemy, initialFullUlt: true, resonanceThreshold: threshold }, config)
     expect(masked.events[0].directHits?.map(({ visualTick, tick }) => [visualTick, tick])).toEqual([[13, 13], [19, 14]])
     expect(masked.resonances.find(({ stepId }) => stepId === pump.id)).toMatchObject({ triggerTick: 14, visualTick: 19 })
 
@@ -1782,7 +1782,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     // Put 阿芙(1004) in slot 2 and 红蔷薇(1504) in slot 3 specifically to mirror user squad!
     team[2].characterId = '1004'
     team[3].characterId = '1504'
-    const enemy = getDefaultEnemy() // 假想实验: initialFullUlt = true
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true }
     const config = createDefaultFormulaConfig()
 
     const results = evaluateTeamStrategies(team, enemy, config, 45)
@@ -2398,7 +2398,7 @@ describe('Data Sync, Timeline Simulation, Strategy Engine & Local Box Optimizer'
     const member = createDefaultMemberBuild(0, '1001')
     equipGear(member, getStandardSuitGear('1', 4, 3, 60))
     const team = [member]
-    const enemy = { ...getDefaultEnemy(), maxStun: 100_000 }
+    const enemy = { ...getDefaultEnemy(), initialFullUlt: true, maxStun: 100_000 }
     const formulaConfig = createDefaultFormulaConfig()
     const rotationSettings = { mode: 'repeatable' } as const
     const steps = Array.from({ length: 10 }, (_, i) => ({

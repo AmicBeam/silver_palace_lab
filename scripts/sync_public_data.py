@@ -47,6 +47,7 @@ def sync_enemies(assets):
             combat_stats[monster_id][RESONANCE_RES_FIELD] * scales[room['AttributeID']][RESONANCE_RES_FIELD] / 100_000_000
         )
     resistance['thought_exp_max'] = resistance['boss_clam_treasury_74001']
+    resistance['thought_exp_max_neutral'] = resistance['boss_clam_treasury_74001']
 
     path = OUTPUT / 'enemies.json'
     enemies = read_json(path)
