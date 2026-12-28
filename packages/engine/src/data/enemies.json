@@ -24,8 +24,8 @@
       "腐化": 0.1
     },
     "envTeamAtkPct": 0,
-    "initialFullUlt": false,
-    "note": "基础面板采用小型金库，无关卡增益，按常规资源开局。"
+    "initialFullUlt": true,
+    "note": "基础面板采用小型金库，无关卡攻击力加成，开局全队绝技能量全满。"
   },
   {
     "id": "thought_exp_max",

@@ -15,18 +15,21 @@ const config = { ...createDefaultFormulaConfig(), captureActionDetails: true, in
 const steps = ['10042011_ChainSkill', '10044001_flash_SelfSkill', '10044001_SelfSkill', '10044002_Ultimate']
   .map((id, i) => ({ id: String(i), slot: 0, startTick: [0, 25, 35, 55][i], actionId: '1004_' + id }))
 
-it('uses the treasury base stats for the default full-floor target without stage effects', () => {
+it('uses the treasury base stats and opening ultimate energy without a stage damage buff', () => {
   const treasury = ENEMY_MAP.get('boss_clam_treasury_74001')!
   const target = getDefaultEnemy()
   expect(target).toMatchObject({
     id: 'thought_exp_max_neutral', level: treasury.level, maxHp: treasury.maxHp, baseDef: treasury.baseDef, def: treasury.def,
     maxStun: treasury.maxStun, stunDurationSec: treasury.stunDurationSec, resonanceThreshold: 2000,
     resistances: treasury.resistances, abnormalRes: treasury.abnormalRes, critRes: treasury.critRes,
-    envTeamAtkPct: 0, initialFullUlt: false,
+    envTeamAtkPct: 0, initialFullUlt: true,
   })
   expect(target.envChainDamageBuff).toBeUndefined()
   expect(target.executionStunReductionSec).toBeUndefined()
   expect(target.executionKillReductionSec).toBeUndefined()
+  const opening = simulateTimeline(team, [], target, createDefaultFormulaConfig(), 0).snapshots[0]
+  expect(opening.slotUlt[0]).toBeGreaterThan(0)
+  expect(opening.slotUlt[0]).toBe(opening.slotUltMax[0])
   expect(ENEMY_MAP.get('thought_exp_max')).toMatchObject({ envTeamAtkPct: 0.2, initialFullUlt: true })
   expect(ENEMY_MAP.get('standard_boss_80')!.resonanceThreshold).toBe(1500)
 })
