@@ -7,7 +7,7 @@ type HitResources = [id: number, reactor: number, ultimate: number, stun: number
   damageByLevel: number[], pursuit: number]
 type HealPacket = [id: number, scales: number[], flatValues: number[]]
 const { actions: windowProfiles } = publicCoaxialWindows as {
-  actions: Record<string, { windows?: number[][]; lockTicks?: number }>
+  actions: Record<string, { windows?: number[][]; lockTicks?: number; releaseTicks?: number }>
 }
 const { profiles: ultimatePauseProfiles } = publicUltimatePauses as {
   profiles: Partial<Record<string, { frames: number[]; overlapFrames: number[] }>>
@@ -72,10 +72,11 @@ export function annotateActionTiming(action: ActionDef): ActionDef {
       timeStopMaskTicks: Math.floor((ultimatePause.overlapFrames[1] - ultimatePause.overlapFrames[0]) / 6),
     }),
     ...(windows && { coaxialWindows: windows, foregroundReleaseTicks: undefined }),
+    ...(timing?.releaseTicks !== undefined && { foregroundReleaseTicks: timing.releaseTicks }),
     ...(timing?.lockTicks && { foregroundSwitchLockTicks: timing.lockTicks }),
     ...(action.hitCount > 0 && { hitTimingEstimated: profile?.timingEstimated ??
       (action.hitTimingEstimated ?? !hasPublicFrames) }),
-    switchTimingEstimated: !(windows ?? profile?.coaxialWindows)?.length,
+    switchTimingEstimated: timing?.releaseTicks === undefined && !(windows ?? profile?.coaxialWindows)?.length,
   }
 }
 

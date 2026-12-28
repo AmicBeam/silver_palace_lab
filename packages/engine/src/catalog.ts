@@ -16,7 +16,7 @@ import {
   CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, cynthiaLeapWindows,
 } from './cynthiaLeaps'
 import { cancelActionTail } from './actionHitSelection'
-import { addGratiaUltimateCharge, applyPublicSkillActions } from './publicSkillActions'
+import { addGratiaChargeVariants, applyPublicSkillActions } from './publicSkillActions'
 import { addChampagneCounters, usesHitResourceGains } from './personalResourceGains'
 import { applyActionTimingPreset } from './actionTimingProfiles'
 import { getCharacterGrowth, getReleaseTalentAttributes, NORMAL_HIT_BASE_REACTOR } from './talents'
@@ -230,7 +230,7 @@ const legacyAshleyPursuit = unpackedActions.find(({ id }) => id === OLD_ASHLEY_P
 export const ACTIONS = [...addAlfSlideVariants(addAshleySweepVariants(applyPublicSkillActions(alfPublicActions(unpackedActions))
   .filter(({ id }) => id !== OLD_ASHLEY_PURSUIT_STEP).map(applyReleaseActionResources))),
   ...newReleases.flatMap(({ actions }) => actions.map(applyReleaseActionResources)), ...parryActions, ...detachDodges]
-  .flatMap(addGratiaUltimateCharge).map(annotateActionTiming).map(applyActionTimingPreset).flatMap(addCynthiaLeapContinuations)
+  .flatMap(addGratiaChargeVariants).map(annotateActionTiming).map(applyActionTimingPreset).flatMap(addCynthiaLeapContinuations)
   .flatMap(addFirthoShortCharge).flatMap(addAlfMorganeEntry).flatMap(addMorganeReturn)
   .map((action) => usesHitResourceGains(action.id) && action.weaponResources
     ? { ...action, weaponResources: action.weaponResources.filter(({ delta }) => !(delta && delta > 0)) }

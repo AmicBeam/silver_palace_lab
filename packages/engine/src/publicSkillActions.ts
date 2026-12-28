@@ -8,13 +8,19 @@ const gratiaLevelTwo = '1502_15022002_ChargeAttack'
 const gratiaUltimate = '1502_15023001_Ultimate'
 const gratiaQuickCharge = '1502_15022002_after_q_ChargeAttack'
 
-export function addGratiaUltimateCharge(action: ActionDef): ActionDef[] {
+const gratiaShortCharge = '1502_15022002_short_ChargeAttack'
+
+export function addGratiaChargeVariants(action: ActionDef): ActionDef[] {
   if (action.id !== gratiaLevelTwo) return [action]
   return [action, {
     ...action, id: gratiaQuickCharge, name: '绝技后重击', shortName: 'Q后重击', inputKey: 'Q 后长按 LMB',
     chargeTicks: 0, chargeStages: undefined, coaxialWindows: undefined, foregroundReleaseTicks: 2,
     isComboStarter: false, enforceCombo: true, requiredPrevSkillIds: [], requiredPrevActionIds: [gratiaUltimate],
     inputBranchReason: '绝技结束时预输入普攻，直接释放二级重击',
+  }, {
+    ...action, id: gratiaShortCharge, name: '蓄力攻击 · 2级短蓄', shortName: '2级短蓄',
+    chargeTicks: 8, chargeStages: undefined, coaxialWindows: undefined,
+    inputBranchReason: '按住普攻，经蓄力过渡进入二级重击',
   }]
 }
 
@@ -268,7 +274,7 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     requiredPrevSkillIds: ['15021001', '15021011'], requiredPrevActionIds: ['1502_15022001_ChargeAttack'],
   })
   change('1502_15021041_BasicAttack', {
-    ...follow('15021031', '15021032'), requiredPrevActionIds: [gratiaLevelTwo, gratiaQuickCharge],
+    ...follow('15021031', '15021032'), requiredPrevActionIds: [gratiaLevelTwo, gratiaQuickCharge, gratiaShortCharge],
   })
   change('1502_15021051_BasicAttack', { requiredPrevSkillIds: ['15021041', '15021042'] })
   change('1502_15022011_SelfSkill', {

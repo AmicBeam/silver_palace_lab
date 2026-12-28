@@ -43,6 +43,37 @@ it('settles every firefly with the skill and ultimate that spawned it', () => {
   expect(q.buffSpans.some(({ id }) => id === 'guna_flies')).toBe(false)
 })
 
+it('allows a late switch from Guna’s held E as soon as its hit fills the reactor', () => {
+  const party = [createDefaultMemberBuild(0, '1016'), createDefaultMemberBuild(1, '1004')]
+  const opening = { ...config, initialReactorEnergy: 79, initialRotationResources: { '1016': { primary: 300 } } }
+  const e = { ...action('1016_10164101_SelfSkill', 0), timeBasis: 'display' } as const
+  const chainId = '1004_10042011_ChainSkill'
+  const openingOnly = simulateTimeline(party, [e], enemy, opening)
+  const ready = openingOnly.events[0].directHits![0].visualTick!
+  expect(ready).toBe(18)
+  expect(getAllowedForegroundActionsAtTick(party, [e], enemy, opening, 1, ready - 1)
+    .find(({ action }) => action.id === chainId)?.allowed).toBe(false)
+  expect(getAllowedForegroundActionsAtTick(party, [e], enemy, opening, 1, ready)
+    .find(({ action }) => action.id === chainId)?.allowed).toBe(true)
+  expect(prepareInsertionTick([e], opening, 1, ready, chainId, 0)).toBe(ready)
+  const chain = { ...action(chainId, ready, 1), timeBasis: 'display' } as const
+  const result = simulateTimeline(party, [e, chain], enemy, opening)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].directHits?.map(({ tick }) => tick))
+    .toEqual(openingOnly.events[0].directHits?.map(({ tick }) => tick))
+})
+
+it('lets Alf start the slide immediately upon the end of her heavy attack', () => {
+  const party = [createDefaultMemberBuild(0, '1004')]
+  const opening = { ...config, initialRotationResources: { '1004': { secondary: 6, auxiliary: 1 } } }
+  const heavy = { ...action('1004_10042002_ChargeAttack', 0), timeBasis: 'display' } as const
+  const end = getEffectiveDurationTicks(ACTION_MAP.get(heavy.actionId)!, config)
+  const slide = { ...action('1004_10044001_flash_SelfSkill', end), timeBasis: 'display' } as const
+  expect(end).toBe(23)
+  expect(prepareInsertionTick([heavy], config, 0, end, slide.actionId, 0)).toBe(end)
+  expect(simulateTimeline(party, [heavy, slide], enemy, opening).warnings).toEqual([])
+})
+
 it('uses the resource available for Faessy’s shot count and credits each pair when it fires', () => {
   const party = [createDefaultMemberBuild(0, '1014')]
   const opening = { ...config, initialRotationResources: { '1014': { primary: 24 } } }
@@ -738,11 +769,22 @@ it('requires Gratia to continue with A4 as soon as the buffered heavy recovers',
   const q = { ...action('1502_15023001_Ultimate', 0), timeBasis: 'display' } as const
   const heavy = { ...action('1502_15022002_after_q_ChargeAttack', 0), timeBasis: 'display' } as const
   const duration = getEffectiveDurationTicks(ACTION_MAP.get(heavy.actionId)!, config)
-  expect(duration).toBe(22)
+  expect(duration).toBe(32)
   const a4 = { ...action('1502_15021041_BasicAttack', duration), timeBasis: 'display' } as const
   expect(simulateTimeline(party, [q, heavy, a4], enemy, config).warnings).toEqual([])
   const delayed = simulateTimeline(party, [q, heavy, { ...a4, startTick: duration + 1 }], enemy, config)
   expect(delayed.events.at(-1)?.warnings).toContain('需在前置动作后衔接')
+})
+
+it('uses a fixed, shorter hold for Gratia’s second-level short charge', () => {
+  const party = [createDefaultMemberBuild(0, '1502')]
+  const heavy = action('1502_15022002_short_ChargeAttack', 0)
+  const variant = ACTION_MAP.get(heavy.actionId)!
+  expect(getEffectiveDurationTicks(variant, config)).toBe(30)
+  expect(getForegroundReleaseTicks(variant, 30)).toBe(10)
+  const result = simulateTimeline(party, [heavy, action('1502_15021041_BasicAttack', 30)], enemy, config)
+  expect(result.warnings).toEqual([])
+  expect(result.events[0].directHits?.map(({ tick }) => tick)).toEqual([13, 24])
 })
 
 it('clips a level-two charge on dodge without settling the interrupted hits', () => {

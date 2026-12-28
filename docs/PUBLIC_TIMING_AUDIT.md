@@ -200,7 +200,7 @@
 | 零号霰弹 · 长按进入霰弹 `1004_10042003_SelfSkill` | 0.8 估 | 收招 估 | `auxiliary` ≤ 0 · `primary` ≥ 1 | `Alf_SelfSkillPre` |
 | 零号霰弹 · 连续射击 `1004_10042001_SelfSkill` | 0.4 | 单发结束 | 前置 `10044001`/`10041041`/`10042003`/`10042001` · `auxiliary` ≥ 1 · `primary` ≥ 1 · 解包标签 `10044001` | `Alf_SelfSkillNew` State3 |
 | 空仓头槌 `1004_10042005_BasicAttack` | 1.2 估 | 收招 估 | `primary` ≤ 0 | `Alf_SelfSkillPreFD` |
-| 拙稚的一击 `1004_10042002_ChargeAttack` | 2.3 估 | 1.6 | 长按普攻或 E · `secondary` ≥ 6 · 攻击状态前 67 帧明确禁切 | `Alf_BlastAttack` State1 |
+| 拙稚的一击 `1004_10042002_ChargeAttack` | 2.3 估 | 1.6 | 长按普攻或 E · `secondary` ≥ 6 · 攻击状态前 67 帧明确禁切 · State1 普通续招封锁最长到第 105 帧，在动作本体内结束 | `Alf_BlastAttack` State1 |
 | 空仓蓄力射击 `1004_10042004_ChargeAttack` | 1.9 估 | 0.9 | 长按普攻 · `primary` ≤ 0 · `secondary` ＜ 6 · 出枪之后可脱手 | `Alf_BlastAttackLow` State6 → State2 |
 | 化解反击 `1004_10041002_BasicAttack` | 1.4 估 | 收招 估 | 敌方动作 | `Alf_CounterAttackNew` |
 | 化解成功 `1004_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
@@ -323,7 +323,7 @@
 | 普攻 A4 `1016_10161041_BasicAttack` | 1.6 估 | 收招 估 | 前置 `10161031` | `Guna_Attack4` |
 | 蓄力攻击 · 二级 `1016_10162102_ChargeAttack` | 3.2 估 | 0.2 | 研究结论满后长按触发，出招状态的切人窗从首帧开放 | `Guna_Focus_FromReadyN` State6 |
 | 绝技 Q `1016_10163001_Ultimate` | 0.2 | 收招 估 | 绝技能量 ≥ 100 | `Guna_Ultimate` |
-| 蓄力技能 E `1016_10164101_SelfSkill` | 3.0 估 | 0.5 | 学术热忱满，第 16 帧起检测长按 E，进入释放状态即可切人 | `Guna_Skill` State2 → State1 |
+| 蓄力技能 E `1016_10164101_SelfSkill` | 3.0 估 | 0.5 | 学术热忱满，第 16 帧起检测长按 E，进入释放状态后可在余下动作中切人 | `Guna_Skill` State2 → State1 |
 | 处决技 `1016_10165001_Execution` | 2.5 估 | 收招 估 | 可处决 · 解包标签 `401` | `Guna_Execution1_Stand` |
 | 奇袭技 `1016_10167001_ChainSkill` | 1.9 估 | 收招 估 | 换人时前台反应釜满 | `Guna_ChainSkill_Rogue`等 3 项 |
 | 极限闪反 `1016_perfect_dodge` | 2.3 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `101601` | `Guna_PerfectDodgeAttack` |
@@ -385,7 +385,8 @@
 | 普攻 A5 `1502_15021051_BasicAttack` | 1.9 估 | 收招 估 | 前置 `15021041`/`15021042` | `Gratia_Attack5` |
 | 蓄力攻击 · 1级 `1502_15022001_ChargeAttack` | 1.8 估 | 0.5 | 起手缓存松手，第 16 帧起可进释放状态 | `Gratia_FocusSkill` State1 → State3 |
 | 蓄力攻击 · 2级 `1502_15022002_ChargeAttack` | 3.6 估 | 1.9 估 | 蓄力 1.5 秒 | `Gratia_FocusSkill` |
-| 绝技后重击 `1502_15022002_after_q_ChargeAttack` | 2.2 | 0.2 | Q 结束时预输入，直接从二级出招起算。保留两段命中 | `Gratia_FocusSkill` State4，A/L 解锁第 119 帧、命中第 29/100 帧 |
+| 蓄力攻击 · 2级短蓄 `1502_15022002_short_ChargeAttack` | 3.0 | 1.0 | 通用蓄力指令。本轴在 A5 后回切长按 | `Gratia_FocusSkill` State1 第 16 帧进入 State2，30 帧后进入 State4，接普通续招于 State4 第 119 帧解锁 |
+| 绝技后重击 `1502_15022002_after_q_ChargeAttack` | 3.2 | 0.2 | Q 结束时预输入，直接从二级出招起算。保留两段命中 | `Gratia_FocusSkill` State4，动作状态至第 175 帧（计两次钝帧共 3.2 秒），A/L 解锁第 119 帧、命中第 29/100 帧 |
 | 技能 E `1502_15022011_SelfSkill` | 2.6 | 0.2 | `primary` ≥ 100 | `Gratia_SelfSkill` |
 | 奇袭技 `1502_15022021_ChainSkill` | 2.2 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Gratia_ChainSkill` |
 | 绝技 Q `1502_15023001_Ultimate` | 0.0 | 收招 估 | 绝技能量 ≥ 100 | `Gratia_Ultimate` |

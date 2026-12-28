@@ -163,6 +163,7 @@ const routes: Record<string, CharacterComboGuide[]> = {
       { condition: '肌肉记忆满 100 时，于 A5 起手后 0.50–1.05 秒短按 E，取消 A5 剩余两段' }),
     route('1502', '一级蓄力续第二段', '15022001_ChargeAttack 15021021_BasicAttack 15021031_BasicAttack'),
     route('1502', '绝技后重击接 A4、A5', '15023001_Ultimate 15022002_after_q_ChargeAttack 15021041_BasicAttack 15021051_BasicAttack'),
+    route('1502', '二级短蓄接 A4、A5', '15022002_short_ChargeAttack 15021041_BasicAttack 15021051_BasicAttack'),
     route('1502', '二级蓄力接 A4、A5', '15022002_ChargeAttack 15021041_BasicAttack 15021051_BasicAttack'),
     route('1502', '二级蓄力接 A4、A5 速接 E', '15022002_ChargeAttack 15021041_BasicAttack 15021051_BasicAttack__release_5 15022012_SelfSkill',
       { condition: '二级蓄力后直接接 A4，肌肉记忆满 100 时由 A5 速接流动之盾' }),
