@@ -835,10 +835,12 @@ export function useLabStore() {
       const suffix = crypto.getRandomValues(new Uint32Array(2)).join('-')
       return `plan_${Date.now()}_${suffix}`
     }
+    const tags = savedPlans.value.find(({ id }) => id === activePlanId.value)?.tags
     return {
       id: activePlanId.value || newId(),
       title: title.trim() || '未命名排轴方案',
       note: note.trim(),
+      tags,
       enemyId: enemyId.value,
       team: JSON.parse(JSON.stringify(team.value)),
       steps: JSON.parse(JSON.stringify(steps.value)),

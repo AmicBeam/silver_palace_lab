@@ -11,7 +11,7 @@ import RotationLoadButtons, { type RotationDestination } from './RotationLoadBut
 import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 import {
-  deleteLocalSnapshot, filterAndSortPlazaItems, getLocalPlazaRotations,
+  deleteLocalSnapshot, filterAndSortPlazaItems, getLocalPlazaRotations, ROTATION_ROUND_TAGS,
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 import { curatedRotations } from '../storage/plazaPreview'
@@ -78,6 +78,7 @@ const BANNER_GOLD_LIMIT = TOTAL_GOLD_LIMIT
 const selectedCharIds = ref<string[]>([])
 const filterEnemyId = ref('')
 const filterElement = ref('')
+const filterRoundTag = ref('')
 const filterMaxGold = ref(TOTAL_GOLD_LIMIT)
 const filterLimitedGold = ref(BANNER_GOLD_LIMIT)
 const filterStandardGold = ref(BANNER_GOLD_LIMIT)
@@ -106,7 +107,8 @@ const localPlans = computed(() => store.savedPlans.value.map((plan) => {
   const sim = replayRotation(plan.team, steps, enemy, config, 0, plan.rotationSettings)
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(plan.team)
   return toCard({
-    id: plan.id, title: plan.title, description: plan.note, authorName: '我的排轴', tags: [],
+    id: plan.id, title: plan.title, description: plan.note, authorName: '我的排轴',
+    tags: plan.tags ?? linkedPublication(plan.id)?.tags ?? [],
     enemyId: plan.enemyId, enemyName: enemy.name, team: plan.team, steps,
     rotationSettings: sim.timeStopIntervals?.some(({ execution }) => execution)
       ? { mode: 'single', ...plan.rotationSettings, executionClock: true } : plan.rotationSettings,
@@ -166,6 +168,7 @@ const items = computed(() => filterAndSortPlazaItems(sourceCards.value, {
   charIds: selectedCharIds.value,
   enemyId: filterEnemyId.value,
   element: filterElement.value,
+  tag: filterRoundTag.value,
   q: filterQuery.value,
   sort: sortBy.value,
 }).filter((item) =>
@@ -203,6 +206,7 @@ function resetFilters() {
   selectedCharIds.value = []
   filterEnemyId.value = ''
   filterElement.value = ''
+  filterRoundTag.value = ''
   filterMaxGold.value = TOTAL_GOLD_LIMIT
   filterLimitedGold.value = BANNER_GOLD_LIMIT
   filterStandardGold.value = BANNER_GOLD_LIMIT
@@ -353,6 +357,10 @@ onUnmounted(() => {
 
       <!-- Multi-Dimensional Filter Controls -->
       <div class="filter-controls-row">
+        <select v-model="filterRoundTag" aria-label="排轴轮次" class="field-select" style="width: 130px">
+          <option value="">全部轮次</option>
+          <option v-for="tag in ROTATION_ROUND_TAGS" :key="tag" :value="tag">{{ tag }}</option>
+        </select>
         <input
           v-model="filterQuery"
           class="field-input"
@@ -432,6 +440,9 @@ onUnmounted(() => {
             <div>
               <div class="pz-title-line">
                 <strong>{{ item.title }}</strong>
+                <span v-for="tag in ROTATION_ROUND_TAGS.filter(tag => item.tags.includes(tag))" :key="tag" class="pill pill-accent">
+                  {{ tag }}
+                </span>
                 <span class="pill pill-gold">{{ item.goldCost }} 总金</span>
                 <span class="pill" title="限定五星角色、本性及限定五星动机">{{ item.limitedGold }} 限定</span>
                 <span class="pill" title="常驻五星角色、本性及常驻五星动机。馨西亚二世和午间梦之谜各豁免一次。">{{ item.standardGold }} 常驻</span>
@@ -442,7 +453,7 @@ onUnmounted(() => {
                 <span v-if="item.source === 'local'" class="pill pill-accent">本地</span>
                 <span class="pill">最高本性 {{ item.maxConstellation }} 阶</span>
                 <span v-if="item.maxLevel" class="pill">最高等级 Lv.{{ item.maxLevel }}</span>
-                <span v-for="t in item.tags" :key="t" class="pill">
+                <span v-for="t in item.tags.filter(tag => !ROTATION_ROUND_TAGS.includes(tag))" :key="t" class="pill">
                   {{ t }}
                 </span>
               </div>
@@ -542,7 +553,12 @@ onUnmounted(() => {
       <div v-if="selected" class="detail-body">
         <header class="detail-heading">
           <div>
-            <h2 id="plaza-detail-title">{{ selected.title }}</h2>
+            <div class="pz-title-line">
+              <h2 id="plaza-detail-title">{{ selected.title }}</h2>
+              <span v-for="tag in ROTATION_ROUND_TAGS.filter(tag => selected?.tags.includes(tag))" :key="tag" class="pill pill-accent">
+                {{ tag }}
+              </span>
+            </div>
             <p class="muted">{{ selected.authorName }} · {{ selected.enemyName }} · {{ selected.totalSeconds }} 秒</p>
           </div>
           <button type="button" class="btn btn-sm" aria-label="关闭详情" autofocus @click="detailDialog?.close()">关闭</button>

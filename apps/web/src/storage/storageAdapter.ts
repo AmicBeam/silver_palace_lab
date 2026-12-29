@@ -4,6 +4,7 @@ export interface SavedRotationPlan {
   id: string
   title: string
   note: string
+  tags?: string[]
   enemyId: string
   team: TeamMemberBuild[]
   steps: RotationStep[]

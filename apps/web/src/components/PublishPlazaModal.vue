@@ -6,6 +6,7 @@ import {
   linkedPublication, publications, publishDialog, publicationError, recordPublication, refreshPublications,
 } from '../composables/plazaPublishing'
 import { upload, withdraw, type Submission } from '../storage/onlinePlaza'
+import { ROTATION_ROUND_TAGS } from '../storage/plazaAdapter'
 import { toyRotationTitle } from '../storage/shareCode'
 import { structuredToyPublishing } from '../storage/shareLocation'
 
@@ -31,8 +32,9 @@ const authorName = ref(store.authorSignature.value || published.value?.authorNam
 const toyNickname = ref('')
 const authorizing = ref(false)
 const publicationTitle = computed(() => structuredToyPublishing && plan ? toyRotationTitle(plan.team) : title.value.trim())
-const selectedTags = ref<string[]>([...(published.value?.tags ?? [])])
-const PRESET_TAGS = ['低金推荐', '破韧爆发', '奇袭速切', '谐振振幅', '长轴稳定', '高配冲榜']
+const presetTags = structuredToyPublishing ? ROTATION_ROUND_TAGS :
+  [...ROTATION_ROUND_TAGS, '低金推荐', '破韧爆发', '奇袭速切', '谐振振幅', '长轴稳定', '高配冲榜']
+const selectedTags = ref((published.value?.tags ?? plan?.tags ?? []).filter(tag => presetTags.includes(tag)))
 const submitting = ref(false)
 const errorMsg = ref('')
 const removing = ref<Submission | undefined>(target.mode === 'withdraw' ? target.item : undefined)
@@ -82,11 +84,11 @@ async function handlePublish() {
     title: publicationTitle.value,
     description: structuredToyPublishing ? '' : description.value.trim(),
     authorName: structuredToyPublishing ? toyNickname.value : authorName.value.trim() || '匿名侦探',
-    tags: structuredToyPublishing ? [] : [...selectedTags.value],
+    tags: [...selectedTags.value],
   }
   const stats = preview.value
   const localFields = structuredToyPublishing ? {} : { title: fields.title, note: fields.description }
-  const saved = { ...plan, ...localFields, dps: stats.dps,
+  const saved = { ...plan, ...localFields, tags: fields.tags, dps: stats.dps,
     totalDamage: stats.totalDamage, updatedAt: new Date().toISOString() }
   try {
     await store.savePublicationPlan(saved, !!target.workspace)
@@ -196,27 +198,28 @@ async function remove() {
             />
           </label>
 
-          <div>
-            <span class="field-label">筛选标签（最多 5 个）</span>
-            <div class="tag-row">
-              <button
-                v-for="t in PRESET_TAGS"
-                :key="t"
-                type="button"
-                class="btn btn-sm"
-                :class="{ 'btn-primary': selectedTags.includes(t) }"
-                :aria-pressed="selectedTags.includes(t)"
-                :disabled="!selectedTags.includes(t) && selectedTags.length >= 5"
-                @click="toggleTag(t)"
-              >
-                {{ t }}
-              </button>
-            </div>
-          </div>
         </template>
 
+        <div>
+          <span class="field-label">{{ structuredToyPublishing ? '轮次标签' : '筛选标签（最多 5 个）' }}</span>
+          <div class="tag-row">
+            <button
+              v-for="t in presetTags"
+              :key="t"
+              type="button"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': selectedTags.includes(t) }"
+              :aria-pressed="selectedTags.includes(t)"
+              :disabled="!selectedTags.includes(t) && selectedTags.length >= 5"
+              @click="toggleTag(t)"
+            >
+              {{ t }}
+            </button>
+          </div>
+        </div>
+
         <div class="pub-actions">
-          <span v-if="structuredToyPublishing" class="muted">仅支持分享结构化排轴，自由输入的标题和备注不会上传。确认后，系统生成的标题、B 站昵称、配装和动作轴将发送到 amicbeam.fun 并公开显示。</span>
+          <span v-if="structuredToyPublishing" class="muted">确认后，系统生成的标题、B 站昵称、轮次标签、配装和动作轴将发送到 amicbeam.fun 并公开显示。</span>
           <span v-else class="muted">确认后立即公开标题、署名、简介、标签和排轴，并同步保存到本地。</span>
           <button type="button" class="btn btn-primary" :disabled="submitting || (structuredToyPublishing && !toyNickname)" @click="handlePublish">
             {{ submitting ? '正在发布…' : updating ? '确认更新' : '确认发布至轴广场' }}
