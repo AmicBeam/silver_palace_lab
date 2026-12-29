@@ -440,45 +440,46 @@ onUnmounted(() => {
       <article v-for="(item, idx) in items" :key="item.id" class="card plaza-card">
         <button type="button" class="pz-open" :aria-label="'查看排轴详情 ' + item.title" @click="openDetails(item)" />
         <div class="pz-head">
-          <div class="pz-title-area">
-            <span class="pz-rank" :class="`rank-${idx + 1}`">#{{ idx + 1 }}</span>
-            <div>
-              <div class="pz-title-line">
-                <strong>{{ item.title }}</strong>
-                <span v-for="tag in ROTATION_ROUND_TAGS.filter(tag => item.tags.includes(tag))" :key="tag" class="pill pill-accent">
-                  {{ tag }}
-                </span>
-                <span class="pill pill-gold">{{ item.goldCost }} 总金</span>
-                <span class="pill" title="限定五星角色、本性及限定五星动机">{{ item.limitedGold }} 限定</span>
-                <span class="pill" title="常驻五星角色、本性及常驻五星动机。馨西亚二世和午间梦之谜各豁免一次。">{{ item.standardGold }} 常驻</span>
-                <button v-if="item.unclassifiedMotiveCount" type="button" class="pill pz-motive-banner"
-                  :title="`${item.unclassifiedMotiveNames.join('、')} · 动机自身的卡池归属待确认，暂不计金`" @click="openDetails(item)">
-                  {{ item.unclassifiedMotiveCount }} 把动机归属待确认
-                </button>
-                <span v-if="item.source === 'local'" class="pill pill-accent">本地</span>
-                <span class="pill">最高本性 {{ item.maxConstellation }} 阶</span>
-                <span v-if="item.maxLevel" class="pill">最高等级 Lv.{{ item.maxLevel }}</span>
-                <span v-for="t in item.tags.filter(tag => !ROTATION_ROUND_TAGS.includes(tag))" :key="t" class="pill">
-                  {{ t }}
-                </span>
-              </div>
-              <div class="muted pz-sub">
-                {{ item.authorName }} · {{ item.enemyName }} · 轴长 {{ item.totalSeconds }}s ·
-                {{ item.steps.length }} 步动作
+          <div class="pz-summary">
+            <div class="pz-title-area">
+              <span class="pz-rank" :class="`rank-${idx + 1}`">#{{ idx + 1 }}</span>
+              <div>
+                <div class="pz-title-line">
+                  <strong>{{ item.title }}</strong>
+                  <span v-for="tag in ROTATION_ROUND_TAGS.filter(tag => item.tags.includes(tag))" :key="tag" class="pill pill-accent">
+                    {{ tag }}
+                  </span>
+                  <span class="pill pill-gold">{{ item.goldCost }} 总金</span>
+                  <span class="pill" title="限定五星角色、本性及限定五星动机">{{ item.limitedGold }} 限定</span>
+                  <span class="pill" title="常驻五星角色、本性及常驻五星动机。馨西亚二世和午间梦之谜各豁免一次。">{{ item.standardGold }} 常驻</span>
+                  <button v-if="item.unclassifiedMotiveCount" type="button" class="pill pz-motive-banner"
+                    :title="`${item.unclassifiedMotiveNames.join('、')} · 动机自身的卡池归属待确认，暂不计金`" @click="openDetails(item)">
+                    {{ item.unclassifiedMotiveCount }} 把动机归属待确认
+                  </button>
+                  <span v-if="item.source === 'local'" class="pill pill-accent">本地</span>
+                  <span class="pill">最高本性 {{ item.maxConstellation }} 阶</span>
+                  <span v-if="item.maxLevel" class="pill">最高等级 Lv.{{ item.maxLevel }}</span>
+                  <span v-for="t in item.tags.filter(tag => !ROTATION_ROUND_TAGS.includes(tag))" :key="t" class="pill">
+                    {{ t }}
+                  </span>
+                </div>
+                <div class="muted pz-sub">
+                  {{ item.authorName }} · {{ item.enemyName }} · 轴长 {{ item.totalSeconds }}s ·
+                  {{ item.steps.length }} 步动作
+                </div>
               </div>
             </div>
+            <p v-if="item.description" class="muted pz-desc">{{ item.description }}</p>
           </div>
 
           <div class="pz-dps-box">
             <div class="pz-dps-num">{{ plazaDamageMetrics(item).dps.toLocaleString() }}</div>
             <div class="muted pz-dps-caption" title="载入后按当前导论重新计算">
-              {{ item.rotationSegments ? '循环轮 DPS' : item.isCuratedSeed ? '收录时 DPS' : '模拟 DPS' }}
+              <span>{{ item.rotationSegments ? '循环轮 DPS' : item.isCuratedSeed ? '收录时 DPS' : '模拟 DPS' }}</span>
+              <span v-if="item.rotationSegments">首轮 DPS {{ item.rotationSegments.opening.dps.toLocaleString() }}</span>
             </div>
-            <div v-if="item.rotationSegments" class="muted pz-dps-caption">首轮 DPS {{ item.rotationSegments.opening.dps.toLocaleString() }}</div>
           </div>
         </div>
-
-        <p v-if="item.description" class="muted pz-desc">{{ item.description }}</p>
 
         <!-- Stacked Direct vs Resonance DPS Bar (Scaled to #1) -->
         <div class="pz-bar-track">
@@ -820,6 +821,10 @@ onUnmounted(() => {
   gap: 12px;
   flex-wrap: wrap;
 }
+.pz-summary {
+  flex: 1 1 240px;
+  min-width: 0;
+}
 .pz-title-area {
   display: flex;
   align-items: flex-start;
@@ -871,13 +876,18 @@ onUnmounted(() => {
   margin-top: 2px;
 }
 .pz-desc {
-  margin: 0;
+  margin: 6px 0 0;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .pz-dps-box {
+  margin-inline-start: auto;
   text-align: right;
 }
 .pz-dps-caption {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
   font-size: 11px;
   white-space: nowrap;
 }
