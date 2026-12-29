@@ -11,7 +11,7 @@ import RotationLoadButtons, { type RotationDestination } from './RotationLoadBut
 import { buildCompactRotationGroups, buildSquadCards } from './rotationPresentation'
 import type { SavedRotationPlan } from '../storage/storageAdapter'
 import {
-  deleteLocalSnapshot, filterAndSortPlazaItems, getLocalPlazaRotations, ROTATION_ROUND_TAGS,
+  deleteLocalSnapshot, filterAndSortPlazaItems, getLocalPlazaRotations, plazaDamageMetrics, ROTATION_ROUND_TAGS,
   type PlazaRotationItem,
 } from '../storage/plazaAdapter'
 import { curatedRotations } from '../storage/plazaPreview'
@@ -115,6 +115,7 @@ const localPlans = computed(() => store.savedPlans.value.map((plan) => {
     charIds: plan.team.flatMap((member) => member.characterId ? [member.characterId] : []),
     elements: sim.distinctElements, goldCost, maxConstellation,
     dps: sim.dps, totalDamage: sim.totalDamage, directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage,
+    rotationSegments: sim.rotationSegments,
     stunWindowDamage: sim.stunWindowDamage, totalSeconds: sim.totalSeconds, stunCount: sim.stunCount,
     resonanceCount: sim.resonanceCount, slotShare: sim.slotShare, publishedAt: plan.updatedAt,
   }, 'local', plan)
@@ -176,7 +177,11 @@ const items = computed(() => filterAndSortPlazaItems(sourceCards.value, {
   (filterLimitedGold.value === BANNER_GOLD_LIMIT || item.limitedGold <= filterLimitedGold.value) &&
   (filterStandardGold.value === BANNER_GOLD_LIMIT || item.standardGold <= filterStandardGold.value),
 ))
-const maxDps = computed(() => Math.max(1, ...items.value.map((item) => item.dps)))
+const maxDps = computed(() => Math.max(1, ...items.value.map((item) => plazaDamageMetrics(item).dps)))
+function damageBarWidth(item: PlazaRotationItem, key: 'directDamage' | 'resonanceDamage') {
+  const metrics = plazaDamageMetrics(item)
+  return metrics.totalDamage ? `${100 * (metrics.dps / maxDps.value) * (metrics[key] / metrics.totalDamage)}%` : '0%'
+}
 const detailPresentation = computed(() => {
   const item = selected.value
   if (!item) return null
@@ -465,8 +470,11 @@ onUnmounted(() => {
           </div>
 
           <div class="pz-dps-box">
-            <div class="pz-dps-num">{{ item.dps.toLocaleString() }}</div>
-            <div class="muted" style="font-size: 11px" title="载入后按当前导论重新计算">{{ item.isCuratedSeed ? '收录时 DPS' : '模拟 DPS' }}</div>
+            <div class="pz-dps-num">{{ plazaDamageMetrics(item).dps.toLocaleString() }}</div>
+            <div class="muted pz-dps-caption" title="载入后按当前导论重新计算">
+              {{ item.rotationSegments ? '循环轮 DPS' : item.isCuratedSeed ? '收录时 DPS' : '模拟 DPS' }}
+            </div>
+            <div v-if="item.rotationSegments" class="muted pz-dps-caption">首轮 DPS {{ item.rotationSegments.opening.dps.toLocaleString() }}</div>
           </div>
         </div>
 
@@ -476,17 +484,13 @@ onUnmounted(() => {
         <div class="pz-bar-track">
           <div
             class="pz-bar-direct"
-            :style="{
-              width: `${(item.dps / maxDps) * (item.totalDamage > 0 ? (item.directDamage / item.totalDamage) * 100 : 100)}%`,
-            }"
-            :title="`直伤：${item.directDamage.toLocaleString()}`"
+            :style="{ width: damageBarWidth(item, 'directDamage') }"
+            :title="`直伤：${plazaDamageMetrics(item).directDamage.toLocaleString()}`"
           />
           <div
             class="pz-bar-res"
-            :style="{
-              width: `${(item.dps / maxDps) * (item.totalDamage > 0 ? (item.resonanceDamage / item.totalDamage) * 100 : 0)}%`,
-            }"
-            :title="`谐振：${item.resonanceDamage.toLocaleString()}`"
+            :style="{ width: damageBarWidth(item, 'resonanceDamage') }"
+            :title="`谐振：${plazaDamageMetrics(item).resonanceDamage.toLocaleString()}`"
           />
         </div>
 
@@ -597,7 +601,11 @@ onUnmounted(() => {
           </template>
         </section>
         <dl class="detail-stats">
-          <div><dt title="载入后按当前导论重新计算">{{ selected.source === 'plaza' ? '收录时 DPS' : '模拟 DPS' }}</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
+          <div v-if="selected.rotationSegments">
+            <dt>循环轮 DPS</dt><dd>{{ selected.rotationSegments.cycle.dps.toLocaleString() }}</dd>
+            <small class="muted">首轮 DPS {{ selected.rotationSegments.opening.dps.toLocaleString() }}</small>
+          </div>
+          <div v-else><dt title="载入后按当前导论重新计算">{{ selected.source === 'plaza' ? '收录时 DPS' : '模拟 DPS' }}</dt><dd>{{ selected.dps.toLocaleString() }}</dd></div>
           <div><dt>总伤害</dt><dd>{{ selected.totalDamage.toLocaleString() }}</dd></div>
           <div><dt>晕眩期伤害</dt><dd>{{ selected.stunWindowDamage.toLocaleString() }}</dd></div>
           <div><dt>限定金 / 常驻金</dt><dd>{{ selected.limitedGold }} / {{ selected.standardGold }}</dd></div>
@@ -868,6 +876,10 @@ onUnmounted(() => {
 }
 .pz-dps-box {
   text-align: right;
+}
+.pz-dps-caption {
+  font-size: 11px;
+  white-space: nowrap;
 }
 .pz-dps-num {
   font-size: 21px;

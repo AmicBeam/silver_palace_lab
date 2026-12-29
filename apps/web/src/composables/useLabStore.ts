@@ -49,6 +49,7 @@ import type {
   RotationStatistics,
   RotationSearchMode,
   RotationSearchPolicy,
+  RotationEditorObjective,
   RotationObjective,
   RotationSettings,
   TimelineOptimizationRequest,
@@ -354,6 +355,23 @@ export function useLabStore() {
     undoStack.value.push(snapshotRotation(includeTeam))
     if (undoStack.value.length > 40) undoStack.value.shift()
     redoStack.value = []
+  }
+
+  const editorRotationObjective = computed<RotationEditorObjective>({
+    get: () => rotationSettings.value.mode === 'opening_cycle' ? 'opening_cycle' : rotationObjective.value,
+    set: (objective) => {
+      if (objective === editorRotationObjective.value) return
+      pushUndo()
+      if (objective === 'opening_cycle') {
+        rotationSettings.value = { mode: 'opening_cycle', offensiveAssist: rotationSettings.value.offensiveAssist }
+      } else setRotationObjective(objective)
+    },
+  })
+
+  function setCycleStartTick(tick?: number) {
+    if (rotationSettings.value.mode !== 'opening_cycle' || tick === rotationSettings.value.cycleStartTick) return
+    pushUndo()
+    rotationSettings.value = { ...rotationSettings.value, cycleStartTick: tick }
   }
 
   function undo() {
@@ -674,13 +692,13 @@ export function useLabStore() {
 
   function disableOffensiveAssist() {
     pushUndo()
-    setRotationObjective(rotationObjective.value, false)
+    rotationSettings.value = { ...rotationSettings.value, offensiveAssist: undefined }
   }
 
   function clearSteps() {
     pushUndo()
     steps.value = []
-    if (rotationSettings.value.offensiveAssist) setRotationObjective(rotationObjective.value, false)
+    rotationSettings.value = { ...rotationSettings.value, offensiveAssist: undefined, cycleStartTick: undefined }
     cursorTick.value = 0
     selectedStepId.value = null
   }
@@ -960,6 +978,8 @@ export function useLabStore() {
     timelineResult,
     rotationSettings,
     rotationObjective,
+    editorRotationObjective,
+    setCycleStartTick,
     canKillEnemy,
     cursorHud,
     baselineSnapshot,

@@ -3,10 +3,10 @@ import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { computeTeamStats } from './stats'
 import { getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, simulateTimeline } from './timeline'
 import type { TimelineCarryover } from './timeline'
-import { calculationTickFromVisual } from './timelineTiming'
+import { calculationTickFromVisual, toVisualRotationSteps } from './timelineTiming'
 import type {
-  EnemyDef, FormulaConfig, RotationObjective, RotationResource, RotationResourceBalance, RotationResourceState,
-  RotationSettings, RotationStep, TeamMemberBuild, TimelineResult,
+  CursorHudState, EnemyDef, FormulaConfig, RotationObjective, RotationResource, RotationResourceBalance, RotationResourceState,
+  RotationSegmentMetrics, RotationSettings, RotationStep, TeamMemberBuild, TimelineResult,
 } from './types'
 
 export function rotationSettingsForObjective(objective: RotationObjective): RotationSettings {
@@ -33,11 +33,91 @@ export function measureRotationResources(team: TeamMemberBuild[], result: Timeli
   const start = result.snapshots[0]
   const end = getHudStateAtTick(result, result.totalTicks)
   if (!start || !end) return []
+  return compareResources(team, start, end)
+}
+
+function compareResources(team: TeamMemberBuild[], start: CursorHudState, end: CursorHudState) {
   return team.flatMap(({ slot, characterId }) => characterId && CHARACTER_MAP.has(characterId)
     ? RESOURCE_FIELDS.filter(([, , max]) => max === 'reactorMax' || start[max][slot] > 0).map(([resource, field]) => ({
         slot, characterId, resource, start: start[field][slot], end: end[field][slot],
       }))
     : [])
+}
+
+function segmentMetrics(ticks: number, directDamage: number, resonanceDamage: number): RotationSegmentMetrics {
+  const totalSeconds = ticks / 10
+  const totalDamage = directDamage + resonanceDamage
+  return { totalSeconds, directDamage, resonanceDamage, totalDamage, dps: Math.round(totalDamage / totalSeconds) }
+}
+
+const resourceNames: Record<RotationResource, string> = {
+  ultimate: '绝技能量', reactor: '反应釜', primary: '主资源', secondary: '次资源', auxiliary: '额外资源', reserve: '备用资源',
+}
+
+function replayOpeningCycle(
+  team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef, config: FormulaConfig,
+  cycleStart: number | undefined, teamStats = computeTeamStats(team, enemy),
+): TimelineResult {
+  const visualSteps = toVisualRotationSteps(steps, config)
+  let opening: CursorHudState | undefined
+  const result = simulateTimeline(team, visualSteps, enemy, config, 0, false, {
+    teamStats,
+    ...(cycleStart !== undefined && Number.isInteger(cycleStart) && cycleStart > 0 && {
+      inspectBoundary: { visualTick: cycleStart, capture: (state) => { opening = state } },
+    }),
+  })
+  if (!opening || cycleStart === undefined || opening.tick <= 0 || opening.tick >= result.totalTicks ||
+      !visualSteps.some(({ startTick }) => startTick < cycleStart)) return result
+  const endVisual = result.visualTotalTicks ?? result.totalTicks
+  const end = getHudStateAtTick(result, result.totalTicks, endVisual)!
+  const openingDirect = result.events.reduce((sum, event) => sum + (event.directHits ?? [])
+    .filter(({ visualTick }) => visualTick < cycleStart).reduce((damage, hit) => damage + hit.damage, 0), 0)
+  const openingResonance = result.resonances.reduce((sum, resonance) => sum + resonance.hits
+    .filter(({ visualTick }) => visualTick < cycleStart).reduce((damage, hit) => damage + hit.damage, 0), 0)
+  const rotationSegments = {
+    opening: segmentMetrics(opening.tick, openingDirect, openingResonance),
+    cycle: segmentMetrics(result.totalTicks - opening.tick, result.directDamage - openingDirect,
+      result.resonanceDamage - openingResonance),
+  }
+  const resources = compareResources(team, opening, end)
+  const warnings: TimelineResult['warnings'] = [...result.warnings]
+  for (const resource of resources.filter((item) => resourceShortfall(item) > 0)) {
+    warnings.push({ tick: result.totalTicks,
+      message: `${CHARACTER_MAP.get(resource.characterId)?.name}的${resourceNames[resource.resource]}从 ${resource.start.toFixed(1)} 降到 ${resource.end.toFixed(1)}` })
+  }
+  if (end.teamStamina + 0.05 < opening.teamStamina) {
+    warnings.push({ tick: result.totalTicks,
+      message: `队伍体力从 ${opening.teamStamina.toFixed(1)} 降到 ${end.teamStamina.toFixed(1)}` })
+  }
+  if (warnings.length) return { ...result, rotationSegments,
+    rotationBalance: { resources, sustainable: false, repeatability: { rounds: 1, warnings } } }
+
+  // Append just the repeated section so effects, timers, and previous inputs carry across the seam.
+  const originals = new Map<string, string>()
+  const ids = new Set(visualSteps.map(({ id }) => id))
+  const nextCycle = visualSteps.filter(({ startTick }) => startTick >= cycleStart).map((step, index) => {
+    let id = `cycle-check-${index}`
+    while (ids.has(id)) id += '-'
+    originals.set(id, step.id)
+    return { ...step, id, startTick: endVisual + step.startTick - cycleStart }
+  })
+  const repeated = simulateTimeline(team, [...visualSteps, ...nextCycle], enemy, { ...config, captureActionDetails: false },
+    0, false, { teamStats })
+  const previousActions = new Map(result.events.map((event) => [event.stepId, event]))
+  for (const warning of repeated.warnings) {
+    const original = warning.stepId && previousActions.get(originals.get(warning.stepId) ?? warning.stepId)
+    warnings.push(original ? { ...warning, stepId: original.stepId, tick: original.startTick } : warning)
+  }
+  for (const event of repeated.events) {
+    const source = originals.get(event.stepId)
+    const original = source && previousActions.get(source)
+    if (original && original.actionId !== event.actionId && !event.warnings.length) {
+      warnings.push({ tick: original.startTick, stepId: original.stepId,
+        message: `${event.characterName}的资源使动作变为「${event.actionName}」` })
+    }
+  }
+  return { ...result, rotationSegments,
+    rotationBalance: { resources, sustainable: !warnings.length, repeatability: { rounds: 2, warnings } } }
 }
 
 export function configForRotation(config: FormulaConfig, settings?: RotationSettings): FormulaConfig {
@@ -137,6 +217,9 @@ export function replayRotation(
 ): TimelineResult {
   const teamStats = options?.teamStats
   const effectiveConfig = configForRotation(config, settings)
+  if (settings.mode === 'opening_cycle') {
+    return replayOpeningCycle(team, steps, enemy, effectiveConfig, settings.cycleStartTick, teamStats)
+  }
   const killHp = settings.stopAtKill ? getFiniteEnemyHp(enemy) : undefined
   const clip = (timeline: TimelineResult) => killHp === undefined ? timeline : clipTimelineToEnemyKill(timeline, killHp)
   if (settings.mode === 'single') return clip(simulateTimeline(team, steps, enemy, effectiveConfig, endTick, false, { teamStats }))

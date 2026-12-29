@@ -21,6 +21,37 @@ const team = ['1009', '1501', '1502'].map((id, slot) => createDefaultMemberBuild
 const action = (id: string, slot: number, actionId: string, startTick: number): RotationStep =>
   ({ id, slot, actionId, startTick, timeBasis: 'display' })
 
+it('splits the opening and repeat DPS on the battle clock and replays only the marked section', () => {
+  const party = ['1501', '1504'].map((id, slot) => createDefaultMemberBuild(slot, id))
+  const actions = [action('opening', 0, '1501_15014002_SelfSkill', 0),
+    action('mask', 1, '1504_15041005_Ultimate', 10),
+    action('cycle', 1, '1504_15041011_BasicAttack', 100)]
+  const target = { ...enemy, initialFullUlt: true }
+  const timeline = replayRotation(party, actions, target, config, 0, { mode: 'opening_cycle', cycleStartTick: 90 })
+  const { opening, cycle } = timeline.rotationSegments!
+  expect(timeline.warnings).toEqual([])
+  expect(opening.totalSeconds).toBe(calculationTickFromVisual(90, timeline.timeStopIntervals) / 10)
+  expect(opening.totalSeconds).toBeLessThan(9)
+  expect(opening.totalDamage + cycle.totalDamage).toBe(timeline.totalDamage)
+  expect(opening.totalSeconds + cycle.totalSeconds).toBeCloseTo(timeline.totalSeconds)
+  expect(cycle.dps).toBe(Math.round(cycle.totalDamage / cycle.totalSeconds))
+  expect(timeline.rotationBalance).toMatchObject({ sustainable: true, repeatability: { rounds: 2, warnings: [] } })
+})
+
+it('captures loop resources before the first marked cast pays its cost', () => {
+  const party = [createDefaultMemberBuild(0, '1004')]
+  const actions = [action('opening', 0, '1004_10041011_BasicAttack', 0),
+    action('cycle-q', 0, '1004_10044002_Ultimate', 20), action('last', 0, '1004_10041011_BasicAttack', 103)]
+  const target = { ...enemy, initialFullUlt: true }
+  const timeline = replayRotation(party, actions, target, config, 0, { mode: 'opening_cycle', cycleStartTick: 20 })
+  expect(timeline.warnings).toEqual([])
+  expect(timeline.rotationBalance?.resources.find(({ resource }) => resource === 'ultimate')).toMatchObject({ start: 120 })
+  expect(timeline.rotationBalance?.repeatability?.warnings[0]?.message).toContain('绝技能量从 120.0 降到')
+  expect(timeline.rotationBalance?.sustainable).toBe(false)
+  expect(replayRotation(party, actions, target, config, 0, { mode: 'opening_cycle', cycleStartTick: 104 })
+    .rotationSegments).toBeUndefined()
+})
+
 it('resumes a detached basic attack combo after a legal switch back inside its input window', () => {
   const party = ['1003', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
   const first = action('firtho-a1', 0, '1003_10031011_BasicAttack', 0)

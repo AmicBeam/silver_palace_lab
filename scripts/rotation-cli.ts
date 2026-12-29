@@ -143,13 +143,21 @@ function hasOpeningResources(config: FormulaConfig) {
 }
 
 function assertEditableRotation(snapshot: Snapshot, config: FormulaConfig) {
-  const { mode, stopAtKill, startResources } = snapshot.rotationSettings
-  if ((mode !== 'repeatable' && !(mode === 'single' && stopAtKill)) || startResources !== undefined ||
+  const { mode, stopAtKill, startResources, cycleStartTick } = snapshot.rotationSettings
+  const openingCycle = mode === 'opening_cycle' && !stopAtKill && typeof cycleStartTick === 'number' &&
+    Number.isInteger(cycleStartTick) && cycleStartTick > 0
+  if ((mode !== 'repeatable' && !openingCycle && !(mode === 'single' && stopAtKill)) || startResources !== undefined ||
       hasOpeningResources(config)) {
-    throw new Error('新轴只支持页面的「可循环单轮」或「击杀」目标，并从默认开局资源起步。请先录入启动动作。')
+    throw new Error('请使用页面可选的排轴目标及默认开局资源。首轮＋循环轮需要循环起始标记。')
   }
   if (snapshot.steps.some(({ durationTicksOverride }) => durationTicksOverride !== undefined)) {
     throw new Error('新轴只能使用页面可选的动作分支、脱手和打断设置，不能覆盖动作时长。')
+  }
+}
+
+function assertCycleMarker(snapshot: Snapshot, result: ReturnType<typeof replay>) {
+  if (snapshot.rotationSettings.mode === 'opening_cycle' && !result.rotationSegments) {
+    throw new Error('排轴没有有效的循环起始标记。')
   }
 }
 
@@ -168,6 +176,7 @@ function pack(snapshot: Snapshot, config: FormulaConfig): Snapshot {
   })
   assertAssistInputs({ ...snapshot, steps }, config)
   const result = replay({ ...snapshot, steps, totalSeconds: 0 }, config)
+  assertCycleMarker(snapshot, result)
   return { ...snapshot, steps, totalSeconds: result.totalSeconds,
     rotationSettings: { ...snapshot.rotationSettings, executionClock: true } }
 }
@@ -175,6 +184,7 @@ function pack(snapshot: Snapshot, config: FormulaConfig): Snapshot {
 function report(result: ReturnType<typeof replay>) {
   return {
     dps: result.dps, seconds: result.totalSeconds, totalDamage: result.totalDamage,
+    rotationSegments: result.rotationSegments,
     slotShare: result.slotShare, resonanceCount: result.resonanceCount, stunCount: result.stunCount,
     openingStamina: result.snapshots[0]?.teamStamina,
     minStamina: result.snapshots.reduce((minimum, snapshot) => Math.min(minimum, snapshot.teamStamina), 100),
@@ -232,6 +242,7 @@ async function main() {
       assertEditableRotation(snapshot, config)
       assertAssistInputs(snapshot, config)
       const result = replay(snapshot, config)
+      assertCycleMarker(snapshot, result)
       const payload = Buffer.from(JSON.stringify({
         ...snapshot,
         totalSeconds: result.totalSeconds,

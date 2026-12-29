@@ -1,4 +1,4 @@
-import type { ElementType, RotationSettings, RotationStep, TeamMemberBuild } from '@sp-lab/engine'
+import type { ElementType, RotationSettings, RotationStep, TeamMemberBuild, TimelineResult } from '@sp-lab/engine'
 import retiredSeedIds from '../../../plaza-seeds/retired.json'
 
 export const ROTATION_ROUND_TAGS = ['首轮', '循环轮', '首轮可循环']
@@ -19,6 +19,7 @@ export interface PlazaRotationItem {
   goldCost: number
   maxConstellation: number
   dps: number
+  rotationSegments?: TimelineResult['rotationSegments']
   totalDamage: number
   directDamage: number
   resonanceDamage: number
@@ -71,6 +72,10 @@ function normCharId(id: string): string {
   return id === '1002' ? '1001' : id
 }
 
+export function plazaDamageMetrics(item: PlazaRotationItem) {
+  return item.rotationSegments?.cycle ?? item
+}
+
 export function filterAndSortPlazaItems<T extends PlazaRotationItem>(items: T[], filter: PlazaQueryFilter): T[] {
   let list = [...items]
   if (filter.charIds?.length) {
@@ -97,6 +102,6 @@ export function filterAndSortPlazaItems<T extends PlazaRotationItem>(items: T[],
     )
   }
   if (filter.sort === 'newest') list.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-  else list.sort((a, b) => b.dps - a.dps)
+  else list.sort((a, b) => plazaDamageMetrics(b).dps - plazaDamageMetrics(a).dps)
   return list
 }

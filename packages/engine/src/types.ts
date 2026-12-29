@@ -477,7 +477,7 @@ export interface FormulaConfig {
   captureActionDetails?: boolean
 }
 
-export type RotationMode = 'single' | 'repeatable' | 'cycle'
+export type RotationMode = 'single' | 'repeatable' | 'cycle' | 'opening_cycle'
 export type RotationResource = 'ultimate' | 'reactor' | WeaponResourceTrack
 export type RotationStartResources = Record<string, Partial<Record<RotationResource, number>>>
 export type RotationResourceState = Array<Record<RotationResource, number>>
@@ -485,6 +485,8 @@ export type RotationResourceState = Array<Record<RotationResource, number>>
 export interface RotationSettings {
   offensiveAssist?: boolean
   mode: RotationMode
+  /** Display-clock position separating the opening from the repeated section. */
+  cycleStartTick?: number
   startResources?: RotationStartResources
   stopAtKill?: boolean
   /** Saved share durations use the battle clock after execution pauses. */
@@ -750,6 +752,14 @@ export interface UltimateEnergyTrace {
   changes: UltimateEnergyChange[]
 }
 
+export interface RotationSegmentMetrics {
+  dps: number
+  totalSeconds: number
+  totalDamage: number
+  directDamage: number
+  resonanceDamage: number
+}
+
 export interface TimelineResult {
   totalTicks: number
   visualTotalTicks?: number
@@ -774,6 +784,7 @@ export interface TimelineResult {
   executionKillReductionTicks?: number
   initialCooldowns?: Array<Partial<Record<SkillType, number>>>
   ultimateEnergyTraces?: Record<number, UltimateEnergyTrace>
+  rotationSegments?: { opening: RotationSegmentMetrics; cycle: RotationSegmentMetrics }
   rotationBalance?: {
     resources: RotationResourceBalance[]
     sustainable: boolean
@@ -920,6 +931,7 @@ export interface PlayerBoxSnapshot {
 }
 
 export type RotationObjective = 'repeatable' | 'kill'
+export type RotationEditorObjective = RotationObjective | 'opening_cycle'
 export type RotationSearchDuration = RotationObjective | number | 'stun_cycle'
 export type RotationSearchPolicy = 'assist' | 'standard' | 'damage' | 'break' | 'swap'
 export type RotationSearchMode = 'quick' | 'deep'

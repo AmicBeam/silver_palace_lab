@@ -42,6 +42,9 @@ const store = useLabStore()
 const defenseLossPct = computed(() => Math.round(store.cursorHud.value?.enemyVulnerabilityPct ?? 100))
 const balance = computed(() => store.timelineResult.value.rotationBalance)
 const repeatability = computed(() => balance.value?.repeatability)
+const openingCycleMode = computed(() => store.rotationSettings.value.mode === 'opening_cycle')
+const rotationSegments = computed(() => store.timelineResult.value.rotationSegments)
+const cycleStartTick = computed(() => openingCycleMode.value ? store.rotationSettings.value.cycleStartTick : undefined)
 
 function gaugeChange(before: number, after: number, digits: number): string {
   const format = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: digits })
@@ -405,6 +408,25 @@ const manualSwitchWarning = computed(() => {
   if (!insertMenu.value.open || existingSwitchMarker.value) return
   return store.manualSwitchWarning(insertMenu.value.slot, insertMenu.value.switchTick)
 })
+const cycleStartWarning = computed(() => {
+  if (!openingCycleMode.value || !insertMenu.value.open) return
+  const tick = insertMenu.value.switchTick
+  if (cycleStartTick.value === tick) return
+  const result = store.timelineResult.value
+  const battleTick = calculationTickFromVisual(tick, result.timeStopIntervals)
+  const starts = store.steps.value.map(({ startTick }) => startTick)
+  if (battleTick <= 0 || battleTick >= result.totalTicks ||
+      !starts.some((start) => start < tick) || !starts.some((start) => start >= tick)) {
+    return '首轮和循环轮都需要动作及有效时长'
+  }
+})
+function toggleCycleStart() {
+  if (cycleStartWarning.value) return
+  const tick = insertMenu.value.switchTick
+  store.setCycleStartTick(cycleStartTick.value === tick ? undefined : tick)
+  insertMenu.value.open = false
+}
+
 function toggleManualSwitch() {
   const existing = existingSwitchMarker.value
   if (existing) store.deleteSteps([existing.stepId])
@@ -783,6 +805,16 @@ function onLaneContextMenu(ev: MouseEvent, slot: number) {
   openInsertMenuAt(slot, tick, ev.clientX, ev.clientY)
 }
 
+function openRulerCycleMenu(ev: PointerEvent) {
+  const ruler = ev.target instanceof HTMLElement ? ev.target.closest<HTMLElement>('.ruler-area') : null
+  if (!openingCycleMode.value || !ruler) return
+  const slot = store.cursorHud.value?.activeSlot ?? store.initialForegroundSlot.value
+  if (slot !== undefined) {
+    const tick = Math.max(0, Math.round(cardLayout.value.fromCanvas((ev.clientX - ruler.getBoundingClientRect().left) / pxPerTick.value)))
+    openInsertMenuAt(slot, tick, ev.clientX, ev.clientY)
+  }
+}
+
 function onQuickInsertBtn(ev: MouseEvent, slot: number) {
   ev.stopPropagation()
   const cursor = store.cursorTick.value
@@ -1033,6 +1065,7 @@ function onGlobalPointerUp(event: PointerEvent) {
   }
   thumbGrab = null
   if (zoomDrag.value) {
+    if (zoomDrag.value.source === 'ruler' && !zoomDrag.value.moved) openRulerCycleMenu(event)
     lastRightClickAt = zoomDrag.value.moved ? 0 : Date.now()
     zoomDrag.value = null
   }
@@ -1264,10 +1297,14 @@ function exportCsv() {
           <div class="hud-quick-stats">
             <span>总伤 <strong>{{ store.timelineResult.value.totalDamage.toLocaleString() }}</strong></span>
             <span>轴长 <strong>{{ store.timelineResult.value.totalSeconds }}s</strong></span>
-            <span>{{ store.enemy.value.targetCount === 2 ? '双目标合计 DPS' : 'DPS' }} <strong class="hud-dps">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
+            <template v-if="rotationSegments">
+              <span>循环轮 DPS <strong class="hud-dps">{{ rotationSegments.cycle.dps.toLocaleString() }}</strong></span>
+              <span>首轮 DPS <strong>{{ rotationSegments.opening.dps.toLocaleString() }}</strong></span>
+            </template>
+            <span v-else>{{ store.enemy.value.targetCount === 2 ? '双目标合计 DPS' : 'DPS' }} <strong class="hud-dps">{{ store.timelineResult.value.dps.toLocaleString() }}</strong></span>
           </div>
           <div class="rotation-mode-bar">
-            <RotationObjectiveSelect v-model="store.rotationObjective.value" :can-kill="store.canKillEnemy.value" />
+            <RotationObjectiveSelect v-model="store.editorRotationObjective.value" :can-kill="store.canKillEnemy.value" allow-opening-cycle />
             <button v-if="store.rotationSettings.value.offensiveAssist" type="button" class="btn btn-sm"
               title="关闭进攻辅助减伤，保留当前动作" @click="store.disableOffensiveAssist()">
               进攻辅助 −4% ×
@@ -1303,6 +1340,7 @@ function exportCsv() {
                 </ul>
               </div>
             </div>
+            <small v-if="openingCycleMode && !rotationSegments" class="muted" role="status">右键时间轴设置循环起始点</small>
           </div>
         </div>
 
@@ -1739,6 +1777,13 @@ function exportCsv() {
               left: `${marquee.rect.left}px`, top: `${marquee.rect.top}px`,
               width: `${marquee.rect.width}px`, height: `${marquee.rect.height}px`,
             }" />
+            <div
+              v-if="cycleStartTick !== undefined"
+              class="cycle-start-line"
+              :class="{ invalid: !rotationSegments }"
+              :style="{ left: `${TRACK_FIXED_WIDTH + cardLayout.toCanvas(cycleStartTick) * pxPerTick}px` }"
+              aria-hidden="true"
+            ><span>循环起始</span></div>
           </div>
         </div>
 
@@ -1877,6 +1922,15 @@ function exportCsv() {
         </div>
         <button type="button" class="btn btn-sm" @click="insertMenu.open = false">✕</button>
       </div>
+
+      <button v-if="openingCycleMode" type="button" class="action-btn cycle-start-option"
+        :disabled="Boolean(cycleStartWarning)" @click="toggleCycleStart">
+        <div class="action-btn-head">
+          <strong>{{ cycleStartTick === insertMenu.switchTick ? '移除循环起始标记' : cycleStartTick === undefined ? '插入循环起始标记' : '移动循环起始标记到此' }}</strong>
+          <span class="pill">{{ (calculationTickFromVisual(insertMenu.switchTick, timeStopIntervals) / 10).toFixed(1) }}s</span>
+        </div>
+        <div v-if="cycleStartWarning" class="lock-reason">{{ cycleStartWarning }}</div>
+      </button>
 
       <label class="toggle-line">
         <input v-model="showUnavailableActions" type="checkbox" />
@@ -2364,6 +2418,25 @@ function exportCsv() {
   position: relative;
   min-width: 100%;
 }
+.cycle-start-line {
+  position: absolute;
+  inset-block: 0;
+  z-index: 11;
+  pointer-events: none;
+  border-inline-start: 2px dashed var(--accent);
+  color: var(--accent);
+}
+.cycle-start-line.invalid { border-color: var(--danger); color: var(--danger); }
+.cycle-start-line span {
+  display: block;
+  margin: 5px 0 0 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cycle-start-option { align-self: stretch; margin: 0 10px; }
 .selection-marquee {
   position: absolute;
   z-index: 24;

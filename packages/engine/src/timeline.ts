@@ -203,6 +203,7 @@ interface TimelineReplayOptions {
   initialStamina?: { value: number; resumeTick: number }
   initialResources?: RotationResourceState
   captureResources?: (start: RotationResourceState, end: RotationResourceState) => void
+  inspectBoundary?: { visualTick: number; capture: (state: CursorHudState) => void }
   onUltimateEnergyChange?: (slot: number, delta: number) => void
   analyzeUltimateRequirements?: boolean
   stopOnWarning?: (message: string) => boolean
@@ -593,6 +594,10 @@ export function simulateTimeline(
       captureResources: replay?.captureResources && ((start, end) => {
         callbacks.push(() => replay.captureResources!(start, end))
       }),
+      inspectBoundary: replay?.inspectBoundary && {
+        visualTick: replay.inspectBoundary.visualTick,
+        capture: (state) => callbacks.push(() => replay.inspectBoundary!.capture(state)),
+      },
       onUltimateEnergyChange: replay?.onUltimateEnergyChange && ((slot, delta) => {
         callbacks.push(() => replay.onUltimateEnergyChange!(slot, delta))
       }),
@@ -1404,6 +1409,7 @@ function simulateTimelinePass(
   }
 
   const previousStepBySlot = new Map<number, RotationStep>()
+  let boundary = replay?.inspectBoundary
   for (const [index, step] of sortedSteps.entries()) {
     const previousStep = previousStepBySlot.get(step.slot)
     previousStepBySlot.set(step.slot, step)
@@ -1413,6 +1419,14 @@ function simulateTimelinePass(
     const catalogAction = ACTION_MAP.get(step.actionId)
     if (!build || !computed || !ch || !catalogAction) continue
 
+    if (boundary && step.startTick >= boundary.visualTick) {
+      const tick = calculationTick(boundary.visualTick)
+      recordCheckpointsThrough(tick, boundary.visualTick)
+      advanceWithResources(tick)
+      recordSnapshot(tick, boundary.visualTick)
+      boundary.capture(snapshots.at(-1)!)
+      boundary = undefined
+    }
     const visualSpan = visualTimeline?.spans.get(step.id)
     const startTick = calculationTick(Math.max(0, Math.round(step.startTick)))
     recordCheckpointsThrough(startTick, step.startTick)

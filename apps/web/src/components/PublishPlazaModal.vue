@@ -78,6 +78,10 @@ async function handlePublish() {
   if (!publicationTitle.value) { errorMsg.value = '请填写轴标题'; return }
   if (structuredToyPublishing && !toyNickname.value) { errorMsg.value = '请先授权读取 B 站昵称'; return }
   if (!plan.steps.length) { errorMsg.value = '当前时间轴为空，请先编排动作'; return }
+  if (plan.rotationSettings?.mode === 'opening_cycle' && !preview.value.rotationSegments) {
+    errorMsg.value = '请先在时间轴上设置有效的循环起始标记'
+    return
+  }
   submitting.value = true
   errorMsg.value = ''
   const fields = {
@@ -157,7 +161,11 @@ async function remove() {
           </div>
         </div>
         <div class="pub-metrics">
-          <span>期望 DPS <strong style="color: var(--accent)">{{ preview.dps.toLocaleString() }}</strong></span>
+          <template v-if="preview.rotationSegments">
+            <span>循环轮 DPS <strong>{{ preview.rotationSegments.cycle.dps.toLocaleString() }}</strong></span>
+            <span>首轮 DPS <strong>{{ preview.rotationSegments.opening.dps.toLocaleString() }}</strong></span>
+          </template>
+          <span v-else>期望 DPS <strong style="color: var(--accent)">{{ preview.dps.toLocaleString() }}</strong></span>
           <span>总伤 <strong>{{ preview.totalDamage.toLocaleString() }}</strong></span>
           <span>轴长 <strong>{{ preview.totalSeconds }}s</strong></span>
           <span>成本 <strong>{{ invCost.goldCost }} 金</strong>（最高本性 {{ invCost.maxConstellation }} 阶）</span>

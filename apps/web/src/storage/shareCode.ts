@@ -60,7 +60,10 @@ function validate(snapshot: Snapshot) {
         (s.durationTicksOverride != null && !validTick(s.durationTicksOverride)) ||
         (s.detachAtRelease != null && typeof s.detachAtRelease !== 'boolean') ||
         (s.interruptAtTicks != null && (!validTick(s.interruptAtTicks) || s.interruptAtTicks === 0 || s.detachAtRelease))) ||
-      (rotationSettings && !['cycle', 'single', 'repeatable'].includes(rotationSettings.mode))) {
+      (rotationSettings && !['cycle', 'single', 'repeatable', 'opening_cycle'].includes(rotationSettings.mode)) ||
+      (rotationSettings?.mode === 'opening_cycle' &&
+        (!rotationSettings.cycleStartTick || !validTick(rotationSettings.cycleStartTick) ||
+          rotationSettings.stopAtKill || rotationSettings.startResources !== undefined))) {
     throw new Error('排轴数据无效或与当前版本不兼容。')
   }
 }
@@ -177,6 +180,9 @@ export function replaySnapshot(snapshot: Snapshot, config: FormulaConfig): Plaza
   if (!enemy) throw new Error('当前版本没有该敌对目标。')
   const { steps } = alignCoaxialSwitches(snapshot.steps, config, team.find(({ characterId }) => characterId)?.slot)
   const sim = replayRotation(team, steps, enemy, config, 0, rotationSettings)
+  if (rotationSettings?.mode === 'opening_cycle' && !sim.rotationSegments) {
+    throw new Error('排轴没有有效的循环起始标记。')
+  }
   const { goldCost, maxConstellation } = computeTeamInvestmentCost(team)
   return {
     id: 'share_preview', title, description, authorName, enemyId, enemyName: enemy.name, team, steps,
@@ -184,6 +190,7 @@ export function replaySnapshot(snapshot: Snapshot, config: FormulaConfig): Plaza
       ? { mode: 'single', ...rotationSettings, executionClock: true } : rotationSettings,
     tags: [], publishedAt: '', charIds: team.flatMap(m => m.characterId ? [m.characterId] : []),
     elements: sim.distinctElements, goldCost, maxConstellation, dps: sim.dps, totalDamage: sim.totalDamage,
+    rotationSegments: sim.rotationSegments,
     directDamage: sim.directDamage, resonanceDamage: sim.resonanceDamage, stunWindowDamage: sim.stunWindowDamage,
     totalSeconds: sim.totalSeconds, stunCount: sim.stunCount, resonanceCount: sim.resonanceCount, slotShare: sim.slotShare,
   }

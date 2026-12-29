@@ -4,6 +4,7 @@ import { ACTIONS_BY_CHAR, alignCoaxialSwitches, createDefaultFormulaConfig, crea
 import { createToyShortShareLink, encodeShareCode, encodeToyShareCode, decodeShareCode, decodeRotationShare, shareLink, toyRotationTitle } from '../src/storage/shareCode'
 import { shareKeyFromLocation, structuredToySharing, toyShareLink } from '../src/storage/shareLocation'
 import { curatedRotations } from '../src/storage/plazaPreview'
+import { filterAndSortPlazaItems, plazaDamageMetrics } from '../src/storage/plazaAdapter'
 import retired from '../../plaza-seeds/retired.json'
 import zeroGold from './fixtures/zero-gold-detective.json'
 import type { PlazaRotationItem } from '../src/storage/plazaAdapter'
@@ -26,6 +27,19 @@ test('round trips the build and actions without sharing local identifiers or tru
   expect(item.team).toEqual(JSON.parse(JSON.stringify(team)))
   expect(item.sourcePlanId).toBeUndefined()
   expect(item.dps).toBeGreaterThanOrEqual(0)
+})
+
+test('replays both sections after sharing and sorts the public card by cycle DPS', async () => {
+  const rotationSettings = { mode: 'opening_cycle', cycleStartTick: 30 } as const
+  const first = { ...plan.steps[0], timeBasis: 'display' as const }
+  const axis = { ...plan, steps: [first, { ...first, id: 'repeat', startTick: 40 }], rotationSettings }
+  const item = await decodeShareCode(await encodeShareCode(axis, '匿名侦探'), config)
+  expect(item.rotationSettings).toEqual(rotationSettings)
+  expect(item.rotationSegments?.opening.totalSeconds).toBe(3)
+  expect(item.rotationSegments?.cycle.totalDamage).toBeGreaterThan(0)
+  expect(plazaDamageMetrics(item)).toBe(item.rotationSegments?.cycle)
+  const usual = { ...item, id: 'usual', rotationSegments: undefined, dps: plazaDamageMetrics(item).dps + 1 }
+  expect(filterAndSortPlazaItems([{ ...item, dps: usual.dps + 1 }, usual], { sort: 'dps' })[0].id).toBe('usual')
 })
 
 test('preserves the offensive assist multiplier when replaying a share', async () => {
