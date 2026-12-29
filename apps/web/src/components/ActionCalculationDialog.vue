@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ACTION_MAP } from '@sp-lab/engine'
+import { ACTION_MAP, CYNTHIA_CANDY_HOLD } from '@sp-lab/engine'
 import type { ActionDamageCalculation, DamagePipeline, TimelineEventResult } from '@sp-lab/engine'
 import { actionNumber, actionPanelRows, actionPercent, actionTime } from './actionPanel'
 
@@ -12,6 +12,7 @@ const props = defineProps<{
   interruptRange?: { min: number; max: number }
   interruptAt?: number
   dodgePoint?: number
+  candyHold?: number | null
 }>()
 const emit = defineEmits<{
   close: []
@@ -19,7 +20,10 @@ const emit = defineEmits<{
   detach: [enabled: boolean]
   interrupt: [ticks?: number]
   dodgeCancel: []
+  candyHold: [ticks: number]
 }>()
+const candyHoldChoices = Array.from({ length: CYNTHIA_CANDY_HOLD.max - CYNTHIA_CANDY_HOLD.min + 1 },
+  (_, index) => CYNTHIA_CANDY_HOLD.min + index)
 const interruptChoices = computed(() => {
   const range = props.interruptRange
   return range ? Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index) : []
@@ -123,6 +127,18 @@ function calculationRows({ baseScale, flatSkillDamage, targetDamageTakenPct, bre
         <div><dt>直伤期望</dt><dd>{{ actionNumber.format(directDamage) }}</dd></div>
         <div v-if="event.triggeredResonance"><dt>触发谐振伤害</dt><dd>{{ actionNumber.format(event.triggeredResonance.damage) }}</dd></div>
       </dl>
+
+      <section v-if="candyHold !== undefined">
+        <label>
+          蓄力时间
+          <select class="field-select" :value="candyHold ?? ''"
+            @change="emit('candyHold', Number(($event.target as HTMLSelectElement).value))">
+            <option v-if="candyHold === null" value="" disabled>旧轴 · 走表 0.2 秒</option>
+            <option v-for="tick in candyHoldChoices" :key="tick" :value="tick">{{ actionTime(tick) }}</option>
+          </select>
+        </label>
+        <p class="muted">蓄力期间挑战计时按 0.2 倍推进，已出手的队友动作照常结算。</p>
+      </section>
 
       <section v-if="detachPoint !== undefined || detached">
         <label>

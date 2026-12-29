@@ -15,6 +15,7 @@ import { addMorganeReturn } from './morganeActions'
 import {
   CYNTHIA_HIGHLIGHT_CONTINUE, CYNTHIA_HIGHLIGHT_LEAP, CYNTHIA_LEAP, CYNTHIA_LEAP_CONTINUE, cynthiaLeapWindows,
 } from './cynthiaLeaps'
+import { CYNTHIA_CANDY_BOMB, cynthiaCandyBombVariants } from './cynthiaCandyBomb'
 import { cancelActionTail } from './actionHitSelection'
 import { addGratiaChargeVariants, applyPublicSkillActions } from './publicSkillActions'
 import { addChampagneCounters, usesHitResourceGains } from './personalResourceGains'
@@ -261,6 +262,10 @@ export const GUIDE_EXPERIMENT_ROOMS = guideExperiments
 
 export const CHARACTER_MAP = new Map<string, CharacterDef>(CHARACTERS.map((c) => [c.id, c]))
 export const ACTION_MAP = new Map<string, ActionDef>(ACTIONS.map((a) => [a.id, a]))
+const candyBomb = ACTION_MAP.get(CYNTHIA_CANDY_BOMB)
+if (candyBomb) {
+  for (const variant of cynthiaCandyBombVariants(candyBomb)) ACTION_MAP.set(variant.id, variant)
+}
 // A manual input shared by all party slots, kept out of the character and search action lists.
 ACTION_MAP.set(SWITCH_CHARACTER_ACTION_ID, {
   ...parryActions[0], id: SWITCH_CHARACTER_ACTION_ID, skillId: SWITCH_CHARACTER_ACTION_ID, characterId: '',

@@ -6,6 +6,9 @@ import {
   CHARGE_SEGMENTS_BY_ACTION,
   CHARACTERS,
   CHARACTER_MAP,
+  CYNTHIA_CANDY_BOMB,
+  CYNTHIA_CANDY_HOLD,
+  cynthiaCandyBombActionId,
   ENEMY_MAP,
   alignCoaxialSwitches,
   analyzeRotationUltimateEfficiency,
@@ -162,6 +165,10 @@ let workspaceReady = false
 
 function availableSteps(steps: RotationStep[]): RotationStep[] {
   return steps.filter(({ actionId }) => ACTION_MAP.has(actionId))
+}
+
+function editorActionId(actionId: string): string {
+  return actionId === CYNTHIA_CANDY_BOMB ? cynthiaCandyBombActionId(CYNTHIA_CANDY_HOLD.default) : actionId
 }
 
 function prepareLoadedSteps(imported: RotationStep[]) {
@@ -466,7 +473,8 @@ export function useLabStore() {
     return true
   }
 
-  function insertActionAtCursor(slot: number, actionId: string, afterUltimateId?: string, interrupt?: { stepId: string; ticks: number }) {
+  function insertActionAtCursor(slot: number, requestedActionId: string, afterUltimateId?: string, interrupt?: { stepId: string; ticks: number }) {
+    const actionId = editorActionId(requestedActionId)
     const act = ACTION_MAP.get(actionId)
     if (!act) return
     pushUndo()
@@ -508,8 +516,9 @@ export function useLabStore() {
     cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(id)?.endTick ?? startTick
   }
 
-  function insertComboAtCursor(slot: number, actionIds: string[]) {
-    if (!actionIds.length) return
+  function insertComboAtCursor(slot: number, requestedActionIds: string[]) {
+    if (!requestedActionIds.length) return
+    const actionIds = requestedActionIds.map(editorActionId)
     pushUndo()
     let tick = prepareInsertionTick(steps.value, formulaConfig.value, slot, cursorTick.value, actionIds[0], initialForegroundSlot.value)
     const added: RotationStep[] = []
@@ -572,11 +581,14 @@ export function useLabStore() {
     const followUpIndex = steps.value.findIndex(({ slot }, index) => index > position && slot === step?.slot)
     const next = steps.value[followUpIndex]
     const action = step && ACTION_MAP.get(step.actionId)
+    const updatedStep = step && { ...step, ...patch }
+    const updatedExit = updatedStep && (patch.interruptAtTicks ?? (patch.actionId !== undefined && step.detachAtRelease
+      ? getActionExitTicks(ACTION_MAP.get(updatedStep.actionId), formulaConfig.value, updatedStep) : undefined))
     const priorEnd = action && step.startTick +
       (getActionExitTicks(action, formulaConfig.value, step) ?? getEffectiveDurationTicks(action, formulaConfig.value, step.durationTicksOverride))
     const followUpStart = step && next?.slot === step.slot && next.startTick === priorEnd &&
-      patch.interruptAtTicks !== undefined && isDetachFollowUp(ACTION_MAP.get(next.actionId))
-      ? step.startTick + patch.interruptAtTicks : undefined
+      updatedExit !== undefined && isDetachFollowUp(ACTION_MAP.get(next.actionId))
+      ? step.startTick + updatedExit : undefined
     applyEditedSteps(normalizeRotationSteps(
       steps.value.map((s, index) => {
         if (s.id === stepId) return { ...s, ...patch }

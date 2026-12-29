@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { ACTION_MAP, ENEMY_MAP, createDefaultFormulaConfig, createDefaultMemberBuild, getAllowedForegroundActionsAtTick,
+import { ACTION_MAP, ENEMY_MAP, buildTimelineCardLayout, calculationTickFromVisual, cynthiaCandyBombActionId,
+  createDefaultFormulaConfig, createDefaultMemberBuild, getAllowedForegroundActionsAtTick,
   getEffectiveDurationTicks, getForegroundReleaseMarkTicks, getForegroundReleaseTicks, getHudStateAtTick,
   prepareInsertionTick, simulateTimeline } from '../src/index'
 
@@ -11,6 +12,34 @@ const rosieFull = '1504_15042001_level2_ChargeAttack'
 const rosieSetup = '1504_15042002_ChargeAttack'
 const grimmBasic = '1005_10051011_BasicAttack'
 const step = (actionId: string, startTick = 0, slot = 0) => ({ id: `${slot}-${startTick}`, actionId, startTick, slot })
+
+it.each([5, 9, 24])('slows only the selectable %s-tick candy hold while teammate hits continue', (hold) => {
+  const team = [createDefaultMemberBuild(0, '1501'), createDefaultMemberBuild(1, '1505')]
+  const config = { ...formula, initialRotationResources: { '1501': { auxiliary: 25 }, '1505': { primary: 100 } } }
+  const sweep = { ...step('1501_15014101_SelfSkill'), timeBasis: 'display' } as const
+  const candy = { ...step(cynthiaCandyBombActionId(hold), 2, 1), timeBasis: 'display' } as const
+  const baseline = simulateTimeline(team, [sweep], enemy, config)
+  const result = simulateTimeline(team, [sweep, candy], enemy, config)
+  const cast = result.events[1]
+  expect(result.warnings).toEqual([])
+  expect(cast).toMatchObject({ visualEndTick: 2 + hold + 9, durationTicks: Math.round(hold * 0.2) + 9 })
+  const release = 2 + hold
+  const releaseTick = calculationTickFromVisual(release, result.timeStopIntervals)
+  const before = calculationTickFromVisual(release - 1, result.timeStopIntervals)
+  expect(releaseTick).toBe(2 + Math.round(hold * 0.2))
+  expect(getHudStateAtTick(result, before, release - 1)?.slotResource[1]).toBe(100)
+  expect(getHudStateAtTick(result, releaseTick, release)?.slotResource[1]).toBe(0)
+  expect(result.events[0].directHits?.map(({ visualTick }) => visualTick)).toEqual(
+    baseline.events[0].directHits?.map(({ visualTick }) => visualTick))
+  expect(cast.directHits?.map(({ visualTick }) => visualTick)).toEqual([3, 4, 5, 6, 7, 8].map((tick) => hold + tick))
+  expect(result.buffSpans.find(({ id }) => id === 'cynthia_sweetness')?.startTick).toBe(cast.directHits?.[0].tick)
+  expect(buildTimelineCardLayout(result.events, config, result.timeStopIntervals).maskBands).toContainEqual(
+    { stepId: candy.id, startTick: 2, endTick: 2 + hold, slowRate: 0.2 })
+  const noSugar = simulateTimeline(team, [sweep, candy], enemy,
+    { ...config, initialRotationResources: { ...config.initialRotationResources, '1505': { primary: 0 } } })
+  expect(noSugar.warnings).toHaveLength(1)
+  expect(noSugar.timeStopIntervals).toEqual([])
+})
 
 it.each([
   ['1009_10092002_level1_ChargeAttack', 0, 20],

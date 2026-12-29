@@ -7,6 +7,9 @@ import {
   calculationTickFromVisual,
   CHARACTER_MAP,
   CHARGE_SEGMENT_MAP,
+  CYNTHIA_CANDY_BOMB,
+  CYNTHIA_CANDY_HOLD,
+  cynthiaCandyBombActionId,
   ELEMENT_ICON_MAP,
   findCycleStartAction,
   getActionResonanceGain,
@@ -473,6 +476,20 @@ const actionCalculationEvent = computed(() =>
   store.timelineResult.value.events.find(({ stepId }) => stepId === actionCalculationStepId.value))
 const actionCalculationStep = computed(() =>
   store.steps.value.find(({ id }) => id === actionCalculationStepId.value))
+const actionCandyHold = computed(() => {
+  const action = ACTION_MAP.get(actionCalculationStep.value?.actionId ?? '')
+  if (action?.slowChargeRate !== undefined) return action.chargeTicks
+  return action?.id === CYNTHIA_CANDY_BOMB ? null : undefined
+})
+
+function setCandyHold(ticks: number) {
+  const step = actionCalculationStep.value
+  if (!step || actionCandyHold.value === undefined || !Number.isInteger(ticks) ||
+      ticks < CYNTHIA_CANDY_HOLD.min || ticks > CYNTHIA_CANDY_HOLD.max) return
+  const previousHold = ACTION_MAP.get(step.actionId)?.chargeTicks ?? 0
+  store.updateStep(step.id, { actionId: cynthiaCandyBombActionId(ticks), durationTicksOverride: undefined,
+    ...(step.interruptAtTicks !== undefined && { interruptAtTicks: step.interruptAtTicks + ticks - previousHold }) })
+}
 const actionCalculationDetachPoint = computed(() => {
   const step = actionCalculationStep.value
   if (step) return getDetachPointTicks(ACTION_MAP.get(step.actionId), store.formulaConfig.value, step)
@@ -1656,7 +1673,9 @@ function exportCsv() {
                   :key="interval.stepId"
                   v-show="!isDraggingStep(interval.stepId)"
                   class="time-stop-band"
+                  :class="{ 'time-slow-band': interval.slowRate !== undefined }"
                   :data-mask-ticks="interval.endTick - interval.startTick"
+                  :data-slow-rate="interval.slowRate"
                   :style="{ left: `${(cardLayout.cards.get(interval.stepId)?.start ?? cardLayout.toCanvas(interval.startTick)) * pxPerTick}px`, width: `${(interval.endTick - interval.startTick) * pxPerTick}px` }"
                 />
                 <div
@@ -2061,6 +2080,8 @@ function exportCsv() {
       :interrupt-range="actionInterruptRange"
       :interrupt-at="actionCalculationStep?.interruptAtTicks"
       :dodge-point="detectiveDodgePoint"
+      :candy-hold="actionCandyHold"
+      @candy-hold="setCandyHold"
       @interrupt="setActionInterrupt"
       @dodge-cancel="cancelDetectiveChargeWithDodge"
       @detach="toggleActionDetach"
@@ -2797,6 +2818,10 @@ function exportCsv() {
   background: color-mix(in srgb, #a855f7 13%, transparent);
   border-inline: 1px dashed color-mix(in srgb, #a855f7 38%, transparent);
   pointer-events: none;
+}
+.time-slow-band {
+  background: repeating-linear-gradient(135deg, rgb(14 165 233 / 16%) 0 4px, rgb(14 165 233 / 5%) 4px 8px);
+  border-color: rgb(14 165 233 / 55%);
 }
 .bar-skill-icon {
   position: relative;

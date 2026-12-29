@@ -340,6 +340,8 @@ export interface ActionDef {
   gunaPracticeWindow?: { startTick: number; endTick: number; enthusiasm?: number }
   suppressRegenTrack?: WeaponResourceTrack
   chargeTicks?: number
+  /** Battle-clock speed during the visual hold. Releases and already-running actions keep their normal timing. */
+  slowChargeRate?: number
   cinematicPauseSec?: number
   /** Maximum number of ticks a teammate's ongoing action can advance during this pause. */
   timeStopMaskTicks?: number
@@ -798,6 +800,8 @@ export interface TimeStopInterval {
   startTick: number
   endTick: number
   execution?: true
+  /** A paused slice of a slow hold on the 0.1 s battle-clock grid. */
+  slowRate?: number
 }
 
 export interface ComboStepRef {

@@ -193,7 +193,7 @@ function canBeCoveredByTimeStop(actionId: string, legacy = false): boolean {
 }
 
 export function appendVisualStep(layout: VisualTimeline, step: RotationStep, config: FormulaConfig, nextStart = Infinity,
-  executionStopsClock = true) {
+  executionStopsClock = true, chargeSlowsClock = true) {
   const action = ACTION_MAP.get(step.actionId)
   const exit = getActionExitTicks(action, config, step)
   const fullDuration = exit ?? (action ? getEffectiveDurationTicks(action, config, step.durationTicksOverride) : 10)
@@ -216,6 +216,20 @@ export function appendVisualStep(layout: VisualTimeline, step: RotationStep, con
   }
   if (mask > 0) layout.intervals.push({ stepId: step.id, startTick: start, endTick: start + mask,
     ...(executionPause && { execution: true }) })
+  const slowRate = action?.slowChargeRate
+  if (chargeSlowsClock && slowRate !== undefined) {
+    // Each slice keeps animation moving while the quantized battle clock stays on the same tick.
+    let pausedFrom: number | undefined
+    const hold = Math.min(action?.chargeTicks ?? 0, fullDuration)
+    for (let offset = 0; offset <= hold; offset++) {
+      const advances = offset === hold || Math.round((offset + 1) * slowRate) > Math.round(offset * slowRate)
+      if (!advances) pausedFrom ??= offset
+      else if (pausedFrom !== undefined) {
+        layout.intervals.push({ stepId: step.id, startTick: start + pausedFrom, endTick: start + offset, slowRate })
+        pausedFrom = undefined
+      }
+    }
+  }
   const span = {
     step,
     endTick: start + mask + duration,
@@ -264,7 +278,7 @@ export function resolveActionTiming(steps: RotationStep[]): RotationStep[] {
 }
 
 export function buildVisualTimeline(steps: readonly RotationStep[], config: FormulaConfig, initialSlot?: number,
-  rejectedExecutions?: ReadonlySet<string>, executionStopsClock = true): VisualTimeline {
+  rejectedClockActions?: ReadonlySet<string>, executionStopsClock = true): VisualTimeline {
   const layout: VisualTimeline = { spans: new Map(), intervals: [], initialSlot }
   const ordered = resolveActionTiming([...steps].sort((a, b) => a.startTick - b.startTick))
   const nextActions = new Array<number | undefined>(ordered.length)
@@ -274,7 +288,10 @@ export function buildVisualTimeline(steps: readonly RotationStep[], config: Form
     if (ordered[index].actionId !== SWITCH_CHARACTER_ACTION_ID) nextAction = ordered[index].startTick
   }
   ordered.forEach((step, index) => appendVisualStep(layout, step, config, nextActions[index],
-    executionStopsClock && !rejectedExecutions?.has(step.id)))
+    executionStopsClock && !rejectedClockActions?.has(step.id), !rejectedClockActions?.has(step.id)))
+  if (layout.intervals.some(({ slowRate }) => slowRate !== undefined)) {
+    layout.intervals.sort((a, b) => a.startTick - b.startTick)
+  }
   return layout
 }
 
@@ -340,8 +357,7 @@ export function toVisualRotationSteps(steps: readonly RotationStep[], config: Fo
     }
     const previousCount = layout.intervals.length
     appendVisualStep(layout, projected, config)
-    if (layout.intervals.length > previousCount) {
-      const interval = layout.intervals.at(-1)!
+    for (const interval of layout.intervals.slice(previousCount)) {
       if (!interval.execution || step.timeBasis === 'battle') displayOffset += interval.endTick - interval.startTick
     }
     return projected
@@ -389,7 +405,8 @@ export function buildTimelineCardLayout(
   config = createDefaultFormulaConfig(),
   intervals: readonly TimeStopInterval[] = [],
 ) {
-  const masks = new Map(intervals.map((interval) => [interval.stepId, interval]))
+  const masks = new Map(intervals.filter(({ slowRate }) => slowRate === undefined).map((interval) => [interval.stepId, interval]))
+  const slowed = new Set(intervals.filter(({ slowRate }) => slowRate !== undefined).map(({ stepId }) => stepId))
   const bounds = events.map((event) => {
     const start = event.visualStartTick ?? event.startTick
     const action = ACTION_MAP.get(event.actionId)
@@ -443,6 +460,10 @@ export function buildTimelineCardLayout(
     canvasEnd = Math.max(canvasEnd, end)
     cards.set(event.stepId, { start, width: end - start })
     const mask = masks.get(event.stepId)
+    const action = ACTION_MAP.get(event.actionId)
+    if (slowed.has(event.stepId) && action?.slowChargeRate !== undefined && action.chargeTicks) {
+      maskBands.push({ stepId: event.stepId, startTick, endTick: startTick + action.chargeTicks, slowRate: action.slowChargeRate })
+    }
     if (!mask) return
     if (!mask.execution) {
       maskBands.push(mask)
@@ -521,7 +542,7 @@ export function moveSelectedStepEarlier(
   const startTick = getEarliestVisualStart(layout, selected.slot, 0, true, ACTION_MAP.get(selected.actionId))
   const shift = selected.startTick - startTick
   if (shift <= 0) return null
-  const previousMasks = new Map(buildVisualTimeline(ordered, config).intervals
+  const previousMasks = new Map(buildVisualTimeline(ordered, config).intervals.filter(({ slowRate }) => slowRate === undefined)
     .map((interval) => [interval.stepId, interval.endTick - interval.startTick]))
   let endShift = -shift
   const moved = ordered.slice(index).map((step) => {
@@ -533,7 +554,7 @@ export function moveSelectedStepEarlier(
     const count = layout.intervals.length
     appendVisualStep(layout, movedStep, config)
     const last = layout.intervals.at(-1)
-    const width = layout.intervals.length > count && last ? last.endTick - last.startTick : 0
+    const width = layout.intervals.length > count && last && last.slowRate === undefined ? last.endTick - last.startTick : 0
     endShift += width - (previousMasks.get(step.id) ?? 0)
     return movedStep
   })

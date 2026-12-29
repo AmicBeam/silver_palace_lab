@@ -215,7 +215,6 @@ export const ASHLEY_FINISHER_ID = '1501_15013002_Ultimate'
 const ASHLEY_AUTO_FINISHER_COMMAND_ID = '15013003'
 const ASHLEY_QUENCH_HIT_INTERVAL = 10
 const FAESSY_SHIELD_DEPOT_ID = 101403
-const CYNTHIA_FULL_CHARGE_ID = '1505_15051101_ChargeAttack'
 const MORGANE_FLOWER_DETONATION_ID = 1556
 const morganeFlowerEffects = new Map([
   [1554, '巨花持续攻击'],
@@ -576,13 +575,16 @@ export function simulateTimeline(
   previewWeaponResources = false,
   replay?: TimelineReplayOptions,
 ): TimelineResult {
-  const pausedExecutions = new Set(steps.filter(({ actionId, timeBasis }) =>
-    timeBasis === 'display' && ACTION_MAP.get(actionId)?.skillType === 'Execution').map(({ id }) => id))
-  if (!pausedExecutions.size) {
+  const clockActions = new Set(steps.filter(({ actionId, timeBasis }) => {
+    const action = ACTION_MAP.get(actionId)
+    return (timeBasis === 'display' && action?.skillType === 'Execution') ||
+      ((timeBasis === 'display' || timeBasis === 'visual') && action?.slowChargeRate !== undefined)
+  }).map(({ id }) => id))
+  if (!clockActions.size) {
     return simulateTimelinePass(team, steps, enemy, formulaConfig, minimumEndTick, previewWeaponResources, replay)
   }
 
-  // A refused execution never plays its cinematic. Rebuild the clock before committing resource callbacks.
+  // An input that could not start never changes the clock. Rebuild it before committing callbacks.
   const rejected = new Set<string>()
   for (;;) {
     const callbacks: Array<() => void> = []
@@ -601,7 +603,7 @@ export function simulateTimeline(
         callbacks.push(() => replay.onUltimateEnergyChange!(slot, delta))
       }),
     }, rejected)
-    const refused = result.warnings.find(({ stepId }) => stepId && pausedExecutions.has(stepId) && !rejected.has(stepId))?.stepId
+    const refused = result.warnings.find(({ stepId }) => stepId && clockActions.has(stepId) && !rejected.has(stepId))?.stepId
     if (!refused) {
       callbacks.forEach((apply) => apply())
       return result
@@ -618,13 +620,13 @@ function simulateTimelinePass(
   minimumEndTick: number,
   previewWeaponResources: boolean,
   replay?: TimelineReplayOptions,
-  rejectedExecutions?: ReadonlySet<string>,
+  rejectedClockActions?: ReadonlySet<string>,
 ): TimelineResult {
   const { members, distinctElements } = replay?.teamStats ?? computeTeamStats(team, enemy)
   const { steps: sortedSteps, errors: chargeErrors } = compileChargeSteps(
     resolveActionTiming([...steps].sort((a, b) => a.startTick - b.startTick)))
   let lockedForegroundUntil = 0
-  const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig, undefined, rejectedExecutions) : undefined
+  const visualTimeline = usesVisualTimeline(steps) ? buildVisualTimeline(sortedSteps, formulaConfig, undefined, rejectedClockActions) : undefined
   const calculationTick = (tick: number) => calculationTickFromVisual(tick, visualTimeline?.intervals)
 
   const slotUlt = [0, 0, 0, 0]
@@ -813,7 +815,7 @@ function simulateTimelinePass(
         effects: { targetResReduction: { [element]: percent / 100 } },
         summary: `目标${element}抗性-${percent}% · 50秒` }, tick)
     }
-    if (action.id === CYNTHIA_FULL_CHARGE_ID || (action.characterId === '1505' && build.constellation >= 2 &&
+    if (action.skillId === '15051101' || (action.characterId === '1505' && build.constellation >= 2 &&
       action.skillType === 'Ultimate' && action.ultCost > 0)) {
       const percent = build.constellation >= 1 ? 30 : 15
       registerBuff({ id: 'cynthia_sweetness', name: '甜度过量', sourceSlot: slot, sourceName, targetSlot: 'team',
@@ -1677,8 +1679,20 @@ function simulateTimelinePass(
         ] }
       : action
     const weaponPrimaryBeforeCast = weapon.values.primary[step.slot]
-    weapon.apply(pausesQuench ? { ...durationAdjusted, suppressRegenTrack: 'primary' } : durationAdjusted,
-      step.slot, startTick, durationTicks)
+    if (visualSpan && action.slowChargeRate !== undefined && action.chargeTicks && resourceChanges.length) {
+      const release = step.startTick + action.chargeTicks
+      const releaseTick = calculationTick(release)
+      // Several visual ticks can share a battle tick. Pay exactly on the release, after any earlier visuals.
+      weapon.apply({ ...durationAdjusted, weaponResources: [] }, step.slot, startTick, durationTicks)
+      queueActionEvent(releaseTick, release, () => {
+        weapon.apply({ ...action, weaponResources: resourceChanges.map((change) => ({ ...change, tick: 0 })) },
+          step.slot, releaseTick, 0)
+      })
+      pendingDirectHits.sort((a, b) => a.visualTick - b.visualTick)
+    } else {
+      weapon.apply(pausesQuench ? { ...durationAdjusted, suppressRegenTrack: 'primary' } : durationAdjusted,
+        step.slot, startTick, durationTicks)
+    }
     if (action.gunaPracticeWindow) {
       const expires = visualSpan ? calculationTick(step.startTick + action.gunaPracticeWindow.endTick)
         : startTick + action.gunaPracticeWindow.endTick
@@ -1823,7 +1837,7 @@ function simulateTimelinePass(
     const baseScale = action.scalesLv1To20[skillLevelIndex] ?? action.scalesLv1To20[0] ?? 1
     const visualStart = visualPosition.visualStartTick ?? startTick
     const visualDuration = (visualSpan?.endTick ?? endTick) - visualStart
-    const ownPause = visualTimeline?.intervals.find(({ stepId }) => stepId === step.id)
+    const ownPause = visualTimeline?.intervals.find(({ stepId, slowRate }) => stepId === step.id && slowRate === undefined)
     // A teammate's mask can compress the battle clock without moving this action's estimated hits on the timeline.
     const estimatesUseVisualClock = visualSpan && !ownPause && action.hitTimingClock !== 'battle'
     // Detaching frees the lane without changing when the original action's hits land.
@@ -2605,7 +2619,8 @@ export function getAllowedForegroundActionsFromTimeline(
   const returningToRunningAction = hud && hud.activeSlot !== slot && isActionStillRunning(personal, cursorTick, displayTick)
   const foregroundCast = lastEvent?.actionId === SWITCH_CHARACTER_ACTION_ID
     ? lastValidActionForSlot(sim.events, lastEvent.slot, cursorTick, inputTick) : lastEvent
-  const mask = displayTick === undefined ? undefined : sim.timeStopIntervals?.find(({ stepId }) => stepId === personal?.stepId)
+  const mask = displayTick === undefined ? undefined : sim.timeStopIntervals?.find(({ stepId, slowRate }) =>
+    stepId === personal?.stepId && slowRate === undefined)
   const personalCardEnd = personal ? Math.max(
     displayTick === undefined ? personal.endTick : personal.visualEndTick ?? personal.endTick,
     mask?.execution ? mask.endTick

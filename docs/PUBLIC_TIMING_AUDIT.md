@@ -443,7 +443,7 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 
 普通跃击从起跳到落地有效动作共 199 帧，站内按 3.4 秒记录。选择自然落地时，切出后跃击继续结算，回场须等落地才可重新起跳。普通续接和高亮续接都需留在前台再点 E，后者还需要命中转盘亮区。空中强化跃击也由二世留在前台衔接。跃击操作独立的资源槽，糖分槽 #101 在前后台按相同速率自然回复，所有跃击分支照常每秒回 2.5 点。 [跃击公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json) · [糖分槽配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/Cynthia/WeaponData/BattleEmptyHand/Logic/BattleEmptyHand_Logic_AmmoDepot_Cynthia.json#L12-L30)
 
-糖果炸弹的公测运行配置在蓄力状态挂载时缓任务，最迟第 149 帧进入投掷，投掷状态另有至第 40 帧的时缓任务。录像显示按住期间挑战计时减慢，队友已启动的动作继续执行。解包还保留同名曲线，键值从 0.8 降到约 0.2，再回到 1。排轴将预计 0.9 秒的蓄力按 0.2 倍计时，0.18 秒对齐为 0.2 秒。投掷段沿用 0.9 秒记录，队友动作沿用通用时间规则。 [糖果炸弹运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json) · [慢速曲线](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Configs/Curve/TimeDilation/SpecialStateWindow/TimeDilation_Common_FocusSkill_forCynthiaFocus.json)
+糖果炸弹的蓄力状态可在第 30 帧松手，最迟第 149 帧进入投掷。排轴按 0.1 秒精度提供 0.5–2.4 秒蓄力，默认 0.9 秒。蓄力期间挑战计时按 0.2 倍推进，队友已开始的动作照常结算。比如 0.9 秒蓄力在挑战计时上记为 0.2 秒。投掷段仍按 0.9 秒记录，糖分在松手时扣除。旧分享轴沿用原来的压缩动作，双击糖果炸弹选择蓄力时间可切到带时缓遮罩的版本。 [糖果炸弹运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json#L123-L131) · [慢速曲线](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/LogicRes/Configs/Curve/TimeDilation/SpecialStateWindow/TimeDilation_Common_FocusSkill_forCynthiaFocus.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
 | --- | ---: | ---: | --- | --- |
@@ -457,7 +457,7 @@ A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判�
 | 极限闪反 `1505_perfect_dodge` | 0.9 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `15056001` | `Cynthia_DodgeAttack` |
 | 普攻 A4 · 滚动冲刺 `1505_15051041_BasicAttack` | 2.5 估 | 收招 估 | 前置 `15051031` | `Cynthia_Attack4` |
 | 普攻 A5 `1505_15051051_BasicAttack` | 1.1 估 | 收招 估 | 前置 `15051041` | `Cynthia_Attack5` |
-| 糖果炸弹 `1505_15051101_ChargeAttack` | 1.1 估 | 0.4 | 蓄力走表 0.2 秒 · `primary` ≥ 100 · `State3` 的合轴窗口至第 40 帧，叠加蓄力走表时间和 0.2 秒容错 | [`Cynthia_Focus`](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json#L264-L276) |
+| 糖果炸弹 `1505_15051101_ChargeAttack` | 默认走表 1.1 估 | 默认走表 0.4 | 双击可调蓄力 · `primary` ≥ 100 · `State3` 的合轴窗口至第 40 帧，叠加蓄力时间和 0.2 秒容错 | [`Cynthia_Focus`](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Focus/Cynthia_Focus_Runtime.json#L264-L276) |
 | 跃击 · 自然落地 `1505_15052010_SelfSkill` | 3.4 | 0.2 | `secondary` ＜ 100 | `Cynthia_Skill` |
 | 跃击 · 续接 `1505_15052010_continue_SelfSkill` | 1.6 | 续接前保持前台 | `secondary` ＜ 100 · 1.6 秒续接 | `Cynthia_Skill` |
 | 高亮跃击 · 自然落地 `1505_15052010_highlight_SelfSkill` | 5.0 | 0.2 | 在前一跃击的固定续接点短按 E · `secondary` ＜ 100 | `Cynthia_Skill` |
