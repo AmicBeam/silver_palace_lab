@@ -7,6 +7,8 @@ import type { ActionDef, WeaponResourceChange } from './types'
 const gratiaLevelTwo = '1502_15022002_ChargeAttack'
 const gratiaUltimate = '1502_15023001_Ultimate'
 const gratiaFifthAttack = '1502_15021051_BasicAttack'
+const gratiaShield = '1502_15022011_SelfSkill'
+const gratiaFastShield = '1502_15022012_SelfSkill'
 // Keep the original action ID so existing snapshots still refer to the same move.
 const gratiaQuickCharge = '1502_15022002_after_q_ChargeAttack'
 const gratiaShortCharge = '1502_15022002_short_ChargeAttack'
@@ -14,11 +16,11 @@ const gratiaShortCharge = '1502_15022002_short_ChargeAttack'
 export function addGratiaChargeVariants(action: ActionDef): ActionDef[] {
   if (action.id !== gratiaLevelTwo) return [action]
   return [action, {
-    ...action, id: gratiaQuickCharge, name: '衔接重击', shortName: '衔接重击', inputKey: 'Q 或 A5 后预输入长按 LMB',
+    ...action, id: gratiaQuickCharge, name: '衔接重击', shortName: '衔接重击', inputKey: 'Q、E 或 A5 后预输入长按 LMB',
     chargeTicks: 0, chargeStages: undefined, coaxialWindows: undefined, foregroundReleaseTicks: 2,
     isComboStarter: false, enforceCombo: true, requiredPrevSkillIds: [],
-    requiredPrevActionIds: [gratiaUltimate, gratiaFifthAttack],
-    inputBranchReason: '在绝技或 A5 收招时预输入长按普攻，直接进入重击出招',
+    requiredPrevActionIds: [gratiaUltimate, gratiaFifthAttack, gratiaShield, gratiaFastShield],
+    inputBranchReason: '在绝技、流动之盾或 A5 收招时预输入长按普攻，直接进入重击出招',
   }, {
     ...action, id: gratiaShortCharge, name: '蓄力攻击 · 2级短蓄', shortName: '2级短蓄',
     chargeTicks: 8, chargeStages: undefined, coaxialWindows: undefined,
@@ -279,13 +281,13 @@ export function applyPublicSkillActions(actions: readonly ActionDef[]): ActionDe
     ...follow('15021031', '15021032'), requiredPrevActionIds: [gratiaLevelTwo, gratiaQuickCharge, gratiaShortCharge],
   })
   change('1502_15021051_BasicAttack', { requiredPrevSkillIds: ['15021041', '15021042'] })
-  change('1502_15022011_SelfSkill', {
+  change(gratiaShield, {
     durationTicks: 26, durationSource: 'unpacked_clock', baseValidHitTimeSec: 155 / 60,
     cooldownTicks: 0, weaponResources: [dose(100)],
     teamShield: { name: '流动之盾', summary: '全队护盾 · 50秒', durationTicks: 500 },
   })
-  const gratiaSkill = byId.get('1502_15022011_SelfSkill')!
-  add('1502_15022012_SelfSkill', gratiaSkill.id, {
+  const gratiaSkill = byId.get(gratiaShield)!
+  add(gratiaFastShield, gratiaSkill.id, {
     skillId: '15022012', name: '流动之盾 · A5 快速衔接', shortName: '速接 E',
     durationTicks: 19, durationSource: 'unpacked_clock', baseValidHitTimeSec: 113 / 60,
     teamShield: gratiaSkill.teamShield, hitTimingEstimated: false,

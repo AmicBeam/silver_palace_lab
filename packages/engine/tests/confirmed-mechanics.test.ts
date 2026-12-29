@@ -802,6 +802,26 @@ it('reuses Gratia’s buffered heavy after A5 with a teammate acting during the 
     .events.at(-1)?.warnings).toContain('需在前置动作后衔接')
 })
 
+it.each(['1502_15022011_SelfSkill', '1502_15022012_SelfSkill'])(
+  'allows Gratia’s buffered heavy at the end of %s', (shieldId) => {
+    const party = [createDefaultMemberBuild(0, '1502')]
+    const display = (id: string, start: number) => ({ ...action(id, start), timeBasis: 'display' } as const)
+    const fastShield = shieldId === '1502_15022012_SelfSkill'
+    const prefix = fastShield
+      ? [display('1502_15021051_BasicAttack', 0), display(shieldId, 5)]
+      : [display('1502_15023001_Ultimate', 0), display(shieldId, 0)]
+    const ready = prefix[1].startTick + getEffectiveDurationTicks(ACTION_MAP.get(shieldId)!, config)
+    const heavy = display('1502_15022002_after_q_ChargeAttack', ready)
+    expect(getAllowedForegroundActionsAtTick(party, prefix, enemy, config, 0, ready)
+      .find(({ action }) => action.id === heavy.actionId)).toMatchObject({ allowed: true, isComboFollowUp: true })
+    const replay = simulateTimeline(party, [...prefix, heavy], enemy, config)
+    expect(replay.warnings).toEqual([])
+    expect(replay.events.at(-1)).toMatchObject({ durationTicks: 32, directHits: [expect.anything(), expect.anything()] })
+    expect(simulateTimeline(party, [...prefix, { ...heavy, startTick: ready + 1 }], enemy, config)
+      .events.at(-1)?.warnings).toContain('需在前置动作后衔接')
+  },
+)
+
 it('uses a fixed, shorter hold for Gratia’s second-level short charge', () => {
   const party = [createDefaultMemberBuild(0, '1502')]
   const heavy = action('1502_15022002_short_ChargeAttack', 0)

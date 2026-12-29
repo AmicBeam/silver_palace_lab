@@ -386,7 +386,7 @@
 | 蓄力攻击 · 1级 `1502_15022001_ChargeAttack` | 1.8 估 | 0.5 | 起手缓存松手，第 16 帧起可进释放状态 | `Gratia_FocusSkill` State1 → State3 |
 | 蓄力攻击 · 2级 `1502_15022002_ChargeAttack` | 3.6 估 | 1.9 估 | 蓄力 1.5 秒 | `Gratia_FocusSkill` |
 | 蓄力攻击 · 2级短蓄 `1502_15022002_short_ChargeAttack` | 3.0 | 1.0 | 通用蓄力指令 | `Gratia_FocusSkill` State1 第 16 帧进入 State2，30 帧后进入 State4，接普通续招于 State4 第 119 帧解锁 |
-| 衔接重击 `1502_15022002_after_q_ChargeAttack` | 3.2 | 0.2 | Q 或 A5 收招时预输入长按普攻，直接从重击出招起算，保留两段命中。A5 后回切入口依据实战录像录轴 | `Gratia_FocusSkill` State4，动作状态至第 175 帧（计两次钝帧共 3.2 秒），A/L 解锁第 119 帧、命中第 29/100 帧 |
+| 衔接重击 `1502_15022002_after_q_ChargeAttack` | 3.2 | 0.2 | Q、E（含速接 E）或 A5 收招时预输入长按普攻，直接从重击出招起算，保留两段命中。A5 后回切入口依据实战录像录轴，E 后复用同一重击配置 | `Gratia_FocusSkill` State4，动作状态至第 175 帧（计两次钝帧共 3.2 秒），A/L 解锁第 119 帧、命中第 29/100 帧 |
 | 技能 E `1502_15022011_SelfSkill` | 2.6 | 0.2 | `primary` ≥ 100 | `Gratia_SelfSkill` |
 | 奇袭技 `1502_15022021_ChainSkill` | 2.2 估 | 收招 估 | 换人时前台反应釜满 · 解包标签 `1000` | `Gratia_ChainSkill` |
 | 绝技 Q `1502_15023001_Ultimate` | 0.0 | 收招 估 | 绝技能量 ≥ 100 | `Gratia_Ultimate` |
