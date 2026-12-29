@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, replayRotation,
+  getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, reanchorCycleStart, replayRotation,
   retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, simulateTimeline, SWITCH_CHARACTER_ACTION_ID, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
@@ -30,12 +30,21 @@ it('splits the opening and repeat DPS on the battle clock and replays only the m
   const timeline = replayRotation(party, actions, target, config, 0, { mode: 'opening_cycle', cycleStartTick: 90 })
   const { opening, cycle } = timeline.rotationSegments!
   expect(timeline.warnings).toEqual([])
-  expect(opening.totalSeconds).toBe(calculationTickFromVisual(90, timeline.timeStopIntervals) / 10)
-  expect(opening.totalSeconds).toBeLessThan(9)
+  expect(opening.totalSeconds).toBe(calculationTickFromVisual(100, timeline.timeStopIntervals) / 10)
+  expect(opening.totalSeconds).toBeLessThan(10)
   expect(opening.totalDamage + cycle.totalDamage).toBe(timeline.totalDamage)
   expect(opening.totalSeconds + cycle.totalSeconds).toBeCloseTo(timeline.totalSeconds)
   expect(cycle.dps).toBe(Math.round(cycle.totalDamage / cycle.totalSeconds))
   expect(timeline.rotationBalance).toMatchObject({ sustainable: true, repeatability: { rounds: 2, warnings: [] } })
+})
+
+it('keeps the loop boundary on its action when timing edits push it back', () => {
+  const steps = [action('opening', 0, '1501_15014002_SelfSkill', 0),
+    action('switch', 1, SWITCH_CHARACTER_ACTION_ID, 22), action('cycle', 1, '1504_15041011_BasicAttack', 20)]
+  const settings = { mode: 'opening_cycle', cycleStartTick: 22 } as const
+  const moved = steps.map((step) => step.id === 'cycle' ? { ...step, startTick: 25 } : step)
+  expect(reanchorCycleStart(settings, steps, moved).cycleStartTick).toBe(25)
+  expect(reanchorCycleStart(settings, steps, moved.filter(({ id }) => id !== 'cycle')).cycleStartTick).toBeUndefined()
 })
 
 it('captures loop resources before the first marked cast pays its cost', () => {

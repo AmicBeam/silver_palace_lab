@@ -1,4 +1,4 @@
-import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, alignCoaxialSwitches, computeTeamInvestmentCost, replayRotation } from '@sp-lab/engine'
+import { ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, alignCoaxialSwitches, computeTeamInvestmentCost, reanchorCycleStart, replayRotation, toVisualRotationSteps } from '@sp-lab/engine'
 import type { FormulaConfig } from '@sp-lab/engine'
 import type { PlazaRotationItem } from './plazaAdapter'
 import { shareKeyFromLocation, shortSharesEnabled, structuredToySharing, toyShareLink, toyShortSharesEnabled } from './shareLocation'
@@ -175,10 +175,14 @@ export async function decodeRotationShare(input: string, config: FormulaConfig):
 
 export function replaySnapshot(snapshot: Snapshot, config: FormulaConfig): PlazaRotationItem {
   validate(snapshot)
-  const { title, description, authorName, enemyId, team, rotationSettings } = snapshot
+  const { title, description, authorName, enemyId, team } = snapshot
   const enemy = ENEMY_MAP.get(enemyId)
   if (!enemy) throw new Error('当前版本没有该敌对目标。')
-  const { steps } = alignCoaxialSwitches(snapshot.steps, config, team.find(({ characterId }) => characterId)?.slot)
+  const partyLead = team.find(({ characterId }) => characterId)?.slot
+  const original = snapshot.rotationSettings?.mode === 'opening_cycle'
+    ? toVisualRotationSteps(snapshot.steps, config) : snapshot.steps
+  const { steps } = alignCoaxialSwitches(original, config, partyLead)
+  const rotationSettings = snapshot.rotationSettings && reanchorCycleStart(snapshot.rotationSettings, original, steps)
   const sim = replayRotation(team, steps, enemy, config, 0, rotationSettings)
   if (rotationSettings?.mode === 'opening_cycle' && !sim.rotationSegments) {
     throw new Error('排轴没有有效的循环起始标记。')

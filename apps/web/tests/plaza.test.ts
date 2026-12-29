@@ -34,8 +34,8 @@ test('replays both sections after sharing and sorts the public card by cycle DPS
   const first = { ...plan.steps[0], timeBasis: 'display' as const }
   const axis = { ...plan, steps: [first, { ...first, id: 'repeat', startTick: 40 }], rotationSettings }
   const item = await decodeShareCode(await encodeShareCode(axis, '匿名侦探'), config)
-  expect(item.rotationSettings).toEqual(rotationSettings)
-  expect(item.rotationSegments?.opening.totalSeconds).toBe(3)
+  expect(item.rotationSettings).toEqual({ mode: 'opening_cycle', cycleStartTick: 40 })
+  expect(item.rotationSegments?.opening.totalSeconds).toBe(4)
   expect(item.rotationSegments?.cycle.totalDamage).toBeGreaterThan(0)
   expect(plazaDamageMetrics(item)).toBe(item.rotationSegments?.cycle)
   const usual = { ...item, id: 'usual', rotationSegments: undefined, dps: plazaDamageMetrics(item).dps + 1 }

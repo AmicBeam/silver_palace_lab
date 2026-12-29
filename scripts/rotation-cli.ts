@@ -3,7 +3,7 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import {
   ACTION_MAP, CHARACTER_MAP, ENEMY_MAP, OLD_ASHLEY_PURSUIT_STEP, alignCoaxialSwitches, buildVisualTimeline,
   canRecommendRotation, createDefaultFormulaConfig, firstAssistInputIssue, getCharacterCatalogComboGuides, getEffectiveDurationTicks,
-  getForegroundReleaseTicks, replayRotation, searchRotationCandidates, toVisualRotationSteps,
+  getForegroundReleaseTicks, reanchorCycleStart, replayRotation, searchRotationCandidates, toVisualRotationSteps,
 } from '../packages/engine/src'
 import { isAssistControl } from '../packages/engine/src/offensiveAssist'
 import { appendVisualStep, getEarliestVisualStart } from '../packages/engine/src/timelineTiming'
@@ -107,13 +107,16 @@ function snapshotFrom(input: unknown): Snapshot {
 
 function layout(snapshot: Snapshot, config: FormulaConfig) {
   const opening = snapshot.team.find(({ characterId }) => characterId)?.slot
-  return alignCoaxialSwitches(snapshot.steps, config, opening)
+  const original = snapshot.rotationSettings.mode === 'opening_cycle'
+    ? toVisualRotationSteps(snapshot.steps, config) : snapshot.steps
+  const aligned = alignCoaxialSwitches(original, config, opening)
+  return { ...aligned, settings: reanchorCycleStart(snapshot.rotationSettings, original, aligned.steps) }
 }
 
 function replay(snapshot: Snapshot, config: FormulaConfig, carryStamina = false) {
-  const { steps } = layout(snapshot, config)
+  const { steps, settings } = layout(snapshot, config)
   return replayRotation(snapshot.team, steps, ENEMY_MAP.get(snapshot.enemyId)!, config, 0,
-    snapshot.rotationSettings, undefined, { carryStamina })
+    settings, undefined, { carryStamina })
 }
 
 function assistIssue(snapshot: Snapshot, config: FormulaConfig) {
@@ -174,11 +177,13 @@ function pack(snapshot: Snapshot, config: FormulaConfig): Snapshot {
     previousStart = startTick
     return next
   })
-  assertAssistInputs({ ...snapshot, steps }, config)
-  const result = replay({ ...snapshot, steps, totalSeconds: 0 }, config)
+  const rotationSettings = reanchorCycleStart(snapshot.rotationSettings, ordered, steps)
+  const candidate = { ...snapshot, steps, rotationSettings }
+  assertAssistInputs(candidate, config)
+  const result = replay(candidate, config)
   assertCycleMarker(snapshot, result)
   return { ...snapshot, steps, totalSeconds: result.totalSeconds,
-    rotationSettings: { ...snapshot.rotationSettings, executionClock: true } }
+    rotationSettings: { ...rotationSettings, executionClock: true } }
 }
 
 function report(result: ReturnType<typeof replay>) {

@@ -8,6 +8,7 @@ import {
   CHARACTER_MAP,
   CHARGE_SEGMENT_MAP,
   ELEMENT_ICON_MAP,
+  findCycleStartAction,
   getActionResonanceGain,
   getRotationInsertableActions,
   getDamageAtVisualTick,
@@ -44,7 +45,9 @@ const balance = computed(() => store.timelineResult.value.rotationBalance)
 const repeatability = computed(() => balance.value?.repeatability)
 const openingCycleMode = computed(() => store.rotationSettings.value.mode === 'opening_cycle')
 const rotationSegments = computed(() => store.timelineResult.value.rotationSegments)
-const cycleStartTick = computed(() => openingCycleMode.value ? store.rotationSettings.value.cycleStartTick : undefined)
+const cycleStartAction = computed(() => openingCycleMode.value
+  ? findCycleStartAction(store.steps.value, store.rotationSettings.value.cycleStartTick) : undefined)
+const menuGainFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 4, useGrouping: false })
 
 function gaugeChange(before: number, after: number, digits: number): string {
   const format = (value: number) => value.toLocaleString('zh-CN', { maximumFractionDigits: digits })
@@ -254,6 +257,7 @@ interface InsertMenuState {
   slot: number
   tick: number
   switchTick: number
+  actionStepId?: string
   afterUltimateId?: string
   x: number
   y: number
@@ -294,6 +298,11 @@ const dragCardLayout = computed(() => {
     return event && span ? [{ ...event, actionId: step.actionId, visualStartTick: step.startTick, visualEndTick: span.endTick }] : []
   })
   return buildTimelineCardLayout(events, config, intervals)
+})
+
+const cycleStartCard = computed(() => {
+  const action = cycleStartAction.value
+  return action && (dragCardLayout.value ?? cardLayout.value).cards.get(action.id)
 })
 
 const continuationBands = computed(() => {
@@ -408,22 +417,26 @@ const manualSwitchWarning = computed(() => {
   if (!insertMenu.value.open || existingSwitchMarker.value) return
   return store.manualSwitchWarning(insertMenu.value.slot, insertMenu.value.switchTick)
 })
+const cycleMenuAction = computed(() => {
+  const { actionStepId, switchTick } = insertMenu.value
+  return store.steps.value.find(({ id }) => id === actionStepId) ?? findCycleStartAction(store.steps.value, switchTick)
+})
 const cycleStartWarning = computed(() => {
   if (!openingCycleMode.value || !insertMenu.value.open) return
-  const tick = insertMenu.value.switchTick
-  if (cycleStartTick.value === tick) return
+  const tick = cycleMenuAction.value?.startTick
+  if (tick === undefined) return '请先在时间轴上添加动作'
+  if (cycleStartAction.value?.startTick === tick) return
   const result = store.timelineResult.value
   const battleTick = calculationTickFromVisual(tick, result.timeStopIntervals)
-  const starts = store.steps.value.map(({ startTick }) => startTick)
   if (battleTick <= 0 || battleTick >= result.totalTicks ||
-      !starts.some((start) => start < tick) || !starts.some((start) => start >= tick)) {
+      !store.steps.value.some(({ startTick, actionId }) => startTick < tick && actionId !== SWITCH_CHARACTER_ACTION_ID)) {
     return '首轮和循环轮都需要动作及有效时长'
   }
 })
 function toggleCycleStart() {
-  if (cycleStartWarning.value) return
-  const tick = insertMenu.value.switchTick
-  store.setCycleStartTick(cycleStartTick.value === tick ? undefined : tick)
+  const tick = cycleMenuAction.value?.startTick
+  if (tick === undefined || cycleStartWarning.value) return
+  store.setCycleStartTick(cycleStartAction.value?.startTick === tick ? undefined : tick)
   insertMenu.value.open = false
 }
 
@@ -773,7 +786,7 @@ function clampPopoverPos(clientX: number, clientY: number) {
   return { x, y }
 }
 
-function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number, afterUltimateId?: string) {
+function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: number, afterUltimateId?: string, actionStepId?: string) {
   if (!store.team.value[slot]?.characterId) return
   const switchTick = tick
   const previous = [...releaseSpans.value.values()].reverse().find(({ step }) => step.startTick < tick)
@@ -790,6 +803,7 @@ function openInsertMenuAt(slot: number, tick: number, clientX: number, clientY: 
     slot,
     tick: Math.max(0, tick),
     switchTick,
+    actionStepId,
     afterUltimateId,
     x: pos.x,
     y: pos.y,
@@ -802,7 +816,8 @@ function onLaneContextMenu(ev: MouseEvent, slot: number) {
   const rect = target.getBoundingClientRect()
   const x = Math.max(0, ev.clientX - rect.left)
   const tick = Math.max(0, Math.round(cardLayout.value.fromCanvas(x / pxPerTick.value)))
-  openInsertMenuAt(slot, tick, ev.clientX, ev.clientY)
+  const action = (ev.target as HTMLElement).closest<HTMLElement>('.action-bar')
+  openInsertMenuAt(slot, tick, ev.clientX, ev.clientY, undefined, action?.dataset.stepId)
 }
 
 function openRulerCycleMenu(ev: PointerEvent) {
@@ -1778,10 +1793,10 @@ function exportCsv() {
               width: `${marquee.rect.width}px`, height: `${marquee.rect.height}px`,
             }" />
             <div
-              v-if="cycleStartTick !== undefined"
+              v-if="cycleStartCard"
               class="cycle-start-line"
               :class="{ invalid: !rotationSegments }"
-              :style="{ left: `${TRACK_FIXED_WIDTH + cardLayout.toCanvas(cycleStartTick) * pxPerTick}px` }"
+              :style="{ left: `calc(var(--track-label-width) + ${cycleStartCard.start * pxPerTick}px)` }"
               aria-hidden="true"
             ><span>循环起始</span></div>
           </div>
@@ -1924,10 +1939,10 @@ function exportCsv() {
       </div>
 
       <button v-if="openingCycleMode" type="button" class="action-btn cycle-start-option"
-        :disabled="Boolean(cycleStartWarning)" @click="toggleCycleStart">
+        :class="{ locked: cycleStartWarning }" :disabled="Boolean(cycleStartWarning)" @click="toggleCycleStart">
         <div class="action-btn-head">
-          <strong>{{ cycleStartTick === insertMenu.switchTick ? '移除循环起始标记' : cycleStartTick === undefined ? '插入循环起始标记' : '移动循环起始标记到此' }}</strong>
-          <span class="pill">{{ (calculationTickFromVisual(insertMenu.switchTick, timeStopIntervals) / 10).toFixed(1) }}s</span>
+          <strong>{{ !cycleStartAction ? '插入循环起始标记' : cycleStartAction.startTick === cycleMenuAction?.startTick ? '移除循环起始标记' : '移动循环起始标记到此' }}</strong>
+          <span v-if="cycleMenuAction" class="pill">{{ (calculationTickFromVisual(cycleMenuAction.startTick, timeStopIntervals) / 10).toFixed(1) }}s</span>
         </div>
         <div v-if="cycleStartWarning" class="lock-reason">{{ cycleStartWarning }}</div>
       </button>
@@ -1971,10 +1986,10 @@ function exportCsv() {
                 <span>反应釜 +{{ store.enemy.value.parryReactorGain ?? 0 }}</span>
               </div>
               <div v-else class="action-btn-meta muted">
-                <span>釜 +{{ item.action.reactorGain }}</span>
-                <span>绝 +{{ item.action.ultGain }}</span>
-                <span>破 {{ item.action.stunGain }}</span>
-                <span>谐 {{ item.action.resonanceGain }}</span>
+                <span>釜 +{{ menuGainFormat.format(item.action.reactorGain) }}</span>
+                <span>绝 +{{ menuGainFormat.format(item.action.ultGain) }}</span>
+                <span>破 {{ menuGainFormat.format(item.action.stunGain) }}</span>
+                <span>谐 {{ menuGainFormat.format(item.action.resonanceGain) }}</span>
               </div>
               <div v-if="!item.allowed && item.reason" class="lock-reason">
                 {{ item.reason }}
@@ -2415,6 +2430,7 @@ function exportCsv() {
   display: none;
 }
 .tracks-canvas {
+  --track-label-width: 248px;
   position: relative;
   min-width: 100%;
 }
@@ -2436,7 +2452,6 @@ function exportCsv() {
   font-size: 11px;
   white-space: nowrap;
 }
-.cycle-start-option { align-self: stretch; margin: 0 10px; }
 .selection-marquee {
   position: absolute;
   z-index: 24;
@@ -2466,7 +2481,7 @@ function exportCsv() {
   position: sticky;
   left: 0;
   z-index: 25;
-  width: 248px;
+  width: var(--track-label-width);
   flex-shrink: 0;
   background: var(--bg-surface);
   border-right: 1px solid var(--border-strong);
@@ -2909,6 +2924,9 @@ function exportCsv() {
   color: var(--text-primary);
   cursor: pointer;
 }
+.cycle-start-option {
+  flex-shrink: 0;
+}
 .action-btn:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -2969,9 +2987,13 @@ function exportCsv() {
 }
 .action-btn-meta {
   display: flex;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 0 7px;
   margin-top: 2px;
   font-size: 10.5px;
+}
+.action-btn-meta > span {
+  white-space: nowrap;
 }
 .lock-reason {
   margin-top: 2px;

@@ -1,4 +1,4 @@
-import { CHARACTER_MAP, isBreakRole } from './catalog'
+import { CHARACTER_MAP, isBreakRole, SWITCH_CHARACTER_ACTION_ID } from './catalog'
 import { clipTimelineToEnemyKill, getFiniteEnemyHp } from './enemyKill'
 import { computeTeamStats } from './stats'
 import { getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, simulateTimeline } from './timeline'
@@ -54,11 +54,32 @@ const resourceNames: Record<RotationResource, string> = {
   ultimate: '绝技能量', reactor: '反应釜', primary: '主资源', secondary: '次资源', auxiliary: '额外资源', reserve: '备用资源',
 }
 
+export function findCycleStartAction(steps: readonly RotationStep[], tick?: number): RotationStep | undefined {
+  if (tick === undefined || !Number.isInteger(tick) || tick < 0) return
+  let closest: RotationStep | undefined
+  for (const step of steps) {
+    if (step.actionId === SWITCH_CHARACTER_ACTION_ID) continue
+    const distance = Math.abs(tick - step.startTick)
+    if (!closest || distance < Math.abs(tick - closest.startTick) ||
+        (distance === Math.abs(tick - closest.startTick) && step.startTick > closest.startTick)) closest = step
+  }
+  return closest
+}
+
+export function reanchorCycleStart(settings: RotationSettings, before: readonly RotationStep[], after: readonly RotationStep[]): RotationSettings {
+  if (settings.mode !== 'opening_cycle' || settings.cycleStartTick === undefined) return settings
+  const anchor = findCycleStartAction(before, settings.cycleStartTick)
+  const next = anchor && after.find(({ id }) => id === anchor.id)
+  return { ...settings, cycleStartTick: next?.startTick }
+}
+
 function replayOpeningCycle(
   team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef, config: FormulaConfig,
-  cycleStart: number | undefined, teamStats = computeTeamStats(team, enemy),
+  requestedCycleStart: number | undefined, teamStats = computeTeamStats(team, enemy),
 ): TimelineResult {
   const visualSteps = toVisualRotationSteps(steps, config)
+  const cycleStart = requestedCycleStart !== undefined && visualSteps.some(({ startTick }) => startTick >= requestedCycleStart)
+    ? findCycleStartAction(visualSteps, requestedCycleStart)?.startTick : undefined
   let opening: CursorHudState | undefined
   const result = simulateTimeline(team, visualSteps, enemy, config, 0, false, {
     teamStats,

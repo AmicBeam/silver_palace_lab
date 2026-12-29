@@ -25,6 +25,7 @@ import {
   normalizeRotationSteps,
   prepareInsertionTick,
   rankLoadoutForSlot,
+  reanchorCycleStart,
   replayRotation,
   rotationSettingsForObjective,
   summarizeRotation,
@@ -166,7 +167,13 @@ function availableSteps(steps: RotationStep[]): RotationStep[] {
 function prepareLoadedSteps(imported: RotationStep[]) {
   const config = formulaConfig.value
   const visual = toVisualRotationSteps(mergeChargeSteps(availableSteps(imported)), config)
-  return alignCoaxialSwitches(visual, config, initialForegroundSlot.value)
+  return { ...alignCoaxialSwitches(visual, config, initialForegroundSlot.value), visual }
+}
+
+function loadRotationSteps(imported: RotationStep[], settings?: RotationSettings) {
+  const { steps: aligned, visual } = prepareLoadedSteps(imported)
+  steps.value = aligned
+  rotationSettings.value = reanchorCycleStart({ mode: 'repeatable', ...settings }, visual, aligned)
 }
 
 function persistWorkspace() {
@@ -202,9 +209,7 @@ function restoreWorkspace() {
     enemyId.value = saved.enemyId
     team.value = saved.team.map(clearUnsupportedRevelation)
     lastCommittedTeamJson = JSON.stringify(team.value)
-    const aligned = prepareLoadedSteps(saved.steps)
-    steps.value = aligned.steps
-    rotationSettings.value = { mode: 'repeatable', ...saved.rotationSettings }
+    loadRotationSteps(saved.steps, saved.rotationSettings)
     selectedStepId.value = steps.value.find(({ id }) => id === saved.selected)?.id ?? steps.value[0]?.id ?? null
     const cursorWasAtSelection = saved.steps.find((step: RotationStep) => step.id === saved.selected)?.startTick === saved.cursor
     cursorTick.value = cursorWasAtSelection ? steps.value.find(({ id }) => id === saved.selected)?.startTick ?? 0
@@ -370,8 +375,14 @@ export function useLabStore() {
 
   function setCycleStartTick(tick?: number) {
     if (rotationSettings.value.mode !== 'opening_cycle' || tick === rotationSettings.value.cycleStartTick) return
+    if (tick !== undefined && !steps.value.some((step) => step.startTick === tick && step.actionId !== SWITCH_CHARACTER_ACTION_ID)) return
     pushUndo()
     rotationSettings.value = { ...rotationSettings.value, cycleStartTick: tick }
+  }
+
+  function applyEditedSteps(next: RotationStep[]) {
+    rotationSettings.value = reanchorCycleStart(rotationSettings.value, steps.value, next)
+    steps.value = next
   }
 
   function undo() {
@@ -492,7 +503,7 @@ export function useLabStore() {
       initialForegroundSlot.value,
       insertBeforeTail,
     )
-    steps.value = normalized
+    applyEditedSteps(normalized)
     selectedStepId.value = id
     cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(id)?.endTick ?? startTick
   }
@@ -512,7 +523,7 @@ export function useLabStore() {
     }
     const addedIds = added.map((a) => a.id)
     const normalized = normalizeRotationSteps([...steps.value, ...added], formulaConfig.value, addedIds, initialForegroundSlot.value)
-    steps.value = normalized
+    applyEditedSteps(normalized)
     if (added.length) {
       selectedStepId.value = added[added.length - 1].id
       cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(selectedStepId.value)?.endTick ?? tick
@@ -541,7 +552,7 @@ export function useLabStore() {
     const insertion = steps.value.findIndex((step) => step.startTick >= tick)
     const next = [...steps.value]
     next.splice(insertion < 0 ? next.length : insertion, 0, marker)
-    steps.value = alignCoaxialSwitches(next, formulaConfig.value, initialForegroundSlot.value).steps
+    applyEditedSteps(alignCoaxialSwitches(next, formulaConfig.value, initialForegroundSlot.value).steps)
     cursorTick.value = tick
   }
 
@@ -550,7 +561,7 @@ export function useLabStore() {
     const removed = new Set(stepIds)
     pushUndo()
     const aligned = alignCoaxialSwitches(steps.value.filter((s) => !removed.has(s.id)), formulaConfig.value, initialForegroundSlot.value)
-    steps.value = aligned.steps
+    applyEditedSteps(aligned.steps)
     if (selectedStepId.value !== null && removed.has(selectedStepId.value)) selectedStepId.value = steps.value[0]?.id ?? null
   }
 
@@ -566,7 +577,7 @@ export function useLabStore() {
     const followUpStart = step && next?.slot === step.slot && next.startTick === priorEnd &&
       patch.interruptAtTicks !== undefined && isDetachFollowUp(ACTION_MAP.get(next.actionId))
       ? step.startTick + patch.interruptAtTicks : undefined
-    steps.value = normalizeRotationSteps(
+    applyEditedSteps(normalizeRotationSteps(
       steps.value.map((s, index) => {
         if (s.id === stepId) return { ...s, ...patch }
         if (followUpStart !== undefined && (s.id === next?.id ||
@@ -576,7 +587,7 @@ export function useLabStore() {
       formulaConfig.value,
       [stepId],
       initialForegroundSlot.value,
-    )
+    ))
   }
 
   function previewStepMove(stepIds: readonly string[], delta: number): RotationStep[] | undefined {
@@ -594,7 +605,7 @@ export function useLabStore() {
     if (!moved) return false
     if (moved === steps.value) return true
     pushUndo()
-    steps.value = moved
+    applyEditedSteps(moved)
     cursorTick.value = moved.find(({ id }) => id === anchorId)?.startTick ?? cursorTick.value
     return true
   }
@@ -626,7 +637,7 @@ export function useLabStore() {
     const normalized = normalizeRotationSteps([...steps.value, ...pasted], formulaConfig.value,
       pasted.map(({ id }) => id), initialForegroundSlot.value)
     const id = pasted.at(-1)!.id
-    steps.value = normalized
+    applyEditedSteps(normalized)
     selectedStepId.value = id
     cursorTick.value = buildVisualTimeline(normalized, formulaConfig.value).spans.get(id)?.endTick ?? startTick
     return true
@@ -669,13 +680,11 @@ export function useLabStore() {
     }
     team.value = importedTeam.map(clearUnsupportedRevelation)
     pushUndo()
-    rotationSettings.value = { mode: 'repeatable', ...item.rotationSettings }
     const importedSteps: RotationStep[] = JSON.parse(JSON.stringify(item.steps))
-    const aligned = prepareLoadedSteps(importedSteps.map((s) => ({
+    loadRotationSteps(importedSteps.map((s) => ({
       ...s,
       actionId: remapDetectiveActionId(s.actionId, otherDet, wantDet),
-    })))
-    steps.value = aligned.steps
+    })), item.rotationSettings)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = goTo
@@ -685,7 +694,7 @@ export function useLabStore() {
     const result = moveSelectedStepEarlier(steps.value, formulaConfig.value, selectedStepId.value, initialForegroundSlot.value)
     if (!result) return false
     pushUndo()
-    steps.value = result.steps
+    applyEditedSteps(result.steps)
     cursorTick.value = result.startTick
     return true
   }
@@ -903,9 +912,7 @@ export function useLabStore() {
     enemyId.value = plan.enemyId
     team.value = JSON.parse(JSON.stringify(plan.team.map(clearUnsupportedRevelation)))
     pushUndo()
-    rotationSettings.value = { mode: 'repeatable', ...plan.rotationSettings }
-    const aligned = prepareLoadedSteps(plan.steps)
-    steps.value = aligned.steps
+    loadRotationSteps(plan.steps, plan.rotationSettings)
     cursorTick.value = 0
     selectedStepId.value = steps.value[0]?.id ?? null
     activePage.value = destination
