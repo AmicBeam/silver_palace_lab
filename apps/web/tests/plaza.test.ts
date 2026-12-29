@@ -40,6 +40,8 @@ test('replays both sections after sharing and sorts the public card by cycle DPS
   expect(plazaDamageMetrics(item)).toBe(item.rotationSegments?.cycle)
   const usual = { ...item, id: 'usual', rotationSegments: undefined, dps: plazaDamageMetrics(item).dps + 1 }
   expect(filterAndSortPlazaItems([{ ...item, dps: usual.dps + 1 }, usual], { sort: 'dps' })[0].id).toBe('usual')
+  const tagged = { ...item, tags: ['首轮+循环轮'] }
+  expect(filterAndSortPlazaItems([usual, tagged], { tag: '首轮+循环轮' })).toEqual([tagged])
 })
 
 test('preserves the offensive assist multiplier when replaying a share', async () => {

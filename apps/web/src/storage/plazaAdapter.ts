@@ -1,7 +1,7 @@
 import type { ElementType, RotationSettings, RotationStep, TeamMemberBuild, TimelineResult } from '@sp-lab/engine'
 import retiredSeedIds from '../../../plaza-seeds/retired.json'
 
-export const ROTATION_ROUND_TAGS = ['首轮', '循环轮', '首轮可循环']
+export const ROTATION_ROUND_TAGS = ['首轮', '循环轮', '首轮可循环', '首轮+循环轮']
 
 export interface PlazaRotationItem {
   id: string
