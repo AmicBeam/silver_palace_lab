@@ -63,6 +63,22 @@ it('captures loop resources before the first marked cast pays its cost', () => {
     .rotationSegments).toBeUndefined()
 })
 
+it('ignores the execution stun window only during repeat checks and still checks its cooldown', () => {
+  const party = [createDefaultMemberBuild(0, '1003')]
+  const steps = [action('opening', 0, '1003_10031011_BasicAttack', 0),
+    action('execution', 0, '1003_exec_default', 8), action('tail', 0, '1003_parry_success', 55)]
+  const settings = { mode: 'opening_cycle', cycleStartTick: 8 } as const
+  const target = { ...enemy, maxStun: 1, stunDurationSec: 1, executionCooldownSec: 0 }
+  const checked = replayRotation(party, steps, target, config, 0, settings)
+  expect(checked.warnings).toEqual([])
+  expect(checked.rotationBalance?.repeatability).toMatchObject({ rounds: 4, warnings: [] })
+  const cooldown = replayRotation(party, steps, { ...target, executionCooldownSec: 15 }, config, 0, settings)
+  expect(cooldown.rotationBalance?.repeatability).toMatchObject({ rounds: 2,
+    warnings: [{ stepId: 'execution', message: expect.stringContaining('处决冷却中') }] })
+  const invalid = replayRotation(party, steps, { ...target, maxStun: 10000 }, config, 0, settings)
+  expect(invalid.warnings).toEqual([expect.objectContaining({ stepId: 'execution', message: expect.stringContaining('晕眩状态') })])
+})
+
 it('resumes a detached basic attack combo after a legal switch back inside its input window', () => {
   const party = ['1003', '1501'].map((id, slot) => createDefaultMemberBuild(slot, id))
   const first = action('firtho-a1', 0, '1003_10031011_BasicAttack', 0)

@@ -206,6 +206,7 @@ interface TimelineReplayOptions {
   inspectBoundaries?: ReadonlyArray<{ visualTick: number; capture: (state: CursorHudState) => void }>
   onUltimateEnergyChange?: (slot: number, delta: number) => void
   analyzeUltimateRequirements?: boolean
+  allowExecutionOutsideStun?: (stepId: string) => boolean
   stopOnWarning?: (message: string) => boolean
 }
 
@@ -1707,16 +1708,19 @@ function simulateTimelinePass(
     if (action.ultCost > 0) changeUltimateEnergy(step.slot, -action.ultCost)
 
     if (action.requiresStunned || action.skillType === 'Execution') {
-      if (!isStunned) {
+      const assumesExecutionWindow = action.skillType === 'Execution' && replay?.allowExecutionOutsideStun?.(step.id)
+      if (!isStunned && !assumesExecutionWindow) {
         stepWarnings.push('处决技要求敌人处于晕眩状态')
-      } else if (executedInCurrentStun) {
+      } else if (isStunned && executedInCurrentStun) {
         stepWarnings.push('本次晕眩周期已施放过处决技（单次破韧仅可处决 1 次）')
       } else {
-        executedInCurrentStun = true
         executionReadyTick = startTick + Math.round((enemy.executionCooldownSec ?? 0) * 10)
-        // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
-        stunLockEndTick = endTick
-        enemyStunEndTick += durationTicks
+        if (isStunned) {
+          executedInCurrentStun = true
+          // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
+          stunLockEndTick = endTick
+          enemyStunEndTick += durationTicks
+        }
       }
     }
 

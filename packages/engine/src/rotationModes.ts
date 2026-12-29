@@ -136,7 +136,7 @@ function replayOpeningCycle(
     return { ...step, id, startTick: visualTick + step.startTick - cycleStart }
   }))
   const repeated = simulateTimeline(team, [...visualSteps, ...repeats], enemy, { ...config, captureActionDetails: false },
-    0, false, { teamStats, inspectBoundaries, stopOnWarning: () => true })
+    0, false, { teamStats, inspectBoundaries, allowExecutionOutsideStun: (id) => originals.has(id), stopOnWarning: () => true })
   const previousActions = new Map(result.events.map((event) => [event.stepId, event]))
   const failures: Array<{ round: number; warning: TimelineResult['warnings'][number] }> = []
   for (const warning of repeated.warnings) {
@@ -188,6 +188,7 @@ function replayRepeatableRound(
     const roundConfig = initialResources && config.captureActionDetails ? { ...config, captureActionDetails: false } : config
     const timeline = simulateTimeline(team, steps, enemy, roundConfig, end, false, {
       teamStats, initialResources, initialActiveSlot, initialSwitchReadyTick, initialStamina,
+      allowExecutionOutsideStun: initialResources ? () => true : undefined,
       stopOnWarning: initialResources ? undefined : stopOnOpeningWarning,
       captureResources: (start, finish) => { boundary = { start, end: finish } },
     })
