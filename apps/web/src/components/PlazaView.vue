@@ -464,7 +464,12 @@ onUnmounted(() => {
                   </span>
                 </div>
                 <div class="muted pz-sub">
-                  {{ item.authorName }} · {{ item.enemyName }} · 轴长 {{ item.totalSeconds }}s ·
+                  {{ item.authorName }} · {{ item.enemyName }} ·
+                  <template v-if="item.rotationSegments">
+                    启动轮 {{ item.rotationSegments.opening.totalSeconds.toFixed(1) }}s ·
+                    循环轮 {{ item.rotationSegments.cycle.totalSeconds.toFixed(1) }}s ·
+                  </template>
+                  <template v-else>轴长 {{ item.totalSeconds }}s · </template>
                   {{ item.steps.length }} 步动作
                 </div>
               </div>
