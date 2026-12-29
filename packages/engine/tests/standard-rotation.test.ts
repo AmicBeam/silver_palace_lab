@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ENEMY_MAP, alignCoaxialSwitches, createDefaultFormulaConfig, createDefaultMemberBuild,
-  getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, reanchorCycleStart, replayRotation,
+  getAllowedForegroundActionsAtTick, getAllowedForegroundActionsFromTimeline, getHudStateAtTick, normalizeRotationSteps, optimizeTimeline, prepareInsertionTick, rankLoadoutForSlot, reanchorCycleStart, replayRotation,
   retryRepeatableRotations, searchRotationCandidates, searchTeamRotations, simulateTimeline, SWITCH_CHARACTER_ACTION_ID, teamActionCoverage,
 } from '../src'
 import { canRecommendRotation, compareOpeningBuffs, ROTATION_SEARCH_POLICIES } from '../src/rotationSearch'
@@ -61,6 +61,28 @@ it('captures loop resources before the first marked cast pays its cost', () => {
   expect(timeline.rotationBalance?.sustainable).toBe(false)
   expect(replayRotation(party, actions, target, config, 0, { mode: 'opening_cycle', cycleStartTick: 104 })
     .rotationSegments).toBeUndefined()
+})
+
+it('ranks loadouts on one scored cycle with the opening resource carryover', () => {
+  const party = [createDefaultMemberBuild(0, '1004')]
+  const steps = [action('opening', 0, '1004_10041011_BasicAttack', 0),
+    action('cycle-q', 0, '1004_10044002_Ultimate', 20), action('last', 0, '1004_10041011_BasicAttack', 103)]
+  const target = { ...enemy, initialFullUlt: true }
+  const settings = { mode: 'opening_cycle', cycleStartTick: 20 } as const
+  const timeline = replayRotation(party, steps, target, config, 0, settings)
+  const request = { team: party, slot: 0, steps, enemy: target, formulaConfig: config, rotationSettings: settings }
+  const ranking = rankLoadoutForSlot(request)!
+  expect(timeline.rotationBalance?.sustainable).toBe(false)
+  expect(timeline.rotationSegments?.cycle.dps).not.toBe(timeline.dps)
+  expect(ranking.baselineDps).toBe(timeline.rotationSegments?.cycle.dps)
+  const current = ranking.motives.find(({ isCurrent }) => isCurrent)
+  expect(current).toMatchObject({ dps: ranking.baselineDps, personalPctOfBaseline: 100 })
+  expect(current?.rotationCheck).toBeUndefined()
+  expect(rankLoadoutForSlot({ ...request, enemy }))
+    .toMatchObject({ motives: expect.arrayContaining([expect.objectContaining({
+      isCurrent: true, rotationCheck: { label: '动作校验未通过', detail: expect.stringContaining('绝技能量不足') },
+    })]) })
+  expect(rankLoadoutForSlot({ ...request, rotationSettings: { mode: 'opening_cycle' } })).toBeNull()
 })
 
 it('ignores the execution stun window only during repeat checks and still checks its cooldown', () => {

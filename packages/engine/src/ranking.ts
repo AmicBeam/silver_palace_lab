@@ -186,15 +186,20 @@ export function rankLoadoutForSlot(params: {
   if (!ch) return null
 
   const equipped = getEquippedGear(member)
+  const cycleOnly = rotationSettings?.mode === 'opening_cycle'
   const requireRecovery = rotationSettings?.mode === 'repeatable' && teamUsesStunWindow(team)
   const requireKill = rotationSettings?.stopAtKill && getFiniteEnemyHp(enemy) !== undefined
   const score = (builds: TeamMemberBuild[]) => {
-    const result = replayRotation(builds, steps, enemy, formulaConfig, endTick, rotationSettings)
-    const { dps, warnings, enemyKill, rotationBalance } = result
+    const result = replayRotation(builds, steps, enemy, formulaConfig, endTick, rotationSettings, undefined,
+      { checkOpeningCycleRepeatability: false })
+    const metrics = cycleOnly ? result.rotationSegments?.cycle : result
+    const { warnings, enemyKill, rotationBalance } = result
     const recovery = requireRecovery ? getFirstStunEndTick(result.snapshots) : 0
     return {
-      timeline: { dps, warnings, enemyKill, rotationBalance },
-      personalDps: (result.slotDamage[slot] ?? 0) / result.totalSeconds,
+      timeline: { dps: metrics?.dps ?? 0, warnings: metrics ? warnings : [...warnings, { tick: 0, message: '未设置有效的循环起点' }],
+        enemyKill, rotationBalance },
+      hasMetrics: metrics !== undefined,
+      personalDps: metrics ? (metrics.slotDamage[slot] ?? 0) / metrics.totalSeconds : 0,
       stunCycleCompleted: requireRecovery ? recovery > 0 && recovery <= result.totalTicks : undefined,
     }
   }
@@ -212,6 +217,7 @@ export function rankLoadoutForSlot(params: {
     if (requireKill && timeline.enemyKill?.tick == null) return { label: '未击杀' }
   }
   const baseline = score(team)
+  if (!baseline.hasMetrics) return null
   const baselineDps = Math.max(1, baseline.timeline.dps)
   const dpsComparison = ({ timeline: { dps }, personalDps }: ReturnType<typeof score>) => ({
     dps,

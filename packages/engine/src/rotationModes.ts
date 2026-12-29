@@ -52,10 +52,11 @@ function sameCycleResources(team: TeamMemberBuild[], start: CursorHudState, end:
     compareResources(team, start, end).every(({ start, end }) => Math.abs(start - end) <= 0.05)
 }
 
-function segmentMetrics(ticks: number, directDamage: number, resonanceDamage: number): RotationSegmentMetrics {
+function segmentMetrics(ticks: number, directDamage: number, resonanceDamage: number,
+  slotDamage: Record<number, number>): RotationSegmentMetrics {
   const totalSeconds = ticks / 10
   const totalDamage = directDamage + resonanceDamage
-  return { totalSeconds, directDamage, resonanceDamage, totalDamage, dps: Math.round(totalDamage / totalSeconds) }
+  return { totalSeconds, directDamage, resonanceDamage, slotDamage, totalDamage, dps: Math.round(totalDamage / totalSeconds) }
 }
 
 const resourceNames: Record<RotationResource, string> = {
@@ -84,6 +85,7 @@ export function reanchorCycleStart(settings: RotationSettings, before: readonly 
 function replayOpeningCycle(
   team: TeamMemberBuild[], steps: RotationStep[], enemy: EnemyDef, config: FormulaConfig,
   requestedCycleStart: number | undefined, teamStats = computeTeamStats(team, enemy),
+  checkRepeatability = true,
 ): TimelineResult {
   const visualSteps = toVisualRotationSteps(steps, config)
   const cycleStart = requestedCycleStart !== undefined && visualSteps.some(({ startTick }) => startTick >= requestedCycleStart)
@@ -97,17 +99,40 @@ function replayOpeningCycle(
   })
   if (!opening || cycleStart === undefined || opening.tick <= 0 || opening.tick >= result.totalTicks ||
       !visualSteps.some(({ startTick }) => startTick < cycleStart)) return result
+  const openingSlotDamage: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0 }
+  const addOpeningDamage = (slot: number, damage: number) => { openingSlotDamage[slot] += damage }
+  let openingDirect = 0
+  let openingResonance = 0
+  for (const event of result.events) {
+    if (event.directHits) {
+      for (const hit of event.directHits) {
+        if (hit.visualTick >= cycleStart) continue
+        openingDirect += hit.damage
+        addOpeningDamage(hit.sourceSlot ?? event.slot, hit.damage)
+      }
+    } else if ((event.visualStartTick ?? event.startTick) < cycleStart) {
+      openingDirect += event.breakdown.expectedDamage
+      addOpeningDamage(event.slot, event.breakdown.expectedDamage)
+    }
+  }
+  for (const { hits, slot } of result.resonances) {
+    for (const hit of hits) {
+      if (hit.visualTick >= cycleStart) continue
+      openingResonance += hit.damage
+      addOpeningDamage(slot, hit.damage)
+    }
+  }
+  const cycleSlotDamage = Object.fromEntries(Object.entries(result.slotDamage)
+    .map(([slot, damage]) => [slot, damage - openingSlotDamage[Number(slot)]]))
+  const rotationSegments = {
+    opening: segmentMetrics(opening.tick, openingDirect, openingResonance, openingSlotDamage),
+    cycle: segmentMetrics(result.totalTicks - opening.tick, result.directDamage - openingDirect,
+      result.resonanceDamage - openingResonance, cycleSlotDamage),
+  }
+  if (!checkRepeatability) return { ...result, rotationSegments }
+
   const endVisual = result.visualTotalTicks ?? result.totalTicks
   const end = getHudStateAtTick(result, result.totalTicks, endVisual)!
-  const openingDirect = result.events.reduce((sum, event) => sum + (event.directHits ?? [])
-    .filter(({ visualTick }) => visualTick < cycleStart).reduce((damage, hit) => damage + hit.damage, 0), 0)
-  const openingResonance = result.resonances.reduce((sum, resonance) => sum + resonance.hits
-    .filter(({ visualTick }) => visualTick < cycleStart).reduce((damage, hit) => damage + hit.damage, 0), 0)
-  const rotationSegments = {
-    opening: segmentMetrics(opening.tick, openingDirect, openingResonance),
-    cycle: segmentMetrics(result.totalTicks - opening.tick, result.directDamage - openingDirect,
-      result.resonanceDamage - openingResonance),
-  }
   const resources = compareResources(team, opening, end)
   const resourceNotes = resources.filter((item) => resourceShortfall(item) > 0).map(({ characterId, resource, start, end }) =>
     `${CHARACTER_MAP.get(characterId)?.name}的${resourceNames[resource]}从 ${start.toFixed(1)} 降到 ${end.toFixed(1)}`)
@@ -258,12 +283,14 @@ export function replayRotation(
     teamStats?: ReturnType<typeof computeTeamStats>
     stopOnOpeningWarning?: (message: string) => boolean
     carryStamina?: boolean
+    checkOpeningCycleRepeatability?: boolean
   },
 ): TimelineResult {
   const teamStats = options?.teamStats
   const effectiveConfig = configForRotation(config, settings)
   if (settings.mode === 'opening_cycle') {
-    return replayOpeningCycle(team, steps, enemy, effectiveConfig, settings.cycleStartTick, teamStats)
+    return replayOpeningCycle(team, steps, enemy, effectiveConfig, settings.cycleStartTick, teamStats,
+      options?.checkOpeningCycleRepeatability)
   }
   const killHp = settings.stopAtKill ? getFiniteEnemyHp(enemy) : undefined
   const clip = (timeline: TimelineResult) => killHp === undefined ? timeline : clipTimelineToEnemyKill(timeline, killHp)

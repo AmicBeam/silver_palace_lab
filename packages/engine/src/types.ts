@@ -760,6 +760,7 @@ export interface RotationSegmentMetrics {
   totalDamage: number
   directDamage: number
   resonanceDamage: number
+  slotDamage: Record<number, number>
 }
 
 export interface TimelineResult {

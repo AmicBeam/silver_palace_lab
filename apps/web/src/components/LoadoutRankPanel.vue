@@ -13,7 +13,9 @@ const store = useLabStore()
 const rankTab = ref<'motives' | 'suits' | 'revelations' | 'researchNotes'>('motives')
 const loading = ref(false)
 const result = ref<CharacterLoadoutRankingResult | null>(null)
-const dpsHeading = computed(() => store.rotationSettings.value.mode === 'repeatable' ? '全队首轮 DPS' : '全队期望 DPS')
+const cycleOnly = computed(() => store.rotationSettings.value.mode === 'opening_cycle')
+const dpsHeading = computed(() => cycleOnly.value ? '全队循环轮 DPS'
+  : store.rotationSettings.value.mode === 'repeatable' ? '全队首轮 DPS' : '全队期望 DPS')
 const mixedGearStats = computed(() => {
   const item = result.value?.suits.find(({ id }) => id === 'mixed')
   const member = store.team.value[props.slotIndex]
@@ -166,12 +168,13 @@ watch(
     </div>
 
     <p v-if="result" class="muted rank-note">
-      当前排轴基准 {{ result.baselineDps.toLocaleString() }} DPS。动机按所列共感试算，行装沿用各部位等级和品质，启示沿用当前星级，附记沿用各槽当前强化等级。
+      {{ cycleOnly ? '循环轮基准' : '当前排轴基准' }} {{ result.baselineDps.toLocaleString() }} DPS。动机按所列共感试算，行装沿用各部位等级和品质，启示沿用当前星级，附记沿用各槽当前强化等级。
     </p>
 
     <div v-if="loading && !result" class="muted" style="padding: 20px; text-align: center">
       正在测算装备排行…
     </div>
+    <p v-else-if="cycleOnly && !result" class="muted rank-note">请在时间轴上设置循环起点后再进行装备择优。</p>
 
     <!-- 1. Motives Ranking -->
     <div v-else-if="result && rankTab === 'motives'" class="rank-table-wrap">
