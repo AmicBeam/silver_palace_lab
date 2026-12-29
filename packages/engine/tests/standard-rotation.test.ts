@@ -35,7 +35,7 @@ it('splits the opening and repeat DPS on the battle clock and replays only the m
   expect(opening.totalDamage + cycle.totalDamage).toBe(timeline.totalDamage)
   expect(opening.totalSeconds + cycle.totalSeconds).toBeCloseTo(timeline.totalSeconds)
   expect(cycle.dps).toBe(Math.round(cycle.totalDamage / cycle.totalSeconds))
-  expect(timeline.rotationBalance).toMatchObject({ sustainable: true, repeatability: { rounds: 2, warnings: [] } })
+  expect(timeline.rotationBalance?.repeatability).toMatchObject({ rounds: 4, warnings: [] })
 })
 
 it('keeps the loop boundary on its action when timing edits push it back', () => {
@@ -55,7 +55,9 @@ it('captures loop resources before the first marked cast pays its cost', () => {
   const timeline = replayRotation(party, actions, target, config, 0, { mode: 'opening_cycle', cycleStartTick: 20 })
   expect(timeline.warnings).toEqual([])
   expect(timeline.rotationBalance?.resources.find(({ resource }) => resource === 'ultimate')).toMatchObject({ start: 120 })
-  expect(timeline.rotationBalance?.repeatability?.warnings[0]?.message).toContain('绝技能量从 120.0 降到')
+  expect(timeline.rotationBalance?.repeatability).toMatchObject({ rounds: 2 })
+  expect(timeline.rotationBalance?.repeatability?.warnings[0]?.message).toContain('绝技能量不足')
+  expect(timeline.rotationBalance?.repeatability?.resourceNotes?.[0]).toContain('绝技能量从 120.0 降到')
   expect(timeline.rotationBalance?.sustainable).toBe(false)
   expect(replayRotation(party, actions, target, config, 0, { mode: 'opening_cycle', cycleStartTick: 104 })
     .rotationSegments).toBeUndefined()

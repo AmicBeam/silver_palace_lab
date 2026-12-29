@@ -44,6 +44,14 @@ function compareResources(team: TeamMemberBuild[], start: CursorHudState, end: C
     : [])
 }
 
+function sameCycleResources(team: TeamMemberBuild[], start: CursorHudState, end: CursorHudState) {
+  return start.activeSlot === end.activeSlot &&
+    Math.max(0, (start.switchReadyTick ?? 0) - start.tick) === Math.max(0, (end.switchReadyTick ?? 0) - end.tick) &&
+    Math.max(0, start.staminaResumeTick - start.tick) === Math.max(0, end.staminaResumeTick - end.tick) &&
+    Math.abs(start.teamStamina - end.teamStamina) <= 0.05 &&
+    compareResources(team, start, end).every(({ start, end }) => Math.abs(start - end) <= 0.05)
+}
+
 function segmentMetrics(ticks: number, directDamage: number, resonanceDamage: number): RotationSegmentMetrics {
   const totalSeconds = ticks / 10
   const totalDamage = directDamage + resonanceDamage
@@ -84,7 +92,7 @@ function replayOpeningCycle(
   const result = simulateTimeline(team, visualSteps, enemy, config, 0, false, {
     teamStats,
     ...(cycleStart !== undefined && Number.isInteger(cycleStart) && cycleStart > 0 && {
-      inspectBoundary: { visualTick: cycleStart, capture: (state) => { opening = state } },
+      inspectBoundaries: [{ visualTick: cycleStart, capture: (state) => { opening = state } }],
     }),
   })
   if (!opening || cycleStart === undefined || opening.tick <= 0 || opening.tick >= result.totalTicks ||
@@ -101,44 +109,59 @@ function replayOpeningCycle(
       result.resonanceDamage - openingResonance),
   }
   const resources = compareResources(team, opening, end)
-  const warnings: TimelineResult['warnings'] = [...result.warnings]
-  for (const resource of resources.filter((item) => resourceShortfall(item) > 0)) {
-    warnings.push({ tick: result.totalTicks,
-      message: `${CHARACTER_MAP.get(resource.characterId)?.name}的${resourceNames[resource.resource]}从 ${resource.start.toFixed(1)} 降到 ${resource.end.toFixed(1)}` })
-  }
+  const resourceNotes = resources.filter((item) => resourceShortfall(item) > 0).map(({ characterId, resource, start, end }) =>
+    `${CHARACTER_MAP.get(characterId)?.name}的${resourceNames[resource]}从 ${start.toFixed(1)} 降到 ${end.toFixed(1)}`)
   if (end.teamStamina + 0.05 < opening.teamStamina) {
-    warnings.push({ tick: result.totalTicks,
-      message: `队伍体力从 ${opening.teamStamina.toFixed(1)} 降到 ${end.teamStamina.toFixed(1)}` })
+    resourceNotes.push(`队伍体力从 ${opening.teamStamina.toFixed(1)} 降到 ${end.teamStamina.toFixed(1)}`)
   }
-  if (warnings.length) return { ...result, rotationSegments,
-    rotationBalance: { resources, sustainable: false, repeatability: { rounds: 1, warnings } } }
+  if (result.warnings.length) return { ...result, rotationSegments,
+    rotationBalance: { resources, sustainable: false, repeatability: { rounds: 1, warnings: result.warnings, resourceNotes } } }
 
-  // Append just the repeated section so effects, timers, and previous inputs carry across the seam.
-  const originals = new Map<string, string>()
+  // Test consecutive passes on the same timeline so resources, timers and enemy state carry over.
+  const maxRounds = 4
+  const duration = endVisual - cycleStart
+  const cycleSteps = visualSteps.filter(({ startTick }) => startTick >= cycleStart)
+  const starts: CursorHudState[] = [opening]
+  const originals = new Map<string, { stepId: string; round: number }>()
   const ids = new Set(visualSteps.map(({ id }) => id))
-  const nextCycle = visualSteps.filter(({ startTick }) => startTick >= cycleStart).map((step, index) => {
-    let id = `cycle-check-${index}`
+  const inspectBoundaries = Array.from({ length: maxRounds - 1 }, (_, index) => ({
+    visualTick: endVisual + index * duration,
+    capture: (state: CursorHudState) => { starts[index + 1] = state },
+  }))
+  const repeats = inspectBoundaries.flatMap(({ visualTick }, index) => cycleSteps.map((step, stepIndex) => {
+    const round = index + 2
+    let id = `cycle-check-${round}-${stepIndex}`
     while (ids.has(id)) id += '-'
-    originals.set(id, step.id)
-    return { ...step, id, startTick: endVisual + step.startTick - cycleStart }
-  })
-  const repeated = simulateTimeline(team, [...visualSteps, ...nextCycle], enemy, { ...config, captureActionDetails: false },
-    0, false, { teamStats })
+    originals.set(id, { stepId: step.id, round })
+    return { ...step, id, startTick: visualTick + step.startTick - cycleStart }
+  }))
+  const repeated = simulateTimeline(team, [...visualSteps, ...repeats], enemy, { ...config, captureActionDetails: false },
+    0, false, { teamStats, inspectBoundaries, stopOnWarning: () => true })
   const previousActions = new Map(result.events.map((event) => [event.stepId, event]))
+  const failures: Array<{ round: number; warning: TimelineResult['warnings'][number] }> = []
   for (const warning of repeated.warnings) {
-    const original = warning.stepId && previousActions.get(originals.get(warning.stepId) ?? warning.stepId)
-    warnings.push(original ? { ...warning, stepId: original.stepId, tick: original.startTick } : warning)
+    const source = warning.stepId ? originals.get(warning.stepId) : undefined
+    const original = source && previousActions.get(source.stepId)
+    failures.push({ round: source?.round ?? 1,
+      warning: original ? { ...warning, stepId: original.stepId, tick: original.startTick } : warning })
   }
   for (const event of repeated.events) {
     const source = originals.get(event.stepId)
-    const original = source && previousActions.get(source)
+    if (!source) continue
+    const original = previousActions.get(source.stepId)
     if (original && original.actionId !== event.actionId && !event.warnings.length) {
-      warnings.push({ tick: original.startTick, stepId: original.stepId,
-        message: `${event.characterName}的资源使动作变为「${event.actionName}」` })
+      failures.push({ round: source.round, warning: { tick: original.startTick, stepId: original.stepId,
+        message: `${event.characterName}的资源使动作变为「${event.actionName}」` } })
     }
   }
+  const rounds = Math.min(maxRounds, ...failures.map(({ round }) => round))
+  const warnings = failures.filter(({ round }) => round === rounds).map(({ warning }) => warning)
+  const final = getHudStateAtTick(repeated, repeated.totalTicks, repeated.visualTotalTicks)
+  const latestStart = starts.at(-1)
+  const sustainable = !warnings.length && starts.length === maxRounds && latestStart !== undefined && final !== null &&
+    sameCycleResources(team, latestStart, final)
   return { ...result, rotationSegments,
-    rotationBalance: { resources, sustainable: !warnings.length, repeatability: { rounds: 2, warnings } } }
+    rotationBalance: { resources, sustainable, repeatability: { rounds, warnings, resourceNotes } } }
 }
 
 export function configForRotation(config: FormulaConfig, settings?: RotationSettings): FormulaConfig {

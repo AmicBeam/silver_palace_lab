@@ -789,7 +789,7 @@ export interface TimelineResult {
     resources: RotationResourceBalance[]
     sustainable: boolean
     carryoverStable?: boolean
-    repeatability?: { rounds: number; warnings: TimelineResult['warnings'] }
+    repeatability?: { rounds: number; warnings: TimelineResult['warnings']; resourceNotes?: string[] }
   }
 }
 

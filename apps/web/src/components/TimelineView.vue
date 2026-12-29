@@ -1337,16 +1337,22 @@ function exportCsv() {
               >{{ selfCheckLabel }}</button>
               <div v-show="selfCheckOpen" id="timeline-self-check-tooltip" role="tooltip" class="cycle-check-tooltip">
                 <template v-if="repeatability">
-                  <p v-if="balance?.sustainable">已检查 {{ repeatability.rounds }} 轮，资源可循环。</p>
+                  <p v-if="balance?.sustainable">{{ openingCycleMode ? '已连续回放循环段' : '已检查' }} {{ repeatability.rounds }} 轮，资源可循环。</p>
                   <template v-else-if="repeatability.warnings.length">
-                    <p>第 {{ repeatability.rounds }} 轮自检发现以下问题</p>
+                    <p v-if="openingCycleMode && repeatability.rounds === 1">首轮或首遍循环存在动作问题</p>
+                    <p v-else>第 {{ repeatability.rounds }} {{ openingCycleMode ? '遍循环出现动作问题' : '轮自检发现以下问题' }}</p>
                     <ul>
                       <li v-for="(warning, index) in repeatability.warnings" :key="index">
                         {{ (warning.tick / 10).toFixed(1) }}s · {{ warning.message }}
                       </li>
                     </ul>
                   </template>
+                  <p v-else-if="openingCycleMode">循环段已连续回放 {{ repeatability.rounds }} 轮，动作均可执行，资源尚未确认稳定。</p>
                   <p v-else>已检查 {{ repeatability.rounds }} 轮，资源尚未稳定。</p>
+                  <template v-if="repeatability.resourceNotes?.length">
+                    <p>首遍循环的资源变化</p>
+                    <ul><li v-for="note in repeatability.resourceNotes" :key="note">{{ note }}</li></ul>
+                  </template>
                 </template>
                 <ul v-if="selfCheckEvents.length">
                   <li v-for="event in selfCheckEvents" :key="event.stepId">
