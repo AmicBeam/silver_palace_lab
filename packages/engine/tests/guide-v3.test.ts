@@ -27,7 +27,7 @@ it('uses the public boss rows and keeps the carriage center’s ice weakness', (
     ['boss_rex_71001', 1000], ['boss_lord_soulless_76001', 2400],
     ['boss_cinderella_9001', 2400], ['boss_clam_treasury_74001', 2000],
   ] as const) {
-    expect(ENEMY_MAP.get(id)).toMatchObject({ parryReactorGain: 10, unstunnedDamageReduction: 0,
+    expect(ENEMY_MAP.get(id)).toMatchObject({ parryReactorGain: 10, maxStun: 9000, unstunnedDamageReduction: 0,
       resonanceThreshold, stunDurationSec: 11, executionStunReductionSec: 12, executionKillReductionSec: 12 })
   }
   expect(Object.values(ENEMY_MAP.get('boss_rex_71001')!.resistances)).toEqual(Array(7).fill(0.1))

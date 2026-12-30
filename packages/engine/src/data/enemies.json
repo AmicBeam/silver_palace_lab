@@ -5,14 +5,14 @@
     "name": "假想实验 · 满层标准目标（默认）",
     "category": "假想实验",
     "level": 110,
-    "maxHp": 2929877,
+    "maxHp": 1091086,
     "baseDef": 200,
     "def": 1300,
-    "maxStun": 8000,
+    "maxStun": 9000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,
-    "abnormalRes": 1,
+    "abnormalRes": 1.0,
     "critRes": 0.0,
     "resistances": {
       "燃烧": 0.1,
@@ -33,14 +33,14 @@
     "name": "假想实验 · 满层标准目标（关卡增益）",
     "category": "假想实验",
     "level": 110,
-    "maxHp": 2929877,
+    "maxHp": 1091086,
     "baseDef": 200,
     "def": 1300,
-    "maxStun": 8000,
+    "maxStun": 9000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,
-    "abnormalRes": 1,
+    "abnormalRes": 1.0,
     "critRes": 0.0,
     "resistances": {
       "燃烧": 0.1,
@@ -61,10 +61,10 @@
     "category": "假想实验",
     "targetCount": 2,
     "level": 100,
-    "maxHp": 360000,
+    "maxHp": 375946,
     "baseDef": 200,
     "def": 1200,
-    "maxStun": 2200,
+    "maxStun": 2250,
     "parryReactorGain": 10,
     "stunDurationSec": 11,
     "stunRecoverDelaySec": 20,
@@ -72,7 +72,7 @@
     "executionKillReductionSec": 4,
     "unstunnedDamageReduction": 0,
     "resonanceThreshold": 1000,
-    "abnormalRes": 1,
+    "abnormalRes": 1.0,
     "critRes": 0,
     "resistances": {
       "燃烧": 0.1,
@@ -84,9 +84,12 @@
       "腐化": 0.1
     },
     "envTeamAtkPct": 0,
-    "envChainDamageBuff": { "amount": 1.0, "durationSec": 20 },
+    "envChainDamageBuff": {
+      "amount": 1.0,
+      "durationSec": 20
+    },
     "initialFullUlt": true,
-    "note": "双目标合计伤害与 DPS。两敌全程贴近，同步受击，极温互溅，暗星、衰变和净化按吞噬另一整槽计算。处决和回能只触发一次。开局满绝技，奇袭后自身伤害 +100%，持续 20 秒。生命、防御、晕眩及谐振阈值按录像建模，谐振抗性取公测怪物战斗属性和本关倍率。"
+    "note": "双目标合计伤害与 DPS。两敌全程贴近，同步受击，极温互溅，暗星、衰变和净化按吞噬另一整槽计算。处决和回能只触发一次。开局满绝技，奇袭后自身伤害 +100%，持续 20 秒。基础面板按公测怪物战斗属性、等级成长和本关倍率计算。"
   },
   {
     "id": "standard_boss_80",
@@ -125,11 +128,11 @@
     "maxHp": 372402,
     "baseDef": 200,
     "def": 950,
-    "maxStun": 8000,
+    "maxStun": 9000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 1000,
-    "abnormalRes": 1,
+    "resonanceThreshold": 1000.0,
+    "abnormalRes": 1.0,
     "critRes": 0.0,
     "resistances": {
       "燃烧": 0.1,
@@ -142,7 +145,7 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "公测首领，七系抗性均为 10%。生命、防御、破韧槽与开局增益沿用模拟预设。",
+    "note": "公测首领，七系抗性均为 10%。晕眩槽取公测怪物战斗属性，生命、防御与开局增益沿用模拟预设。",
     "unstunnedDamageReduction": 0.0,
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0
@@ -156,12 +159,12 @@
     "maxHp": 372402,
     "baseDef": 200,
     "def": 950,
-    "maxStun": 10000,
+    "maxStun": 9000,
     "unstunnedDamageReduction": 0.0,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 2400,
-    "abnormalRes": 1,
+    "resonanceThreshold": 2400.0,
+    "abnormalRes": 1.0,
     "critRes": 0.0,
     "resistances": {
       "燃烧": 0.1,
@@ -174,7 +177,7 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "公测首领开场形态，七系抗性均为 10%，未入晕减伤为 0%。生命、防御、破韧槽与开局增益沿用模拟预设。",
+    "note": "公测首领开场形态，七系抗性均为 10%，未入晕减伤为 0%。晕眩槽取公测怪物战斗属性，生命、防御与开局增益沿用模拟预设。",
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0
   },
@@ -189,11 +192,11 @@
     "maxHp": 558603,
     "baseDef": 200,
     "def": 950,
-    "maxStun": 8000,
+    "maxStun": 9000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
-    "resonanceThreshold": 2400,
-    "abnormalRes": 1,
+    "resonanceThreshold": 2400.0,
+    "abnormalRes": 1.0,
     "critRes": 0.0,
     "resistances": {
       "燃烧": 0.0,
@@ -206,7 +209,7 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "公测车厢中心部位的凝结抗性为 -20%，其余属性为 0%。生命、防御、破韧槽与开局增益沿用模拟预设。",
+    "note": "公测车厢中心部位的凝结抗性为 -20%，其余属性为 0%。晕眩槽取公测怪物战斗属性，生命、防御与开局增益沿用模拟预设。",
     "unstunnedDamageReduction": 0.0
   },
   {
@@ -215,14 +218,14 @@
     "name": "小型金库“重蚌型” · 限时 7-1",
     "category": "首领",
     "level": 110,
-    "maxHp": 2929877,
+    "maxHp": 1091086,
     "baseDef": 200,
     "def": 1300,
-    "maxStun": 8000,
+    "maxStun": 9000,
     "stunDurationSec": 11.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,
-    "abnormalRes": 1,
+    "abnormalRes": 1.0,
     "critRes": 0.0,
     "resistances": {
       "燃烧": 0.1,
@@ -234,12 +237,15 @@
       "腐化": 0.1
     },
     "envTeamAtkPct": 0.0,
-    "envChainDamageBuff": { "amount": 1.0, "durationSec": 20 },
+    "envChainDamageBuff": {
+      "amount": 1.0,
+      "durationSec": 20
+    },
     "initialFullUlt": true,
     "unstunnedDamageReduction": 0.0,
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0,
-    "note": "限时假想实验「奇袭与暴击」第 7 层上半。开局绝技全满，释放奇袭技后自身伤害 +100%，持续 20 秒。根据法索的辐射积累录像估算，各系谐振统一按等效阈值 2000 模拟。生命和防御为导论参考值，破韧槽沿用模拟估值，谐振抗性取公测怪物战斗属性和本关倍率。"
+    "note": "限时假想实验「奇袭与暴击」第 7 层上半。开局绝技全满，释放奇袭技后自身伤害 +100%，持续 20 秒。基础面板按公测怪物战斗属性、等级成长和本关倍率计算，谐振阈值 2000。"
   },
   {
     "id": "dummy_zero_def",

@@ -17,6 +17,7 @@ const steps = ['10042011_ChainSkill', '10044001_flash_SelfSkill', '10044001_Self
 
 it('uses the treasury base stats and opening ultimate energy without a stage damage buff', () => {
   const treasury = ENEMY_MAP.get('boss_clam_treasury_74001')!
+  expect(treasury).toMatchObject({ level: 110, maxHp: 1091086, baseDef: 200, def: 1300, maxStun: 9000 })
   const target = getDefaultEnemy()
   expect(target).toMatchObject({
     id: 'thought_exp_max_neutral', level: treasury.level, maxHp: treasury.maxHp, baseDef: treasury.baseDef, def: treasury.def,
@@ -30,7 +31,9 @@ it('uses the treasury base stats and opening ultimate energy without a stage dam
   const opening = simulateTimeline(team, [], target, createDefaultFormulaConfig(), 0).snapshots[0]
   expect(opening.slotUlt[0]).toBeGreaterThan(0)
   expect(opening.slotUlt[0]).toBe(opening.slotUltMax[0])
-  expect(ENEMY_MAP.get('thought_exp_max')).toMatchObject({ envTeamAtkPct: 0.2, initialFullUlt: true })
+  expect(ENEMY_MAP.get('thought_exp_max')).toMatchObject({
+    maxHp: treasury.maxHp, maxStun: treasury.maxStun, envTeamAtkPct: 0.2, initialFullUlt: true,
+  })
   expect(ENEMY_MAP.get('standard_boss_80')!.resonanceThreshold).toBe(1500)
 })
 
@@ -45,7 +48,10 @@ it.each([
 })
 
 it('counts each rounded hit twice, keeping per-enemy HP scaling and a shared kill clock', () => {
-  expect(pair).toMatchObject({ targetCount: 2, level: 100, resonanceThreshold: 1000, envChainDamageBuff: { amount: 1, durationSec: 20 } })
+  expect(pair).toMatchObject({
+    targetCount: 2, level: 100, maxHp: 375946, def: 1200, maxStun: 2250, resonanceThreshold: 1000,
+    envChainDamageBuff: { amount: 1, durationSec: 20 },
+  })
   expect(getFiniteEnemyHp(pair)).toBe(pair.maxHp! * 2)
   expect(resolveHitSource('targetMaxHp', stats, pair)).toBe(pair.maxHp)
   const input = { pipeline: 'true_damage', attackerLevel: 60, element: '燃烧', sourceStat: 101,
