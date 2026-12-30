@@ -63,6 +63,22 @@ it('allows a late switch from Guna’s held E as soon as its hit fills the react
     .toEqual(openingOnly.events[0].directHits?.map(({ tick }) => tick))
 })
 
+it('refreshes Guna’s second-constellation team buff without stacking on another chain attack', () => {
+  const party = [createDefaultMemberBuild(0, '1003'), { ...createDefaultMemberBuild(1, '1016'), constellation: 2 }]
+  const target = { ...enemy, parryReactorGain: 100 }
+  const result = simulateTimeline(party, [
+    action('1003_parry_success', 0), action('1016_10167001_ChainSkill', 5, 1),
+    action('1003_parry_success', 105), action('1016_10167001_ChainSkill', 110, 1),
+    action('1003_10031011_BasicAttack', 510), action('1003_10031011_BasicAttack', 620),
+  ], target, config)
+  expect(result.warnings).toEqual([])
+  const buff = result.buffSpans.find(({ name }) => name === '关门弟子')
+  expect(buff?.summary).toContain('+10%')
+  expect(buff?.endTick).toBe(610)
+  expect(result.events[4].activeBuffs.find(({ name }) => name === '关门弟子')?.summary).toContain('+10%')
+  expect(result.events[5].activeBuffs.some(({ name }) => name === '关门弟子')).toBe(false)
+})
+
 it('lets Alf start the slide immediately upon the end of her heavy attack', () => {
   const party = [createDefaultMemberBuild(0, '1004')]
   const opening = { ...config, initialRotationResources: { '1004': { secondary: 6, auxiliary: 1 } } }

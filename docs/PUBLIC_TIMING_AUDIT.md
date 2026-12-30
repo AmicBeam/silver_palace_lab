@@ -181,6 +181,8 @@
 
 零号霰弹的单次输入只结算一发霰弹的七颗弹丸。连续射击状态第 3 帧开火，第 23 帧回到可射击状态，站内按 0.1 秒步长向上对齐为 0.4 秒一发。每发使用通用切人锁，切出会退出零号霰弹形态，备用弹药保留。 [连续射击运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Alf/SelfSkill/Alf_SelfSkillNew_Runtime.json)
 
+1.0.0.41 的霰弹 State14 判定窗口为第 9–12 帧。伤害按首次命中帧记账，该段仍从第 9 帧开始。 [霰弹运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/339edc51dde88aadc7e5eaa275e8ca14bd761184/SPSkill/Alf/SelfSkill/Alf_SelfSkillNew_Runtime.json)
+
 滑铲在公测第 18 帧命中。站内以 0.3 秒为最早切人点，起手后 0.3–0.4 秒衔接队友时使用「滑铲切人」动作，只结算滑铲命中。开镜前窗口的上界沿用站内 0.5 秒首枪时点。A3 衔接首枪可后台结算。长按进入霰弹的接键状态尚无普通切人窗，按收招处理。拙稚的一击的攻击状态前 67 帧明确禁切，普通窗到第 142 帧，换算后在按键起手约 1.4 秒结束禁切，再留 0.2 秒切人容错。空仓蓄力从长按阈值到出枪状态约 0.7 秒。 [滑铲](https://github.com/mc-ctrl/SilverPalaceAssets/blob/c602060820b02cfe83250c50dab3cf902d23d2a9/SPSkill/Alf/SelfSkill/Alf_SelfSlideAttack_Runtime.json) · [拙稚的一击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttack_Runtime.json) · [空仓蓄力射击](https://github.com/mc-ctrl/SilverPalaceAssets/blob/0e0d950ed79d59fd54fa25f34b15a67e5c52f420/SPSkill/Alf/SelfSkill/Alf_BlastAttackLow_Runtime.json)
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |
@@ -325,7 +327,7 @@
 | 绝技 Q `1016_10163001_Ultimate` | 0.2 | 收招 估 | 绝技能量 ≥ 100 | `Guna_Ultimate` |
 | 蓄力技能 E `1016_10164101_SelfSkill` | 3.0 估 | 0.5 | 学术热忱满，第 16 帧起检测长按 E，进入释放状态后可在余下动作中切人 | `Guna_Skill` State2 → State1 |
 | 处决技 `1016_10165001_Execution` | 2.5 估 | 收招 估 | 可处决 · 解包标签 `401` | `Guna_Execution1_Stand` |
-| 奇袭技 `1016_10167001_ChainSkill` | 1.9 估 | 收招 估 | 换人时前台反应釜满 | `Guna_ChainSkill_Rogue`等 3 项 |
+| 奇袭技 `1016_10167001_ChainSkill` | 1.9 估 | 收招 估 | 换人时前台反应釜满。本性 II 的全队伤害 +10% 最多 1 层，持续 50 秒，再次触发刷新时长 | `Guna_ChainSkill_Rogue`等 3 项 |
 | 极限闪反 `1016_perfect_dodge` | 2.3 估 | 收招 估 | 敌方动作 · 触发完美闪避后短按普攻 · 解包标签 `101601` | `Guna_PerfectDodgeAttack` |
 | 实践 `1016_practice` | 0.1 | 收招 估 | 按键见图鉴 | 对应状态待定位 |
 | 化解成功 `1016_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
@@ -438,6 +440,8 @@
 | 化解成功 `1504_parry_success` | 0.2 估 | 收招 估 | 按键见图鉴 | 站内化解事件 |
 
 ## 馨西亚二世
+
+1.0.0.41 将 A5 的 State3、State4 和 E 的 State3、State6 分成第 110 帧前后的两段动作状态。两段均限制操作，按站内 0.1 秒精度使用原衔接时刻。 [A5 运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/339edc51dde88aadc7e5eaa275e8ca14bd761184/SPSkill/Cynthia/Attack/Cynthia_Attack5_Runtime.json) · [E 运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/339edc51dde88aadc7e5eaa275e8ca14bd761184/SPSkill/Cynthia/Skill/Cynthia_Skill_Runtime.json)
 
 A4 滚动冲刺的伤害任务在起手 37 帧后开始，按 0.1 秒间隔判定，单次最多 18 段。同一状态开始持续回糖。糖分槽上限为 200 原始能量，滚动每秒额外回复 45 原始能量，折算为界面 22.5 点。算上每秒 2.5 点自然回复，滚动段每秒共回 25 点。排轴中一次完整的 2.5 秒 A4 额外给 42.375 点糖分，额外回复按动作时长计算，队友绝技遮罩只压缩这部分回复对应的挑战计时。提前松手接 A5 时停止滚动伤害和额外回糖。牵引任务没有独立伤害倍率。 [A4 公测运行配置](https://github.com/mc-ctrl/SilverPalaceAssets/blob/fd299c5944a52d3df91e98c2eec291ad60c697be/SPSkill/Cynthia/Attack/Cynthia_Attack4_Runtime.json#L323-L360)
 
