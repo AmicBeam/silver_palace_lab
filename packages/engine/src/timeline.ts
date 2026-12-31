@@ -685,13 +685,15 @@ function simulateTimelinePass(
   let teamStamina = replay?.initialStamina?.value ?? TEAM_STAMINA_MAX
   let staminaResumeTick = replay?.initialStamina?.resumeTick ?? 0
   let executionReadyTick = 0
-  const stunDurationTicks = Math.round(enemy.stunDurationSec * 10)
+  const stunPhaseTicks = Math.round(enemy.stunDurationSec * 10)
+  const stunDurationTicks = stunPhaseTicks + Math.round((enemy.weakDurationSec ?? 0) * 10)
   const startInStun = Boolean(replay?.startInStun && stunDurationTicks > 0)
   let enemyStun = startInStun ? enemy.maxStun : 0
   // §2.5: Both target modifiers start at 100% and receive identical increments.
   let enemyPursuit = 1
   let enemyStunStartTick = startInStun ? 0 : -1
   let enemyStunEndTick = startInStun ? stunDurationTicks : -1
+  let enemyStunPhaseEndTick = startInStun ? stunPhaseTicks : -1
   let stunLockEndTick = -1
   let executedInCurrentStun = false
   const enemyResonance = createZeroElemMap()
@@ -951,6 +953,7 @@ function simulateTimelinePass(
     if (enemyStunEndTick >= 0 && toTick >= enemyStunEndTick) {
       enemyStunStartTick = -1
       enemyStunEndTick = -1
+      enemyStunPhaseEndTick = -1
       stunLockEndTick = -1
       enemyStun = 0
       enemyPursuit = 1
@@ -985,9 +988,12 @@ function simulateTimelinePass(
       enemyStunned: isStunned,
       enemyStunLocked: isStunLocked,
       enemyStunStartTick,
+      enemyStunPhaseEndTick,
+      enemyWeakened: isStunned && tick >= enemyStunPhaseEndTick,
       enemyStunEndTick,
       enemyStunDurationTicks: stunDurationTicks,
-      enemyExecutionAvailable: isStunned && !executedInCurrentStun && tick >= executionReadyTick,
+      enemyExecutionAvailable: isStunned && tick < enemyStunPhaseEndTick &&
+        !executedInCurrentStun && tick >= executionReadyTick,
       enemyExecutionUsed: executedInCurrentStun,
       executionReadyTick,
       enemyStunLockEndTick: stunLockEndTick,
@@ -1064,6 +1070,7 @@ function simulateTimelinePass(
         executionReadyTick = Math.max(stunStartTick, executionReadyTick - Math.round((enemy.executionStunReductionSec ?? 0) * 10))
       }
       enemyStunStartTick = stunStartTick
+      enemyStunPhaseEndTick = stunStartTick + stunPhaseTicks
       enemyStunEndTick = stunStartTick + stunDurationTicks
       executedInCurrentStun = false
     }
@@ -1709,7 +1716,8 @@ function simulateTimelinePass(
 
     if (action.requiresStunned || action.skillType === 'Execution') {
       const assumesExecutionWindow = action.skillType === 'Execution' && replay?.allowExecutionOutsideStun?.(step.id)
-      if (!isStunned && !assumesExecutionWindow) {
+      const inRequiredPhase = isStunned && (action.skillType !== 'Execution' || startTick < enemyStunPhaseEndTick)
+      if (!inRequiredPhase && !assumesExecutionWindow) {
         stepWarnings.push('处决技要求敌人处于晕眩状态')
       } else if (isStunned && executedInCurrentStun) {
         stepWarnings.push('本次晕眩周期已施放过处决技（单次破韧仅可处决 1 次）')
@@ -1720,6 +1728,7 @@ function simulateTimelinePass(
           // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
           stunLockEndTick = endTick
           enemyStunEndTick += durationTicks
+          if (startTick < enemyStunPhaseEndTick) enemyStunPhaseEndTick += durationTicks
         }
       }
     }
@@ -1804,6 +1813,7 @@ function simulateTimelinePass(
       const skillReactorGain = affixEffects.actionReactorGain(step.slot, 'cast', action,
         autoFinisher ? ASHLEY_AUTO_FINISHER_COMMAND_ID : action.skillId)
       if (skillReactorGain) grantReactorEnergy(step.slot, skillReactorGain)
+      affixEffects.beginSkillReactorCast(step.slot, action)
       const constellationUlt = constellationEffects.onCast(step.slot, action, startTick, endTick)
       if (constellationUlt) changeUltimateEnergy(step.slot, constellationUlt)
       if (firthoHeldSkill && build.constellation >= 4) {
@@ -1958,7 +1968,8 @@ function simulateTimelinePass(
     if (!stepWarnings.length) {
       grantHitEnergy(step.slot, successfulParry ? enemy.parryReactorGain ?? 0 :
         (Math.abs(fixedReactor) > 0.00051 ? fixedReactor : 0) + catalystReactor + normalTalentReactor +
-          (!directTimings && hitDamage > 0 ? skillHitReactor * action.hitCount : 0),
+          (!directTimings && hitDamage > 0 ? skillHitReactor * action.hitCount +
+            affixEffects.firstSkillHitReactorGain(step.slot, startTick, action) : 0),
         timedUlt ? 0 : action.ultGain, liveStats.ultChargeEff)
     }
 
@@ -1972,6 +1983,7 @@ function simulateTimelinePass(
     }
     if (replay?.stopOnWarning && stepWarnings.some(replay.stopOnWarning)) break
 
+    let reactorAfter = slotReactor[step.slot]
     const event: TimelineEventResult = {
       stepId: step.id,
       slot: step.slot,
@@ -2012,6 +2024,25 @@ function simulateTimelinePass(
     }
     events.push(event)
     if (!stepWarnings.length) {
+      for (const { offset, amount } of affixEffects.skillFrameReactorGains(step.slot, action)) {
+        const visibleDuration = detach !== undefined
+          ? getEffectiveDurationTicks(catalogAction, formulaConfig, step.durationTicksOverride)
+          : visualSpan ? visualSpan.endTick - step.startTick : durationTicks
+        if (offset > visibleDuration) continue
+        const apply = () => {
+          const before = slotReactor[step.slot]
+          grantReactorEnergy(step.slot, amount)
+          reactorAfter += slotReactor[step.slot] - before
+          event.reactorAfter = Number(reactorAfter.toFixed(1))
+        }
+        if (offset === 0) apply()
+        else {
+          const visualTick = step.startTick + offset
+          const tick = visualSpan ? calculationTick(visualTick) : startTick + offset
+          queueActionEvent(tick, visualTick, apply)
+          pendingDirectHits.sort((left, right) => left.visualTick - right.visualTick)
+        }
+      }
       if (isPersistentChannel(action)) latestChannelBySlot.set(step.slot, event)
       slotCardEnds.set(step.slot, visualSpan?.cardEndTick ??
         (executionPaused ? endTick : Math.max(endTick, startTick + cardDuration)))
@@ -2061,7 +2092,6 @@ function simulateTimelinePass(
       const conditionalHits = hitAction.id === '1505_15051051_BasicAttack'
         ? cynthiaFinisherSweetnessHit
         : hitAction.characterId === '1505' && hitAction.skillId === '15051041' && build.constellation >= 6 ? cynthiaRollSweetnessHit : undefined
-      let reactorAfter = slotReactor[step.slot]
       let ultAfter = slotUlt[step.slot]
       let mainHitCount = 0
       event.directHits = hits
@@ -2165,7 +2195,7 @@ function simulateTimelinePass(
           const talentGain = damage.expectedDamage > 0 && hitAction.skillType === 'BasicAttack'
             ? talentReactorGain(step.slot, tick, 'basicReactor') : 0
           const skillReactor = !attachedHit && damage.expectedDamage > 0
-            ? skillHitReactor : 0
+            ? skillHitReactor + affixEffects.firstSkillHitReactorGain(step.slot, tick, hitAction) : 0
           const totalReactorGain = reactorGain + catalystGain + talentGain + skillReactor
           if (totalReactorGain || ultGain) grantHitEnergy(step.slot, totalReactorGain, ultGain, current.stats.ultChargeEff)
           if (stunGain && !current.catalystMods.blockStunAndResonance) {
@@ -2506,10 +2536,12 @@ export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots' | 'ti
     timeSec: cursorTick / 10,
     enemyStun: gauge,
     enemyStunned: isStunned,
+    enemyWeakened: isStunned && cursorTick >= best.enemyStunPhaseEndTick,
     enemyStunLocked: isStunned && (cursorTick < best.enemyStunLockEndTick || (visualTick !== undefined &&
       Boolean(result.timeStopIntervals?.some((interval) =>
         interval.execution && visualTick >= interval.startTick && visualTick < interval.endTick)))),
-    enemyExecutionAvailable: isStunned && !best.enemyDefeated && !best.enemyExecutionUsed &&
+    enemyExecutionAvailable: isStunned && cursorTick < best.enemyStunPhaseEndTick &&
+      !best.enemyDefeated && !best.enemyExecutionUsed &&
       cursorTick >= best.executionReadyTick,
     enemyStunRemainSec: remainTicks / 10,
     enemyVulnerabilityPct: stunExpired ? 100 : best.enemyVulnerabilityPct,

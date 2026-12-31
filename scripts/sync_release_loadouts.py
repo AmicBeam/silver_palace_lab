@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from functools import cached_property
 from pathlib import Path
+from action_timing import runtime_frame, runtime_state_records
 from sync_game_icons import sync_icons, unpacked_icon_url
 
 STAT_KEYS = {
@@ -468,14 +469,53 @@ class Release:
             return [value]
         return value or []
 
+    def skill_reactor_frames(self, trigger_id):
+        skills = {
+            100701: {
+                '10074001': ('Argos/ESkill/Argos_E_Enhanced', ('State1', 'State3')),
+                '10074003': ('Argos/ESkill/Argos_E_UltimateEnhanced', ('State1',)),
+            },
+            101001: {
+                str(10102010 + index): (f'Skink/Self/Skink_SelfAttack{index}', ('State1',))
+                for index in (1, 2, 3)
+            },
+        }[trigger_id]
+        result = {}
+        for skill, (runtime, states) in skills.items():
+            data = read_json(self.root / f'SPSkill/{runtime}_Runtime.json')
+            prefix = 0
+            for here, following in zip(states, states[1:]):
+                transition = next(record['Properties'] for record in runtime_state_records(data, here)
+                                  if record['Type'] == 'ANConfigSkillStateTimeOut'
+                                  and record['Properties'].get('TargetState') == f'ESkillState::{following}')
+                prefix += runtime_frame(transition, 'End')
+            trigger = next(record['Properties'] for record in runtime_state_records(data, states[-1])
+                           if record['Type'] == 'ANConfigTriggerAffix'
+                           and record['Properties'].get('TriggerID') == trigger_id)
+            result[skill] = (prefix + runtime_frame(trigger, 'Start') + 5) // 6
+        return result
+
     def skill_reactor_affixes(self, affix_ids, affixes, atoms):
         for affix_id in affix_ids:
             for atom_id in affixes[affix_id]['AffixAtoms']:
                 atom = atoms[atom_id]
                 trigger, condition, behavior = (re.sub(r'\s+', '', atom.get(key, ''))
                                                 for key in ('Trigger', 'Condition', 'Behavior'))
+                if (atom_id == 480301 and trigger == '10001[@1,,,,SelfSkill,]'
+                        and condition == '7[@1,self_affix_4803]==0&20005[200]'):
+                    amount = re.fullmatch(r'30009\[@1,(\d+(?:\.\d+)?)\]&30011\[@1,self_affix_4803,1\]', behavior)
+                    reset = atoms.get(480304, {})
+                    assert amount and 480304 in affixes[affix_id]['AffixAtoms']
+                    assert reset['Trigger'] == '10011[@1,SkillType_Skill]' and reset['Behavior'] == '30011[@1,self_affix_4803,0]'
+                    yield {'id': atom_id, 'amount': float(amount[1]), 'event': 'firstSkillHit', 'cooldownTicks': 2}
+                    continue
                 amount = re.fullmatch(r'30009\[(?:@1,)?(\d+(?:\.\d+)?)\]', behavior)
                 if not amount:
+                    continue
+                timing = re.fullmatch(r'10037\[(100701|101001)\]', trigger)
+                if timing and condition == '1':
+                    yield {'id': atom_id, 'amount': float(amount[1]), 'event': 'skillFrame',
+                           'ticksBySkill': self.skill_reactor_frames(int(timing[1]))}
                     continue
                 event = self.combat_event(trigger, condition)
                 if event and event['event'] in ('cast', 'hit'):

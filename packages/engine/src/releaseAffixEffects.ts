@@ -91,6 +91,30 @@ export function createReleaseAffixEffects(
     return result
   }
 
+  const skillHitClaimed = new Set<number>()
+  const skillHitReady = new Map<number, number>()
+
+  function beginSkillReactorCast(slot: number, action: ActionDef) {
+    if (isMotiveSkillCast(action)) skillHitClaimed.delete(slot)
+  }
+
+  function skillFrameReactorGains(slot: number, action: ActionDef) {
+    return (reactorRules.get(slot) ?? []).flatMap((rule) => {
+      if (rule.event !== 'skillFrame') return []
+      const offset = rule.ticksBySkill[action.skillId]
+      return offset === undefined ? [] : [{ offset, amount: rule.amount }]
+    })
+  }
+
+  function firstSkillHitReactorGain(slot: number, tick: number, action: ActionDef): number {
+    if (action.skillType !== 'SelfSkill' || skillHitClaimed.has(slot) || tick < (skillHitReady.get(slot) ?? 0)) return 0
+    const rule = reactorRules.get(slot)?.find((rule) => rule.event === 'firstSkillHit')
+    if (rule?.event !== 'firstSkillHit') return 0
+    skillHitClaimed.add(slot)
+    skillHitReady.set(slot, tick + rule.cooldownTicks)
+    return rule.amount
+  }
+
   function actionReactorGain(slot: number, event: 'cast' | 'hit', action: ActionDef, commandId = action.skillId): number {
     const rules = reactorRules.get(slot)
     if (!rules) return 0
@@ -116,5 +140,6 @@ export function createReleaseAffixEffects(
     return buff.effects.statBonuses?.ultDmg ?? 0
   }
 
-  return { trigger, hitStats, actionReactorGain, depotFullReactorGain, consumeTinsleyUltimateBonus }
+  return { trigger, hitStats, actionReactorGain, depotFullReactorGain, consumeTinsleyUltimateBonus,
+    beginSkillReactorCast, skillFrameReactorGains, firstSkillHitReactorGain }
 }

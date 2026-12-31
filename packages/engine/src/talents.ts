@@ -19,7 +19,9 @@ type TalentSkill = { nodeId: number; name: string; description: string }
 type SkillCost = [id: number, upgrade: number, breakStage: number, money: number, materials: MaterialCost[]]
 export type SkillReactorAffix = { id: number; amount: number } & (
   { event: 'cast' | 'hit'; types?: ActionDef['skillType'][]; skills?: string[] } |
-  { event: 'depotFull'; depotId: number }
+  { event: 'depotFull'; depotId: number } |
+  { event: 'skillFrame'; ticksBySkill: Record<string, number> } |
+  { event: 'firstSkillHit'; cooldownTicks: number }
 )
 const data = raw as unknown as {
   materials: Record<number, string>

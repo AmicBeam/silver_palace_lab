@@ -9,7 +9,7 @@
     "baseDef": 200,
     "def": 1300,
     "maxStun": 9000,
-    "stunDurationSec": 11.0,
+    "stunDurationSec": 5.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,
     "abnormalRes": 1.0,
@@ -25,7 +25,8 @@
     },
     "envTeamAtkPct": 0,
     "initialFullUlt": true,
-    "note": "基础面板采用小型金库，无关卡攻击力加成，开局全队绝技能量全满。"
+    "note": "基础面板采用小型金库，无关卡攻击力加成，开局全队绝技能量全满。",
+    "weakDurationSec": 11
   },
   {
     "id": "thought_exp_max",
@@ -37,7 +38,7 @@
     "baseDef": 200,
     "def": 1300,
     "maxStun": 9000,
-    "stunDurationSec": 11.0,
+    "stunDurationSec": 5.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,
     "abnormalRes": 1.0,
@@ -53,7 +54,8 @@
     },
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
-    "note": "假想实验模拟预设，基础面板采用小型金库。常驻全队攻击力 +20%，开局全队绝技能量全满。"
+    "note": "假想实验模拟预设，基础面板采用小型金库。常驻全队攻击力 +20%，开局全队绝技能量全满。",
+    "weakDurationSec": 11
   },
   {
     "id": "brainstorm_6_upper",
@@ -66,7 +68,7 @@
     "def": 1200,
     "maxStun": 2250,
     "parryReactorGain": 10,
-    "stunDurationSec": 11,
+    "stunDurationSec": 5,
     "stunRecoverDelaySec": 20,
     "executionStunReductionSec": 4,
     "executionKillReductionSec": 4,
@@ -89,7 +91,8 @@
       "durationSec": 20
     },
     "initialFullUlt": true,
-    "note": "双目标合计伤害与 DPS。两敌全程贴近，同步受击，极温互溅，暗星、衰变和净化按吞噬另一整槽计算。处决和回能只触发一次。开局满绝技，奇袭后自身伤害 +100%，持续 20 秒。基础面板按公测怪物战斗属性、等级成长和本关倍率计算。"
+    "note": "双目标合计伤害与 DPS。两敌全程贴近，同步受击，极温互溅，暗星、衰变和净化按吞噬另一整槽计算。处决和回能只触发一次。开局满绝技，奇袭后自身伤害 +100%，持续 20 秒。基础面板按公测怪物战斗属性、等级成长和本关倍率计算。",
+    "weakDurationSec": 11
   },
   {
     "id": "standard_boss_80",
@@ -129,7 +132,7 @@
     "baseDef": 200,
     "def": 950,
     "maxStun": 9000,
-    "stunDurationSec": 11.0,
+    "stunDurationSec": 5.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 1000.0,
     "abnormalRes": 1.0,
@@ -148,7 +151,8 @@
     "note": "公测首领，七系抗性均为 10%。晕眩槽取公测怪物战斗属性，生命、防御与开局增益沿用模拟预设。",
     "unstunnedDamageReduction": 0.0,
     "executionStunReductionSec": 12.0,
-    "executionKillReductionSec": 12.0
+    "executionKillReductionSec": 12.0,
+    "weakDurationSec": 11
   },
   {
     "id": "boss_lord_soulless_76001",
@@ -161,7 +165,7 @@
     "def": 950,
     "maxStun": 9000,
     "unstunnedDamageReduction": 0.0,
-    "stunDurationSec": 11.0,
+    "stunDurationSec": 5.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2400.0,
     "abnormalRes": 1.0,
@@ -179,7 +183,8 @@
     "initialFullUlt": true,
     "note": "公测首领开场形态，七系抗性均为 10%，未入晕减伤为 0%。晕眩槽取公测怪物战斗属性，生命、防御与开局增益沿用模拟预设。",
     "executionStunReductionSec": 12.0,
-    "executionKillReductionSec": 12.0
+    "executionKillReductionSec": 12.0,
+    "weakDurationSec": 11
   },
   {
     "id": "boss_cinderella_9001",
@@ -193,7 +198,7 @@
     "baseDef": 200,
     "def": 950,
     "maxStun": 9000,
-    "stunDurationSec": 11.0,
+    "stunDurationSec": 5.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2400.0,
     "abnormalRes": 1.0,
@@ -210,7 +215,8 @@
     "envTeamAtkPct": 0.2,
     "initialFullUlt": true,
     "note": "公测车厢中心部位的凝结抗性为 -20%，其余属性为 0%。晕眩槽取公测怪物战斗属性，生命、防御与开局增益沿用模拟预设。",
-    "unstunnedDamageReduction": 0.0
+    "unstunnedDamageReduction": 0.0,
+    "weakDurationSec": 11
   },
   {
     "id": "boss_clam_treasury_74001",
@@ -222,7 +228,7 @@
     "baseDef": 200,
     "def": 1300,
     "maxStun": 9000,
-    "stunDurationSec": 11.0,
+    "stunDurationSec": 5.0,
     "stunRecoverDelaySec": 20.0,
     "resonanceThreshold": 2000,
     "abnormalRes": 1.0,
@@ -245,7 +251,8 @@
     "unstunnedDamageReduction": 0.0,
     "executionStunReductionSec": 12.0,
     "executionKillReductionSec": 12.0,
-    "note": "限时假想实验「奇袭与暴击」第 7 层上半。开局绝技全满，释放奇袭技后自身伤害 +100%，持续 20 秒。基础面板按公测怪物战斗属性、等级成长和本关倍率计算，谐振阈值 2000。"
+    "note": "限时假想实验「奇袭与暴击」第 7 层上半。开局绝技全满，释放奇袭技后自身伤害 +100%，持续 20 秒。基础面板按公测怪物战斗属性、等级成长和本关倍率计算，谐振阈值 2000。",
+    "weakDurationSec": 11
   },
   {
     "id": "dummy_zero_def",

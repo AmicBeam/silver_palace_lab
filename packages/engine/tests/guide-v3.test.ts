@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   ACTION_MAP, ACTIONS_BY_CHAR, CHARACTERS, CHARACTER_MAP, ENEMY_MAP, GUIDE_EXPERIMENT_ROOMS, GUIDE_ROSTER,
   RESONANCE_SPECS, calculateHitDamage, computeTeamStats, createDefaultFormulaConfig, createDefaultMemberBuild,
-  createZeroElemMap, getEffectiveDurationTicks, getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
+  createZeroElemMap, getEffectiveDurationTicks, getHudStateAtTick, getAmplitudeOutcomes, getReactorPips, getResonanceResistanceMultiplier, simulateTimeline,
 } from '../src/index'
 import type { TeamMemberBuild } from '../src/types'
 
@@ -28,7 +28,7 @@ it('uses the public boss rows and keeps the carriage center’s ice weakness', (
     ['boss_cinderella_9001', 2400], ['boss_clam_treasury_74001', 2000],
   ] as const) {
     expect(ENEMY_MAP.get(id)).toMatchObject({ parryReactorGain: 10, maxStun: 9000, unstunnedDamageReduction: 0,
-      resonanceThreshold, stunDurationSec: 11, executionStunReductionSec: 12, executionKillReductionSec: 12 })
+      resonanceThreshold, stunDurationSec: 5, weakDurationSec: 11, executionStunReductionSec: 12, executionKillReductionSec: 12 })
   }
   expect(Object.values(ENEMY_MAP.get('boss_rex_71001')!.resistances)).toEqual(Array(7).fill(0.1))
   expect(Object.values(ENEMY_MAP.get('boss_lord_soulless_76001')!.resistances)).toEqual(Array(7).fill(0.1))
@@ -222,4 +222,23 @@ it('updates active character sheets and requires a full 100-point reactor for an
     { ...createDefaultFormulaConfig(), initialReactorEnergy: 99.98 })
   expect(invalid.warnings.some(({ message }) => message.includes('反应釜未满'))).toBe(true)
   expect(invalid.snapshots.at(-1)?.slotReactor[0]).toBe(99.98)
+})
+
+it('keeps the full treasury break window and limits executions to the initial stun', () => {
+  const target = { ...ENEMY_MAP.get('boss_clam_treasury_74001')!, maxStun: 1, maxHp: 10_000_000 }
+  const team = [bare(0, '1001')]
+  const start = { id: 'break', slot: 0, actionId: '1001_10011011_BasicAttack', startTick: 0 }
+  const early = simulateTimeline(team, [start], target, createDefaultFormulaConfig(), 170)
+  const entry = early.snapshots.find(snap => snap.enemyStunned)!
+  const phaseEnd = entry.enemyStunStartTick + 50
+  const windowEnd = entry.enemyStunStartTick + 160
+  expect(entry).toMatchObject({ enemyWeakened: false, enemyStunPhaseEndTick: phaseEnd, enemyStunEndTick: windowEnd })
+  expect(getHudStateAtTick(early, phaseEnd - 1)?.enemyExecutionAvailable).toBe(true)
+  expect(getHudStateAtTick(early, phaseEnd)).toMatchObject({
+    enemyStunned: true, enemyWeakened: true, enemyExecutionAvailable: false, enemyStunRemainSec: 11,
+  })
+  expect(getHudStateAtTick(early, windowEnd)?.enemyStunned).toBe(false)
+  const execution = { id: 'execute', slot: 0, actionId: '1001_10015001_Execution', startTick: phaseEnd }
+  const late = simulateTimeline(team, [start, execution], target, createDefaultFormulaConfig(), 170)
+  expect(late.warnings.find(({ stepId }) => stepId === execution.id)?.message).toContain('要求敌人处于晕眩')
 })

@@ -398,6 +398,8 @@ export interface EnemyDef {
   stunVulnerability?: number
   unstunnedDamageReduction?: number
   stunDurationSec: number
+  /** The damage window that follows the initial stun on supported enemies. */
+  weakDurationSec?: number
   stunRecoverDelaySec: number
   /** Time after an execution before the entire team can execute again. */
   executionCooldownSec?: number
@@ -694,6 +696,8 @@ export interface CursorHudState {
   enemyStunned: boolean
   enemyStunLocked?: boolean
   enemyStunStartTick: number
+  enemyStunPhaseEndTick: number
+  enemyWeakened: boolean
   enemyStunEndTick: number
   enemyStunDurationTicks: number
   enemyExecutionAvailable: boolean

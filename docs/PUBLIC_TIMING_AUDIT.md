@@ -106,6 +106,14 @@
 | 摩戈 | 24 | 24 | 0 | 4 |
 | 汀思黎 | 20 | 20 | 1 | 1 |
 
+
+## 公测 1.0.0.46 回釜、增益与破韧窗口
+
+- 尔阁的波澜香槟在第 15 帧进入 State3 后回釜 5 点，满沫香槟在 State1 起手回 5 点。静置香槟仅结算命中回釜。蓝舌三段短镖各在第 10、15、23 帧回釜 3 点，独立于各段命中。轴上按 0.1 秒向上对齐。
+- 古科战技首次符合条件的伤害事件回釜 26.56，每次施放战技重置该限制，并保留词缀的 0.2 秒冷却。摩戈「触碰真实」各档的命中回釜分别使用伤害行 1513 的 1.75 点和 1514 的 2.2885 点，起手固定回釜已移除。
+- 红蔷薇本性 V 按战技类型触发全队暴击率 +18%，持续 50 秒。 [1.0.0.46 技能与词缀差异](https://github.com/mc-ctrl/SilverPalaceAssets/compare/339edc51d...076ef76c2)
+- 小型金库、管家·无编号及站内采用实怪固有配置的首领破韧后，进入 5 秒眩晕，再接 11 秒虚弱。两段均参与破韧伤害结算。站内暂按前 5 秒校验处决，处决动画暂停倒计时。 [固有属性表](https://github.com/mc-ctrl/SilverPalaceAssets/blob/076ef76c2/TableData/Binary/Client/c/monsterinherentattributetable.json#L2474-L2496) · [金库状态转换](https://github.com/mc-ctrl/SilverPalaceAssets/blob/076ef76c2/LogicRes/Configs/SPCharacterDataDriven/InstanceCharacterData/ClamTreasury/CDA_SpecialState_ClamTreasury.json#L365-L378)
+
 ## 雾宁
 
 | 动作 | 耗时 | 切人 | 站内条件及公测指令标签 | 公测运行配置 |

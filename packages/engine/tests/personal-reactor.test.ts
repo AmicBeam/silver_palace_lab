@@ -283,3 +283,41 @@ it('settles Quench damage due on the finisher tick and cancels later ticks', () 
     expect(opening.resonanceBuildup?.hits).toHaveLength(count + 1)
   }
 })
+
+it('runs the release 1.0.0.46 champagne and dart reactor triggers on their configured frames', () => {
+  const argos = [createDefaultMemberBuild(0, '1007')]
+  const full = simulateTimeline(argos, [step('full', 0, '1007_10074001_SelfSkill', 0)], enemy,
+    { ...config, initialRotationResources: { '1007': { primary: 6 } } }, 40)
+  expect(full.warnings).toEqual([])
+  expect(getHudStateAtTick(full, 2)?.slotReactor[0]).toBe(0)
+  expect(getHudStateAtTick(full, 3)?.slotReactor[0]).toBe(5)
+  expect(full.events[0].reactorAfter).toBe(16.6)
+  const low = simulateTimeline(argos, [step('low', 0, '1007_10074002_SelfSkill', 0)], enemy,
+    { ...config, initialRotationResources: { '1007': { primary: 4 } } }, 20)
+  expect(getHudStateAtTick(low, 0)?.slotReactor[0]).toBe(0)
+  const skink = [createDefaultMemberBuild(0, '1010')]
+  const dart = simulateTimeline(skink, [step('dart', 0, '1010_10102011_SelfSkill', 0)], enemy, config, 20)
+  expect(dart.warnings).toEqual([])
+  expect(getHudStateAtTick(dart, 1)?.slotReactor[0]).toBe(0)
+  expect(getHudStateAtTick(dart, 2)?.slotReactor[0]).toBeCloseTo(6.2334, 4)
+})
+
+it('updates release 1.0.0.46 Guna, Morgane and Rosy rewards through ordinary timelines', () => {
+  const guna = [createDefaultMemberBuild(0, '1016')]
+  const hit = simulateTimeline(guna, [step('held', 0, '1016_10164101_SelfSkill', 0)], enemy,
+    { ...config, initialRotationResources: { '1016': { primary: 300, auxiliary: 300 } } }, 50)
+  expect(hit.warnings).toEqual([])
+  expect(getHudStateAtTick(hit, 17)?.slotReactor[0]).toBe(0)
+  expect(getHudStateAtTick(hit, 18)?.slotReactor[0]).toBeCloseTo(33.2, 4)
+  expect(getHudStateAtTick(hit, 50)?.slotReactor[0]).toBeCloseTo(33.2, 4)
+  const morgane = [createDefaultMemberBuild(0, '1507')]
+  const cast = simulateTimeline(morgane, [step('hold', 0, '1507_15074001_SelfSkill', 0)], enemy, config, 45)
+  expect(cast.warnings).toEqual([])
+  expect(getHudStateAtTick(cast, 0)?.slotReactor[0]).toBe(0)
+  expect(getHudStateAtTick(cast, 11)?.slotReactor[0]).toBeCloseTo(9.827, 4)
+  expect(getHudStateAtTick(cast, 33)?.slotReactor[0]).toBeCloseTo(35.0005, 4)
+  const rosy = [{ ...createDefaultMemberBuild(0, '1504'), constellation: 5 }]
+  const aimed = simulateTimeline(rosy, [step('aim', 0, '1504_15044001_SelfSkill', 0)], enemy, config, 20)
+  expect(aimed.warnings).toEqual([])
+  expect(aimed.events[0].activeBuffs).toContainEqual(expect.objectContaining({ name: '死之厄', endTick: 500 }))
+})

@@ -1410,7 +1410,7 @@ function exportCsv() {
                 处决锁条中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec.toFixed(1) }}s
               </template>
               <template v-else-if="store.cursorHud.value.enemyStunned">
-                虚弱中 · 剩余 {{ store.cursorHud.value.enemyStunRemainSec.toFixed(1) }}s
+                {{ store.cursorHud.value.enemyWeakened ? '虚弱中' : '眩晕中' }} · 破韧窗口剩余 {{ store.cursorHud.value.enemyStunRemainSec.toFixed(1) }}s
                 <template v-if="store.cursorHud.value.enemyExecutionAvailable"> · 可处决</template>
               </template>
               <template v-else>
