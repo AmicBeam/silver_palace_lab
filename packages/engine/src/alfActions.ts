@@ -112,7 +112,8 @@ export function alfPublicActions(actions: readonly ActionDef[]): ActionDef[] {
     name: '滑铲后前闪', shortName: '闪避', inputKey: 'Shift',
     skillType: 'Dodge', pipeline: 'normal_direct', element: '燃烧', isAssistantAttack: false,
     hitCount: 0, scalesLv1To20: [0], sourceIds: [],
-    durationTicks: 4, durationSource: 'unpacked_clock', baseValidHitTimeSec: 0, hitstopSec: 0,
+    // The slide's Shift follow-up ends 0.3 s after the 0.6 s input, for a 0.9 s E-dodge.
+    durationTicks: 3, durationSource: 'unpacked_estimate', baseValidHitTimeSec: 0, hitstopSec: 0,
     staminaCost: 20, staminaThreshold: 1, cooldownTicks: 0,
     reactorCost: 0, ultCost: 0, reactorGain: 0, ultGain: 0, stunGain: 0, resonanceGain: 0,
     requiresStunned: false, isComboStarter: false, enforceCombo: true,

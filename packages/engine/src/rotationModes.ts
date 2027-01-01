@@ -142,8 +142,8 @@ function replayOpeningCycle(
   if (result.warnings.length) return { ...result, rotationSegments,
     rotationBalance: { resources, sustainable: false, repeatability: { rounds: 1, warnings: result.warnings, resourceNotes } } }
 
-  // Test consecutive passes on the same timeline so resources, timers and enemy state carry over.
-  const maxRounds = 4
+  // Count the scored cycle and one extra pass, carrying resources, timers and enemy state forward.
+  const maxRounds = 2
   const duration = endVisual - cycleStart
   const cycleSteps = visualSteps.filter(({ startTick }) => startTick >= cycleStart)
   const starts: CursorHudState[] = [opening]

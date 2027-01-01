@@ -35,7 +35,18 @@ it('splits the opening and repeat DPS on the battle clock and replays only the m
   expect(opening.totalDamage + cycle.totalDamage).toBe(timeline.totalDamage)
   expect(opening.totalSeconds + cycle.totalSeconds).toBeCloseTo(timeline.totalSeconds)
   expect(cycle.dps).toBe(Math.round(cycle.totalDamage / cycle.totalSeconds))
-  expect(timeline.rotationBalance?.repeatability).toMatchObject({ rounds: 4, warnings: [] })
+  expect(timeline.rotationBalance?.repeatability).toMatchObject({ rounds: 2, warnings: [] })
+})
+
+it('checks only one extra pass even when a third would exhaust Alf’s ammunition', () => {
+  const party = [createDefaultMemberBuild(0, '1004')]
+  const steps = [action('opening', 0, '1004_10041011_BasicAttack', 0),
+    action('cycle', 0, '1004_10044001_flash_SelfSkill', 10)]
+  const scenario = { ...config, initialRotationResources: { '1004': { primary: 1 } } }
+  const timeline = replayRotation(party, steps, enemy, scenario, 0, { mode: 'opening_cycle', cycleStartTick: 10 })
+  expect(timeline.rotationBalance?.resources.find(({ resource }) => resource === 'primary')).toMatchObject({ start: 2, end: 1 })
+  expect(timeline.rotationBalance).toMatchObject({ sustainable: false, repeatability: { rounds: 2, warnings: [] } })
+  expect(timeline.rotationSegments?.cycle.totalSeconds).toBe(0.9)
 })
 
 it('keeps the loop boundary on its action when timing edits push it back', () => {
@@ -93,7 +104,7 @@ it('ignores the execution stun window only during repeat checks and still checks
   const target = { ...enemy, maxStun: 1, stunDurationSec: 1, executionCooldownSec: 0 }
   const checked = replayRotation(party, steps, target, config, 0, settings)
   expect(checked.warnings).toEqual([])
-  expect(checked.rotationBalance?.repeatability).toMatchObject({ rounds: 4, warnings: [] })
+  expect(checked.rotationBalance?.repeatability).toMatchObject({ rounds: 2, warnings: [] })
   const cooldown = replayRotation(party, steps, { ...target, executionCooldownSec: 15 }, config, 0, settings)
   expect(cooldown.rotationBalance?.repeatability).toMatchObject({ rounds: 2,
     warnings: [{ stepId: 'execution', message: expect.stringContaining('处决冷却中') }] })

@@ -277,6 +277,9 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
   })
   const flashed = simulateTimeline([member], [flashStep], enemy, config)
   expect(flashed.warnings).toEqual([])
+  expect(flashed.events[0].endTick).toBe(9)
+  expect(result.events[1].endTick).toBe(flashed.events[0].endTick)
+  expect(guide.actions[0].baseValidHitTimeSec).toBe(0.9)
   expect(flashed.events[0].directHits).toEqual(result.events[0].directHits)
   expect(getHudStateAtTick(flashed, 5)).toMatchObject({ slotAuxiliaryResource: [1, 0, 0, 0], teamStamina: 100 })
   expect(getHudStateAtTick(flashed, 6)).toMatchObject({ slotAuxiliaryResource: [0, 0, 0, 0], teamStamina: 80 })
@@ -285,7 +288,7 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
   })
   const ally = ACTION_MAP.get('1003_10031011_BasicAttack')!
   expect(prepareInsertionTick([slideStep], config, 1, 2, ally.id, 0)).toBe(8)
-  expect(prepareInsertionTick([flashStep], config, 1, 2, ally.id, 0)).toBe(10)
+  expect(prepareInsertionTick([flashStep], config, 1, 2, ally.id, 0)).toBe(9)
   expect(canStartCatalogAction(guide.actions[0])).toBe(true)
 
   const secondSlide = { ...slideStep, id: 'second-slide', startTick: result.events[1].endTick }
@@ -297,8 +300,9 @@ it('lets Alf flash out after the slide and its single automatic shot', () => {
   ])
   expect(repeated.events[0]).toMatchObject({ actionId: `${slide.id}__release_6`, durationTicks: 6 })
   expect(repeated.snapshots.at(-1)?.slotResource[0]).toBe(0)
-  const flashedTwice = simulateTimeline([member], [flashStep, { ...flashStep, id: 'flash-again', startTick: 10 }], enemy, config)
+  const flashedTwice = simulateTimeline([member], [flashStep, { ...flashStep, id: 'flash-again', startTick: 9 }], enemy, config)
   expect(flashedTwice.warnings).toEqual([])
+  expect(flashedTwice.totalTicks).toBe(18)
   expect(flashedTwice.totalDamage).toBe(repeated.totalDamage)
   expect(flashedTwice.snapshots.at(-1)).toMatchObject({ slotResource: [0, 0, 0, 0], teamStamina: 66 })
 })
@@ -317,21 +321,26 @@ it('offers the combined slide and dodge at the start and requires a round of amm
     return getAllowedForegroundActionsFromTimeline(team, simulateTimeline(team, [], enemy, config), enemy, config, 0, 0)
       .find(({ action }) => action.id === ALF_SLIDE_DODGE)
   }
-  expect(options(1)).toMatchObject({ allowed: true, durationTicks: 10 })
+  expect(options(1)).toMatchObject({ allowed: true, durationTicks: 9 })
   expect(options(0)).toMatchObject({ allowed: false, reason: expect.stringContaining('备用弹药不足') })
 })
 
-it('searches an E-dodge with one round and reserves normal E for continuous shooting', () => {
+it('chains Alf’s 0.9s E-dodges and reserves normal E for continuous shooting', () => {
   const member = { ...createDefaultMemberBuild(0, '1004'), level: 60,
     skillLevels: { basic: 10, chain: 10, skill: 10, ultimate: 10 } }
-  const target = { ...ENEMY_MAP.get('boss_cinderella_9001')!, initialFullUlt: false }
-  const search = (primary: number) => searchTeamRotations([member], target,
+  const cinderella = ENEMY_MAP.get('boss_cinderella_9001')!
+  const search = (primary: number, target = cinderella) => searchTeamRotations([member], { ...target, initialFullUlt: false },
     { ...formula, initialRotationResources: { '1004': { primary } } }, 8, true, 'standard')[0]
   const single = search(1)
   expect(single.steps[0].actionId).toBe(ALF_SLIDE_DODGE)
   expect(single.timeline.warnings).toEqual([])
 
-  const magazine = search(6)
+  const quick = search(6)
+  expect(quick.steps.slice(0, 6).map(({ actionId, startTick }) => [actionId, startTick]))
+    .toEqual([0, 9, 18, 27, 36, 45].map(tick => [ALF_SLIDE_DODGE, tick]))
+  expect(quick.timeline.warnings).toEqual([])
+
+  const magazine = search(6, getDefaultEnemy())
   const slide = magazine.steps.findIndex(({ actionId }) => actionId === ALF_SLIDE)
   expect(slide).toBeGreaterThanOrEqual(0)
   expect(magazine.steps[slide + 1]?.actionId).toBe(ALF_CONTINUOUS_SHOT)
