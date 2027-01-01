@@ -17,6 +17,7 @@ import {
   clearUnsupportedRevelation,
   computeTeamStats,
   createDefaultTeam,
+  findCycleStartAction,
   getDefaultEnemy,
   getActionExitTicks,
   getEffectiveDurationTicks,
@@ -24,8 +25,10 @@ import {
   getComboActionDurationTicks,
   getFiniteEnemyHp,
   getHudStateAtTick,
+  MOTIVE_MAP,
   moveSelectedStepEarlier,
   normalizeRotationSteps,
+  pickBestMotiveForProfession,
   prepareInsertionTick,
   rankLoadoutForSlot,
   reanchorCycleStart,
@@ -99,9 +102,16 @@ const clipboardSteps = ref<RotationStep[]>([])
 
 const team = ref<TeamMemberBuild[]>(createDefaultTeam())
 const initialForegroundSlot = computed(() => team.value.find(({ characterId }) => characterId)?.slot)
+interface RotationRow {
+  slot: number
+  entries: { index: number; step: RotationStep }[]
+  cycleStartTick?: number
+  selectedId?: string
+}
 interface TeamHistoryEntry {
   teamJson: string
   slotMap?: Map<number, number>
+  row?: RotationRow
 }
 
 const teamUndoStack = ref<TeamHistoryEntry[]>([])
@@ -410,6 +420,17 @@ export function useLabStore() {
     rotationSettings.value = next.settings
   }
 
+  function updateLineupHistory(update: (snapshot: RotationUndoSnapshot) => void) {
+    // Each team snapshot marks the boundary of the current lineup's timeline history.
+    for (const history of [undoStack.value, redoStack.value]) {
+      for (let index = history.length - 1; index >= 0; index--) {
+        const snapshot = history[index]
+        if (snapshot.team) break
+        update(snapshot)
+      }
+    }
+  }
+
   function remapRotationSlots(slotMap: Map<number, number>) {
     const remap = (entries: RotationStep[]) => entries.map((step) => {
       const slot = slotMap.get(step.slot)
@@ -417,14 +438,61 @@ export function useLabStore() {
     })
     steps.value = remap(steps.value)
     clipboardSteps.value = remap(clipboardSteps.value)
-    // Each team snapshot marks the boundary of the current lineup's timeline history.
-    for (const history of [undoStack.value, redoStack.value]) {
-      for (let index = history.length - 1; index >= 0; index--) {
-        const snapshot = history[index]
-        if (snapshot.team) break
-        snapshot.steps = remap(snapshot.steps)
+    updateLineupHistory((snapshot) => { snapshot.steps = remap(snapshot.steps) })
+  }
+
+  function captureRow(slot: number): RotationRow {
+    const entries = steps.value.flatMap((step, index) => step.slot === slot ? [{ index, step }] : [])
+    const cycleStart = findCycleStartAction(steps.value, rotationSettings.value.cycleStartTick)
+    return {
+      slot, entries,
+      cycleStartTick: cycleStart?.slot === slot ? cycleStart.startTick : undefined,
+      selectedId: entries.find(({ step }) => step.id === selectedStepId.value)?.step.id,
+    }
+  }
+
+  // Team undo owns this row. Timeline undo must never put the outgoing character's actions back.
+  function replaceRow(row: RotationRow) {
+    const withoutRow = (step: RotationStep) => step.slot !== row.slot
+    const replace = (before: RotationStep[]) => {
+      const next = before.filter(withoutRow)
+      // Retain input order for simultaneous actions, even after edits to other rows.
+      for (const { index, step } of row.entries) next.splice(index, 0, step)
+      return row.entries.length ? next.sort((a, b) => a.startTick - b.startTick) : next
+    }
+    applyEditedSteps(replace(steps.value))
+    if (row.cycleStartTick !== undefined && rotationSettings.value.mode === 'opening_cycle' &&
+        rotationSettings.value.cycleStartTick === undefined) {
+      rotationSettings.value.cycleStartTick = row.cycleStartTick
+    }
+    if (!steps.value.some(({ id }) => id === selectedStepId.value)) selectedStepId.value = row.selectedId ?? null
+    clipboardSteps.value = clipboardSteps.value.filter(withoutRow)
+    updateLineupHistory((snapshot) => {
+      const next = replace(snapshot.steps)
+      snapshot.settings = reanchorCycleStart(snapshot.settings, snapshot.steps, next)
+      snapshot.steps = next
+    })
+  }
+
+  function replaceTeamCharacter(slot: number, nextId: string | null) {
+    const member = team.value[slot]
+    if (!member || member.characterId === nextId) return
+    const character = nextId && CHARACTER_MAP.get(nextId)
+    if (nextId && !character) return
+    commitPendingTeamEdit()
+    recordTeamEdit({ teamJson: lastCommittedTeamJson, row: captureRow(slot) })
+    member.characterId = nextId
+    if (character) {
+      delete member.talentLevels
+      delete member.talentNodeIds
+      delete member.breakStage
+      if (MOTIVE_MAP.get(member.motiveId ?? '')?.profession !== character.profession) {
+        member.motiveId = pickBestMotiveForProfession(character.profession)?.id ?? null
+        delete member.motiveBreakStage
       }
     }
+    lastCommittedTeamJson = JSON.stringify(team.value)
+    replaceRow({ slot, entries: [] })
   }
 
   function reorderTeamMember(fromSlot: number, toSlot: number): boolean {
@@ -451,10 +519,12 @@ export function useLabStore() {
     destination.push({
       teamJson: lastCommittedTeamJson,
       slotMap: entry.slotMap && invertSlotMap(entry.slotMap),
+      row: entry.row && captureRow(entry.row.slot),
     })
     team.value = JSON.parse(entry.teamJson)
     lastCommittedTeamJson = entry.teamJson
     if (entry.slotMap) remapRotationSlots(entry.slotMap)
+    if (entry.row) replaceRow(entry.row)
   }
 
   function undoTeam(): boolean {
@@ -979,6 +1049,7 @@ export function useLabStore() {
     team,
     teamUndoStack,
     teamRedoStack,
+    replaceTeamCharacter,
     reorderTeamMember,
     undoTeam,
     redoTeam,

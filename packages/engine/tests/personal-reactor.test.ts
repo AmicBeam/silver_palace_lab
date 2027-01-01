@@ -13,6 +13,17 @@ const team = [createDefaultMemberBuild(0, '1001'), createDefaultMemberBuild(1, '
 const step = (id: string, slot: number, actionId: string, startTick: number) =>
   ({ id, slot, actionId, startTick, timeBasis: 'display' as const })
 
+it('blocks a saved Firtho entry on Faessy without spending the outgoing reactor', () => {
+  const members = [team[0], createDefaultMemberBuild(1, '1014')]
+  const opening = { ...config, initialRotationResources: { '1001': { reactor: 100 }, '1014': { primary: 0 } } }
+  const result = simulateTimeline(members, [step('old', 1, '1003_10031101_ChainSkill', 0)], enemy, opening)
+  expect(result.events[0]).toMatchObject({ damage: 0, warnings: [expect.stringContaining('法索')] })
+  expect(getHudStateAtTick(result, 12)?.slotReactor.slice(0, 2)).toEqual([100, 0])
+  const own = simulateTimeline(members, [step('own', 1, '1014_1014700103_ChainSkill', 0)], enemy, opening)
+  expect(own.warnings).toEqual([])
+  expect(getHudStateAtTick(own, 26)?.slotResource[1]).toBe(120)
+})
+
 it('cannot use a charged reserve character’s reactor to switch to them', () => {
   const opening = { ...config, initialRotationResources: { '1004': { reactor: 100 } } }
   const allowed = getAllowedForegroundActionsAtTick(team, [], enemy, opening, 1, 0)

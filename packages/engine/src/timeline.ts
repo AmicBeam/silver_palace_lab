@@ -1498,6 +1498,9 @@ function simulateTimelinePass(
       events.at(-1), step.slot, startTick, visualTimeline?.intervals,
     ) : undefined
     let blockedReason = chargeErrors.get(step.id) ?? action.combatUnavailableReason
+    if (!switchOnly && action.characterId !== ch.id) {
+      blockedReason = `这是${CHARACTER_MAP.get(action.characterId)?.name ?? '其他角色'}的动作，请删除后重新插入`
+    }
     if (!blockedReason && switchOnly && activeSlot === step.slot) blockedReason = '该角色已经在前台'
     if (!blockedReason && autoEntry && autoEntryPayer === undefined) blockedReason = MORGANE_ENTRY_REQUIRED
     if (!blockedReason && morganeReturn && !mustReturnMorgane) blockedReason = MORGANE_RETURN_REQUIRED

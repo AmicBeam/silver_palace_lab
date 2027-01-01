@@ -18,6 +18,7 @@ import {
   GEAR_REFINEMENT_LEVELS,
   GEAR_SLOTS,
   equipGear,
+  findCycleStartAction,
   formatGearAttribute,
   getEquippedGear,
   getGearRefinement,
@@ -36,7 +37,6 @@ import {
   computeMemberCatalystPower,
   computeTeamCatalystPower,
   getTeamCatalystPowerLimit,
-  pickBestMotiveForProfession,
 } from '@sp-lab/engine'
 import type { CatalystDef, GearPiece, GearSlot, RevelationResearch, TeamMemberBuild } from '@sp-lab/engine'
 import { useLabStore } from '../composables/useLabStore'
@@ -51,6 +51,8 @@ import RevelationResearchEditor from './RevelationResearchEditor.vue'
 const store = useLabStore()
 const activeSlot = ref(0)
 const characterPicker = ref<InstanceType<typeof AssetPicker> | null>(null)
+const changeDialog = ref<HTMLDialogElement | null>(null)
+const pendingChange = ref<{ slot: number; nextId: string | null; count: number; removesCycleStart: boolean }>()
 const centerPanelMode = ref<'member' | 'reactor'>('member')
 const reactorTargetSlot = ref(0)
 const reactorElemFilter = ref<string>('全部')
@@ -137,7 +139,7 @@ function openReactorPanel() {
 
 function onBuildKeyDown(ev: KeyboardEvent) {
   if (store.activePage.value !== 'build') return
-  if (store.settingsOpen.value || exportModalOpen.value || comparisonOpen.value || selectedMetric.value) return
+  if (store.settingsOpen.value || exportModalOpen.value || comparisonOpen.value || selectedMetric.value || pendingChange.value) return
   const target = ev.target as HTMLElement | null
   if (target && (target.tagName === 'TEXTAREA' || target.isContentEditable)) return
   const mod = ev.ctrlKey || ev.metaKey
@@ -324,29 +326,22 @@ function updateMemberResearch(research: RevelationResearch) {
   member.revelationResearch = research
 }
 
-function onCharacterChange(slot: number, nextId: string | null) {
+async function onCharacterChange(slot: number, nextId: string | null) {
   const member = store.team.value[slot]
-  if (!member) return
-  if (!nextId) {
-    member.characterId = null
+  if (!member || member.characterId === nextId || (nextId && isCharacterInOtherSlot(slot, nextId))) return
+  const actions = store.steps.value.filter((step) => step.slot === slot)
+  if (!actions.length) {
+    store.replaceTeamCharacter(slot, nextId)
     return
   }
-  if (isCharacterInOtherSlot(slot, nextId)) return
-  if (member.characterId !== nextId) {
-    delete member.talentLevels
-    delete member.talentNodeIds
-    delete member.breakStage
+  const settings = store.rotationSettings.value
+  pendingChange.value = {
+    slot, nextId, count: actions.length,
+    removesCycleStart: settings.mode === 'opening_cycle' &&
+      findCycleStartAction(store.steps.value, settings.cycleStartTick)?.slot === slot,
   }
-  member.characterId = nextId
-  const ch = CHARACTER_MAP.get(nextId)
-  if (ch) {
-    const curMotive = member.motiveId ? MOTIVES.find((m) => m.id === member.motiveId) : null
-    if (!curMotive || curMotive.profession !== ch.profession) {
-      const bestMotive = pickBestMotiveForProfession(ch.profession)
-      member.motiveId = bestMotive?.id ?? null
-      delete member.motiveBreakStage
-    }
-  }
+  await nextTick()
+  changeDialog.value?.showModal()
 }
 
 function changeCharacterLevel(level: number) {
@@ -1330,6 +1325,23 @@ function clearAllTeamCatalysts() {
       </section>
     </aside>
 
+    <dialog v-if="pendingChange" ref="changeDialog" class="modal-panel change-character-dialog"
+      aria-labelledby="change-character-title" aria-describedby="change-character-info" @close="pendingChange = undefined">
+      <h2 id="change-character-title" class="card-title">
+        <template v-if="pendingChange.nextId">将{{ currentChar?.name ?? '空槽位' }}换成{{ CHARACTER_MAP.get(pendingChange.nextId)?.name }}？</template>
+        <template v-else>移除{{ currentChar?.name }}？</template>
+      </h2>
+      <p id="change-character-info">
+        将清空第 {{ pendingChange.slot + 1 }} 行的 <strong>{{ pendingChange.count }} 个动作</strong>，其他行保持不变。
+        <span v-if="pendingChange.removesCycleStart">这行包含循环起点，需要重新指定。</span>
+      </p>
+      <form method="dialog">
+        <button type="submit" class="btn" autofocus>取消</button>
+        <button type="submit" class="btn btn-danger" @click="store.replaceTeamCharacter(pendingChange.slot, pendingChange.nextId)">
+          {{ pendingChange.nextId ? '确认更换' : '确认移除' }}
+        </button>
+      </form>
+    </dialog>
     <BuildExportModal v-model:open="exportModalOpen" :slot-index="activeSlot" />
     <RotationStatisticsDialog v-if="comparisonOpen" mode="build" @close="comparisonOpen = false" />
     <PanelStatDialog
@@ -1344,6 +1356,19 @@ function clearAllTeamCatalysts() {
 </template>
 
 <style scoped>
+.change-character-dialog {
+  max-width: min(400px, calc(100% - 32px));
+  color: var(--text-primary);
+}
+.change-character-dialog::backdrop {
+  background: rgba(10, 15, 25, 0.55);
+}
+.change-character-dialog form {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
 .snapshot-actions {
   display: flex;
   flex-wrap: wrap;
