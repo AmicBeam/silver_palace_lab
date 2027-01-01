@@ -33,12 +33,9 @@ def sync_enemies(assets):
     scales = release.index('c', 'monsterattributescaletable')
     growth = {(row['AttributeGrowthID'], row['Level']): row for row in release.table('c', 'monsterattributegrowthtable')}
 
-    def stun_phases(monster_id):
+    def break_duration_sec(monster_id):
         monster = monsters[monster_id]
-        return {
-            'stunDurationSec': monster['StunTime'] / 1000,
-            'weakDurationSec': monster['StaticWeakenDuration'] / 1000,
-        }
+        return (monster['StunTime'] + monster.get('StaticWeakenDuration', 0)) / 1000
 
     stage_panels = {}
     for enemy_id, room_id in STAGE_ROOMS.items():
@@ -49,7 +46,7 @@ def sync_enemies(assets):
         level_scale = growth[base['AttributeGrowthID'], level]
         room_scale = scales[room['AttributeID']]
         stage_panels[enemy_id] = {
-            **stun_phases(monster_id),
+            'stunDurationSec': break_duration_sec(monster_id),
             'level': level,
             'baseDef': base['DEF'],
             'def': round(base['DEF'] * level_scale['DEFGrowthRate'] * room_scale['DEF'] / 100_000_000),
@@ -81,7 +78,7 @@ def sync_enemies(assets):
             enemy['resonanceThreshold'] = next(level['SPES_RequirementStateValue'] for level in levels if level['SPES_StateLevel'] == 5)
         enemy.update(
             parryReactorGain=monster['ParrySuccessBleedValue'],
-            **stun_phases(monster_id),
+            stunDurationSec=break_duration_sec(monster_id),
             stunRecoverDelaySec=monster['StunRecoverTime'] / 1000,
             unstunnedDamageReduction=monster['DEF_UnStun_Dam_Sub_Rate'] / 10_000,
             executionStunReductionSec=monster['EnterStunRegainPursuitValue'] / 10_000,

@@ -476,10 +476,7 @@ export function simulateStrategy(
 
   const slotReactor = createOpeningReactorEnergy(team, formulaConfig)
   let enemyStun = 0
-  const stunPhaseTicks = Math.round(enemy.stunDurationSec * 10)
-  const weakPhaseTicks = Math.round((enemy.weakDurationSec ?? 0) * 10)
   let enemyStunnedUntilTick = -1
-  let enemyStunPhaseEndTick = -1
   let executionReadyTick = 0
   let executedInCurrentStun = false
   let activeSlot = team.find((m) => m.characterId)?.slot ?? 0
@@ -563,7 +560,7 @@ export function simulateStrategy(
         if (activeSlot === rule.slot && team.filter((m) => m.characterId).length > 1) continue
       }
       if (first.skillType === 'Execution') {
-        const isStunned = curTick < enemyStunPhaseEndTick
+        const isStunned = enemyStunnedUntilTick >= 0 && curTick < enemyStunnedUntilTick
         if (!isStunned || executedInCurrentStun || curTick < executionReadyTick) continue
       }
       if (first.ultCost > 0 && (slotUlt[rule.slot] < slotUltMax[rule.slot] || curTick < (slotCooldowns[rule.slot].Ultimate ?? 0))) {
@@ -598,7 +595,7 @@ export function simulateStrategy(
       const reactorPayer = act.skillType === 'ChainSkill' ? activeSlot : pickedRule.slot
       if (act.reactorCost > slotReactor[reactorPayer]) continue
       if (act.skillType === 'ChainSkill' && activeSlot === pickedRule.slot && team.filter((m) => m.characterId).length > 1) continue
-      if (act.skillType === 'Execution' && (curTick >= enemyStunPhaseEndTick || executedInCurrentStun || curTick < executionReadyTick)) continue
+      if (act.skillType === 'Execution' && (curTick >= enemyStunnedUntilTick || executedInCurrentStun || curTick < executionReadyTick)) continue
       if (act.cooldownTicks > 0 && curTick < (slotCooldowns[pickedRule.slot][act.skillType] ?? 0)) continue
 
       const dur = getEffectiveDurationTicks(act, formulaConfig)
@@ -642,7 +639,6 @@ export function simulateStrategy(
         executedInCurrentStun = true
         executionReadyTick = curTick + Math.round((enemy.executionCooldownSec ?? 0) * 10)
         // 处决期间眩晕条完全锁定暂停倒计时（与 timeline.ts 一致）
-        enemyStunPhaseEndTick += dur
         enemyStunnedUntilTick += dur
       }
 
@@ -677,8 +673,7 @@ export function simulateStrategy(
           if (executionReadyTick > stunStart) {
             executionReadyTick = Math.max(stunStart, executionReadyTick - Math.round((enemy.executionStunReductionSec ?? 0) * 10))
           }
-          enemyStunPhaseEndTick = stunStart + stunPhaseTicks
-          enemyStunnedUntilTick = enemyStunPhaseEndTick + weakPhaseTicks
+          enemyStunnedUntilTick = curTick + dur + Math.round(enemy.stunDurationSec * 10)
           executedInCurrentStun = false
         }
       }

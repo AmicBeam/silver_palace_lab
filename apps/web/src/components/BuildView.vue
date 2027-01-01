@@ -740,10 +740,7 @@ function clearAllTeamCatalysts() {
           </div>
           <div class="stat-tile">
             <span>晕眩上限 / 时长</span>
-            <strong>
-              {{ store.enemy.value.maxStun }} / {{ store.enemy.value.stunDurationSec }}s
-              <template v-if="store.enemy.value.weakDurationSec">+ {{ store.enemy.value.weakDurationSec }}s 虚弱</template>
-            </strong>
+            <strong>{{ store.enemy.value.maxStun }} / {{ store.enemy.value.stunDurationSec }}s</strong>
           </div>
           <div class="stat-tile">
             <span>谐振满槽 / {{ store.enemy.value.envChainDamageBuff ? '奇袭后增伤' : '环境攻' }}</span>

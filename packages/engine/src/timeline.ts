@@ -685,15 +685,13 @@ function simulateTimelinePass(
   let teamStamina = replay?.initialStamina?.value ?? TEAM_STAMINA_MAX
   let staminaResumeTick = replay?.initialStamina?.resumeTick ?? 0
   let executionReadyTick = 0
-  const stunPhaseTicks = Math.round(enemy.stunDurationSec * 10)
-  const stunDurationTicks = stunPhaseTicks + Math.round((enemy.weakDurationSec ?? 0) * 10)
+  const stunDurationTicks = Math.round(enemy.stunDurationSec * 10)
   const startInStun = Boolean(replay?.startInStun && stunDurationTicks > 0)
   let enemyStun = startInStun ? enemy.maxStun : 0
   // §2.5: Both target modifiers start at 100% and receive identical increments.
   let enemyPursuit = 1
   let enemyStunStartTick = startInStun ? 0 : -1
   let enemyStunEndTick = startInStun ? stunDurationTicks : -1
-  let enemyStunPhaseEndTick = startInStun ? stunPhaseTicks : -1
   let stunLockEndTick = -1
   let executedInCurrentStun = false
   const enemyResonance = createZeroElemMap()
@@ -953,7 +951,6 @@ function simulateTimelinePass(
     if (enemyStunEndTick >= 0 && toTick >= enemyStunEndTick) {
       enemyStunStartTick = -1
       enemyStunEndTick = -1
-      enemyStunPhaseEndTick = -1
       stunLockEndTick = -1
       enemyStun = 0
       enemyPursuit = 1
@@ -988,12 +985,9 @@ function simulateTimelinePass(
       enemyStunned: isStunned,
       enemyStunLocked: isStunLocked,
       enemyStunStartTick,
-      enemyStunPhaseEndTick,
-      enemyWeakened: isStunned && tick >= enemyStunPhaseEndTick,
       enemyStunEndTick,
       enemyStunDurationTicks: stunDurationTicks,
-      enemyExecutionAvailable: isStunned && tick < enemyStunPhaseEndTick &&
-        !executedInCurrentStun && tick >= executionReadyTick,
+      enemyExecutionAvailable: isStunned && !executedInCurrentStun && tick >= executionReadyTick,
       enemyExecutionUsed: executedInCurrentStun,
       executionReadyTick,
       enemyStunLockEndTick: stunLockEndTick,
@@ -1070,7 +1064,6 @@ function simulateTimelinePass(
         executionReadyTick = Math.max(stunStartTick, executionReadyTick - Math.round((enemy.executionStunReductionSec ?? 0) * 10))
       }
       enemyStunStartTick = stunStartTick
-      enemyStunPhaseEndTick = stunStartTick + stunPhaseTicks
       enemyStunEndTick = stunStartTick + stunDurationTicks
       executedInCurrentStun = false
     }
@@ -1716,8 +1709,7 @@ function simulateTimelinePass(
 
     if (action.requiresStunned || action.skillType === 'Execution') {
       const assumesExecutionWindow = action.skillType === 'Execution' && replay?.allowExecutionOutsideStun?.(step.id)
-      const inRequiredPhase = isStunned && (action.skillType !== 'Execution' || startTick < enemyStunPhaseEndTick)
-      if (!inRequiredPhase && !assumesExecutionWindow) {
+      if (!isStunned && !assumesExecutionWindow) {
         stepWarnings.push('处决技要求敌人处于晕眩状态')
       } else if (isStunned && executedInCurrentStun) {
         stepWarnings.push('本次晕眩周期已施放过处决技（单次破韧仅可处决 1 次）')
@@ -1728,7 +1720,6 @@ function simulateTimelinePass(
           // 处决期间眩晕条完全锁定暂停倒计时（处决动画不消耗剩余晕眩时间）
           stunLockEndTick = endTick
           enemyStunEndTick += durationTicks
-          if (startTick < enemyStunPhaseEndTick) enemyStunPhaseEndTick += durationTicks
         }
       }
     }
@@ -2536,12 +2527,10 @@ export function getHudStateAtTick(result: Pick<TimelineResult, 'snapshots' | 'ti
     timeSec: cursorTick / 10,
     enemyStun: gauge,
     enemyStunned: isStunned,
-    enemyWeakened: isStunned && cursorTick >= best.enemyStunPhaseEndTick,
     enemyStunLocked: isStunned && (cursorTick < best.enemyStunLockEndTick || (visualTick !== undefined &&
       Boolean(result.timeStopIntervals?.some((interval) =>
         interval.execution && visualTick >= interval.startTick && visualTick < interval.endTick)))),
-    enemyExecutionAvailable: isStunned && cursorTick < best.enemyStunPhaseEndTick &&
-      !best.enemyDefeated && !best.enemyExecutionUsed &&
+    enemyExecutionAvailable: isStunned && !best.enemyDefeated && !best.enemyExecutionUsed &&
       cursorTick >= best.executionReadyTick,
     enemyStunRemainSec: remainTicks / 10,
     enemyVulnerabilityPct: stunExpired ? 100 : best.enemyVulnerabilityPct,
